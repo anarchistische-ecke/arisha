@@ -147,7 +147,7 @@ migration logins; the application no longer holds a superuser credential.
 Paired backup tooling, an isolated database/artifact restore drill and permission
 boundary checks passed. All 168 pilot readings and three export artifacts were
 recovered. Docker build bases, PostgreSQL and Caddy are pinned by digest, and
-source/release records are being established. See the
+source baseline `94a42e7` and matching release recovery files are recorded. See the
 [deployment record](../deploy/homeserver.md) and
 [recovery runbook](../deploy/HARDENING.md) for evidence and limitations.
 

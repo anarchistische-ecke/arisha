@@ -192,3 +192,11 @@ failure/restart regression tests passed. Production Compose configuration and
 pinned-base image build passed. See [hardening runbook](HARDENING.md).
 Off-server encrypted storage, automation, retention and secret/Caddy recovery
 remain pending destination configuration. Priority 1 is not yet complete.
+
+Source baseline commit: `94a42e7`. The server's Dockerfile, backend, frontend and
+OpenAPI build inputs were compared byte-for-byte with that commit's source
+archive; no differences were found. Its source archive, Git bundle and saved
+application image are retained at `artifacts/releases/94a42e7/` on Linux.
+The post-cutover backup `backups/20260927T234722.818619Z/` also passed the same
+isolated restore, artifact integrity and role-boundary checks. The app returned
+healthy after that backup. No off-server database backup is claimed.
