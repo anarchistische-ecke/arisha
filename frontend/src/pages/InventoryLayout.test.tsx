@@ -1,0 +1,87 @@
+// @vitest-environment jsdom
+import '@testing-library/jest-dom/vitest'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { api, type SavedViewSettings } from '../api/client'
+import { DeviceRegistry, UuteRegistry } from './InventoryPages'
+
+vi.mock('../api/client', () => ({ api: vi.fn() }))
+vi.mock('./SavedViews', () => ({ SavedViews: ({ configuration, onApply }: { configuration: SavedViewSettings; onApply: (settings: SavedViewSettings) => void }) => <>
+  <output data-testid="saved-settings">{JSON.stringify(configuration)}</output>
+  <button onClick={() => onApply({ density: 'COMFORTABLE', hiddenColumns: ['serial'], columnOrder: ['attachmentCount', 'serial', 'type', 'address', 'verification'], columnWidths: { attachmentCount: 231 } })}>Загрузить вид</button>
+  <button onClick={() => onApply({})}>Загрузить старый вид</button>
+</> }))
+const mockApi = vi.mocked(api)
+const session = { authenticated: true, roles: [], permissions: ['inventory.read'], forcePasswordChange: false }
+beforeEach(() => { mockApi.mockReset() })
+afterEach(cleanup)
+
+it.each(['DEVICES', 'UUTES'] as const)('changes %s layout without fetching or clearing selected rows', async resource => {
+  const items = resource === 'DEVICES' ? [{ id: 'one', name: 'Прибор 1', vzljotDeviceId: 1, serial: 'SERIAL', attachmentCount: 0 }] : [{ id: 'one', address: 'Адрес 1', nodeName: 'Узел', vzljotNodeId: 1, zhes: 'ЖЭС 7', reviewState: 'REVIEWED', deviceCount: 0 }]
+  mockApi.mockResolvedValue({ items, nextCursor: null, totalEstimate: 1, warnings: [] })
+  render(resource === 'DEVICES' ? <DeviceRegistry session={session} /> : <UuteRegistry />)
+  fireEvent.click(await screen.findByRole('checkbox', { name: /^Выбрать:/ }))
+  // Open details explicitly: jsdom does not emulate the summary toggle.
+  screen.getByText('Вид таблицы').parentElement!.setAttribute('open', '')
+  fireEvent.change(screen.getByLabelText('Плотность строк'), { target: { value: 'COMFORTABLE' } })
+  fireEvent.click(screen.getByRole('checkbox', { name: resource === 'DEVICES' ? 'Показать столбец: Серийный номер' : 'Показать столбец: ЖЭС' }))
+  expect(screen.getByRole('table')).toHaveAttribute('data-density', 'COMFORTABLE')
+  expect(screen.queryByRole('columnheader', { name: resource === 'DEVICES' ? 'Серийный номер' : 'ЖЭС' })).not.toBeInTheDocument()
+  expect(screen.queryByText(resource === 'DEVICES' ? 'SERIAL' : 'ЖЭС 7')).not.toBeInTheDocument()
+  expect(screen.getByRole('columnheader', { name: resource === 'DEVICES' ? 'Прибор' : 'Адрес' })).toBeInTheDocument()
+  expect(screen.getByRole('checkbox', { name: /^Выбрать:/ })).toBeChecked()
+  expect(mockApi).toHaveBeenCalledTimes(1)
+  expect(JSON.parse(screen.getByTestId('saved-settings').textContent!)).toMatchObject({ density: 'COMFORTABLE', hiddenColumns: [resource === 'DEVICES' ? 'serial' : 'zhes'] })
+  fireEvent.click(screen.getByRole('button', { name: 'Сбросить вид таблицы' }))
+  expect(screen.getByRole('table')).toHaveAttribute('data-density', 'COMPACT')
+  expect(screen.getByRole('columnheader', { name: resource === 'DEVICES' ? 'Серийный номер' : 'ЖЭС' })).toBeInTheDocument()
+})
+
+it('restores layouts and resets to defaults when applying an older view', async () => {
+  mockApi.mockResolvedValue({ items: [], nextCursor: null, totalEstimate: 0, warnings: [] })
+  render(<DeviceRegistry session={session} />)
+  await screen.findByText('Приборы не найдены.')
+  fireEvent.click(screen.getByRole('button', { name: 'Загрузить вид' }))
+  expect(screen.getByRole('table')).toHaveAttribute('data-density', 'COMFORTABLE')
+  expect(screen.queryByRole('columnheader', { name: 'Серийный номер' })).not.toBeInTheDocument()
+  expect(screen.getAllByRole('columnheader')[2]).toHaveTextContent('Привязки')
+  expect(screen.getByRole('table').querySelectorAll('col')[2]).toHaveStyle({ width: '231px' })
+  await waitFor(() => expect(screen.getByText('Приборы не найдены.').closest('td')).toHaveAttribute('colspan', '6'))
+  fireEvent.click(screen.getByRole('button', { name: 'Загрузить старый вид' }))
+  expect(screen.getByRole('table')).toHaveAttribute('data-density', 'COMPACT')
+  expect(screen.getByRole('columnheader', { name: 'Серийный номер' })).toBeInTheDocument()
+  await waitFor(() => expect(screen.getByText('Приборы не найдены.').closest('td')).toHaveAttribute('colspan', '7'))
+})
+
+it.each(['DEVICES', 'UUTES'] as const)('reorders and sizes %s columns with matching cells while preserving selection', async resource => {
+  mockApi.mockResolvedValue({ items: resource === 'DEVICES'
+    ? [{ id: 'one', name: 'Прибор 1', vzljotDeviceId: 1, serial: 'SERIAL', type: 'TYPE', attachmentCount: 0 }]
+    : [{ id: 'one', address: 'Адрес 1', nodeName: 'Узел', vzljotNodeId: 1, legacyOrdinal: 42, zhes: 'ЖЭС 7', reviewState: 'REVIEWED', deviceCount: 0 }], nextCursor: null, totalEstimate: 1, warnings: [] })
+  render(resource === 'DEVICES' ? <DeviceRegistry session={session} /> : <UuteRegistry />)
+  fireEvent.click(await screen.findByRole('checkbox', { name: /^Выбрать:/ }))
+  screen.getByText('Вид таблицы').parentElement!.setAttribute('open', '')
+  const first = resource === 'DEVICES' ? 'Серийный номер' : '№'
+  const second = resource === 'DEVICES' ? 'Тип / модификация' : 'ЖЭС'
+  const offset = resource === 'DEVICES' ? 2 : 4
+  expect(screen.getByRole('button', { name: `Сдвинуть влево: ${first}` })).toBeDisabled()
+  fireEvent.click(screen.getByRole('button', { name: `Сдвинуть влево: ${second}` }))
+  const headers = screen.getAllByRole('columnheader')
+  expect(headers[offset]).toHaveTextContent(second)
+  expect(headers[offset + 1]).toHaveTextContent(first)
+  const cells = screen.getAllByRole('row')[1].querySelectorAll('td')
+  expect(cells[offset]).toHaveTextContent(resource === 'DEVICES' ? 'TYPE' : 'ЖЭС 7')
+  expect(cells[offset + 1]).toHaveTextContent(resource === 'DEVICES' ? 'SERIAL' : '42')
+  fireEvent.change(screen.getByRole('slider', { name: `Ширина столбца: ${first}` }), { target: { value: '321' } })
+  expect(screen.getByRole('table').querySelectorAll('col')[offset + 1]).toHaveStyle({ width: '321px' })
+  const settings = JSON.parse(screen.getByTestId('saved-settings').textContent!)
+  expect(settings.columnOrder.slice(0, 2)).toEqual(resource === 'DEVICES' ? ['type', 'serial'] : ['zhes', 'ordinal'])
+  expect(settings.columnWidths[resource === 'DEVICES' ? 'serial' : 'ordinal']).toBe(321)
+  fireEvent.click(screen.getByRole('checkbox', { name: `Показать столбец: ${first}` }))
+  fireEvent.click(screen.getByRole('checkbox', { name: `Показать столбец: ${first}` }))
+  expect(screen.getByRole('table').querySelectorAll('col')[offset + 1]).toHaveStyle({ width: '321px' })
+  expect(screen.getByRole('checkbox', { name: /^Выбрать:/ })).toBeChecked()
+  expect(mockApi).toHaveBeenCalledTimes(1)
+  fireEvent.click(screen.getByRole('button', { name: 'Сбросить вид таблицы' }))
+  expect(screen.getAllByRole('columnheader')[offset]).toHaveTextContent(first)
+  expect(JSON.parse(screen.getByTestId('saved-settings').textContent!).columnWidths).toEqual({})
+})

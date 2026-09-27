@@ -1,0 +1,75 @@
+spring:
+  application:
+    name: vzljot-operations-platform
+  datasource:
+    url: ${POSTGRES_URL:jdbc:postgresql://localhost:5432/vzljot_operations}
+    username: ${POSTGRES_USER:vzljot_app}
+    password: ${POSTGRES_PASSWORD:vzljot_dev_only}
+  flyway:
+    enabled: true
+  jackson:
+    default-property-inclusion: non_null
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+server:
+  shutdown: graceful
+  forward-headers-strategy: framework
+  servlet:
+    session:
+      cookie:
+        secure: true
+        http-only: true
+        same-site: lax
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: when_authorized
+      group:
+        readiness:
+          include: readinessState,db
+
+app:
+  pilot:
+    enabled: ${VZLJOT_PILOT_ENABLED:false}
+    device-ids: ${VZLJOT_PILOT_DEVICE_IDS:}
+    start: ${VZLJOT_PILOT_START:}
+    end: ${VZLJOT_PILOT_END:}
+  vzljot-sql:
+    enabled: ${VZLJOT_SQL_ENABLED:false}
+    host: ${VZLJOT_SQL_HOST:}
+    port: ${VZLJOT_SQL_PORT:1433}
+    database: ${VZLJOT_SQL_DATABASE:VzljotSp}
+    username: ${VZLJOT_SQL_USER:}
+    password: ${VZLJOT_SQL_PASSWORD:}
+    trust-store: ${VZLJOT_SQL_TRUST_STORE:}
+    trust-store-password: ${VZLJOT_SQL_TRUST_STORE_PASSWORD:}
+  exports:
+    directory: ${ARTIFACT_DIRECTORY:./artifacts}
+    retention-days: ${EXPORT_RETENTION_DAYS:1826}
+    poll-delay-ms: 2000
+    maintenance-delay-ms: 3600000
+  security:
+    cookie-name: VZLJOT_SESSION
+    secure-cookie: ${SECURE_COOKIE:true}
+    idle-timeout: 30m
+    absolute-timeout: 12h
+    reauthentication-timeout: 5m
+    max-failed-logins: 5
+    lock-duration: 15m
+  bootstrap-admin:
+    enabled: ${BOOTSTRAP_ADMIN_ENABLED:false}
+    username: ${BOOTSTRAP_ADMIN_USERNAME:admin}
+    display-name: ${BOOTSTRAP_ADMIN_DISPLAY_NAME:Администратор}
+    password: ${BOOTSTRAP_ADMIN_PASSWORD:}
+  integrations:
+    vzljot-read-enabled: ${VZLJOT_READ_ENABLED:false}
+    vzljot-write-enabled: false
+    google-sheets-enabled: ${GOOGLE_SHEETS_ENABLED:false}

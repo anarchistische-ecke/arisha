@@ -1,0 +1,6 @@
+# Use together with compose.prod.yml for this Windows LAN deployment.
+# The hostname matches the SQL Server certificate SAN exactly (letter O).
+services:
+  app:
+    extra_hosts:
+      - "DESKTOP-MRKCO91:192.168.1.10"

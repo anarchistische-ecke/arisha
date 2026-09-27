@@ -1,0 +1,110 @@
+// @vitest-environment jsdom
+import '@testing-library/jest-dom/vitest'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { api, type Device, type DevicePage, type UutePage } from '../api/client'
+import { DeviceRegistry, UuteRegistry } from './InventoryPages'
+
+vi.mock('../api/client', () => ({ api: vi.fn() }))
+vi.mock('./ReadingsPage', () => ({ ReadingsPage: () => null }))
+vi.mock('./SavedViews', () => ({ SavedViews: () => null }))
+const mockApi = vi.mocked(api)
+const session = { authenticated: true, roles: [], permissions: ['inventory.read'], forcePasswordChange: false }
+const device: Device = { id: 'device-1', name: 'Прибор 1', vzljotDeviceId: 1, attachmentCount: 0,
+  active: true, normalizedSerial: null, currentAttachments: [], observedAt: '2026-09-22T00:00:00Z' }
+const devicePage: DevicePage = { items: [device], warnings: [], totalEstimate: 51, nextCursor: 'cursor+/=' }
+const uutePage: UutePage = { items: [{ id: 'uute-1', address: 'Адрес 1', nodeName: 'Узел', vzljotNodeId: 1,
+  reviewState: 'REVIEWED', deviceCount: 0, version: 0 }], warnings: [], totalEstimate: 51, nextCursor: 'cursor+/=' }
+
+beforeEach(() => { mockApi.mockReset() })
+afterEach(() => { cleanup(); vi.useRealTimers() })
+
+it.each(['devices', 'uutes'])('navigates %s with an encoded cursor and disables next on the last page', async resource => {
+  const first = resource === 'devices' ? devicePage : uutePage
+  mockApi.mockImplementation(async path => path.includes('cursor=') ? { ...first, items: [], nextCursor: null } : first)
+  render(resource === 'devices' ? <DeviceRegistry session={session} /> : <UuteRegistry />)
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Следующая' })).toBeEnabled())
+  expect(screen.getByRole('button', { name: 'Предыдущая' })).toBeDisabled()
+  fireEvent.click(screen.getByRole('button', { name: 'Следующая' }))
+  expect(await screen.findByText('Страница 2')).toBeInTheDocument()
+  expect(mockApi.mock.calls[1][0]).toBe(`/${resource}?limit=50&cursor=cursor%2B%2F%3D`)
+  expect(screen.getByRole('button', { name: 'Следующая' })).toBeDisabled()
+  fireEvent.click(screen.getByRole('button', { name: 'Предыдущая' }))
+  expect(await screen.findByText('Страница 1')).toBeInTheDocument()
+  expect(mockApi.mock.calls[2][0]).toBe(`/${resource}?limit=50`)
+})
+
+it.each(['devices', 'uutes'])('resets %s pagination when a filter changes and when the original filter returns', async resource => {
+  mockApi.mockResolvedValue(resource === 'devices' ? devicePage : uutePage)
+  render(resource === 'devices' ? <DeviceRegistry session={session} /> : <UuteRegistry />)
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Следующая' })).toBeEnabled())
+  fireEvent.click(screen.getByRole('button', { name: 'Следующая' }))
+  await screen.findByText('Страница 2')
+  const filter = screen.getByLabelText(resource === 'devices' ? 'Размещение' : 'Сопоставление', { selector: 'select' })
+  fireEvent.change(filter, { target: { value: resource === 'devices' ? 'false' : 'AMBIGUOUS' } })
+  await screen.findByText('Страница 1')
+  expect(mockApi.mock.calls.at(-1)![0]).toBe(resource === 'devices' ? '/devices?limit=50&attached=false' : '/uutes?limit=50&reviewState=AMBIGUOUS')
+  fireEvent.change(filter, { target: { value: '' } })
+  await waitFor(() => expect(mockApi.mock.calls.at(-1)![0]).toBe(`/${resource}?limit=50`))
+  expect(screen.getByRole('button', { name: 'Предыдущая' })).toBeDisabled()
+})
+
+it('aborts superseded list requests and ignores a late response after search', async () => {
+  let resolveOld: (value: DevicePage) => void = () => {}
+  mockApi.mockImplementationOnce(() => new Promise(resolve => { resolveOld = resolve }))
+  mockApi.mockResolvedValue({ ...devicePage, items: [{ ...device, name: 'Новый прибор' }], nextCursor: null })
+  render(<DeviceRegistry session={session} />)
+  const oldSignal = mockApi.mock.calls[0][1]!.signal!
+  fireEvent.change(screen.getByLabelText('Поиск прибора'), { target: { value: '  Новый  ' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Найти' }))
+  await screen.findByRole('button', { name: 'Открыть карточку прибора: Новый прибор' })
+  expect(oldSignal.aborted).toBe(true)
+  expect(new URLSearchParams(mockApi.mock.calls[1][0].split('?')[1]).get('q')).toBe('Новый')
+  await act(async () => { resolveOld(devicePage) })
+  expect(screen.queryByRole('button', { name: 'Открыть карточку прибора: Прибор 1' })).not.toBeInTheDocument()
+})
+
+it('retries a failed page without losing its cursor or showing stale rows', async () => {
+  mockApi.mockResolvedValueOnce(devicePage).mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValue({ ...devicePage, items: [{ ...device, name: 'Прибор 51' }], nextCursor: null })
+  render(<DeviceRegistry session={session} />)
+  await screen.findByRole('button', { name: 'Открыть карточку прибора: Прибор 1' })
+  fireEvent.click(screen.getByRole('button', { name: 'Следующая' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось загрузить страницу')
+  expect(screen.queryByRole('button', { name: 'Открыть карточку прибора: Прибор 1' })).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Повторить' }))
+  await screen.findByRole('button', { name: 'Открыть карточку прибора: Прибор 51' })
+  expect(mockApi.mock.calls[2][0]).toBe(mockApi.mock.calls[1][0])
+  expect(screen.getByText('Страница 2')).toBeInTheDocument()
+})
+
+it('ignores cancelled detail responses and can reopen the same record', async () => {
+  let resolveOld: (value: Device) => void = () => {}
+  mockApi.mockResolvedValueOnce(devicePage)
+    .mockImplementationOnce(() => new Promise(resolve => { resolveOld = resolve }))
+    .mockResolvedValue(device)
+  render(<DeviceRegistry session={session} />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Открыть карточку прибора: Прибор 1' }))
+  expect(mockApi.mock.calls.filter(call => call[0] === '/devices/device-1')).toHaveLength(1)
+  const signal = mockApi.mock.calls[1][1]!.signal!
+  fireEvent.click(screen.getByRole('button', { name: 'Отменить открытие карточки' }))
+  expect(signal.aborted).toBe(true)
+  await act(async () => { resolveOld(device) })
+  expect(screen.queryByLabelText('Карточка прибора')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Открыть карточку прибора: Прибор 1' }))
+  expect(await screen.findByLabelText('Карточка прибора')).toBeInTheDocument()
+})
+
+it('times out a stalled list request and aborts requests on unmount', async () => {
+  vi.useFakeTimers()
+  mockApi.mockImplementation((_path, init) => new Promise((_resolve, reject) => {
+    init!.signal!.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+  }))
+  await act(async () => { render(<UuteRegistry />) })
+  await act(async () => { await vi.advanceTimersByTimeAsync(15000) })
+  expect(screen.getByRole('alert')).toHaveTextContent('Не удалось загрузить страницу')
+  fireEvent.click(screen.getByRole('button', { name: 'Повторить' }))
+  const signal = mockApi.mock.calls.at(-1)![1]!.signal!
+  cleanup()
+  expect(signal.aborted).toBe(true)
+})

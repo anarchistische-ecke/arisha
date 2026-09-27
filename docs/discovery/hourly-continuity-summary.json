@@ -1,0 +1,205 @@
+{
+  "kind": "OBSERVED_CONTINUITY_NOT_APPROVED_INTERVALS",
+  "timeZone": "Europe/Moscow",
+  "sourceBackupSha256": "0b97438dc1b79c257003f62b2fae0c0f8bca47cab9b57b2ed688acb05b309b38",
+  "intervalApproved": false,
+  "order": "TimeStamp (opaque ordering key, not epoch time)",
+  "limits": [
+    "Candidate missing slots assume hourly Time semantics; not verified data loss.",
+    "No missing slots estimated before first or after last observation.",
+    "Devices of observed types without rows are inventory context, not a support allowlist.",
+    "Source discontinuities include null SourceTime; inspect private evidence for meaning."
+  ],
+  "tables": [
+    {
+      "table": "Table_SPT940_Present_Hour",
+      "rows": 158567,
+      "devicesWithRows": 17,
+      "missingOwners": 0,
+      "observedRegisteredTypes": [
+        "СПТ940"
+      ],
+      "registeredDevicesOfObservedTypesWithoutRows": 1,
+      "pairsByCategory": {
+        "HOURLY": 158550
+      },
+      "devicesWithCandidateGaps": 0,
+      "candidateMissingSlots": 0,
+      "nullTimeRows": 0,
+      "nullSourceTimeRows": 0
+    },
+    {
+      "table": "Table_SPT941_11_Present_Hour",
+      "rows": 210768,
+      "devicesWithRows": 18,
+      "missingOwners": 0,
+      "observedRegisteredTypes": [
+        "СПТ941.11"
+      ],
+      "registeredDevicesOfObservedTypesWithoutRows": 1,
+      "pairsByCategory": {
+        "HOURLY": 210750
+      },
+      "devicesWithCandidateGaps": 0,
+      "candidateMissingSlots": 0,
+      "nullTimeRows": 0,
+      "nullSourceTimeRows": 0
+    },
+    {
+      "table": "Table_SPT941_20_Present_Hour",
+      "rows": 474,
+      "devicesWithRows": 2,
+      "missingOwners": 0,
+      "observedRegisteredTypes": [
+        "СПТ941.20"
+      ],
+      "registeredDevicesOfObservedTypesWithoutRows": 3,
+      "pairsByCategory": {
+        "HOURLY": 472
+      },
+      "devicesWithCandidateGaps": 0,
+      "candidateMissingSlots": 0,
+      "nullTimeRows": 0,
+      "nullSourceTimeRows": 0
+    },
+    {
+      "table": "Table_SPT943_Full_Present_Hour",
+      "rows": 385135,
+      "devicesWithRows": 43,
+      "missingOwners": 0,
+      "observedRegisteredTypes": [
+        "СПТ943 ТВ1+ТВ2"
+      ],
+      "registeredDevicesOfObservedTypesWithoutRows": 12,
+      "pairsByCategory": {
+        "HOURLY": 385092
+      },
+      "devicesWithCandidateGaps": 0,
+      "candidateMissingSlots": 0,
+      "nullTimeRows": 0,
+      "nullSourceTimeRows": 0
+    },
+    {
+      "table": "Table_SPT944_Present_Hour",
+      "rows": 148205,
+      "devicesWithRows": 8,
+      "missingOwners": 0,
+      "observedRegisteredTypes": [
+        "СПТ944"
+      ],
+      "registeredDevicesOfObservedTypesWithoutRows": 1,
+      "pairsByCategory": {
+        "HOURLY": 148197
+      },
+      "devicesWithCandidateGaps": 0,
+      "candidateMissingSlots": 0,
+      "nullTimeRows": 0,
+      "nullSourceTimeRows": 0
+    },
+    {
+      "table": "Table_VKT_7_Present_Hour",
+      "rows": 1486488,
+      "devicesWithRows": 186,
+      "missingOwners": 0,
+      "observedRegisteredTypes": [
+        "ВКТ-7"
+      ],
+      "registeredDevicesOfObservedTypesWithoutRows": 58,
+      "pairsByCategory": {
+        "HOURLY": 1486302
+      },
+      "devicesWithCandidateGaps": 0,
+      "candidateMissingSlots": 0,
+      "nullTimeRows": 0,
+      "nullSourceTimeRows": 0
+    },
+    {
+      "table": "Table_TV7_Present_Hour",
+      "rows": 166167,
+      "devicesWithRows": 8,
+      "missingOwners": 0,
+      "observedRegisteredTypes": [
+        "ТВ7"
+      ],
+      "registeredDevicesOfObservedTypesWithoutRows": 1,
+      "pairsByCategory": {
+        "HOURLY": 166129,
+        "HOURLY_SOURCE_DISCONTINUITY": 30
+      },
+      "devicesWithCandidateGaps": 0,
+      "candidateMissingSlots": 0,
+      "nullTimeRows": 0,
+      "nullSourceTimeRows": 0
+    },
+    {
+      "table": "Table_TV7M_Present_Hour",
+      "rows": 5823,
+      "devicesWithRows": 2,
+      "missingOwners": 0,
+      "observedRegisteredTypes": [
+        "ТВ7M"
+      ],
+      "registeredDevicesOfObservedTypesWithoutRows": 1,
+      "pairsByCategory": {
+        "HOURLY": 5821
+      },
+      "devicesWithCandidateGaps": 0,
+      "candidateMissingSlots": 0,
+      "nullTimeRows": 0,
+      "nullSourceTimeRows": 0
+    },
+    {
+      "table": "Table_TSRV_024M_Present_Hour",
+      "rows": 5745,
+      "devicesWithRows": 2,
+      "missingOwners": 0,
+      "observedRegisteredTypes": [
+        "ТСРВ-024М"
+      ],
+      "registeredDevicesOfObservedTypesWithoutRows": 2,
+      "pairsByCategory": {
+        "HOURLY": 5743
+      },
+      "devicesWithCandidateGaps": 0,
+      "candidateMissingSlots": 0,
+      "nullTimeRows": 0,
+      "nullSourceTimeRows": 0
+    },
+    {
+      "table": "Table_TSRV_026M_Present_Hour",
+      "rows": 18270,
+      "devicesWithRows": 7,
+      "missingOwners": 0,
+      "observedRegisteredTypes": [
+        "ТСРВ-026М"
+      ],
+      "registeredDevicesOfObservedTypesWithoutRows": 8,
+      "pairsByCategory": {
+        "CANDIDATE_GAP": 5,
+        "HOURLY": 18258
+      },
+      "devicesWithCandidateGaps": 3,
+      "candidateMissingSlots": 27815,
+      "nullTimeRows": 0,
+      "nullSourceTimeRows": 0
+    },
+    {
+      "table": "Table_TSRV_043_Present_Hour",
+      "rows": 491,
+      "devicesWithRows": 3,
+      "missingOwners": 0,
+      "observedRegisteredTypes": [
+        "ТСРВ-043"
+      ],
+      "registeredDevicesOfObservedTypesWithoutRows": 2,
+      "pairsByCategory": {
+        "CANDIDATE_GAP": 1,
+        "HOURLY": 487
+      },
+      "devicesWithCandidateGaps": 1,
+      "candidateMissingSlots": 3748,
+      "nullTimeRows": 0,
+      "nullSourceTimeRows": 0
+    }
+  ]
+}

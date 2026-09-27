@@ -1,0 +1,9 @@
+{
+	# IP-address clients may omit SNI; select this site's certificate for them.
+	default_sni {$APP_HOSTNAME}
+}
+
+{$APP_HOSTNAME} {
+	tls internal
+	reverse_proxy app:8080
+}

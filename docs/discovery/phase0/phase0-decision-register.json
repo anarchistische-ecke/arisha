@@ -1,0 +1,278 @@
+{
+  "registerVersion": 1,
+  "createdAtUtc": "2026-09-23T17:25:35.238376+00:00",
+  "phase0Accepted": false,
+  "statusVocabulary": [
+    "AWAITING_EVIDENCE",
+    "EVIDENCE_COLLECTED",
+    "TECHNICALLY_VERIFIED",
+    "AWAITING_REVIEW",
+    "ACCEPTED"
+  ],
+  "businessBindingReviewer": "Project owner (this task)",
+  "technicalApprover": null,
+  "currentProductionEvidence": "NOT_RECEIVED",
+  "evidence": [
+    {
+      "path": "artifacts/discovery/backup-20260922/evidence-manifest.json",
+      "sha256": "0b69b3c0ca513f3eb590ba82283a12b8ab7951bd238e128db64981d51caf6272",
+      "verifiedAtUtc": "2026-09-23T17:25:35.219985+00:00",
+      "captureDate": "2026-09-22",
+      "scope": "RETAINED_HISTORICAL_EVIDENCE",
+      "verification": "Current file hash; not a fresh source capture"
+    },
+    {
+      "path": "artifacts/discovery/backup-20260922/schema.json",
+      "sha256": "328bcbd94743d56ecd6bb0a3362433b03283430b8c992cc107486964cecdd97e",
+      "verifiedAtUtc": "2026-09-23T17:25:35.223268+00:00",
+      "captureDate": "2026-09-22",
+      "scope": "RETAINED_HISTORICAL_EVIDENCE",
+      "verification": "Current file hash; not a fresh source capture"
+    },
+    {
+      "path": "artifacts/discovery/mapping-20260923/evidence-manifest.json",
+      "sha256": "6089e9a1b54f976b7e1e21a41f5c01b854fc52d46ee7b4dd9719d712c58b744a",
+      "verifiedAtUtc": "2026-09-23T17:25:35.223633+00:00",
+      "captureDate": "2026-09-23",
+      "scope": "RETAINED_HISTORICAL_EVIDENCE",
+      "verification": "Current file hash; not a fresh source capture"
+    },
+    {
+      "path": "artifacts/discovery/mapping-20260923/identity.json",
+      "sha256": "e515720365f54e519714202fd46a561b3e798addbd91d72e78ed62b79ac1fd1c",
+      "verifiedAtUtc": "2026-09-23T17:25:35.224109+00:00",
+      "captureDate": "2026-09-23",
+      "scope": "RETAINED_HISTORICAL_EVIDENCE",
+      "verification": "Current file hash; not a fresh source capture"
+    },
+    {
+      "path": "artifacts/discovery/workbook-20260922/source.xlsx",
+      "sha256": "511e888fce56e89496fd7b65b463839e3977eb4ee3820750d85decf8ff23a72a",
+      "verifiedAtUtc": "2026-09-23T17:25:35.224610+00:00",
+      "captureDate": "2026-09-22",
+      "scope": "RETAINED_HISTORICAL_EVIDENCE",
+      "verification": "Current file hash; not a fresh source capture"
+    },
+    {
+      "path": "artifacts/discovery/workbook-20260923/reconciliation.json",
+      "sha256": "3a806b4c49fcf78628418f3e3d1813706c066ee44267875bbdf47ba8204ee114",
+      "verifiedAtUtc": "2026-09-23T17:25:35.225500+00:00",
+      "captureDate": "2026-09-23",
+      "scope": "RETAINED_HISTORICAL_EVIDENCE",
+      "verification": "Current file hash; not a fresh source capture"
+    },
+    {
+      "path": "artifacts/discovery/workbook-20260923/manifest.json",
+      "sha256": "e902c959fff836665195fb37fa3e629905bc11d9f3d874fb50ed5b8daa4170f4",
+      "verifiedAtUtc": "2026-09-23T17:25:35.225644+00:00",
+      "captureDate": "2026-09-23",
+      "scope": "RETAINED_HISTORICAL_EVIDENCE",
+      "verification": "Current file hash; not a fresh source capture"
+    },
+    {
+      "path": "artifacts/discovery/coverage-20260923/manifest.json",
+      "sha256": "9df8312bac6f8417c1866f4d0b7cefaa38434fd0885102e3edd63a5ef30620a8",
+      "verifiedAtUtc": "2026-09-23T17:25:35.226188+00:00",
+      "captureDate": "2026-09-23",
+      "scope": "RETAINED_HISTORICAL_EVIDENCE",
+      "verification": "Current file hash; not a fresh source capture"
+    },
+    {
+      "path": "artifacts/discovery/values-20260923/manifest.json",
+      "sha256": "47eb440434ad05e056c21c4a2e8ebe300c9e8f85a36a944f4b1a0d7216cda239",
+      "verifiedAtUtc": "2026-09-23T17:25:35.226473+00:00",
+      "captureDate": "2026-09-23",
+      "scope": "RETAINED_HISTORICAL_EVIDENCE",
+      "verification": "Current file hash; not a fresh source capture"
+    },
+    {
+      "path": "artifacts/discovery/template-audit-20260923/manifest.json",
+      "sha256": "464eeb48f40cebc8f82f4ba3eaa20e5a72a13d97acf751f3d2b28a68f1078ae2",
+      "verifiedAtUtc": "2026-09-23T17:25:35.226803+00:00",
+      "captureDate": "2026-09-23",
+      "scope": "RETAINED_HISTORICAL_EVIDENCE",
+      "verification": "Current file hash; not a fresh source capture"
+    },
+    {
+      "path": "docs/11-uute-sheet-field-map.md",
+      "sha256": "7374f7303406bd9c007a858c58331fb4abb182b16f7f06fe24eb71c66de2a25e",
+      "verifiedAtUtc": "2026-09-23T17:25:35.226855+00:00",
+      "captureDate": null,
+      "scope": "RETAINED_HISTORICAL_EVIDENCE",
+      "verification": "Current file hash; not a fresh source capture"
+    }
+  ],
+  "workbookSummary": {
+    "rowsExamined": 1060,
+    "primaryContentRows": 408,
+    "populatedPrimaryCells": 7828,
+    "unmappedPrimaryCells": 0,
+    "formulaCells": 81,
+    "helperCellsExcluded": 183,
+    "dispositions": {
+      "ambiguous": 163,
+      "unmatched": 55,
+      "matched": 182,
+      "duplicate": 8,
+      "excluded": 652
+    }
+  },
+  "decisions": [
+    {
+      "id": "D01",
+      "requirement": "Current installation, schema, API and writable-field capability matrix",
+      "ownerRole": "DBA / technical owner",
+      "status": "AWAITING_EVIDENCE",
+      "evidence": [],
+      "outstanding": [
+        "Current DBA bundle",
+        "Vzljot build/API documentation",
+        "Original DDL bytes or explicit unavailable disposition"
+      ],
+      "acceptedBy": null,
+      "acceptedAtUtc": null
+    },
+    {
+      "id": "D02",
+      "requirement": "Reviewed UUTE bindings",
+      "ownerRole": "Project owner",
+      "status": "AWAITING_REVIEW",
+      "evidence": [
+        "artifacts/discovery/mapping-20260923/evidence-manifest.json",
+        "artifacts/discovery/mapping-20260923/identity.json",
+        "artifacts/discovery/workbook-20260922/source.xlsx",
+        "artifacts/discovery/workbook-20260923/reconciliation.json",
+        "artifacts/discovery/workbook-20260923/manifest.json"
+      ],
+      "outstanding": [
+        "Review provisional and unresolved rows against current identities"
+      ],
+      "acceptedBy": null,
+      "acceptedAtUtc": null
+    },
+    {
+      "id": "D03",
+      "requirement": "Archive channels, units and interval semantics",
+      "ownerRole": "Vzljot specialist / technical owner",
+      "status": "EVIDENCE_COLLECTED",
+      "evidence": [
+        "artifacts/discovery/mapping-20260923/evidence-manifest.json",
+        "artifacts/discovery/mapping-20260923/identity.json",
+        "artifacts/discovery/coverage-20260923/manifest.json",
+        "artifacts/discovery/values-20260923/manifest.json"
+      ],
+      "outstanding": [
+        "Current bounded samples",
+        "Desktop/vendor examples",
+        "Explicit limited-quality acceptance while decoding deferred"
+      ],
+      "acceptedBy": null,
+      "acceptedAtUtc": null
+    },
+    {
+      "id": "D04",
+      "requirement": "Workbook field ownership and normalization",
+      "ownerRole": "Project owner / workbook owner",
+      "status": "AWAITING_REVIEW",
+      "evidence": [
+        "artifacts/discovery/workbook-20260922/source.xlsx",
+        "artifacts/discovery/workbook-20260923/reconciliation.json",
+        "artifacts/discovery/workbook-20260923/manifest.json",
+        "docs/11-uute-sheet-field-map.md"
+      ],
+      "outstanding": [
+        "Approve A:AR map and AS:AZ exclusions",
+        "Confirm raw-value preservation and status dictionaries"
+      ],
+      "acceptedBy": null,
+      "acceptedAtUtc": null
+    },
+    {
+      "id": "D05",
+      "requirement": "Staff wireframe review",
+      "ownerRole": "Project owner / staff representatives",
+      "status": "AWAITING_REVIEW",
+      "evidence": [],
+      "outstanding": [
+        "Review familiar registry, frozen identity and protected/editable behavior"
+      ],
+      "acceptedBy": null,
+      "acceptedAtUtc": null
+    },
+    {
+      "id": "D06",
+      "requirement": "Backup and supported restore procedure",
+      "ownerRole": "DBA / infrastructure owner",
+      "status": "EVIDENCE_COLLECTED",
+      "evidence": [
+        "artifacts/discovery/backup-20260922/evidence-manifest.json",
+        "artifacts/discovery/backup-20260922/schema.json"
+      ],
+      "outstanding": [
+        "Acknowledge retained restore and ARM-emulation limitation",
+        "Supported production restore evidence and recovery policy"
+      ],
+      "acceptedBy": null,
+      "acceptedAtUtc": null
+    },
+    {
+      "id": "D07",
+      "requirement": "Least-privilege account design",
+      "ownerRole": "DBA / security owner",
+      "status": "AWAITING_EVIDENCE",
+      "evidence": [],
+      "outstanding": [
+        "Intended read-account effective column rights",
+        "Future write allowlist and no broad delete rights"
+      ],
+      "acceptedBy": null,
+      "acceptedAtUtc": null
+    },
+    {
+      "id": "D08",
+      "requirement": "Trusted generator inputs/outputs",
+      "ownerRole": "Project owner / reporting owner",
+      "status": "EVIDENCE_COLLECTED",
+      "evidence": [
+        "artifacts/discovery/template-audit-20260923/manifest.json"
+      ],
+      "outstanding": [
+        "Deployed build provenance",
+        "Golden runs and matching source rows",
+        "Device XLSX and bulk-import examples"
+      ],
+      "acceptedBy": null,
+      "acceptedAtUtc": null
+    },
+    {
+      "id": "D09",
+      "requirement": "Representative sanitized fixture coverage",
+      "ownerRole": "Technical owner / QA",
+      "status": "EVIDENCE_COLLECTED",
+      "evidence": [
+        "artifacts/discovery/mapping-20260923/evidence-manifest.json",
+        "artifacts/discovery/mapping-20260923/identity.json",
+        "artifacts/discovery/coverage-20260923/manifest.json"
+      ],
+      "outstanding": [
+        "Cover every approved type/scheme and ambiguity",
+        "Separate structural fixtures from numerical golden inputs"
+      ],
+      "acceptedBy": null,
+      "acceptedAtUtc": null
+    },
+    {
+      "id": "D10",
+      "requirement": "Phase 0 acceptance record",
+      "ownerRole": "Named product and technical owners",
+      "status": "AWAITING_EVIDENCE",
+      "evidence": [],
+      "outstanding": [
+        "Named technical approver",
+        "Decisions D01–D09 and accepted exceptions"
+      ],
+      "acceptedBy": null,
+      "acceptedAtUtc": null
+    }
+  ]
+}

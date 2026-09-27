@@ -1,0 +1,428 @@
+{
+  "kind": "SANITIZED_OBSERVED_TRANSITIONS",
+  "timeZone": "Europe/Moscow",
+  "intervalApproved": false,
+  "note": "Dates shifted per pair; identities replaced. Observed deltas are evidence, not an approved interval mapping.",
+  "pairs": [
+    {
+      "device": "Device-1",
+      "before": {
+        "sourceTime": "2000-01-01T01:00:00",
+        "time": "2000-01-01T01:59:59"
+      },
+      "after": {
+        "sourceTime": "2000-01-01T02:59:59",
+        "time": "2000-01-01T02:59:59"
+      },
+      "keyDelta": 3600,
+      "observedSourceGapSeconds": 7199,
+      "observedTimeGapSeconds": 3600
+    },
+    {
+      "device": "Device-1",
+      "before": {
+        "sourceTime": "2000-01-01T16:59:59",
+        "time": "2000-01-01T16:59:59"
+      },
+      "after": {
+        "sourceTime": "2000-01-01T17:00:00",
+        "time": "2000-01-01T17:59:59"
+      },
+      "keyDelta": 3600,
+      "observedSourceGapSeconds": 1,
+      "observedTimeGapSeconds": 3600
+    },
+    {
+      "device": "Device-2",
+      "before": {
+        "sourceTime": "2000-01-01T08:00:00",
+        "time": "2000-01-01T08:59:59"
+      },
+      "after": {
+        "sourceTime": "2000-01-01T09:59:59",
+        "time": "2000-01-01T09:59:59"
+      },
+      "keyDelta": 3600,
+      "observedSourceGapSeconds": 7199,
+      "observedTimeGapSeconds": 3600
+    },
+    {
+      "device": "Device-2",
+      "before": {
+        "sourceTime": "2000-01-01T16:59:59",
+        "time": "2000-01-01T16:59:59"
+      },
+      "after": {
+        "sourceTime": "2000-01-01T17:00:00",
+        "time": "2000-01-01T17:59:59"
+      },
+      "keyDelta": 3600,
+      "observedSourceGapSeconds": 1,
+      "observedTimeGapSeconds": 3600
+    },
+    {
+      "device": "Device-2",
+      "before": {
+        "sourceTime": "2000-01-01T04:00:00",
+        "time": "2000-01-01T04:59:59"
+      },
+      "after": {
+        "sourceTime": "2000-01-01T05:59:59",
+        "time": "2000-01-01T05:59:59"
+      },
+      "keyDelta": 3600,
+      "observedSourceGapSeconds": 7199,
+      "observedTimeGapSeconds": 3600
+    },
+    {
+      "device": "Device-2",
+      "before": {
+        "sourceTime": "2000-01-01T17:59:59",
+        "time": "2000-01-01T17:59:59"
+      },
+      "after": {
+        "sourceTime": "2000-01-01T18:00:00",
+        "time": "2000-01-01T18:59:59"
+      },
+      "keyDelta": 3600,
+      "observedSourceGapSeconds": 1,
+      "observedTimeGapSeconds": 3600
+    },
+    {
+      "device": "Device-3",
+      "before": {
+        "sourceTime": "2000-01-01T09:00:00",
+        "time": "2000-01-01T09:59:59"
+      },
+      "after": {
+        "sourceTime": "2000-01-01T10:59:59",
+        "time": "2000-01-01T10:59:59"
+      },
+      "keyDelta": 3600,
+      "observedSourceGapSeconds": 7199,
+      "observedTimeGapSeconds": 3600
+    },
+    {
+      "device": "Device-3",
+      "before": {
+        "sourceTime": "2000-01-01T09:59:59",
+        "time": "2000-01-01T09:59:59"
+      },
+      "after": {
+        "sourceTime": "2000-01-01T10:00:00",
+        "time": "2000-01-01T10:59:59"
+      },
+      "keyDelta": 3600,
+      "observedSourceGapSeconds": 1,
+      "observedTimeGapSeconds": 3600
+    },
+    {
+      "device": "Device-4",
+      "before": {
+        "sourceTime": "2000-01-01T16:00:00",
+        "time": "2000-01-01T16:59:59"
+      },
+      "after": {
+        "sourceTime": "2000-01-01T17:59:59",
+        "time": "2000-01-01T17:59:59"
+      },
+      "keyDelta": 3600,
+      "observedSourceGapSeconds": 7199,
+      "observedTimeGapSeconds": 3600
+    },
+    {
+      "device": "Device-4",
+      "before": {
+        "sourceTime": "2000-01-01T01:59:59",
+        "time": "2000-01-01T01:59:59"
+      },
+      "after": {
+        "sourceTime": "2000-01-01T02:00:00",
+        "time": "2000-01-01T02:59:59"
+      },
+      "keyDelta": 3600,
+      "observedSourceGapSeconds": 1,
+      "observedTimeGapSeconds": 3600
+    },
+    {
+      "device": "Device-4",
+      "before": {
+        "sourceTime": "2000-01-01T09:00:00",
+        "time": "2000-01-01T09:59:59"
+      },
+      "after": {
+        "sourceTime": "2000-01-01T10:59:59",
+        "time": "2000-01-01T10:59:59"
+      },
+      "keyDelta": 3600,
+      "observedSourceGapSeconds": 7199,
+      "observedTimeGapSeconds": 3600
+    },
+    {
+      "device": "Device-4",
+      "before": {
+        "sourceTime": "2000-01-01T10:59:59",
+        "time": "2000-01-01T10:59:59"
+      },
+      "after": {
+        "sourceTime": "2000-01-01T11:00:00",
+        "time": "2000-01-01T11:59:59"
+      },
+      "keyDelta": 3600,
+      "observedSourceGapSeconds": 1,
+      "observedTimeGapSeconds": 3600
+    },
+    {
+      "device": "Device-4",
+      "before": {
+        "sourceTime": "2000-01-01T02:00:00",
+        "time": "2000-01-01T02:59:59"
+      },
+      "after": {
+        "sourceTime": "2000-01-01T03:59:59",
+        "time": "2000-01-01T03:59:59"
+      },
+      "keyDelta": 3600,
+      "observedSourceGapSeconds": 7199,
+      "observedTimeGapSeconds": 3600
+    },
+    {
+      "device": "Device-4",
+      "before": {
+        "sourceTime": "2000-01-01T12:59:59",
+        "time": "2000-01-01T12:59:59"
+      },
+      "after": {
+        "sourceTime": "2000-01-01T13:00:00",
+        "time": "2000-01-01T13:59:59"
+      },
+      "keyDelta": 3600,
+      "observedSourceGapSeconds": 1,
+      "observedTimeGapSeconds": 3600
+    },
+    {
+      "device": "Device-5",
+      "before": {
+        "sourceTime": "2000-01-01T04:00:00",
+        "time": "2000-01-01T04:59:59"
+      },
+      "after": {
+        "sourceTime": "2000-01-01T05:59:59",
+        "time": "2000-01-01T05:59:59"
+      },
+      "keyDelta": 3600,
+      "observedSourceGapSeconds": 7199,
+      "observedTimeGapSeconds": 3600
+    },
+    {
+      "device": "Device-5",
+      "before": {
+        "sourceTime": "2000-01-01T22:59:59",
+        "time": "2000-01-01T22:59:59"
+      },
+      "after": {
+        "sourceTime": "2000-01-01T23:00:00",
+        "time": "2000-01-01T23:59:59"
+      },
+      "keyDelta": 3600,
+      "observedSourceGapSeconds": 1,
+      "observedTimeGapSeconds": 3600
+    },
+    {
+      "device": "Device-6",
+      "before": {
+        "sourceTime": "2000-01-01T09:00:00",
+        "time": "2000-01-01T09:59:59"
+      },
+      "after": {
+        "sourceTime": "2000-01-01T10:59:59",
+        "time": "2000-01-01T10:59:59"
+      },
+      "keyDelta": 3600,
+      "observedSourceGapSeconds": 7199,
+      "observedTimeGapSeconds": 3600
+    },
+    {
+      "device": "Device-6",
+      "before": {
+        "sourceTime": "2000-01-01T13:59:59",
+        "time": "2000-01-01T13:59:59"
+      },
+      "after": {
+        "sourceTime": "2000-01-01T14:00:00",
+        "time": "2000-01-01T14:59:59"
+      },
+      "keyDelta": 3600,
+      "observedSourceGapSeconds": 1,
+      "observedTimeGapSeconds": 3600
+    },
+    {
+      "device": "Device-6",
+      "before": {
+        "sourceTime": "2000-01-01T10:00:00",
+        "time": "2000-01-01T10:59:59"
+      },
+      "after": {
+        "sourceTime": "2000-01-01T11:59:59",
+        "time": "2000-01-01T11:59:59"
+      },
+      "keyDelta": 3600,
+      "observedSourceGapSeconds": 7199,
+      "observedTimeGapSeconds": 3600
+    },
+    {
+      "device": "Device-6",
+      "before": {
+        "sourceTime": "2000-01-01T19:59:59",
+        "time": "2000-01-01T19:59:59"
+      },
+      "after": {
+        "sourceTime": "2000-01-01T20:00:00",
+        "time": "2000-01-01T20:59:59"
+      },
+      "keyDelta": 3600,
+      "observedSourceGapSeconds": 1,
+      "observedTimeGapSeconds": 3600
+    },
+    {
+      "device": "Device-7",
+      "before": {
+        "sourceTime": "2000-01-01T07:00:00",
+        "time": "2000-01-01T07:59:59"
+      },
+      "after": {
+        "sourceTime": "2000-01-01T08:59:59",
+        "time": "2000-01-01T08:59:59"
+      },
+      "keyDelta": 3600,
+      "observedSourceGapSeconds": 7199,
+      "observedTimeGapSeconds": 3600
+    },
+    {
+      "device": "Device-7",
+      "before": {
+        "sourceTime": "2000-01-01T12:59:59",
+        "time": "2000-01-01T12:59:59"
+      },
+      "after": {
+        "sourceTime": "2000-01-01T13:00:00",
+        "time": "2000-01-01T13:59:59"
+      },
+      "keyDelta": 3600,
+      "observedSourceGapSeconds": 1,
+      "observedTimeGapSeconds": 3600
+    },
+    {
+      "device": "Device-8",
+      "before": {
+        "sourceTime": "2000-01-01T10:00:00",
+        "time": "2000-01-01T10:59:59"
+      },
+      "after": {
+        "sourceTime": "2000-01-01T11:59:59",
+        "time": "2000-01-01T11:59:59"
+      },
+      "keyDelta": 3600,
+      "observedSourceGapSeconds": 7199,
+      "observedTimeGapSeconds": 3600
+    },
+    {
+      "device": "Device-8",
+      "before": {
+        "sourceTime": "2000-01-01T12:59:59",
+        "time": "2000-01-01T12:59:59"
+      },
+      "after": {
+        "sourceTime": "2000-01-01T13:00:00",
+        "time": "2000-01-01T13:59:59"
+      },
+      "keyDelta": 3600,
+      "observedSourceGapSeconds": 1,
+      "observedTimeGapSeconds": 3600
+    },
+    {
+      "device": "Device-8",
+      "before": {
+        "sourceTime": "2000-01-01T09:00:00",
+        "time": "2000-01-01T09:59:59"
+      },
+      "after": {
+        "sourceTime": "2000-01-01T10:59:59",
+        "time": "2000-01-01T10:59:59"
+      },
+      "keyDelta": 3600,
+      "observedSourceGapSeconds": 7199,
+      "observedTimeGapSeconds": 3600
+    },
+    {
+      "device": "Device-8",
+      "before": {
+        "sourceTime": "2000-01-01T01:59:59",
+        "time": "2000-01-01T01:59:59"
+      },
+      "after": {
+        "sourceTime": "2000-01-01T02:00:00",
+        "time": "2000-01-01T02:59:59"
+      },
+      "keyDelta": 3600,
+      "observedSourceGapSeconds": 1,
+      "observedTimeGapSeconds": 3600
+    },
+    {
+      "device": "Device-8",
+      "before": {
+        "sourceTime": "2000-01-01T10:00:00",
+        "time": "2000-01-01T10:59:59"
+      },
+      "after": {
+        "sourceTime": "2000-01-01T11:59:59",
+        "time": "2000-01-01T11:59:59"
+      },
+      "keyDelta": 3600,
+      "observedSourceGapSeconds": 7199,
+      "observedTimeGapSeconds": 3600
+    },
+    {
+      "device": "Device-8",
+      "before": {
+        "sourceTime": "2000-01-01T17:59:59",
+        "time": "2000-01-01T17:59:59"
+      },
+      "after": {
+        "sourceTime": "2000-01-01T18:00:00",
+        "time": "2000-01-01T18:59:59"
+      },
+      "keyDelta": 3600,
+      "observedSourceGapSeconds": 1,
+      "observedTimeGapSeconds": 3600
+    },
+    {
+      "device": "Device-8",
+      "before": {
+        "sourceTime": "2000-01-01T03:00:00",
+        "time": "2000-01-01T03:59:59"
+      },
+      "after": {
+        "sourceTime": "2000-01-01T04:59:59",
+        "time": "2000-01-01T04:59:59"
+      },
+      "keyDelta": 3600,
+      "observedSourceGapSeconds": 7199,
+      "observedTimeGapSeconds": 3600
+    },
+    {
+      "device": "Device-8",
+      "before": {
+        "sourceTime": "2000-01-01T13:59:59",
+        "time": "2000-01-01T13:59:59"
+      },
+      "after": {
+        "sourceTime": "2000-01-01T14:00:00",
+        "time": "2000-01-01T14:59:59"
+      },
+      "keyDelta": 3600,
+      "observedSourceGapSeconds": 1,
+      "observedTimeGapSeconds": 3600
+    }
+  ]
+}

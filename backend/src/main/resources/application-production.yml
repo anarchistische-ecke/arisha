@@ -1,0 +1,4 @@
+# Production migrations run as a separate one-shot process.
+spring:
+  flyway:
+    enabled: false

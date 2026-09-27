@@ -1,0 +1,131 @@
+package ru.vzljot.platform.inventory;
+
+import static org.assertj.core.api.Assertions.*;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+import java.util.UUID;
+import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
+
+@SpringBootTest(properties = {"app.exports.worker-enabled=false", "app.bootstrap-admin.enabled=false",
+        "spring.flyway.locations=classpath:db/migration,classpath:db/devmigration"})
+@EnabledIfEnvironmentVariable(named = "TEST_POSTGRES_URL", matches = ".+")
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+@WithMockUser(authorities = "inventory.read")
+@Transactional
+class AttachmentFilterIntegrationTest {
+    static final String SCHEMA = "attachments_test_" + UUID.randomUUID().toString().replace("-", "");
+    @Autowired InventoryService service;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired WebApplicationContext context;
+
+    @DynamicPropertySource static void properties(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", () -> System.getenv("TEST_POSTGRES_URL") + "?currentSchema=" + SCHEMA);
+        registry.add("spring.datasource.username", () -> System.getenv().getOrDefault("TEST_POSTGRES_USER", "vzljot_app"));
+        registry.add("spring.datasource.password", () -> System.getenv().getOrDefault("TEST_POSTGRES_PASSWORD", "vzljot_dev_only"));
+        registry.add("spring.flyway.schemas", () -> SCHEMA);
+        registry.add("spring.flyway.default-schema", () -> SCHEMA);
+    }
+    @AfterAll void cleanup() { jdbc.execute("DROP SCHEMA " + SCHEMA + " CASCADE"); }
+
+    @Test void partitionsCurrentAttachmentsAndPreservesLegacyFilters() {
+        var none = service.devices(null, null, null, "UNATTACHED", null, 50, null, null);
+        var single = service.devices(null, null, null, "SINGLE", null, 50, null, null);
+        var multiple = service.devices(null, null, null, "MULTIPLE", null, 50, null, null);
+        assertThat(none.totalEstimate()).isEqualTo(1);
+        assertThat(single.totalEstimate()).isEqualTo(2);
+        assertThat(multiple.totalEstimate()).isEqualTo(1);
+        assertThat(multiple.items()).allSatisfy(d -> assertThat(d.attachmentCount()).isGreaterThan(1));
+        assertThat(service.devices(null, null, true, null, null, 50, null, null).totalEstimate()).isEqualTo(3);
+        assertThat(service.devices(null, null, false, null, null, 50, null, null).items()).isEqualTo(none.items());
+    }
+
+    @Test void paginationAndSearchUseSamePredicateAsCount() {
+        var first = service.devices(null, null, null, "SINGLE", null, 1, null, null);
+        var second = service.devices(null, null, null, "SINGLE", first.nextCursor(), 1, null, null);
+        assertThat(first.totalEstimate()).isEqualTo(2);
+        assertThat(second.totalEstimate()).isEqualTo(2);
+        assertThat(first.items()).hasSize(1);
+        assertThat(second.items()).hasSize(1);
+        assertThat(second.items().getFirst().id()).isNotEqualTo(first.items().getFirst().id());
+        assertThat(second.nextCursor()).isNull();
+        var conflict = service.devices(null, null, null, "MULTIPLE", null, 50, null, null).items().getFirst();
+        assertThat(service.devices(conflict.serial(), conflict.type(), null, "MULTIPLE", null, 50, null, null).items()).containsExactly(conflict);
+        assertThat(service.devices(conflict.serial(), conflict.type(), null, "SINGLE", null, 50, null, null).totalEstimate()).isZero();
+    }
+
+    @Test void inactiveLinksDoNotCreateConflicts() {
+        var conflict = service.devices(null, null, null, "MULTIPLE", null, 50, null, null).items().getFirst();
+        jdbc.update("UPDATE vz_node_equip_ref SET active=false WHERE id=(SELECT id FROM vz_node_equip_ref WHERE device_id=? AND active LIMIT 1)", conflict.id());
+        assertThat(service.devices(null, null, null, "MULTIPLE", null, 50, null, null).items()).isEmpty();
+        assertThat(service.devices(null, null, null, "SINGLE", null, 50, null, null).items()).extracting(InventoryModels.DeviceSummary::id).contains(conflict.id());
+    }
+
+    @Test void httpValidatesAmbiguousOrUnknownFilters() throws Exception {
+        var mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        mvc.perform(get("/api/v1/devices").param("attachmentState", "MULTIPLE"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalEstimate").value(1)).andExpect(jsonPath("$.items[0].attachmentCount").value(2));
+        mvc.perform(get("/api/v1/devices").param("attachmentState", "OTHER")).andExpect(status().isUnprocessableEntity());
+        mvc.perform(get("/api/v1/devices").param("attachmentState", "MULTIPLE").param("attached", "true"))
+                .andExpect(status().isUnprocessableEntity());
+    }
+    private java.util.List<UUID> collectDeviceIds(String direction) {
+        var ids = new java.util.ArrayList<UUID>();
+        String cursor = null;
+        do {
+            var page = service.devices(null, null, null, null, cursor, 1, "name", direction);
+            ids.addAll(page.items().stream().map(InventoryModels.DeviceSummary::id).toList());
+            cursor = page.nextCursor();
+            assertThat(ids.size()).isLessThanOrEqualTo(4);
+            assertThat(page.totalEstimate()).isEqualTo(4);
+        } while (cursor != null);
+        return ids;
+    }
+    private java.util.List<UUID> collectUuteIds(String direction) {
+        var ids = new java.util.ArrayList<UUID>();
+        String cursor = null;
+        do {
+            var page = service.uutes(null, null, null, null, cursor, 1, "address", direction);
+            ids.addAll(page.items().stream().map(InventoryModels.UuteSummary::id).toList());
+            cursor = page.nextCursor();
+            assertThat(ids.size()).isLessThanOrEqualTo(3);
+            assertThat(page.totalEstimate()).isEqualTo(3);
+        } while (cursor != null);
+        return ids;
+    }
+    @Test void reverseRegistryPaginationVisitsEachRowExactlyOnce() {
+        assertThat(collectDeviceIds("desc")).containsExactlyElementsOf(collectDeviceIds("asc").reversed());
+        assertThat(collectUuteIds("desc")).containsExactlyElementsOf(collectUuteIds("asc").reversed());
+    }
+    @Test void equalNamesAndAddressesUseStableIdTiebreakersInBothDirections() {
+        jdbc.update("UPDATE vz_device_ref SET name='Equal'");
+        jdbc.update("UPDATE vz_address_ref SET canonical_full_path='Equal'");
+        var devices = collectDeviceIds("asc");
+        var uutes = collectUuteIds("asc");
+        assertThat(devices).hasSize(4).doesNotHaveDuplicates();
+        assertThat(uutes).hasSize(3).doesNotHaveDuplicates();
+        assertThat(collectDeviceIds("desc")).containsExactlyElementsOf(devices.reversed());
+        assertThat(collectUuteIds("desc")).containsExactlyElementsOf(uutes.reversed());
+    }
+    @Test void httpRejectsCursorFromOtherSortDirectionOrRegistry() throws Exception {
+        var mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        var cursor = service.devices(null, null, null, null, null, 1, "name", "desc").nextCursor();
+        mvc.perform(get("/api/v1/devices").param("cursor", cursor).param("direction", "asc"))
+                .andExpect(status().isUnprocessableEntity());
+        mvc.perform(get("/api/v1/uutes").param("cursor", cursor).param("direction", "desc"))
+                .andExpect(status().isUnprocessableEntity());
+        mvc.perform(get("/api/v1/devices").param("direction", "random"))
+                .andExpect(status().isUnprocessableEntity());
+    }
+}

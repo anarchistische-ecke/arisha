@@ -1,0 +1,60 @@
+{
+  "capturedAtUtc": "2026-09-22T14:22:52.466706+00:00",
+  "repository": "https://github.com/anarchistische-ecke/report-generator",
+  "commit": "6ae07434a7e3eba1d82e02f6745fd67a4c9d0d72",
+  "scope": "Static source review only. Generator was not executed. Deployed version unverified.",
+  "files": [
+    {
+      "path": "src/main/java/com/example/report/Args.java",
+      "sha256": "935d273703e3b2c72e999e5d634af53e6bd1f03c2ea4cbceae42e56bc3b637c8"
+    },
+    {
+      "path": "src/main/java/com/example/report/Config.java",
+      "sha256": "49071e5b1c95e78381712d4e9fc209119f0801289a4f4a00750c4496770d409e"
+    },
+    {
+      "path": "src/main/java/com/example/report/DevicesListExporter.java",
+      "sha256": "a6f1a256ee1937eadf171e900e2cff6112bae4b9899bb1c44458c2940ed0d3f4"
+    },
+    {
+      "path": "src/main/java/com/example/report/EquipCheckUpdater.java",
+      "sha256": "0fc82ba0945400eab6d9441c791e54b1c5f5b179773851b9d9dc7fd00acd3ac4"
+    },
+    {
+      "path": "src/main/java/com/example/report/EquipRecord.java",
+      "sha256": "7280ca14a81f3a62f42442c49c759229ec56a20ac1fc6d5689987386c2fde751"
+    },
+    {
+      "path": "src/main/java/com/example/report/EquipTemplate.java",
+      "sha256": "4b1e1602a9af0a5c0d9bda6646788b6c496992fc2427a3746b70209e9673bc7c"
+    },
+    {
+      "path": "src/main/java/com/example/report/Logger.java",
+      "sha256": "092c3679459fbca69fa08ad6555ade25f209cfa1108a4ae606de5ad7d01bf80a"
+    },
+    {
+      "path": "src/main/java/com/example/report/Main.java",
+      "sha256": "809118f51fa02d2dc48c7aa5ea2e075a944c19397e5020e1eda8e31a77268850"
+    },
+    {
+      "path": "src/main/java/com/example/report/QueryPlan.java",
+      "sha256": "d85a054e75711a651c0c59ada7c8a76955aeb94db7612bdbef05c542b4b8d562"
+    },
+    {
+      "path": "src/main/java/com/example/report/ReportGenerator.java",
+      "sha256": "caafdf8e0817f3f4ff7b9a4e8ae559ed0ce55bd801983d52728aff868bb6e62a"
+    },
+    {
+      "path": "src/main/java/com/example/report/ReportTemplates.java",
+      "sha256": "41c586afeb0575c673be02783e2bf528b0ea9d85c8fd6f0aec6ed7221dc551a0"
+    },
+    {
+      "path": "src/main/java/com/example/report/Scheme.java",
+      "sha256": "ad16dc656c99adbde978c3a50e32f5e68ef6485be881158dc9aad02976c4c418"
+    },
+    {
+      "path": "src/main/java/com/example/report/ValueSpec.java",
+      "sha256": "89bad5790e29a784323090d426bd1656a49fc704edf5bbaa34e1623c7f827100"
+    }
+  ]
+}

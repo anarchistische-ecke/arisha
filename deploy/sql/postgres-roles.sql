@@ -1,0 +1,28 @@
+-- Run as the existing cluster administrator against vzljot_operations.
+-- Passwords are supplied separately over stdin, never in arguments or source.
+\set ON_ERROR_STOP on
+BEGIN;
+SELECT 'CREATE ROLE vzljot_migrator LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS'
+WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'vzljot_migrator') \gexec
+SELECT 'CREATE ROLE vzljot_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS'
+WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'vzljot_runtime') \gexec
+REVOKE ALL ON DATABASE vzljot_operations FROM PUBLIC;
+GRANT CONNECT ON DATABASE vzljot_operations TO vzljot_migrator, vzljot_runtime;
+REVOKE ALL ON SCHEMA public FROM PUBLIC;
+ALTER SCHEMA public OWNER TO vzljot_migrator;
+-- Only application public-schema objects change owner; the cluster admin stays separate.
+SELECT format('ALTER TABLE public.%I OWNER TO vzljot_migrator', tablename)
+FROM pg_tables WHERE schemaname = 'public' \gexec
+SELECT format('ALTER SEQUENCE public.%I OWNER TO vzljot_migrator', sequencename)
+FROM pg_sequences WHERE schemaname = 'public' \gexec
+GRANT USAGE ON SCHEMA public TO vzljot_runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO vzljot_runtime;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO vzljot_runtime;
+ALTER DEFAULT PRIVILEGES FOR ROLE vzljot_migrator IN SCHEMA public
+    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO vzljot_runtime;
+ALTER DEFAULT PRIVILEGES FOR ROLE vzljot_migrator IN SCHEMA public
+    GRANT USAGE, SELECT ON SEQUENCES TO vzljot_runtime;
+-- Runtime must never rewrite migration history.
+SELECT 'REVOKE ALL ON public.flyway_schema_history FROM vzljot_runtime'
+WHERE to_regclass('public.flyway_schema_history') IS NOT NULL \gexec
+COMMIT;

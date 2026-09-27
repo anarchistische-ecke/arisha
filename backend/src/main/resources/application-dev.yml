@@ -1,0 +1,11 @@
+app:
+  security:
+    secure-cookie: false
+
+spring:
+  flyway:
+    locations: classpath:db/migration,classpath:db/devmigration
+
+logging:
+  level:
+    ru.vzljot.platform: DEBUG

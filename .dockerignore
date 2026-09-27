@@ -1,0 +1,13 @@
+.git
+.DS_Store
+**/node_modules
+**/dist
+**/target
+tmp
+artifacts
+backups
+
+
+.env
+.env.*
+deploy/certs

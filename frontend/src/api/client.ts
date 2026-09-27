@@ -1,0 +1,80 @@
+import type { components } from './generated'
+
+export const passwordChangeRequiredEvent = 'vzljot:password-change-required'
+
+function notifyPasswordChange(problem: { code?: string }) {
+  if (problem.code === 'PASSWORD_CHANGE_REQUIRED') window.dispatchEvent(new Event(passwordChangeRequiredEvent))
+}
+
+export type Session = components['schemas']['Session']
+export type Problem = components['schemas']['Problem']
+export type IntegrationHealth = components['schemas']['IntegrationHealth']
+export type IntegrationStatus = components['schemas']['IntegrationStatus']
+export type SavedView = components['schemas']['SavedView']
+export type SavedViewSettings = components['schemas']['SavedViewSettings']
+export type UutePage = components['schemas']['UutePage']
+export type Uute = components['schemas']['Uute']
+export type UuteSummary = components['schemas']['UuteSummary']
+export type DevicePage = components['schemas']['DevicePage']
+export type Device = components['schemas']['Device']
+export type DeviceSummary = components['schemas']['DeviceSummary']
+export type ReadingChannels = components['schemas']['ReadingChannels']
+export type ReadingPage = components['schemas']['ReadingPage']
+export type ReadingQuery = components['schemas']['ReadingQuery']
+export type ReadingRow = components['schemas']['ReadingRow']
+export type ReadingValue = components['schemas']['ReadingValue']
+export type ReadingChannel = components['schemas']['ReadingChannel']
+export type ReadingExportJob = components['schemas']['ReadingExportJob']
+export type ReadingExportRequest = components['schemas']['ReadingExportRequest']
+
+export async function downloadArtifact(id: string, filename: string): Promise<void> {
+  const response = await fetch(`/api/v1/artifacts/${encodeURIComponent(id)}/download`, { credentials: 'same-origin' })
+  if (!response.ok) {
+    const problem = await response.json().catch(() => ({ detail: 'Не удалось скачать файл.' }))
+    notifyPasswordChange(problem)
+    throw problem
+  }
+  const url = URL.createObjectURL(await response.blob())
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  document.body.append(link)
+  link.click()
+  link.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+function cookie(name: string): string | undefined {
+  return document.cookie
+    .split('; ')
+    .find((entry) => entry.startsWith(`${name}=`))
+    ?.split('=')
+    .slice(1)
+    .join('=')
+}
+
+export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers)
+  if (init.body) headers.set('Content-Type', 'application/json')
+  const csrf = cookie('XSRF-TOKEN')
+  if (csrf && init.method && init.method !== 'GET') {
+    headers.set('X-XSRF-TOKEN', decodeURIComponent(csrf))
+  }
+  const response = await fetch(`/api/v1${path}`, { ...init, headers, credentials: 'same-origin' })
+  if (!response.ok) {
+    const fallback: Problem = {
+      type: 'about:blank',
+      title: 'Ошибка',
+      status: response.status,
+      detail: 'Не удалось выполнить запрос.',
+      code: 'NETWORK_ERROR',
+      fieldErrors: [],
+      correlationId: crypto.randomUUID(),
+    }
+    const problem = (await response.json().catch(() => fallback)) as Problem
+    notifyPasswordChange(problem)
+    throw problem
+  }
+  if (response.status === 204) return undefined as T
+  return response.json() as Promise<T>
+}

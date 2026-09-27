@@ -1,0 +1,218 @@
+[
+  {
+    "table": "Table_Scheme_G45b0cdaa830047bfada35dbc90d80eca_Day",
+    "guidToken": "45b0cdaa830047bfada35dbc90d80eca",
+    "catalogMatches": [
+      {
+        "guid": "45b0cdaa-8300-47bf-ada3-5dbc90d80eca",
+        "name": "СВ 2- трубная. Закрытая"
+      }
+    ],
+    "configuredSchemeCount": 0,
+    "approved": false
+  },
+  {
+    "table": "Table_Scheme_G59d557469ed04eddbbc79bafc4adfac8_Day",
+    "guidToken": "59d557469ed04eddbbc79bafc4adfac8",
+    "catalogMatches": [
+      {
+        "guid": "59d55746-9ed0-4edd-bbc7-9bafc4adfac8",
+        "name": "СО+ГВС 2- трубная. СО открытая. ГВС тупиковое"
+      }
+    ],
+    "configuredSchemeCount": 157,
+    "approved": false
+  },
+  {
+    "table": "Table_Scheme_G59d557469ed04eddbbc79bafc4adfac8_Hour",
+    "guidToken": "59d557469ed04eddbbc79bafc4adfac8",
+    "catalogMatches": [
+      {
+        "guid": "59d55746-9ed0-4edd-bbc7-9bafc4adfac8",
+        "name": "СО+ГВС 2- трубная. СО открытая. ГВС тупиковое"
+      }
+    ],
+    "configuredSchemeCount": 157,
+    "approved": false
+  },
+  {
+    "table": "Table_Scheme_G59d557469ed04eddbbc79bafc4adfac8_Month",
+    "guidToken": "59d557469ed04eddbbc79bafc4adfac8",
+    "catalogMatches": [
+      {
+        "guid": "59d55746-9ed0-4edd-bbc7-9bafc4adfac8",
+        "name": "СО+ГВС 2- трубная. СО открытая. ГВС тупиковое"
+      }
+    ],
+    "configuredSchemeCount": 157,
+    "approved": false
+  },
+  {
+    "table": "Table_Scheme_G7fbba4ac820a46279c140debb400cf7b_Day",
+    "guidToken": "7fbba4ac820a46279c140debb400cf7b",
+    "catalogMatches": [
+      {
+        "guid": "7fbba4ac-820a-4627-9c14-0debb400cf7b",
+        "name": "ГВС 2- трубное. Открытое. ГВС с циркуляцией"
+      }
+    ],
+    "configuredSchemeCount": 14,
+    "approved": false
+  },
+  {
+    "table": "Table_Scheme_G7fbba4ac820a46279c140debb400cf7b_Hour",
+    "guidToken": "7fbba4ac820a46279c140debb400cf7b",
+    "catalogMatches": [
+      {
+        "guid": "7fbba4ac-820a-4627-9c14-0debb400cf7b",
+        "name": "ГВС 2- трубное. Открытое. ГВС с циркуляцией"
+      }
+    ],
+    "configuredSchemeCount": 14,
+    "approved": false
+  },
+  {
+    "table": "Table_Scheme_G7fbba4ac820a46279c140debb400cf7b_Month",
+    "guidToken": "7fbba4ac820a46279c140debb400cf7b",
+    "catalogMatches": [
+      {
+        "guid": "7fbba4ac-820a-4627-9c14-0debb400cf7b",
+        "name": "ГВС 2- трубное. Открытое. ГВС с циркуляцией"
+      }
+    ],
+    "configuredSchemeCount": 14,
+    "approved": false
+  },
+  {
+    "table": "Table_Scheme_Gbd3bcc48e4c64b408aedb0c3333ffae3_Day",
+    "guidToken": "bd3bcc48e4c64b408aedb0c3333ffae3",
+    "catalogMatches": [
+      {
+        "guid": "bd3bcc48-e4c6-4b40-8aed-b0c3333ffae3",
+        "name": "СО+ГВС 4- трубная. СО закрытая. ГВС с циркуляцией"
+      }
+    ],
+    "configuredSchemeCount": 0,
+    "approved": false
+  },
+  {
+    "table": "Table_Scheme_Gbd3bcc48e4c64b408aedb0c3333ffae3_Hour",
+    "guidToken": "bd3bcc48e4c64b408aedb0c3333ffae3",
+    "catalogMatches": [
+      {
+        "guid": "bd3bcc48-e4c6-4b40-8aed-b0c3333ffae3",
+        "name": "СО+ГВС 4- трубная. СО закрытая. ГВС с циркуляцией"
+      }
+    ],
+    "configuredSchemeCount": 0,
+    "approved": false
+  },
+  {
+    "table": "Table_Scheme_Gbd3bcc48e4c64b408aedb0c3333ffae3_Month",
+    "guidToken": "bd3bcc48e4c64b408aedb0c3333ffae3",
+    "catalogMatches": [
+      {
+        "guid": "bd3bcc48-e4c6-4b40-8aed-b0c3333ffae3",
+        "name": "СО+ГВС 4- трубная. СО закрытая. ГВС с циркуляцией"
+      }
+    ],
+    "configuredSchemeCount": 0,
+    "approved": false
+  },
+  {
+    "table": "Table_Scheme_Gc4db4534ed414eb28c8104adbd7a88a3_Day",
+    "guidToken": "c4db4534ed414eb28c8104adbd7a88a3",
+    "catalogMatches": [
+      {
+        "guid": "c4db4534-ed41-4eb2-8c81-04adbd7a88a3",
+        "name": "СО 2- трубная. Закрытая"
+      }
+    ],
+    "configuredSchemeCount": 178,
+    "approved": false
+  },
+  {
+    "table": "Table_Scheme_Gc4db4534ed414eb28c8104adbd7a88a3_Hour",
+    "guidToken": "c4db4534ed414eb28c8104adbd7a88a3",
+    "catalogMatches": [
+      {
+        "guid": "c4db4534-ed41-4eb2-8c81-04adbd7a88a3",
+        "name": "СО 2- трубная. Закрытая"
+      }
+    ],
+    "configuredSchemeCount": 178,
+    "approved": false
+  },
+  {
+    "table": "Table_Scheme_Gc4db4534ed414eb28c8104adbd7a88a3_Month",
+    "guidToken": "c4db4534ed414eb28c8104adbd7a88a3",
+    "catalogMatches": [
+      {
+        "guid": "c4db4534-ed41-4eb2-8c81-04adbd7a88a3",
+        "name": "СО 2- трубная. Закрытая"
+      }
+    ],
+    "configuredSchemeCount": 178,
+    "approved": false
+  },
+  {
+    "table": "Table_Scheme_Gcd0d1469e7c04cfb9093f930c4210438_Day",
+    "guidToken": "cd0d1469e7c04cfb9093f930c4210438",
+    "catalogMatches": [
+      {
+        "guid": "cd0d1469-e7c0-4cfb-9093-f930c4210438",
+        "name": "СО+ГВС 2- трубная. Через ТО. СО открытая. ГВС с циркуляцией"
+      }
+    ],
+    "configuredSchemeCount": 0,
+    "approved": false
+  },
+  {
+    "table": "Table_Scheme_Gcd0d1469e7c04cfb9093f930c4210438_Month",
+    "guidToken": "cd0d1469e7c04cfb9093f930c4210438",
+    "catalogMatches": [
+      {
+        "guid": "cd0d1469-e7c0-4cfb-9093-f930c4210438",
+        "name": "СО+ГВС 2- трубная. Через ТО. СО открытая. ГВС с циркуляцией"
+      }
+    ],
+    "configuredSchemeCount": 0,
+    "approved": false
+  },
+  {
+    "table": "Table_Scheme_Gf2ebb35185524a71af3d44fb7127c91b_Day",
+    "guidToken": "f2ebb35185524a71af3d44fb7127c91b",
+    "catalogMatches": [
+      {
+        "guid": "f2ebb351-8552-4a71-af3d-44fb7127c91b",
+        "name": "СО+ГВС 2- трубная. СО открытая. ГВС с циркуляцией"
+      }
+    ],
+    "configuredSchemeCount": 36,
+    "approved": false
+  },
+  {
+    "table": "Table_Scheme_Gf2ebb35185524a71af3d44fb7127c91b_Hour",
+    "guidToken": "f2ebb35185524a71af3d44fb7127c91b",
+    "catalogMatches": [
+      {
+        "guid": "f2ebb351-8552-4a71-af3d-44fb7127c91b",
+        "name": "СО+ГВС 2- трубная. СО открытая. ГВС с циркуляцией"
+      }
+    ],
+    "configuredSchemeCount": 36,
+    "approved": false
+  },
+  {
+    "table": "Table_Scheme_Gf2ebb35185524a71af3d44fb7127c91b_Month",
+    "guidToken": "f2ebb35185524a71af3d44fb7127c91b",
+    "catalogMatches": [
+      {
+        "guid": "f2ebb351-8552-4a71-af3d-44fb7127c91b",
+        "name": "СО+ГВС 2- трубная. СО открытая. ГВС с циркуляцией"
+      }
+    ],
+    "configuredSchemeCount": 36,
+    "approved": false
+  }
+]

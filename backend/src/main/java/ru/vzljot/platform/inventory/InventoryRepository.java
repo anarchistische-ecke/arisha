@@ -1,0 +1,404 @@
+package ru.vzljot.platform.inventory;
+
+import static ru.vzljot.platform.inventory.InventoryModels.*;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Repository;
+
+@Repository
+class InventoryRepository {
+    private final JdbcTemplate jdbc;
+
+    InventoryRepository(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    Slice<AddressSummary> addresses(String query, PageCursor cursor, int limit) {
+        var where = new StringBuilder(" WHERE a.active = true");
+        var args = new ArrayList<Object>();
+        if (!query.isBlank()) {
+            where.append(" AND (lower(a.canonical_full_path) LIKE ? OR CAST(a.external_address_id AS text) = ?)");
+            args.add("%" + query.toLowerCase() + "%");
+            args.add(query);
+        }
+        if (cursor != null) {
+            where.append(" AND (lower(a.name), a.id) > (?, ?)");
+            args.add(cursor.key());
+            args.add(cursor.id());
+        }
+        var sql = """
+                SELECT a.id, a.external_address_id, a.name, a.canonical_full_path, a.parent_id,
+                       (SELECT count(*) FROM vz_address_ref child WHERE child.parent_id = a.id AND child.active) child_count,
+                       (SELECT count(*) FROM vz_node_ref n WHERE n.address_id = a.id AND n.active) node_count,
+                       a.source_updated_at
+                FROM vz_address_ref a
+                """ + where + " ORDER BY lower(a.name), a.id LIMIT ?";
+        args.add(limit + 1);
+        var items = jdbc.query(sql, this::mapAddressSummary, args.toArray());
+        return slice(items, limit, item -> PageCursor.encode(item.name().toLowerCase(), item.id()));
+    }
+
+    long addressCount(String query) {
+        if (query.isBlank()) {
+            return jdbc.queryForObject("SELECT count(*) FROM vz_address_ref WHERE active", Long.class);
+        }
+        return jdbc.queryForObject("""
+                SELECT count(*) FROM vz_address_ref
+                WHERE active AND (lower(canonical_full_path) LIKE ? OR CAST(external_address_id AS text) = ?)
+                """, Long.class, "%" + query.toLowerCase() + "%", query);
+    }
+
+    Optional<AddressDetail> address(UUID id) {
+        return jdbc.query("""
+                SELECT a.id, a.external_address_id, a.name, a.canonical_full_path, a.parent_id,
+                       a.parent_external_address_id, a.active, a.source_updated_at, a.observed_at,
+                       (SELECT count(*) FROM vz_address_ref child WHERE child.parent_id = a.id AND child.active) child_count,
+                       (SELECT count(*) FROM vz_node_ref n WHERE n.address_id = a.id AND n.active) node_count
+                FROM vz_address_ref a WHERE a.id = ?
+                """, (rs, row) -> new AddressDetail(
+                uuid(rs, "id"), rs.getInt("external_address_id"), rs.getString("name"),
+                rs.getString("canonical_full_path"), uuidNullable(rs, "parent_id"),
+                integer(rs, "parent_external_address_id"), rs.getBoolean("active"),
+                rs.getInt("child_count"), rs.getInt("node_count"), instant(rs, "source_updated_at"),
+                instant(rs, "observed_at")), id).stream().findFirst();
+    }
+
+    Slice<NodeSummary> nodesForAddress(UUID addressId, PageCursor cursor, int limit) {
+        var cursorClause = cursor == null ? "" : " AND (lower(n.name), n.id) > (?, ?)";
+        var args = new ArrayList<Object>();
+        args.add(addressId);
+        if (cursor != null) {
+            args.add(cursor.key());
+            args.add(cursor.id());
+        }
+        args.add(limit + 1);
+        var items = jdbc.query("""
+                SELECT n.id, n.external_node_id, n.address_id, n.name, n.node_type, n.hidden,
+                       (SELECT count(*) FROM vz_measure_scheme_ref ms WHERE ms.node_id = n.id AND ms.active) scheme_count,
+                       (SELECT count(*) FROM vz_node_equip_ref ne WHERE ne.node_id = n.id AND ne.active) device_count,
+                       n.source_updated_at
+                FROM vz_node_ref n WHERE n.address_id = ? AND n.active
+                """ + cursorClause + " ORDER BY lower(n.name), n.id LIMIT ?", this::mapNodeSummary, args.toArray());
+        return slice(items, limit, item -> PageCursor.encode(item.name().toLowerCase(), item.id()));
+    }
+
+    long nodeCountForAddress(UUID addressId) {
+        return jdbc.queryForObject("SELECT count(*) FROM vz_node_ref WHERE address_id = ? AND active", Long.class, addressId);
+    }
+
+    Optional<NodeDetail> node(UUID id) {
+        var result = jdbc.query("""
+                SELECT n.id, n.external_node_id, n.address_id, a.canonical_full_path,
+                       n.external_consumer_id, n.name, n.node_type, n.note, n.hidden,
+                       (SELECT count(*) FROM vz_measure_scheme_ref ms WHERE ms.node_id = n.id AND ms.active) scheme_count,
+                       (SELECT count(*) FROM vz_node_equip_ref ne WHERE ne.node_id = n.id AND ne.active) device_count,
+                       n.source_row_version, n.active, n.source_updated_at, n.observed_at
+                FROM vz_node_ref n LEFT JOIN vz_address_ref a ON a.id = n.address_id WHERE n.id = ?
+                """, (rs, row) -> new NodeDetail(
+                uuid(rs, "id"), rs.getInt("external_node_id"), uuidNullable(rs, "address_id"),
+                rs.getString("canonical_full_path"), integer(rs, "external_consumer_id"),
+                rs.getString("name"), rs.getString("node_type"), rs.getString("note"),
+                rs.getBoolean("hidden"), rs.getInt("scheme_count"), rs.getInt("device_count"),
+                integer(rs, "source_row_version"), rs.getBoolean("active"),
+                instant(rs, "source_updated_at"), instant(rs, "observed_at"), schemesForNode(id)), id);
+        return result.stream().findFirst();
+    }
+
+    List<MeteringSchemeSummary> schemesForNode(UUID nodeId) {
+        return jdbc.query("""
+                SELECT id, external_measure_scheme_id, node_id, external_scheme_definition_id,
+                       external_node_equip_id, name, active_from, active_to, excluded, active, source_updated_at
+                FROM vz_measure_scheme_ref WHERE node_id = ? ORDER BY lower(name), id
+                """, this::mapScheme, nodeId);
+    }
+
+    Optional<MeteringSchemeSummary> scheme(UUID id) {
+        return jdbc.query("""
+                SELECT id, external_measure_scheme_id, node_id, external_scheme_definition_id,
+                       external_node_equip_id, name, active_from, active_to, excluded, active, source_updated_at
+                FROM vz_measure_scheme_ref WHERE id = ?
+                """, this::mapScheme, id).stream().findFirst();
+    }
+
+    Slice<UuteSummary> uutes(String query, String zhes, String rso, String reviewState,
+                             PageCursor cursor, int limit, RegistryOrder order) {
+        var where = new StringBuilder(" WHERE ub.active = true");
+        var args = new ArrayList<Object>();
+        if (!query.isBlank()) {
+            where.append(" AND (lower(a.canonical_full_path) LIKE ? OR lower(n.name) LIKE ? OR lower(coalesce(p.contract_number,'')) LIKE ? OR CAST(n.external_node_id AS text) = ?)");
+            var like = "%" + query.toLowerCase() + "%";
+            args.add(like); args.add(like); args.add(like); args.add(query);
+        }
+        addCaseInsensitiveFilter(where, args, "p.zhes", zhes);
+        addCaseInsensitiveFilter(where, args, "p.rso", rso);
+        if (reviewState != null && !reviewState.isBlank()) {
+            where.append(" AND ub.review_state = ?");
+            args.add(reviewState);
+        }
+        if (cursor != null) {
+            where.append(" AND (lower(coalesce(a.canonical_full_path,'')), ub.id)" + order.comparison() + "(?, ?)");
+            args.add(cursor.key()); args.add(cursor.id());
+        }
+        args.add(limit + 1);
+        var items = jdbc.query("""
+                SELECT ub.id, p.legacy_display_ordinal, a.canonical_full_path, p.zhes, p.rso,
+                       n.name node_name, n.external_node_id, ms.name scheme_name,
+                       ms.external_measure_scheme_id, ub.review_state, ub.version,
+                       (SELECT count(*) FROM vz_node_equip_ref ne WHERE ne.node_id = n.id AND ne.active) device_count,
+                       greatest(n.source_updated_at, a.source_updated_at, ms.source_updated_at) source_updated_at
+                FROM uute_binding ub
+                JOIN vz_node_ref n ON n.id = ub.node_id
+                LEFT JOIN vz_address_ref a ON a.id = n.address_id
+                LEFT JOIN vz_measure_scheme_ref ms ON ms.id = ub.measure_scheme_id
+                LEFT JOIN uute_reference_profile p ON p.uute_binding_id = ub.id
+                """ + where + " ORDER BY lower(coalesce(a.canonical_full_path,'')) " + order.name() + ", ub.id " + order.name() + " LIMIT ?",
+                this::mapUuteSummary, args.toArray());
+        return slice(items, limit, item -> PageCursor.encode(item.address() == null ? "" : item.address().toLowerCase(java.util.Locale.ROOT), item.id(), order.scope("uutes")));
+    }
+
+    long uuteCount(String query, String zhes, String rso, String reviewState) {
+        var where = new StringBuilder(" WHERE ub.active = true");
+        var args = new ArrayList<Object>();
+        if (!query.isBlank()) {
+            where.append(" AND (lower(a.canonical_full_path) LIKE ? OR lower(n.name) LIKE ? OR lower(coalesce(p.contract_number,'')) LIKE ? OR CAST(n.external_node_id AS text) = ?)");
+            var like = "%" + query.toLowerCase() + "%";
+            args.add(like); args.add(like); args.add(like); args.add(query);
+        }
+        addCaseInsensitiveFilter(where, args, "p.zhes", zhes);
+        addCaseInsensitiveFilter(where, args, "p.rso", rso);
+        if (reviewState != null && !reviewState.isBlank()) {
+            where.append(" AND ub.review_state = ?"); args.add(reviewState);
+        }
+        return jdbc.queryForObject("""
+                SELECT count(*) FROM uute_binding ub
+                JOIN vz_node_ref n ON n.id = ub.node_id
+                LEFT JOIN vz_address_ref a ON a.id = n.address_id
+                LEFT JOIN uute_reference_profile p ON p.uute_binding_id = ub.id
+                """ + where, Long.class, args.toArray());
+    }
+
+    Optional<UuteDetail> uute(UUID id) {
+        var result = jdbc.query("""
+                SELECT ub.id, ub.review_state, ub.mapping_source, ub.reviewed_at, ub.version,
+                       p.legacy_display_ordinal, p.contract_number, p.settlement_center, p.zhes, p.rso,
+                       p.raw_sheet_address, p.gup_tek_address, p.two_k_address, p.eirc_erp_address,
+                       p.two_k_heat_center_type, p.raw_calculator_number, p.si_code,
+                       p.calculator_type_text, p.source_sheet_name, p.source_row_number,
+                       n.id node_id, n.external_node_id, n.name node_name, n.node_type,
+                       a.id address_id, a.external_address_id, a.canonical_full_path,
+                       greatest(n.source_updated_at, a.source_updated_at, ms.source_updated_at) source_updated_at,
+                       ub.measure_scheme_id
+                FROM uute_binding ub
+                JOIN vz_node_ref n ON n.id = ub.node_id
+                LEFT JOIN vz_address_ref a ON a.id = n.address_id
+                LEFT JOIN vz_measure_scheme_ref ms ON ms.id = ub.measure_scheme_id
+                LEFT JOIN uute_reference_profile p ON p.uute_binding_id = ub.id
+                WHERE ub.id = ?
+                """, (rs, row) -> {
+            var schemeId = uuidNullable(rs, "measure_scheme_id");
+            var reference = new ReferenceProfile(integer(rs, "legacy_display_ordinal"),
+                    rs.getString("contract_number"), rs.getString("settlement_center"),
+                    rs.getString("zhes"), rs.getString("rso"), rs.getString("raw_sheet_address"),
+                    rs.getString("gup_tek_address"), rs.getString("two_k_address"),
+                    rs.getString("eirc_erp_address"), rs.getString("two_k_heat_center_type"),
+                    rs.getString("raw_calculator_number"), rs.getString("si_code"),
+                    rs.getString("calculator_type_text"), rs.getString("source_sheet_name"),
+                    integer(rs, "source_row_number"));
+            var node = new NodeIdentity(uuid(rs, "node_id"), rs.getInt("external_node_id"),
+                    rs.getString("node_name"), rs.getString("node_type"), uuidNullable(rs, "address_id"),
+                    rs.getInt("external_address_id"), rs.getString("canonical_full_path"));
+            return new UuteDetail(uuid(rs, "id"), rs.getString("review_state"), rs.getString("mapping_source"),
+                    instant(rs, "reviewed_at"), rs.getInt("version"), reference, node,
+                    schemeId == null ? null : scheme(schemeId).orElse(null), devicesForUute(id),
+                    instant(rs, "source_updated_at"));
+        }, id);
+        return result.stream().findFirst();
+    }
+
+    List<DeviceSummary> devicesForUute(UUID uuteId) {
+        return jdbc.query("""
+                SELECT d.id, d.external_device_id, d.name, d.serial, d.type_name, d.modification_name,
+                       d.last_verification_date, d.next_verification_date, d.source_updated_at,
+                       (SELECT count(*) FROM vz_node_equip_ref all_ne WHERE all_ne.device_id = d.id AND all_ne.active) attachment_count,
+                       a.canonical_full_path primary_address
+                FROM uute_binding ub
+                JOIN vz_node_equip_ref ne ON ne.node_id = ub.node_id AND ne.active
+                JOIN vz_device_ref d ON d.id = ne.device_id AND d.active
+                LEFT JOIN vz_address_ref a ON a.id = (SELECT address_id FROM vz_node_ref WHERE id = ne.node_id)
+                WHERE ub.id = ? ORDER BY lower(d.name), d.id
+                """, this::mapDeviceSummary, uuteId);
+    }
+
+    Slice<DeviceSummary> devices(String query, String type, Boolean attached, AttachmentState attachmentState, PageCursor cursor, int limit, RegistryOrder order) {
+        var where = new StringBuilder(" WHERE d.active = true");
+        var args = new ArrayList<Object>();
+        if (!query.isBlank()) {
+            where.append(" AND (lower(d.name) LIKE ? OR lower(coalesce(d.serial,'')) LIKE ? OR d.normalized_serial = ? OR CAST(d.external_device_id AS text) = ?)");
+            var like = "%" + query.toLowerCase() + "%";
+            args.add(like); args.add(like); args.add(query.toUpperCase().replaceAll("\\s+", "")); args.add(query);
+        }
+        addCaseInsensitiveFilter(where, args, "d.type_name", type);
+        attachmentFilter(where, attached, attachmentState);
+        if (cursor != null) {
+            where.append(" AND (lower(d.name), d.id)" + order.comparison() + "(?, ?)"); args.add(cursor.key()); args.add(cursor.id());
+        }
+        args.add(limit + 1);
+        var items = jdbc.query("""
+                SELECT d.id, d.external_device_id, d.name, d.serial, d.type_name, d.modification_name,
+                       d.last_verification_date, d.next_verification_date, d.source_updated_at,
+                       (SELECT count(*) FROM vz_node_equip_ref ne WHERE ne.device_id = d.id AND ne.active) attachment_count,
+                       (SELECT a.canonical_full_path FROM vz_node_equip_ref ne
+                         JOIN vz_node_ref n ON n.id = ne.node_id LEFT JOIN vz_address_ref a ON a.id = n.address_id
+                         WHERE ne.device_id = d.id AND ne.active ORDER BY a.canonical_full_path LIMIT 1) primary_address
+                FROM vz_device_ref d
+                """ + where + " ORDER BY lower(d.name) " + order.name() + ", d.id " + order.name() + " LIMIT ?", this::mapDeviceSummary, args.toArray());
+        return slice(items, limit, item -> PageCursor.encode(item.name().toLowerCase(java.util.Locale.ROOT), item.id(), order.scope("devices")));
+    }
+
+    long deviceCount(String query, String type, Boolean attached, AttachmentState attachmentState) {
+        var where = new StringBuilder(" WHERE d.active = true");
+        var args = new ArrayList<Object>();
+        if (!query.isBlank()) {
+            where.append(" AND (lower(d.name) LIKE ? OR lower(coalesce(d.serial,'')) LIKE ? OR d.normalized_serial = ? OR CAST(d.external_device_id AS text) = ?)");
+            var like = "%" + query.toLowerCase() + "%";
+            args.add(like); args.add(like); args.add(query.toUpperCase().replaceAll("\\s+", "")); args.add(query);
+        }
+        addCaseInsensitiveFilter(where, args, "d.type_name", type);
+        attachmentFilter(where, attached, attachmentState);
+        return jdbc.queryForObject("SELECT count(*) FROM vz_device_ref d" + where, Long.class, args.toArray());
+    }
+
+    private void attachmentFilter(StringBuilder where, Boolean attached, AttachmentState state) {
+        if (state != null) {
+            where.append(" AND (SELECT count(*) FROM vz_node_equip_ref ne WHERE ne.device_id = d.id AND ne.active)")
+                    .append(switch (state) {
+                        case UNATTACHED -> " = 0";
+                        case SINGLE -> " = 1";
+                        case MULTIPLE -> " > 1";
+                    });
+        } else if (attached != null) {
+            where.append(attached ? " AND EXISTS" : " AND NOT EXISTS")
+                    .append(" (SELECT 1 FROM vz_node_equip_ref ne WHERE ne.device_id = d.id AND ne.active)");
+        }
+    }
+
+    Optional<DeviceDetail> device(UUID id) {
+        return jdbc.query("""
+                SELECT id, external_device_id, name, serial, normalized_serial, external_type_id,
+                       type_name, external_modification_id, modification_name, last_verification_date,
+                       next_verification_date,
+                       (SELECT count(*) FROM vz_node_equip_ref ne WHERE ne.device_id = vz_device_ref.id AND ne.active) attachment_count,
+                       (SELECT a.canonical_full_path FROM vz_node_equip_ref ne
+                         JOIN vz_node_ref n ON n.id = ne.node_id LEFT JOIN vz_address_ref a ON a.id = n.address_id
+                         WHERE ne.device_id = vz_device_ref.id AND ne.active ORDER BY a.canonical_full_path LIMIT 1) primary_address,
+                       active, source_updated_at, observed_at
+                FROM vz_device_ref WHERE id = ?
+                """, (rs, row) -> new DeviceDetail(uuid(rs, "id"), rs.getInt("external_device_id"),
+                rs.getString("name"), rs.getString("serial"), rs.getString("normalized_serial"),
+                integer(rs, "external_type_id"), rs.getString("type_name"), integer(rs, "external_modification_id"),
+                rs.getString("modification_name"), localDate(rs, "last_verification_date"),
+                localDate(rs, "next_verification_date"), rs.getInt("attachment_count"),
+                rs.getString("primary_address"), rs.getBoolean("active"),
+                instant(rs, "source_updated_at"), instant(rs, "observed_at"), locationsForDevice(id)), id)
+                .stream().findFirst();
+    }
+
+    List<DeviceLocation> locationsForDevice(UUID deviceId) {
+        return jdbc.query("""
+                SELECT ne.id node_equip_id, ne.external_node_equip_id, n.id node_id, n.external_node_id,
+                       n.name node_name, a.id address_id, a.canonical_full_path, ub.id uute_id, ne.observed_at
+                FROM vz_node_equip_ref ne
+                JOIN vz_node_ref n ON n.id = ne.node_id
+                LEFT JOIN vz_address_ref a ON a.id = n.address_id
+                LEFT JOIN uute_binding ub ON ub.node_id = n.id AND ub.active
+                WHERE ne.device_id = ? AND ne.active ORDER BY a.canonical_full_path, n.name
+                """, (rs, row) -> new DeviceLocation(uuid(rs, "node_equip_id"),
+                rs.getInt("external_node_equip_id"), uuid(rs, "node_id"), rs.getInt("external_node_id"),
+                rs.getString("node_name"), uuidNullable(rs, "address_id"), rs.getString("canonical_full_path"),
+                uuidNullable(rs, "uute_id"), instant(rs, "observed_at")), deviceId);
+    }
+
+    private AddressSummary mapAddressSummary(ResultSet rs, int row) throws SQLException {
+        return new AddressSummary(uuid(rs, "id"), rs.getInt("external_address_id"), rs.getString("name"),
+                rs.getString("canonical_full_path"), uuidNullable(rs, "parent_id"),
+                rs.getInt("child_count"), rs.getInt("node_count"), instant(rs, "source_updated_at"));
+    }
+
+    private NodeSummary mapNodeSummary(ResultSet rs, int row) throws SQLException {
+        return new NodeSummary(uuid(rs, "id"), rs.getInt("external_node_id"), uuidNullable(rs, "address_id"),
+                rs.getString("name"), rs.getString("node_type"), rs.getBoolean("hidden"),
+                rs.getInt("scheme_count"), rs.getInt("device_count"), instant(rs, "source_updated_at"));
+    }
+
+    private MeteringSchemeSummary mapScheme(ResultSet rs, int row) throws SQLException {
+        return new MeteringSchemeSummary(uuid(rs, "id"), rs.getInt("external_measure_scheme_id"),
+                uuid(rs, "node_id"), rs.getInt("external_scheme_definition_id"),
+                integer(rs, "external_node_equip_id"), rs.getString("name"), localDate(rs, "active_from"),
+                localDate(rs, "active_to"), rs.getBoolean("excluded"), rs.getBoolean("active"),
+                instant(rs, "source_updated_at"));
+    }
+
+    private UuteSummary mapUuteSummary(ResultSet rs, int row) throws SQLException {
+        return new UuteSummary(uuid(rs, "id"), integer(rs, "legacy_display_ordinal"),
+                rs.getString("canonical_full_path"), rs.getString("zhes"), rs.getString("rso"),
+                rs.getString("node_name"), rs.getInt("external_node_id"), rs.getString("scheme_name"),
+                integer(rs, "external_measure_scheme_id"), rs.getString("review_state"),
+                rs.getInt("device_count"), rs.getInt("version"), instant(rs, "source_updated_at"));
+    }
+
+    private DeviceSummary mapDeviceSummary(ResultSet rs, int row) throws SQLException {
+        return new DeviceSummary(uuid(rs, "id"), rs.getInt("external_device_id"), rs.getString("name"),
+                rs.getString("serial"), rs.getString("type_name"), rs.getString("modification_name"),
+                localDate(rs, "last_verification_date"), localDate(rs, "next_verification_date"),
+                rs.getInt("attachment_count"), rs.getString("primary_address"), instant(rs, "source_updated_at"));
+    }
+
+    private void addCaseInsensitiveFilter(StringBuilder where, List<Object> args, String column, String value) {
+        if (value != null && !value.isBlank()) {
+            where.append(" AND lower(").append(column).append(") = ?");
+            args.add(value.toLowerCase());
+        }
+    }
+
+    private <T> Slice<T> slice(List<T> rows, int limit, CursorEncoder<T> encoder) {
+        if (rows.size() <= limit) {
+            return new Slice<>(List.copyOf(rows), null);
+        }
+        var items = List.copyOf(rows.subList(0, limit));
+        return new Slice<>(items, encoder.encode(items.getLast()));
+    }
+
+    private UUID uuid(ResultSet rs, String column) throws SQLException {
+        return rs.getObject(column, UUID.class);
+    }
+
+    private UUID uuidNullable(ResultSet rs, String column) throws SQLException {
+        return rs.getObject(column, UUID.class);
+    }
+
+    private Integer integer(ResultSet rs, String column) throws SQLException {
+        var value = rs.getObject(column);
+        return value == null ? null : ((Number) value).intValue();
+    }
+
+    private Instant instant(ResultSet rs, String column) throws SQLException {
+        Timestamp value = rs.getTimestamp(column);
+        return value == null ? null : value.toInstant();
+    }
+
+    private java.time.LocalDate localDate(ResultSet rs, String column) throws SQLException {
+        var value = rs.getDate(column);
+        return value == null ? null : value.toLocalDate();
+    }
+
+    record Slice<T>(List<T> items, String nextCursor) {}
+    private interface CursorEncoder<T> { String encode(T item); }
+}

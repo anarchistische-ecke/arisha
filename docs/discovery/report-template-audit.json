@@ -1,0 +1,3420 @@
+{
+  "referenceCommit": "6ae07434a7e3eba1d82e02f6745fd67a4c9d0d72",
+  "sourceBackupSha256": "0b97438dc1b79c257003f62b2fae0c0f8bca47cab9b57b2ed688acb05b309b38",
+  "approved": false,
+  "scope": "Offline template construction and schema/occupancy comparison only; no JDBC or report generation.",
+  "numericalParityVerified": false,
+  "plans": [
+    {
+      "deviceType": "ВКТ-7",
+      "scheme": "SI-1",
+      "supportedByReference": true,
+      "approved": false,
+      "archive": "Table_VKT_7_Present_Hour",
+      "columnCount": 20,
+      "endDateExcludedHour": 1,
+      "slots": [
+        {
+          "position": 1,
+          "kind": "SOURCE_DATE"
+        },
+        {
+          "position": 2,
+          "kind": "SOURCE_HOUR_PLUS_ONE"
+        },
+        {
+          "position": 3,
+          "kind": "COLUMN",
+          "column": "M1_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "т",
+          "nonNullRows": 794316,
+          "zeroRows": 201780,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 4,
+          "kind": "COLUMN",
+          "column": "V1_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "м3",
+          "nonNullRows": 795984,
+          "zeroRows": 203443,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 5,
+          "kind": "COLUMN",
+          "column": "t1_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "°C",
+          "nonNullRows": 794750,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 6,
+          "kind": "COLUMN",
+          "column": "P1_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "МПа",
+          "nonNullRows": 796425,
+          "zeroRows": 1,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 7,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 8,
+          "kind": "COLUMN",
+          "column": "M2_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "т",
+          "nonNullRows": 794316,
+          "zeroRows": 216341,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 9,
+          "kind": "COLUMN",
+          "column": "V2_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "м3",
+          "nonNullRows": 796424,
+          "zeroRows": 218414,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 10,
+          "kind": "COLUMN",
+          "column": "t2_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "°C",
+          "nonNullRows": 794745,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 11,
+          "kind": "COLUMN",
+          "column": "P2_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "МПа",
+          "nonNullRows": 796425,
+          "zeroRows": 1,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 12,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 13,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 14,
+          "kind": "COLUMN",
+          "column": "Qо_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "Гкал",
+          "nonNullRows": 794315,
+          "zeroRows": 202139,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 15,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 16,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 17,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 18,
+          "kind": "LITERAL",
+          "value": "1"
+        },
+        {
+          "position": 19,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 20,
+          "kind": "LITERAL",
+          "value": "-"
+        }
+      ]
+    },
+    {
+      "deviceType": "ВКТ-7",
+      "scheme": "SI-4",
+      "supportedByReference": true,
+      "approved": false,
+      "archive": "Table_VKT_7_Present_Hour",
+      "columnCount": 26,
+      "endDateExcludedHour": 1,
+      "slots": [
+        {
+          "position": 1,
+          "kind": "SOURCE_DATE"
+        },
+        {
+          "position": 2,
+          "kind": "SOURCE_HOUR_PLUS_ONE"
+        },
+        {
+          "position": 3,
+          "kind": "COLUMN",
+          "column": "M1_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "т",
+          "nonNullRows": 794316,
+          "zeroRows": 201780,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 4,
+          "kind": "COLUMN",
+          "column": "V1_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "м3",
+          "nonNullRows": 795984,
+          "zeroRows": 203443,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 5,
+          "kind": "COLUMN",
+          "column": "t1_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "°C",
+          "nonNullRows": 794750,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 6,
+          "kind": "COLUMN",
+          "column": "P1_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "МПа",
+          "nonNullRows": 796425,
+          "zeroRows": 1,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 7,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 8,
+          "kind": "COLUMN",
+          "column": "M2_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "т",
+          "nonNullRows": 794316,
+          "zeroRows": 216341,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 9,
+          "kind": "COLUMN",
+          "column": "V2_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "м3",
+          "nonNullRows": 796424,
+          "zeroRows": 218414,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 10,
+          "kind": "COLUMN",
+          "column": "t2_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "°C",
+          "nonNullRows": 794745,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 11,
+          "kind": "COLUMN",
+          "column": "P2_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "МПа",
+          "nonNullRows": 796425,
+          "zeroRows": 1,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 12,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 13,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 14,
+          "kind": "COLUMN",
+          "column": "Qо_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "Гкал",
+          "nonNullRows": 794315,
+          "zeroRows": 202139,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 15,
+          "kind": "COLUMN",
+          "column": "M1_Тв2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "т",
+          "nonNullRows": 143416,
+          "zeroRows": 11253,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 16,
+          "kind": "COLUMN",
+          "column": "V1_Тв2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "м3",
+          "nonNullRows": 145363,
+          "zeroRows": 11269,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 17,
+          "kind": "COLUMN",
+          "column": "t1_Тв2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "°C",
+          "nonNullRows": 145349,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 18,
+          "kind": "COLUMN",
+          "column": "P1_Тв2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "МПа",
+          "nonNullRows": 145349,
+          "zeroRows": 2,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 19,
+          "kind": "COLUMN",
+          "column": "Qо_Тв2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "Гкал",
+          "nonNullRows": 143416,
+          "zeroRows": 11283,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 20,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 21,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 22,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 23,
+          "kind": "LITERAL",
+          "value": "1"
+        },
+        {
+          "position": 24,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 25,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 26,
+          "kind": "LITERAL",
+          "value": "-"
+        }
+      ]
+    },
+    {
+      "deviceType": "ВКТ-7",
+      "scheme": "SI-5",
+      "supportedByReference": true,
+      "approved": false,
+      "archive": "Table_VKT_7_Present_Hour",
+      "columnCount": 33,
+      "endDateExcludedHour": 1,
+      "slots": [
+        {
+          "position": 1,
+          "kind": "SOURCE_DATE"
+        },
+        {
+          "position": 2,
+          "kind": "SOURCE_HOUR_PLUS_ONE"
+        },
+        {
+          "position": 3,
+          "kind": "COLUMN",
+          "column": "M1_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "т",
+          "nonNullRows": 794316,
+          "zeroRows": 201780,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 4,
+          "kind": "COLUMN",
+          "column": "V1_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "м3",
+          "nonNullRows": 795984,
+          "zeroRows": 203443,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 5,
+          "kind": "COLUMN",
+          "column": "t1_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "°C",
+          "nonNullRows": 794750,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 6,
+          "kind": "COLUMN",
+          "column": "P1_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "МПа",
+          "nonNullRows": 796425,
+          "zeroRows": 1,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 7,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 8,
+          "kind": "COLUMN",
+          "column": "M2_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "т",
+          "nonNullRows": 794316,
+          "zeroRows": 216341,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 9,
+          "kind": "COLUMN",
+          "column": "V2_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "м3",
+          "nonNullRows": 796424,
+          "zeroRows": 218414,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 10,
+          "kind": "COLUMN",
+          "column": "t2_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "°C",
+          "nonNullRows": 794745,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 11,
+          "kind": "COLUMN",
+          "column": "P2_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "МПа",
+          "nonNullRows": 796425,
+          "zeroRows": 1,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 12,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 13,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 14,
+          "kind": "COLUMN",
+          "column": "Qо_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "Гкал",
+          "nonNullRows": 794315,
+          "zeroRows": 202139,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 15,
+          "kind": "COLUMN",
+          "column": "M1_Тв2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "т",
+          "nonNullRows": 143416,
+          "zeroRows": 11253,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 16,
+          "kind": "COLUMN",
+          "column": "V1_Тв2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "м3",
+          "nonNullRows": 145363,
+          "zeroRows": 11269,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 17,
+          "kind": "COLUMN",
+          "column": "t1_Тв2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "°C",
+          "nonNullRows": 145349,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 18,
+          "kind": "COLUMN",
+          "column": "P1_Тв2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "МПа",
+          "nonNullRows": 145349,
+          "zeroRows": 2,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 19,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 20,
+          "kind": "COLUMN",
+          "column": "M2_Тв2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "т",
+          "nonNullRows": 122656,
+          "zeroRows": 12488,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 21,
+          "kind": "COLUMN",
+          "column": "V2_Тв2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "м3",
+          "nonNullRows": 122658,
+          "zeroRows": 12488,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 22,
+          "kind": "COLUMN",
+          "column": "t2_Тв2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "°C",
+          "nonNullRows": 124589,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 23,
+          "kind": "COLUMN",
+          "column": "P2_Тв2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "МПа",
+          "nonNullRows": 124589,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 24,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 25,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 26,
+          "kind": "COLUMN",
+          "column": "Qо_Тв2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "Гкал",
+          "nonNullRows": 143416,
+          "zeroRows": 11283,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 27,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 28,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 29,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 30,
+          "kind": "LITERAL",
+          "value": "1"
+        },
+        {
+          "position": 31,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 32,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 33,
+          "kind": "LITERAL",
+          "value": "-"
+        }
+      ]
+    },
+    {
+      "deviceType": "СПТ941.11",
+      "scheme": "SI-1",
+      "supportedByReference": true,
+      "approved": false,
+      "archive": "Table_SPT941_11_Present_Hour",
+      "columnCount": 20,
+      "endDateExcludedHour": 1,
+      "slots": [
+        {
+          "position": 1,
+          "kind": "SOURCE_DATE"
+        },
+        {
+          "position": 2,
+          "kind": "SOURCE_HOUR_PLUS_ONE"
+        },
+        {
+          "position": 3,
+          "kind": "COLUMN",
+          "column": "M1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "т",
+          "nonNullRows": 184764,
+          "zeroRows": 60141,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 4,
+          "kind": "COLUMN",
+          "column": "V1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "м3",
+          "nonNullRows": 184764,
+          "zeroRows": 60141,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 5,
+          "kind": "COLUMN",
+          "column": "t1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "°C",
+          "nonNullRows": 184764,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 6,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 7,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 8,
+          "kind": "COLUMN",
+          "column": "M2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "т",
+          "nonNullRows": 184764,
+          "zeroRows": 59555,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 9,
+          "kind": "COLUMN",
+          "column": "V2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "м3",
+          "nonNullRows": 184764,
+          "zeroRows": 59555,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 10,
+          "kind": "COLUMN",
+          "column": "t2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "°C",
+          "nonNullRows": 184764,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 11,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 12,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 13,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 14,
+          "kind": "COLUMN",
+          "column": "Q",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "Гкал",
+          "nonNullRows": 184764,
+          "zeroRows": 56788,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 15,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 16,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 17,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 18,
+          "kind": "LITERAL",
+          "value": "1"
+        },
+        {
+          "position": 19,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 20,
+          "kind": "LITERAL",
+          "value": "-"
+        }
+      ]
+    },
+    {
+      "deviceType": "СПТ941.11",
+      "scheme": "SI-4",
+      "supportedByReference": true,
+      "approved": false,
+      "archive": "Table_SPT941_11_Present_Hour",
+      "columnCount": 26,
+      "endDateExcludedHour": 1,
+      "slots": [
+        {
+          "position": 1,
+          "kind": "SOURCE_DATE"
+        },
+        {
+          "position": 2,
+          "kind": "SOURCE_HOUR_PLUS_ONE"
+        },
+        {
+          "position": 3,
+          "kind": "COLUMN",
+          "column": "M1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "т",
+          "nonNullRows": 184764,
+          "zeroRows": 60141,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 4,
+          "kind": "COLUMN",
+          "column": "V1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "м3",
+          "nonNullRows": 184764,
+          "zeroRows": 60141,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 5,
+          "kind": "COLUMN",
+          "column": "t1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "°C",
+          "nonNullRows": 184764,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 6,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 7,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 8,
+          "kind": "COLUMN",
+          "column": "M2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "т",
+          "nonNullRows": 184764,
+          "zeroRows": 59555,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 9,
+          "kind": "COLUMN",
+          "column": "V2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "м3",
+          "nonNullRows": 184764,
+          "zeroRows": 59555,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 10,
+          "kind": "COLUMN",
+          "column": "t2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "°C",
+          "nonNullRows": 184764,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 11,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 12,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 13,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 14,
+          "kind": "COLUMN",
+          "column": "Q",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "Гкал",
+          "nonNullRows": 184764,
+          "zeroRows": 56788,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 15,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 16,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 17,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 18,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 19,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 20,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 21,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 22,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 23,
+          "kind": "LITERAL",
+          "value": "1"
+        },
+        {
+          "position": 24,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 25,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 26,
+          "kind": "LITERAL",
+          "value": "-"
+        }
+      ]
+    },
+    {
+      "deviceType": "СПТ941.11",
+      "scheme": "SI-5",
+      "supportedByReference": true,
+      "approved": false,
+      "archive": "Table_SPT941_11_Present_Hour",
+      "columnCount": 33,
+      "endDateExcludedHour": 1,
+      "slots": [
+        {
+          "position": 1,
+          "kind": "SOURCE_DATE"
+        },
+        {
+          "position": 2,
+          "kind": "SOURCE_HOUR_PLUS_ONE"
+        },
+        {
+          "position": 3,
+          "kind": "COLUMN",
+          "column": "M1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "т",
+          "nonNullRows": 184764,
+          "zeroRows": 60141,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 4,
+          "kind": "COLUMN",
+          "column": "V1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "м3",
+          "nonNullRows": 184764,
+          "zeroRows": 60141,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 5,
+          "kind": "COLUMN",
+          "column": "t1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "°C",
+          "nonNullRows": 184764,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 6,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 7,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 8,
+          "kind": "COLUMN",
+          "column": "M2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "т",
+          "nonNullRows": 184764,
+          "zeroRows": 59555,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 9,
+          "kind": "COLUMN",
+          "column": "V2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "м3",
+          "nonNullRows": 184764,
+          "zeroRows": 59555,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 10,
+          "kind": "COLUMN",
+          "column": "t2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "°C",
+          "nonNullRows": 184764,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 11,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 12,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 13,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 14,
+          "kind": "COLUMN",
+          "column": "Q",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "Гкал",
+          "nonNullRows": 184764,
+          "zeroRows": 56788,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 15,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 16,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 17,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 18,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 19,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 20,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 21,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 22,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 23,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 24,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 25,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 26,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 27,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 28,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 29,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 30,
+          "kind": "LITERAL",
+          "value": "1"
+        },
+        {
+          "position": 31,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 32,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 33,
+          "kind": "LITERAL",
+          "value": "-"
+        }
+      ]
+    },
+    {
+      "deviceType": "СПТ943 ТВ1+ТВ2",
+      "scheme": "SI-1",
+      "supportedByReference": true,
+      "approved": false,
+      "archive": "Table_SPT943_Full_Present_Hour",
+      "columnCount": 20,
+      "endDateExcludedHour": 1,
+      "slots": [
+        {
+          "position": 1,
+          "kind": "SOURCE_DATE"
+        },
+        {
+          "position": 2,
+          "kind": "SOURCE_HOUR_PLUS_ONE"
+        },
+        {
+          "position": 3,
+          "kind": "COLUMN",
+          "column": "M1_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "т",
+          "nonNullRows": 278977,
+          "zeroRows": 79263,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 4,
+          "kind": "COLUMN",
+          "column": "V1_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "м3",
+          "nonNullRows": 278977,
+          "zeroRows": 79263,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 5,
+          "kind": "COLUMN",
+          "column": "t1_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "°C",
+          "nonNullRows": 278977,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 6,
+          "kind": "COLUMN",
+          "column": "P1_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "МПа",
+          "nonNullRows": 278977,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 7,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 8,
+          "kind": "COLUMN",
+          "column": "M2_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "т",
+          "nonNullRows": 278977,
+          "zeroRows": 79161,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 9,
+          "kind": "COLUMN",
+          "column": "V2_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "м3",
+          "nonNullRows": 278977,
+          "zeroRows": 79162,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 10,
+          "kind": "COLUMN",
+          "column": "t2_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "°C",
+          "nonNullRows": 278977,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 11,
+          "kind": "COLUMN",
+          "column": "P2_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "МПа",
+          "nonNullRows": 278977,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 12,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 13,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 14,
+          "kind": "COLUMN",
+          "column": "Qг_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "Гкал",
+          "nonNullRows": 278977,
+          "zeroRows": 123048,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 15,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 16,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 17,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 18,
+          "kind": "LITERAL",
+          "value": "1"
+        },
+        {
+          "position": 19,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 20,
+          "kind": "LITERAL",
+          "value": "-"
+        }
+      ]
+    },
+    {
+      "deviceType": "СПТ943 ТВ1+ТВ2",
+      "scheme": "SI-4",
+      "supportedByReference": true,
+      "approved": false,
+      "archive": "Table_SPT943_Full_Present_Hour",
+      "columnCount": 26,
+      "endDateExcludedHour": 1,
+      "slots": [
+        {
+          "position": 1,
+          "kind": "SOURCE_DATE"
+        },
+        {
+          "position": 2,
+          "kind": "SOURCE_HOUR_PLUS_ONE"
+        },
+        {
+          "position": 3,
+          "kind": "COLUMN",
+          "column": "M1_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "т",
+          "nonNullRows": 278977,
+          "zeroRows": 79263,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 4,
+          "kind": "COLUMN",
+          "column": "V1_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "м3",
+          "nonNullRows": 278977,
+          "zeroRows": 79263,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 5,
+          "kind": "COLUMN",
+          "column": "t1_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "°C",
+          "nonNullRows": 278977,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 6,
+          "kind": "COLUMN",
+          "column": "P1_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "МПа",
+          "nonNullRows": 278977,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 7,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 8,
+          "kind": "COLUMN",
+          "column": "M2_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "т",
+          "nonNullRows": 278977,
+          "zeroRows": 79161,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 9,
+          "kind": "COLUMN",
+          "column": "V2_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "м3",
+          "nonNullRows": 278977,
+          "zeroRows": 79162,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 10,
+          "kind": "COLUMN",
+          "column": "t2_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "°C",
+          "nonNullRows": 278977,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 11,
+          "kind": "COLUMN",
+          "column": "P2_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "МПа",
+          "nonNullRows": 278977,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 12,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 13,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 14,
+          "kind": "COLUMN",
+          "column": "Q_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "Гкал",
+          "nonNullRows": 278977,
+          "zeroRows": 74376,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 15,
+          "kind": "COLUMN",
+          "column": "M1_Тв2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "т",
+          "nonNullRows": 239000,
+          "zeroRows": 21892,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 16,
+          "kind": "COLUMN",
+          "column": "V1_Тв2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "м3",
+          "nonNullRows": 239000,
+          "zeroRows": 21892,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 17,
+          "kind": "COLUMN",
+          "column": "t1_Тв2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "°C",
+          "nonNullRows": 239000,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 18,
+          "kind": "COLUMN",
+          "column": "P1_Тв2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "МПа",
+          "nonNullRows": 239000,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 19,
+          "kind": "COLUMN",
+          "column": "Q_Тв2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "Гкал",
+          "nonNullRows": 239000,
+          "zeroRows": 16814,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 20,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 21,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 22,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 23,
+          "kind": "LITERAL",
+          "value": "1"
+        },
+        {
+          "position": 24,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 25,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 26,
+          "kind": "LITERAL",
+          "value": "-"
+        }
+      ]
+    },
+    {
+      "deviceType": "СПТ943 ТВ1+ТВ2",
+      "scheme": "SI-5",
+      "supportedByReference": true,
+      "approved": false,
+      "archive": "Table_SPT943_Full_Present_Hour",
+      "columnCount": 33,
+      "endDateExcludedHour": 1,
+      "slots": [
+        {
+          "position": 1,
+          "kind": "SOURCE_DATE"
+        },
+        {
+          "position": 2,
+          "kind": "SOURCE_HOUR_PLUS_ONE"
+        },
+        {
+          "position": 3,
+          "kind": "COLUMN",
+          "column": "M1_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "т",
+          "nonNullRows": 278977,
+          "zeroRows": 79263,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 4,
+          "kind": "COLUMN",
+          "column": "V1_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "м3",
+          "nonNullRows": 278977,
+          "zeroRows": 79263,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 5,
+          "kind": "COLUMN",
+          "column": "t1_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "°C",
+          "nonNullRows": 278977,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 6,
+          "kind": "COLUMN",
+          "column": "P1_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "МПа",
+          "nonNullRows": 278977,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 7,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 8,
+          "kind": "COLUMN",
+          "column": "M2_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "т",
+          "nonNullRows": 278977,
+          "zeroRows": 79161,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 9,
+          "kind": "COLUMN",
+          "column": "V2_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "м3",
+          "nonNullRows": 278977,
+          "zeroRows": 79162,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 10,
+          "kind": "COLUMN",
+          "column": "t2_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "°C",
+          "nonNullRows": 278977,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 11,
+          "kind": "COLUMN",
+          "column": "P2_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "МПа",
+          "nonNullRows": 278977,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 12,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 13,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 14,
+          "kind": "COLUMN",
+          "column": "Q_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "Гкал",
+          "nonNullRows": 278977,
+          "zeroRows": 74376,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 15,
+          "kind": "COLUMN",
+          "column": "M1_Тв2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "т",
+          "nonNullRows": 239000,
+          "zeroRows": 21892,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 16,
+          "kind": "COLUMN",
+          "column": "V1_Тв2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "м3",
+          "nonNullRows": 239000,
+          "zeroRows": 21892,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 17,
+          "kind": "COLUMN",
+          "column": "t1_Тв2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "°C",
+          "nonNullRows": 239000,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 18,
+          "kind": "COLUMN",
+          "column": "P1_Тв2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "МПа",
+          "nonNullRows": 239000,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 19,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 20,
+          "kind": "COLUMN",
+          "column": "M2_Тв2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "т",
+          "nonNullRows": 239000,
+          "zeroRows": 34260,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 21,
+          "kind": "COLUMN",
+          "column": "V2_Тв2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "м3",
+          "nonNullRows": 239000,
+          "zeroRows": 34260,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 22,
+          "kind": "COLUMN",
+          "column": "t2_Тв2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "°C",
+          "nonNullRows": 239000,
+          "zeroRows": 14298,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 23,
+          "kind": "COLUMN",
+          "column": "P2_Тв2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "МПа",
+          "nonNullRows": 239000,
+          "zeroRows": 14298,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 24,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 25,
+          "kind": "COLUMN",
+          "column": "M3_Тв2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "т",
+          "nonNullRows": 239000,
+          "zeroRows": 41546,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 26,
+          "kind": "COLUMN",
+          "column": "Q_Тв2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "Гкал",
+          "nonNullRows": 239000,
+          "zeroRows": 16814,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 27,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 28,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 29,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 30,
+          "kind": "LITERAL",
+          "value": "1"
+        },
+        {
+          "position": 31,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 32,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 33,
+          "kind": "LITERAL",
+          "value": "-"
+        }
+      ]
+    },
+    {
+      "deviceType": "СПТ944",
+      "scheme": "SI-1",
+      "supportedByReference": true,
+      "approved": false,
+      "archive": "Table_SPT944_Present_Hour",
+      "columnCount": 20,
+      "endDateExcludedHour": 0,
+      "slots": [
+        {
+          "position": 1,
+          "kind": "SOURCE_DATE"
+        },
+        {
+          "position": 2,
+          "kind": "SOURCE_HOUR_PLUS_ONE"
+        },
+        {
+          "position": 3,
+          "kind": "COLUMN",
+          "column": "M1_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "т",
+          "nonNullRows": 141637,
+          "zeroRows": 55588,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 4,
+          "kind": "COLUMN",
+          "column": "V1_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "м3",
+          "nonNullRows": 141637,
+          "zeroRows": 55588,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 5,
+          "kind": "COLUMN",
+          "column": "t1_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "°C",
+          "nonNullRows": 141637,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 6,
+          "kind": "COLUMN",
+          "column": "P1_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "МПа",
+          "nonNullRows": 141637,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 7,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 8,
+          "kind": "COLUMN",
+          "column": "M2_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "т",
+          "nonNullRows": 141637,
+          "zeroRows": 56287,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 9,
+          "kind": "COLUMN",
+          "column": "V2_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "м3",
+          "nonNullRows": 141637,
+          "zeroRows": 56287,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 10,
+          "kind": "COLUMN",
+          "column": "t2_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "°C",
+          "nonNullRows": 141637,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 11,
+          "kind": "COLUMN",
+          "column": "P2_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "МПа",
+          "nonNullRows": 141637,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 12,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 13,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 14,
+          "kind": "COLUMN",
+          "column": "Qг_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "Гкал",
+          "nonNullRows": 12,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 15,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 16,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 17,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 18,
+          "kind": "LITERAL",
+          "value": "1"
+        },
+        {
+          "position": 19,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 20,
+          "kind": "LITERAL",
+          "value": "-"
+        }
+      ]
+    },
+    {
+      "deviceType": "СПТ944",
+      "scheme": "SI-4",
+      "supportedByReference": true,
+      "approved": false,
+      "archive": "Table_SPT944_Present_Hour",
+      "columnCount": 26,
+      "endDateExcludedHour": 0,
+      "slots": [
+        {
+          "position": 1,
+          "kind": "SOURCE_DATE"
+        },
+        {
+          "position": 2,
+          "kind": "SOURCE_HOUR_PLUS_ONE"
+        },
+        {
+          "position": 3,
+          "kind": "COLUMN",
+          "column": "M1_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "т",
+          "nonNullRows": 141637,
+          "zeroRows": 55588,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 4,
+          "kind": "COLUMN",
+          "column": "V1_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "м3",
+          "nonNullRows": 141637,
+          "zeroRows": 55588,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 5,
+          "kind": "COLUMN",
+          "column": "t1_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "°C",
+          "nonNullRows": 141637,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 6,
+          "kind": "COLUMN",
+          "column": "P1_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "МПа",
+          "nonNullRows": 141637,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 7,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 8,
+          "kind": "COLUMN",
+          "column": "M2_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "т",
+          "nonNullRows": 141637,
+          "zeroRows": 56287,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 9,
+          "kind": "COLUMN",
+          "column": "V2_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "м3",
+          "nonNullRows": 141637,
+          "zeroRows": 56287,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 10,
+          "kind": "COLUMN",
+          "column": "t2_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "°C",
+          "nonNullRows": 141637,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 11,
+          "kind": "COLUMN",
+          "column": "P2_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "МПа",
+          "nonNullRows": 141637,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 12,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 13,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 14,
+          "kind": "COLUMN",
+          "column": "Q_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "Гкал",
+          "nonNullRows": 141637,
+          "zeroRows": 55319,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 15,
+          "kind": "COLUMN",
+          "column": "M1_Тв2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "т",
+          "nonNullRows": 141637,
+          "zeroRows": 45195,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 16,
+          "kind": "COLUMN",
+          "column": "V1_Тв2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "м3",
+          "nonNullRows": 141637,
+          "zeroRows": 45195,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 17,
+          "kind": "COLUMN",
+          "column": "t1_Тв2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "°C",
+          "nonNullRows": 141637,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 18,
+          "kind": "COLUMN",
+          "column": "P1_Тв2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "МПа",
+          "nonNullRows": 141637,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 19,
+          "kind": "COLUMN",
+          "column": "Q_Тв2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "Гкал",
+          "nonNullRows": 102398,
+          "zeroRows": 5782,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 20,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 21,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 22,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 23,
+          "kind": "LITERAL",
+          "value": "1"
+        },
+        {
+          "position": 24,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 25,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 26,
+          "kind": "LITERAL",
+          "value": "-"
+        }
+      ]
+    },
+    {
+      "deviceType": "СПТ944",
+      "scheme": "SI-5",
+      "supportedByReference": true,
+      "approved": false,
+      "archive": "Table_SPT944_Present_Hour",
+      "columnCount": 33,
+      "endDateExcludedHour": 0,
+      "slots": [
+        {
+          "position": 1,
+          "kind": "SOURCE_DATE"
+        },
+        {
+          "position": 2,
+          "kind": "SOURCE_HOUR_PLUS_ONE"
+        },
+        {
+          "position": 3,
+          "kind": "COLUMN",
+          "column": "M1_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "т",
+          "nonNullRows": 141637,
+          "zeroRows": 55588,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 4,
+          "kind": "COLUMN",
+          "column": "V1_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "м3",
+          "nonNullRows": 141637,
+          "zeroRows": 55588,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 5,
+          "kind": "COLUMN",
+          "column": "t1_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "°C",
+          "nonNullRows": 141637,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 6,
+          "kind": "COLUMN",
+          "column": "P1_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "МПа",
+          "nonNullRows": 141637,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 7,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 8,
+          "kind": "COLUMN",
+          "column": "M2_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "т",
+          "nonNullRows": 141637,
+          "zeroRows": 56287,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 9,
+          "kind": "COLUMN",
+          "column": "V2_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "м3",
+          "nonNullRows": 141637,
+          "zeroRows": 56287,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 10,
+          "kind": "COLUMN",
+          "column": "t2_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "°C",
+          "nonNullRows": 141637,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 11,
+          "kind": "COLUMN",
+          "column": "P2_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "МПа",
+          "nonNullRows": 141637,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 12,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 13,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 14,
+          "kind": "COLUMN",
+          "column": "Q_Тв1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "Гкал",
+          "nonNullRows": 141637,
+          "zeroRows": 55319,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 15,
+          "kind": "COLUMN",
+          "column": "M1_Тв2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "т",
+          "nonNullRows": 141637,
+          "zeroRows": 45195,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 16,
+          "kind": "COLUMN",
+          "column": "V1_Тв2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "м3",
+          "nonNullRows": 141637,
+          "zeroRows": 45195,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 17,
+          "kind": "COLUMN",
+          "column": "t1_Тв2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "°C",
+          "nonNullRows": 141637,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 18,
+          "kind": "COLUMN",
+          "column": "P1_Тв2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "МПа",
+          "nonNullRows": 141637,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 19,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 20,
+          "kind": "COLUMN",
+          "column": "M2_Тв2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "т",
+          "nonNullRows": 141637,
+          "zeroRows": 45979,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 21,
+          "kind": "COLUMN",
+          "column": "V2_Тв2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "м3",
+          "nonNullRows": 141637,
+          "zeroRows": 45979,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 22,
+          "kind": "COLUMN",
+          "column": "t2_Тв2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "°C",
+          "nonNullRows": 141637,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 23,
+          "kind": "COLUMN",
+          "column": "P2_Тв2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "МПа",
+          "nonNullRows": 141637,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 24,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 25,
+          "kind": "COLUMN",
+          "column": "M3_Тв2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "т",
+          "nonNullRows": 141637,
+          "zeroRows": 45028,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 26,
+          "kind": "COLUMN",
+          "column": "Q_Тв2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "Гкал",
+          "nonNullRows": 102398,
+          "zeroRows": 5782,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 27,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 28,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 29,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 30,
+          "kind": "LITERAL",
+          "value": "1"
+        },
+        {
+          "position": 31,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 32,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 33,
+          "kind": "LITERAL",
+          "value": "-"
+        }
+      ]
+    },
+    {
+      "deviceType": "ТВ7",
+      "scheme": "SI-1",
+      "supportedByReference": true,
+      "approved": false,
+      "archive": "Table_TV7_Present_Hour",
+      "columnCount": 20,
+      "endDateExcludedHour": 1,
+      "slots": [
+        {
+          "position": 1,
+          "kind": "SOURCE_DATE"
+        },
+        {
+          "position": 2,
+          "kind": "SOURCE_HOUR_PLUS_ONE"
+        },
+        {
+          "position": 3,
+          "kind": "COLUMN",
+          "column": "M1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "т",
+          "nonNullRows": 151464,
+          "zeroRows": 36231,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 4,
+          "kind": "COLUMN",
+          "column": "V1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "м3",
+          "nonNullRows": 153728,
+          "zeroRows": 36231,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 5,
+          "kind": "COLUMN",
+          "column": "t1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "°C",
+          "nonNullRows": 153728,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 6,
+          "kind": "COLUMN",
+          "column": "P1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "МПа",
+          "nonNullRows": 153728,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 7,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 8,
+          "kind": "COLUMN",
+          "column": "M2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "т",
+          "nonNullRows": 151464,
+          "zeroRows": 44443,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 9,
+          "kind": "COLUMN",
+          "column": "V2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "м3",
+          "nonNullRows": 151464,
+          "zeroRows": 44443,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 10,
+          "kind": "COLUMN",
+          "column": "t2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "°C",
+          "nonNullRows": 153728,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 11,
+          "kind": "COLUMN",
+          "column": "P2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "МПа",
+          "nonNullRows": 153728,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 12,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 13,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 14,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 15,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 16,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 17,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 18,
+          "kind": "LITERAL",
+          "value": "1"
+        },
+        {
+          "position": 19,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 20,
+          "kind": "LITERAL",
+          "value": "-"
+        }
+      ]
+    },
+    {
+      "deviceType": "ТВ7",
+      "scheme": "SI-4",
+      "supportedByReference": true,
+      "approved": false,
+      "archive": "Table_TV7_Present_Hour",
+      "columnCount": 26,
+      "endDateExcludedHour": 1,
+      "slots": [
+        {
+          "position": 1,
+          "kind": "SOURCE_DATE"
+        },
+        {
+          "position": 2,
+          "kind": "SOURCE_HOUR_PLUS_ONE"
+        },
+        {
+          "position": 3,
+          "kind": "COLUMN",
+          "column": "M1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "т",
+          "nonNullRows": 151464,
+          "zeroRows": 36231,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 4,
+          "kind": "COLUMN",
+          "column": "V1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "м3",
+          "nonNullRows": 153728,
+          "zeroRows": 36231,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 5,
+          "kind": "COLUMN",
+          "column": "t1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "°C",
+          "nonNullRows": 153728,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 6,
+          "kind": "COLUMN",
+          "column": "P1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "МПа",
+          "nonNullRows": 153728,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 7,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 8,
+          "kind": "COLUMN",
+          "column": "M2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "т",
+          "nonNullRows": 151464,
+          "zeroRows": 44443,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 9,
+          "kind": "COLUMN",
+          "column": "V2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "м3",
+          "nonNullRows": 151464,
+          "zeroRows": 44443,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 10,
+          "kind": "COLUMN",
+          "column": "t2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "°C",
+          "nonNullRows": 153728,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 11,
+          "kind": "COLUMN",
+          "column": "P2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "МПа",
+          "nonNullRows": 153728,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 12,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 13,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 14,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 15,
+          "kind": "COLUMN",
+          "column": "M3",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "т",
+          "nonNullRows": 0,
+          "zeroRows": 0,
+          "evidence": "ALL_NULL_IN_BACKUP"
+        },
+        {
+          "position": 16,
+          "kind": "COLUMN",
+          "column": "V3",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "м3",
+          "nonNullRows": 0,
+          "zeroRows": 0,
+          "evidence": "ALL_NULL_IN_BACKUP"
+        },
+        {
+          "position": 17,
+          "kind": "COLUMN",
+          "column": "t3",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "°C",
+          "nonNullRows": 0,
+          "zeroRows": 0,
+          "evidence": "ALL_NULL_IN_BACKUP"
+        },
+        {
+          "position": 18,
+          "kind": "COLUMN",
+          "column": "P3",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "МПа",
+          "nonNullRows": 0,
+          "zeroRows": 0,
+          "evidence": "ALL_NULL_IN_BACKUP"
+        },
+        {
+          "position": 19,
+          "kind": "COLUMN",
+          "column": "Qг_ТВ2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "Гкал",
+          "nonNullRows": 0,
+          "zeroRows": 0,
+          "evidence": "ALL_NULL_IN_BACKUP"
+        },
+        {
+          "position": 20,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 21,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 22,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 23,
+          "kind": "LITERAL",
+          "value": "1"
+        },
+        {
+          "position": 24,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 25,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 26,
+          "kind": "LITERAL",
+          "value": "-"
+        }
+      ]
+    },
+    {
+      "deviceType": "ТВ7",
+      "scheme": "SI-5",
+      "supportedByReference": true,
+      "approved": false,
+      "archive": "Table_TV7_Present_Hour",
+      "columnCount": 33,
+      "endDateExcludedHour": 1,
+      "slots": [
+        {
+          "position": 1,
+          "kind": "SOURCE_DATE"
+        },
+        {
+          "position": 2,
+          "kind": "SOURCE_HOUR_PLUS_ONE"
+        },
+        {
+          "position": 3,
+          "kind": "COLUMN",
+          "column": "M1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "т",
+          "nonNullRows": 151464,
+          "zeroRows": 36231,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 4,
+          "kind": "COLUMN",
+          "column": "V1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "м3",
+          "nonNullRows": 153728,
+          "zeroRows": 36231,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 5,
+          "kind": "COLUMN",
+          "column": "t1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "°C",
+          "nonNullRows": 153728,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 6,
+          "kind": "COLUMN",
+          "column": "P1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "МПа",
+          "nonNullRows": 153728,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 7,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 8,
+          "kind": "COLUMN",
+          "column": "M2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "т",
+          "nonNullRows": 151464,
+          "zeroRows": 44443,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 9,
+          "kind": "COLUMN",
+          "column": "V2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "м3",
+          "nonNullRows": 151464,
+          "zeroRows": 44443,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 10,
+          "kind": "COLUMN",
+          "column": "t2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "°C",
+          "nonNullRows": 153728,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 11,
+          "kind": "COLUMN",
+          "column": "P2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "МПа",
+          "nonNullRows": 153728,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 12,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 13,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 14,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 15,
+          "kind": "COLUMN",
+          "column": "M3",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "т",
+          "nonNullRows": 0,
+          "zeroRows": 0,
+          "evidence": "ALL_NULL_IN_BACKUP"
+        },
+        {
+          "position": 16,
+          "kind": "COLUMN",
+          "column": "V3",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "м3",
+          "nonNullRows": 0,
+          "zeroRows": 0,
+          "evidence": "ALL_NULL_IN_BACKUP"
+        },
+        {
+          "position": 17,
+          "kind": "COLUMN",
+          "column": "t3",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "°C",
+          "nonNullRows": 0,
+          "zeroRows": 0,
+          "evidence": "ALL_NULL_IN_BACKUP"
+        },
+        {
+          "position": 18,
+          "kind": "COLUMN",
+          "column": "P3",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "МПа",
+          "nonNullRows": 0,
+          "zeroRows": 0,
+          "evidence": "ALL_NULL_IN_BACKUP"
+        },
+        {
+          "position": 19,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 20,
+          "kind": "COLUMN",
+          "column": "M2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "т",
+          "nonNullRows": 151464,
+          "zeroRows": 44443,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 21,
+          "kind": "COLUMN",
+          "column": "V2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "м3",
+          "nonNullRows": 151464,
+          "zeroRows": 44443,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 22,
+          "kind": "COLUMN",
+          "column": "t2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "°C",
+          "nonNullRows": 153728,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 23,
+          "kind": "COLUMN",
+          "column": "P2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "МПа",
+          "nonNullRows": 153728,
+          "zeroRows": 0,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 24,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 25,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 26,
+          "kind": "COLUMN",
+          "column": "Qтв_ТВ2",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "Гкал",
+          "nonNullRows": 0,
+          "zeroRows": 0,
+          "evidence": "ALL_NULL_IN_BACKUP"
+        },
+        {
+          "position": 27,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 28,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 29,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 30,
+          "kind": "LITERAL",
+          "value": "1"
+        },
+        {
+          "position": 31,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 32,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 33,
+          "kind": "LITERAL",
+          "value": "-"
+        }
+      ]
+    },
+    {
+      "deviceType": "ТСРВ-024М",
+      "scheme": "SI-1",
+      "supportedByReference": true,
+      "approved": false,
+      "archive": "Table_TSRV_024M_Present_Hour",
+      "columnCount": 20,
+      "endDateExcludedHour": 1,
+      "slots": [
+        {
+          "position": 1,
+          "kind": "SOURCE_DATE"
+        },
+        {
+          "position": 2,
+          "kind": "SOURCE_HOUR_PLUS_ONE"
+        },
+        {
+          "position": 3,
+          "kind": "COLUMN",
+          "column": "M11",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "т",
+          "nonNullRows": 5745,
+          "zeroRows": 89,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 4,
+          "kind": "COLUMN",
+          "column": "V11",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "м3",
+          "nonNullRows": 5745,
+          "zeroRows": 89,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 5,
+          "kind": "COLUMN",
+          "column": "t11",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "°C",
+          "nonNullRows": 5745,
+          "zeroRows": 1,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 6,
+          "kind": "COLUMN",
+          "column": "P11",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "МПа",
+          "nonNullRows": 5745,
+          "zeroRows": 1,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 7,
+          "kind": "COLUMN",
+          "column": "W11",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "Гкал",
+          "nonNullRows": 5745,
+          "zeroRows": 89,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 8,
+          "kind": "COLUMN",
+          "column": "M12",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "т",
+          "nonNullRows": 5745,
+          "zeroRows": 11,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 9,
+          "kind": "COLUMN",
+          "column": "V12",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "м3",
+          "nonNullRows": 5745,
+          "zeroRows": 11,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 10,
+          "kind": "COLUMN",
+          "column": "t12",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "°C",
+          "nonNullRows": 5745,
+          "zeroRows": 1,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 11,
+          "kind": "COLUMN",
+          "column": "P12",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "МПа",
+          "nonNullRows": 5745,
+          "zeroRows": 1,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 12,
+          "kind": "COLUMN",
+          "column": "W12",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "Гкал",
+          "nonNullRows": 5745,
+          "zeroRows": 11,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 13,
+          "kind": "COLUMN",
+          "column": "M13",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "т",
+          "nonNullRows": 5745,
+          "zeroRows": 2670,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 14,
+          "kind": "COLUMN",
+          "column": "Wтс1",
+          "existsInRestoredSchema": true,
+          "sqlType": "float",
+          "unitLabel": "Гкал",
+          "nonNullRows": 5745,
+          "zeroRows": 1,
+          "evidence": "VALUES_PRESENT"
+        },
+        {
+          "position": 15,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 16,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 17,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 18,
+          "kind": "LITERAL",
+          "value": "1"
+        },
+        {
+          "position": 19,
+          "kind": "LITERAL",
+          "value": "-"
+        },
+        {
+          "position": 20,
+          "kind": "LITERAL",
+          "value": "-"
+        }
+      ]
+    },
+    {
+      "deviceType": "ТСРВ-024М",
+      "scheme": "SI-4",
+      "columnCount": 0,
+      "supportedByReference": false,
+      "sql": null,
+      "approved": false
+    },
+    {
+      "deviceType": "ТСРВ-024М",
+      "scheme": "SI-5",
+      "columnCount": 0,
+      "supportedByReference": false,
+      "sql": null,
+      "approved": false
+    }
+  ]
+}

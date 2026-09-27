@@ -1,0 +1,1155 @@
+openapi: 3.1.0
+info:
+  title: Vzljot Operations Platform API
+  version: 0.1.0
+  description: Identity, read-only inventory, and normalized readings contract. Live reading mappings remain gated pending discovery. Sessions requiring a password change may only inspect the session, change password or log out; all other API requests return 403 PASSWORD_CHANGE_REQUIRED.
+servers:
+  - url: /api/v1
+paths:
+  /session:
+    get:
+      operationId: getSession
+      responses:
+        '200':
+          description: Current or anonymous session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '403': { $ref: '#/components/responses/PasswordChangeRequired' }
+  /session/login:
+    post:
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Authenticated session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '401':
+          description: INVALID_CREDENTIALS; the fifth failed attempt establishes the account lock.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429':
+          description: ACCOUNT_TEMPORARILY_LOCKED; requests while locked do not extend the lock.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '403': { $ref: '#/components/responses/PasswordChangeRequired' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /session/logout:
+    post:
+      operationId: logout
+      responses:
+        '204':
+          description: Session revoked
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403': { $ref: '#/components/responses/PasswordChangeRequired' }
+  /session/change-password:
+    post:
+      operationId: changePassword
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+      responses:
+        '200':
+          description: Rotated authenticated session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '422':
+          $ref: '#/components/responses/Problem'
+        '403': { $ref: '#/components/responses/PasswordChangeRequired' }
+  /session/reauthenticate:
+    post:
+      operationId: reauthenticate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReauthenticationRequest'
+      responses:
+        '200':
+          description: Short-lived action-bound proof
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReauthenticationProof'
+        '403': { $ref: '#/components/responses/PasswordChangeRequired' }
+  /saved-views:
+    get:
+      operationId: listSavedViews
+      description: Personal views only. Requires inventory.read.
+      parameters:
+        - in: query
+          name: resourceType
+          required: true
+          schema: { type: string, enum: [UUTES, DEVICES] }
+      responses:
+        '200':
+          description: Current user's views
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/SavedView' }
+        '403': { $ref: '#/components/responses/PasswordChangeRequired' }
+    post:
+      operationId: createSavedView
+      description: Requires inventory.read and CSRF. Maximum 50 views per user and resource; names are case-insensitively unique.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SavedViewRequest' }
+      responses:
+        '201':
+          description: Created view
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SavedView' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/PasswordChangeRequired' }
+  /saved-views/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string, format: uuid }
+    put:
+      operationId: updateSavedView
+      description: Requires inventory.read, CSRF, ownership, and matching version. Resource type is immutable.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SavedViewRequest' }
+      responses:
+        '200':
+          description: Updated view
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SavedView' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/PasswordChangeRequired' }
+    delete:
+      operationId: deleteSavedView
+      description: Requires inventory.read, CSRF, ownership, and matching version.
+      parameters:
+        - in: query
+          name: version
+          required: true
+          schema: { type: integer, minimum: 0 }
+      responses:
+        '204': { description: Deleted view }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/PasswordChangeRequired' }
+  /integration-health:
+    get:
+      operationId: getSharedIntegrationHealth
+      description: Requires inventory.read. Sanitized local evidence only; no live probes or administrative diagnostics.
+      responses:
+        '200':
+          description: Effective connector gates and conservative inventory snapshot freshness
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntegrationStatus'
+        '401':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+  /administration/pilot:
+    get:
+      operationId: getPilotSettings
+      description: Administrator-only SPT940 pilot scope. No credentials are returned.
+      responses:
+        '200':
+          description: Current pilot configuration
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotSettings'
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /administration/pilot/candidates:
+    get:
+      operationId: getPilotCandidates
+      description: Administrator-only bounded list of up to 25 SPT940 devices. Requires explicit SQL SELECT permissions.
+      responses:
+        '200':
+          description: Pilot candidates; no device is selected automatically
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PilotCandidate'
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /administration/pilot/refresh:
+    post:
+      operationId: refreshPilot
+      description: Requires integrations.manage and CSRF. Reads configured Windows records and atomically publishes a PostgreSQL snapshot. Never writes to SQL Server. Failure preserves the previous snapshot.
+      responses:
+        '200':
+          description: Snapshot published
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PilotRefreshResult'
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /administration/vzljot-connection:
+    get:
+      operationId: probeVzljotConnection
+      description: Requires integrations.manage. Verifies SQL login, TLS and database identity only; does not approve data mappings or verify table permissions.
+      responses:
+        '200':
+          description: Probe result, including disabled or unavailable connections
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [state, reasonCode, checkedAt]
+                properties:
+                  state: { type: string, enum: [AVAILABLE, UNAVAILABLE, DISABLED] }
+                  reasonCode: { type: string, enum: [CONNECTION_VERIFIED_ONLY, CONNECTION_FAILED, DATABASE_MISMATCH, DISABLED_BY_CONFIGURATION] }
+                  checkedAt: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /administration/integration-health:
+    get:
+      operationId: getIntegrationHealth
+      responses:
+        '200':
+          description: Capability and kill-switch status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntegrationHealth'
+        '403':
+          $ref: '#/components/responses/Problem'
+  /addresses:
+    get:
+      operationId: listAddresses
+      parameters:
+        - $ref: '#/components/parameters/Query'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Sort'
+        - $ref: '#/components/parameters/Direction'
+      responses:
+        '200':
+          description: Address snapshot page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AddressPage' }
+        '403': { $ref: '#/components/responses/PasswordChangeRequired' }
+  /addresses/{id}:
+    get:
+      operationId: getAddress
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Address detail
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Address' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/PasswordChangeRequired' }
+  /addresses/{id}/nodes:
+    get:
+      operationId: listAddressNodes
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Nodes at the address
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NodePage' }
+        '403': { $ref: '#/components/responses/PasswordChangeRequired' }
+  /nodes/{id}:
+    get:
+      operationId: getNode
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Vzljot node detail
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Node' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/PasswordChangeRequired' }
+  /metering-schemes/{id}:
+    get:
+      operationId: getMeteringScheme
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Metering scheme detail
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MeteringScheme' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/PasswordChangeRequired' }
+  /uutes:
+    get:
+      operationId: listUutes
+      parameters:
+        - $ref: '#/components/parameters/Query'
+        - { name: zhes, in: query, schema: { type: string } }
+        - { name: rso, in: query, schema: { type: string } }
+        - { name: reviewState, in: query, schema: { $ref: '#/components/schemas/ReviewState' } }
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Sort'
+        - $ref: '#/components/parameters/Direction'
+      responses:
+        '200':
+          description: Reviewed and ambiguous UUTE bindings
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UutePage' }
+        '403': { $ref: '#/components/responses/PasswordChangeRequired' }
+  /uutes/{id}:
+    get:
+      operationId: getUute
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: UUTE detail with distinct source identities
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Uute' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/PasswordChangeRequired' }
+  /uutes/{id}/devices:
+    get:
+      operationId: listUuteDevices
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Currently attached devices
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DevicePage' }
+        '403': { $ref: '#/components/responses/PasswordChangeRequired' }
+  /devices:
+    get:
+      operationId: listDevices
+      parameters:
+        - $ref: '#/components/parameters/Query'
+        - { name: type, in: query, schema: { type: string } }
+        - { name: attached, in: query, description: Legacy any/no active attachment filter. Cannot be combined with attachmentState., schema: { type: boolean } }
+        - name: attachmentState
+          in: query
+          description: Count of active NodeEquip links; MULTIPLE identifies placement conflicts. Cannot be combined with attached.
+          schema: { type: string, enum: [UNATTACHED, SINGLE, MULTIPLE] }
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Sort'
+        - $ref: '#/components/parameters/Direction'
+      responses:
+        '200':
+          description: Device snapshot page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DevicePage' }
+        '403': { $ref: '#/components/responses/PasswordChangeRequired' }
+  /devices/{id}:
+    get:
+      operationId: getDevice
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Device detail and all current attachments
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Device' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/PasswordChangeRequired' }
+  /devices/{id}/reading-channels:
+    get:
+      operationId: getReadingChannels
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Allowlisted channels and explicit source provenance
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReadingChannels' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /devices/{id}/readings:
+    get:
+      operationId: getReadings
+      description: Ascending hourly slots in [start, end), including explicit missing timestamps. Interactive ranges are limited to 31 days. Requires readings.read.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - name: start
+          in: query
+          required: true
+          description: Inclusive RFC 3339 instant, with explicit offset.
+          schema: { type: string, format: date-time }
+        - name: end
+          in: query
+          required: true
+          description: Exclusive RFC 3339 instant, with explicit offset.
+          schema: { type: string, format: date-time }
+        - name: channels
+          in: query
+          description: Omission selects all channels; empty or unknown channel codes are rejected.
+          style: form
+          explode: false
+          schema:
+            type: array
+            minItems: 1
+            items: { type: string }
+        - name: resolution
+          in: query
+          schema: { type: string, enum: [RAW_HOURLY], default: RAW_HOURLY }
+        - $ref: '#/components/parameters/Cursor'
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 500, default: 200 }
+      responses:
+        '200':
+          description: Normalized page; timestamps are UTC, displayed in Europe/Moscow
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReadingPage' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '413': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /devices/{id}/reading-exports:
+    post:
+      operationId: createReadingExport
+      description: Creates a durable CSV export for at most 366 days. Requires readings.export. Identical retries with the same user and key return the existing job, including after completion.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, pattern: '^[A-Za-z0-9._:-]{1,120}$' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReadingExportRequest' }
+      responses:
+        '202':
+          description: Accepted job or identical replay
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReadingExportJob' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+    get:
+      operationId: listReadingExports
+      description: Latest 25 exports for this device, newest first. Requires readings.read; all employees can inspect operational job metadata.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Recent exports
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ReadingExportJob' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /jobs/{id}:
+    get:
+      operationId: getJob
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Authoritative persisted job state; currently supports reading exports
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReadingExportJob' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /jobs/{id}/cancel:
+    post:
+      operationId: cancelJob
+      description: Only queued exports can be cancelled, by their author or an administrator with readings.export. Repeating cancellation returns the cancelled job. Running single-device exports finish their device boundary.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Cancelled export
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReadingExportJob' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /artifacts/{id}/download:
+    get:
+      operationId: downloadArtifact
+      description: Rechecks reports.download, retention deadline, file size and SHA-256. Streams a server-named CSV attachment; never accepts a filesystem path.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: UTF-8 CSV with BOM, CRLF, UTC and Moscow timestamps, source provenance, channel units and per-channel quality
+          headers:
+            Content-Disposition:
+              schema: { type: string }
+            X-Artifact-SHA256:
+              schema: { type: string }
+          content:
+            text/csv:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '410': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+components:
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    Query:
+      name: q
+      in: query
+      schema: { type: string }
+    Cursor:
+      name: cursor
+      in: query
+      schema: { type: string }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+    Sort:
+      name: sort
+      in: query
+      description: Endpoint-specific allowlisted sort field.
+      schema: { type: string }
+    Direction:
+      name: direction
+      in: query
+      description: UUTE and device registries support asc/desc. Address listing supports asc only.
+      schema: { type: string, enum: [asc, desc], default: asc }
+  responses:
+    PasswordChangeRequired:
+      description: PASSWORD_CHANGE_REQUIRED for a restricted session, or ACCESS_DENIED for CSRF/permission failures.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+
+    Problem:
+      description: API problem
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    ReadingExportRequest:
+      type: object
+      required: [start, end, channels, resolution, format]
+      properties:
+        start: { type: string, format: date-time }
+        end: { type: string, format: date-time }
+        channels:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items: { type: string, minLength: 1, maxLength: 80 }
+        resolution: { type: string, enum: [RAW_HOURLY] }
+        format: { type: string, enum: [CSV] }
+    ExportArtifact:
+      type: object
+      required: [id, filename, sizeBytes, sha256, retainUntil, expired]
+      properties:
+        id: { type: string, format: uuid }
+        filename: { type: string }
+        sizeBytes: { type: integer }
+        sha256: { type: string }
+        retainUntil: { type: string, format: date-time }
+        expired: { type: boolean }
+    ReadingExportJob:
+      type: object
+      required: [id, type, deviceId, state, progressCurrent, progressTotal, queuedAt, requestedBy, query, sourceSnapshot]
+      properties:
+        id: { type: string, format: uuid }
+        type: { type: string, enum: [READING_EXPORT] }
+        deviceId: { type: string, format: uuid }
+        state: { type: string, enum: [QUEUED, RUNNING, SUCCEEDED, FAILED, CANCELLED] }
+        progressCurrent: { type: integer }
+        progressTotal: { type: integer }
+        queuedAt: { type: string, format: date-time }
+        startedAt: { type: [string, 'null'], format: date-time }
+        finishedAt: { type: [string, 'null'], format: date-time }
+        heartbeatAt: { type: [string, 'null'], format: date-time }
+        requestedBy: { type: string, format: uuid }
+        query: { $ref: '#/components/schemas/ReadingQuery' }
+        sourceSnapshot: { $ref: '#/components/schemas/ReadingChannels' }
+        resultSummary: { type: [string, 'null'] }
+        errorCode: { type: [string, 'null'] }
+        artifact: { $ref: '#/components/schemas/ExportArtifact' }
+    ReadingChannel:
+      type: object
+      required: [code, name, unit]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        unit: { type: string }
+    ReadingSource:
+      type: object
+      required: [kind, table, mappingVersion, sourceUpdatedAt, timeZone, intervalSeconds]
+      properties:
+        kind: { type: string, enum: [SYNTHETIC, VZLJOT] }
+        table: { type: string }
+        mappingVersion: { type: string }
+        sourceUpdatedAt: { type: string, format: date-time }
+        timeZone: { type: string }
+        intervalSeconds: { type: integer, minimum: 1 }
+    ReadingChannels:
+      type: object
+      required: [deviceId, vzljotDeviceId, channels, resolutions, source, availableStart, availableEnd, warnings]
+      properties:
+        deviceId: { type: string, format: uuid }
+        vzljotDeviceId: { type: integer }
+        channels:
+          type: array
+          items: { $ref: '#/components/schemas/ReadingChannel' }
+        resolutions:
+          type: array
+          items: { type: string, enum: [RAW_HOURLY] }
+        source: { $ref: '#/components/schemas/ReadingSource' }
+        availableStart: { type: string, format: date-time }
+        availableEnd: { type: string, format: date-time }
+        warnings:
+          type: array
+          items: { $ref: '#/components/schemas/Warning' }
+    ReadingValue:
+      type: object
+      required: [value, quality]
+      properties:
+        value: { type: [number, 'null'] }
+        quality: { type: string, enum: [OK, UNKNOWN, NULL_VALUE, MISSING_TIMESTAMP, DEVICE_FLAGGED] }
+    ReadingRow:
+      type: object
+      required: [timestamp, values]
+      properties:
+        timestamp: { type: string, format: date-time }
+        values:
+          type: object
+          additionalProperties: { $ref: '#/components/schemas/ReadingValue' }
+    ReadingQuery:
+      type: object
+      required: [deviceId, start, end, channels, resolution]
+      properties:
+        deviceId: { type: string, format: uuid }
+        start: { type: string, format: date-time }
+        end: { type: string, format: date-time }
+        channels:
+          type: array
+          items: { type: string }
+        resolution: { type: string, enum: [RAW_HOURLY] }
+    ReadingPage:
+      type: object
+      required: [items, nextCursor, totalEstimate, sourceUpdatedAt, warnings, query, source, channels]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ReadingRow' }
+        nextCursor: { type: [string, 'null'] }
+        totalEstimate: { type: integer }
+        sourceUpdatedAt: { type: string, format: date-time }
+        warnings:
+          type: array
+          items: { $ref: '#/components/schemas/Warning' }
+        query: { $ref: '#/components/schemas/ReadingQuery' }
+        source: { $ref: '#/components/schemas/ReadingSource' }
+        channels:
+          type: array
+          items: { $ref: '#/components/schemas/ReadingChannel' }
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username: { type: string, maxLength: 120 }
+        password: { type: string, format: password }
+    ChangePasswordRequest:
+      type: object
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword: { type: string, format: password }
+        newPassword: { type: string, format: password, minLength: 12 }
+    ReauthenticationRequest:
+      type: object
+      required: [password, action]
+      properties:
+        password: { type: string, format: password }
+        action: { type: string, maxLength: 100 }
+    ReauthenticationProof:
+      type: object
+      required: [proof, action, expiresAt]
+      properties:
+        proof: { type: string }
+        action: { type: string }
+        expiresAt: { type: string, format: date-time }
+    Session:
+      type: object
+      required: [authenticated, roles, permissions, forcePasswordChange]
+      properties:
+        authenticated: { type: boolean }
+        id: { type: [string, 'null'], format: uuid }
+        username: { type: [string, 'null'] }
+        displayName: { type: [string, 'null'] }
+        roles:
+          type: array
+          uniqueItems: true
+          items: { $ref: '#/components/schemas/Role' }
+        permissions:
+          type: array
+          uniqueItems: true
+          items: { type: string }
+        forcePasswordChange: { type: boolean }
+    Role:
+      type: string
+      enum: [VIEWER, OPERATOR, DEVICE_MANAGER, REPORT_MANAGER, ADMINISTRATOR]
+    SavedViewSettings:
+      type: object
+      additionalProperties: false
+      description: Search uses q and reviewState for UUTES, q and either attached or attachmentState for DEVICES. Layout supports density (default COMPACT) and hiddenColumns (default empty). UUTES may hide ordinal, zhes, rso, deviceCount, reviewState; DEVICES may hide serial, type, address, verification, attachmentCount. Identity and selection columns cannot be hidden. Null fields are omitted. Cursors, ownership, and permissions are not stored.
+      properties:
+        q: { type: [string, 'null'], maxLength: 300 }
+        reviewState: { type: [string, 'null'], enum: [REVIEWED, AMBIGUOUS, null] }
+        direction: { type: [string, 'null'], enum: [asc, desc, null] }
+        attached: { type: [boolean, 'null'] }
+        attachmentState: { type: [string, 'null'], enum: [UNATTACHED, SINGLE, MULTIPLE, null] }
+        density: { type: [string, 'null'], enum: [COMPACT, COMFORTABLE, null] }
+        hiddenColumns:
+          type: [array, 'null']
+          maxItems: 5
+          uniqueItems: true
+          items: { type: string, enum: [ordinal, zhes, rso, deviceCount, reviewState, serial, type, address, verification, attachmentCount] }
+        columnOrder:
+          type: [array, 'null']
+          description: Empty or omitted uses default order. Otherwise all five optional column IDs for this resource, exactly once. Identity and selection stay fixed before optional columns.
+          maxItems: 5
+          uniqueItems: true
+          items: { type: string, enum: [ordinal, zhes, rso, deviceCount, reviewState, serial, type, address, verification, attachmentCount] }
+        columnWidths:
+          type: [object, 'null']
+          description: Optional column widths in pixels. Keys must be optional column IDs for this resource. Omitted widths use the UI defaults.
+          maxProperties: 5
+          additionalProperties: { type: integer, minimum: 80, maximum: 600 }
+    SavedViewRequest:
+      type: object
+      required: [name, resourceType, configuration]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        resourceType: { type: string, enum: [UUTES, DEVICES] }
+        configuration: { $ref: '#/components/schemas/SavedViewSettings' }
+        isDefault:
+          type: boolean
+          description: One default per user and registry. True atomically clears the prior default and increments its version. Omission creates a non-default view or preserves the current flag on update.
+        version:
+          type: integer
+          minimum: 0
+          description: Required on update; must be omitted on creation.
+    SavedView:
+      type: object
+      required: [id, name, resourceType, configuration, version, updatedAt, isDefault]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        resourceType: { type: string, enum: [UUTES, DEVICES] }
+        configuration: { $ref: '#/components/schemas/SavedViewSettings' }
+        version: { type: integer, minimum: 0 }
+        updatedAt: { type: string, format: date-time }
+        isDefault: { type: boolean }
+    IntegrationHealth:
+      type: object
+      description: Administrator-only configuration and historical evidence. Enabled flags do not establish availability.
+      required: [vzljotReadEnabled, vzljotWriteEnabled, googleSheetsEnabled, capabilities, installations]
+      properties:
+        vzljotReadEnabled: { type: boolean }
+        vzljotWriteEnabled: { type: boolean }
+        googleSheetsEnabled: { type: boolean }
+        capabilities:
+          type: array
+          items:
+            $ref: '#/components/schemas/Capability'
+        installations:
+          type: array
+          items:
+            $ref: '#/components/schemas/IntegrationInstallation'
+    IntegrationInstallation:
+      type: object
+      required: [id, code, synthetic]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        synthetic: { type: boolean }
+        productVersion: { type: [string, 'null'] }
+        schemaFingerprint: { type: [string, 'null'] }
+        mappingVersion: { type: [string, 'null'] }
+        lastDiscoveryAt: { type: [string, 'null'], format: date-time }
+        lastSuccessfulConnectionAt: { type: [string, 'null'], format: date-time }
+    PilotSettings:
+      type: object
+      required: [enabled, deviceIds]
+      properties:
+        enabled: { type: boolean }
+        deviceIds: { type: array, items: { type: integer }, maxItems: 3 }
+        start: { type: [string, 'null'], format: date-time }
+        end: { type: [string, 'null'], format: date-time }
+    PilotCandidate:
+      type: object
+      required: [id, name, typeName]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        serial: { type: [string, 'null'] }
+        typeName: { type: string }
+    PilotRefreshResult:
+      type: object
+      required: [version, devices, readings, observedAt]
+      properties:
+        version: { type: string }
+        devices: { type: integer }
+        readings: { type: integer }
+        observedAt: { type: string, format: date-time }
+    IntegrationStatus:
+      type: object
+      required: [checkedAt, state, connectors, snapshot]
+      properties:
+        checkedAt: { type: string, format: date-time }
+        state:
+          type: string
+          enum: [DISABLED, STALE, UNAVAILABLE, PILOT]
+          description: Unavailable requested connector or unknown freshness takes precedence over stale snapshot, then disabled connectors. PILOT means a manually captured limited snapshot; it does not assert current external availability.
+        connectors:
+          type: array
+          items:
+            type: object
+            required: [code, state, reasonCode]
+            properties:
+              code: { type: string, enum: [VZLJOT_READ, VZLJOT_WRITE, GOOGLE_SHEETS] }
+              state: { type: string, enum: [DISABLED, UNAVAILABLE, PILOT] }
+              reasonCode: { type: string, enum: [DISABLED_BY_CONFIGURATION, LIVE_ADAPTER_NOT_IMPLEMENTED, WRITE_GATE_LOCKED, PILOT_NOT_REFRESHED, PILOT_REFRESH_FAILED, PILOT_SNAPSHOT_ONLY] }
+        snapshot:
+          type: object
+          description: Active rows across Address, Node, MeasureScheme, Equip and NodeEquip; not a UUTE/device count. Observation timestamps describe local evidence age, not last successful complete refresh or last source modification. Synthetic records use the reserved development installation UUID.
+          required: [origin, freshness, recordCount, syntheticRecordCount, oldestObservedAt, newestObservedAt, staleAfterSeconds]
+          properties:
+            origin: { type: string, enum: [EMPTY, SYNTHETIC, SNAPSHOT, MIXED] }
+            freshness: { type: string, enum: [EMPTY, FRESH, STALE, UNKNOWN] }
+            recordCount: { type: integer, format: int64, minimum: 0 }
+            syntheticRecordCount: { type: integer, format: int64, minimum: 0 }
+            oldestObservedAt: { type: [string, 'null'], format: date-time }
+            newestObservedAt: { type: [string, 'null'], format: date-time }
+            staleAfterSeconds: { type: integer, const: 600 }
+    Capability:
+      type: object
+      required: [integration, capability, state, evidence, checkedAt]
+      properties:
+        integration: { type: string }
+        capability: { type: string }
+        state: { type: string }
+        evidence: { type: string }
+        checkedAt: { type: string, format: date-time }
+    Warning:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string }
+        message: { type: string }
+    ReviewState:
+      type: string
+      enum: [REVIEWED, AMBIGUOUS]
+    AddressSummary:
+      type: object
+      required: [id, vzljotAddressId, name, fullPath, childCount, nodeCount]
+      properties:
+        id: { type: string, format: uuid }
+        vzljotAddressId: { type: integer }
+        name: { type: string }
+        fullPath: { type: string }
+        parentId: { type: [string, 'null'], format: uuid }
+        childCount: { type: integer }
+        nodeCount: { type: integer }
+        sourceUpdatedAt: { type: [string, 'null'], format: date-time }
+    Address:
+      allOf:
+        - $ref: '#/components/schemas/AddressSummary'
+        - type: object
+          required: [active, observedAt]
+          properties:
+            parentVzljotAddressId: { type: [integer, 'null'] }
+            active: { type: boolean }
+            observedAt: { type: string, format: date-time }
+    NodeSummary:
+      type: object
+      required: [id, vzljotNodeId, name, hidden, meteringSchemeCount, attachedDeviceCount]
+      properties:
+        id: { type: string, format: uuid }
+        vzljotNodeId: { type: integer }
+        addressId: { type: [string, 'null'], format: uuid }
+        name: { type: string }
+        type: { type: [string, 'null'] }
+        hidden: { type: boolean }
+        meteringSchemeCount: { type: integer }
+        attachedDeviceCount: { type: integer }
+        sourceUpdatedAt: { type: [string, 'null'], format: date-time }
+    MeteringScheme:
+      type: object
+      required: [id, vzljotMeasureSchemeId, nodeId, vzljotSchemeDefinitionId, name, excluded, active]
+      properties:
+        id: { type: string, format: uuid }
+        vzljotMeasureSchemeId: { type: integer }
+        nodeId: { type: string, format: uuid }
+        vzljotSchemeDefinitionId: { type: integer }
+        vzljotNodeEquipId: { type: [integer, 'null'] }
+        name: { type: string }
+        activeFrom: { type: [string, 'null'], format: date }
+        activeTo: { type: [string, 'null'], format: date }
+        excluded: { type: boolean }
+        active: { type: boolean }
+        sourceUpdatedAt: { type: [string, 'null'], format: date-time }
+    Node:
+      allOf:
+        - $ref: '#/components/schemas/NodeSummary'
+        - type: object
+          required: [active, observedAt, meteringSchemes]
+          properties:
+            addressPath: { type: [string, 'null'] }
+            vzljotConsumerId: { type: [integer, 'null'] }
+            note: { type: [string, 'null'] }
+            sourceRowVersion: { type: [integer, 'null'] }
+            active: { type: boolean }
+            observedAt: { type: string, format: date-time }
+            meteringSchemes:
+              type: array
+              items: { $ref: '#/components/schemas/MeteringScheme' }
+    UuteSummary:
+      type: object
+      required: [id, address, nodeName, vzljotNodeId, reviewState, deviceCount, version]
+      properties:
+        id: { type: string, format: uuid }
+        legacyOrdinal: { type: [integer, 'null'] }
+        address: { type: string }
+        zhes: { type: [string, 'null'] }
+        rso: { type: [string, 'null'] }
+        nodeName: { type: string }
+        vzljotNodeId: { type: integer }
+        schemeName: { type: [string, 'null'] }
+        vzljotMeasureSchemeId: { type: [integer, 'null'] }
+        reviewState: { $ref: '#/components/schemas/ReviewState' }
+        deviceCount: { type: integer }
+        version: { type: integer }
+        sourceUpdatedAt: { type: [string, 'null'], format: date-time }
+    ReferenceProfile:
+      type: object
+      properties:
+        legacyOrdinal: { type: [integer, 'null'] }
+        contractNumber: { type: [string, 'null'] }
+        settlementCenter: { type: [string, 'null'] }
+        zhes: { type: [string, 'null'] }
+        rso: { type: [string, 'null'] }
+        rawSheetAddress: { type: [string, 'null'] }
+        gupTekAddress: { type: [string, 'null'] }
+        twoKAddress: { type: [string, 'null'] }
+        eircErpAddress: { type: [string, 'null'] }
+        twoKHeatCenterType: { type: [string, 'null'] }
+        rawCalculatorNumber: { type: [string, 'null'] }
+        siCode: { type: [string, 'null'] }
+        calculatorTypeText: { type: [string, 'null'] }
+        sourceSheetName: { type: [string, 'null'] }
+        sourceRowNumber: { type: [integer, 'null'] }
+    NodeIdentity:
+      type: object
+      required: [id, vzljotNodeId, name, addressId, vzljotAddressId, addressPath]
+      properties:
+        id: { type: string, format: uuid }
+        vzljotNodeId: { type: integer }
+        name: { type: string }
+        type: { type: [string, 'null'] }
+        addressId: { type: string, format: uuid }
+        vzljotAddressId: { type: integer }
+        addressPath: { type: string }
+    Uute:
+      type: object
+      required: [id, reviewState, mappingSource, version, reference, node, devices]
+      properties:
+        id: { type: string, format: uuid }
+        reviewState: { $ref: '#/components/schemas/ReviewState' }
+        mappingSource: { type: string }
+        reviewedAt: { type: [string, 'null'], format: date-time }
+        version: { type: integer }
+        reference: { $ref: '#/components/schemas/ReferenceProfile' }
+        node: { $ref: '#/components/schemas/NodeIdentity' }
+        meteringScheme:
+          oneOf:
+            - $ref: '#/components/schemas/MeteringScheme'
+            - type: 'null'
+        devices:
+          type: array
+          items: { $ref: '#/components/schemas/DeviceSummary' }
+        sourceUpdatedAt: { type: [string, 'null'], format: date-time }
+    DeviceSummary:
+      type: object
+      required: [id, vzljotDeviceId, name, attachmentCount]
+      properties:
+        id: { type: string, format: uuid }
+        vzljotDeviceId: { type: integer }
+        name: { type: string }
+        serial: { type: [string, 'null'] }
+        type: { type: [string, 'null'] }
+        modification: { type: [string, 'null'] }
+        lastVerificationDate: { type: [string, 'null'], format: date }
+        nextVerificationDate: { type: [string, 'null'], format: date }
+        attachmentCount: { type: integer }
+        primaryAddress: { type: [string, 'null'] }
+        sourceUpdatedAt: { type: [string, 'null'], format: date-time }
+    DeviceLocation:
+      type: object
+      required: [nodeEquipId, vzljotNodeEquipId, nodeId, vzljotNodeId, nodeName, observedAt]
+      properties:
+        nodeEquipId: { type: string, format: uuid }
+        vzljotNodeEquipId: { type: integer }
+        nodeId: { type: string, format: uuid }
+        vzljotNodeId: { type: integer }
+        nodeName: { type: string }
+        addressId: { type: [string, 'null'], format: uuid }
+        addressPath: { type: [string, 'null'] }
+        uuteId: { type: [string, 'null'], format: uuid }
+        observedAt: { type: string, format: date-time }
+    Device:
+      allOf:
+        - $ref: '#/components/schemas/DeviceSummary'
+        - type: object
+          required: [normalizedSerial, active, observedAt, currentAttachments]
+          properties:
+            normalizedSerial: { type: [string, 'null'] }
+            vzljotTypeId: { type: [integer, 'null'] }
+            vzljotModificationId: { type: [integer, 'null'] }
+            active: { type: boolean }
+            observedAt: { type: string, format: date-time }
+            currentAttachments:
+              type: array
+              items: { $ref: '#/components/schemas/DeviceLocation' }
+    AddressPage:
+      $ref: '#/components/schemas/PageOfAddresses'
+    NodePage:
+      $ref: '#/components/schemas/PageOfNodes'
+    UutePage:
+      $ref: '#/components/schemas/PageOfUutes'
+    DevicePage:
+      $ref: '#/components/schemas/PageOfDevices'
+    PageBase:
+      type: object
+      required: [items, warnings]
+      properties:
+        nextCursor: { type: [string, 'null'] }
+        totalEstimate: { type: [integer, 'null'], format: int64 }
+        sourceUpdatedAt: { type: [string, 'null'], format: date-time }
+        warnings:
+          type: array
+          items: { $ref: '#/components/schemas/Warning' }
+    PageOfAddresses:
+      allOf:
+        - $ref: '#/components/schemas/PageBase'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/AddressSummary' } }
+    PageOfNodes:
+      allOf:
+        - $ref: '#/components/schemas/PageBase'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/NodeSummary' } }
+    PageOfUutes:
+      allOf:
+        - $ref: '#/components/schemas/PageBase'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/UuteSummary' } }
+    PageOfDevices:
+      allOf:
+        - $ref: '#/components/schemas/PageBase'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/DeviceSummary' } }
+    FieldError:
+      type: object
+      required: [field, code, message]
+      properties:
+        field: { type: string }
+        code: { type: string }
+        message: { type: string }
+    Problem:
+      type: object
+      required: [type, title, status, detail, code, fieldErrors, correlationId]
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        code: { type: string }
+        fieldErrors:
+          type: array
+          items: { $ref: '#/components/schemas/FieldError' }
+        correlationId: { type: string, format: uuid }
+        currentResource: {}
+        suggestedExport:
+          $ref: '#/components/schemas/ReadingQuery'

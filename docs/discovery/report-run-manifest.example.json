@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "context": {
+    "evidenceKind": "SYNTHETIC_EXAMPLE_NOT_REFERENCE",
+    "periodFrom": "2000-01-01",
+    "periodTo": "2000-01-02",
+    "timeZone": "Europe/Moscow",
+    "sourceSnapshotSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "configurationSha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "referenceGeneratorVersion": "REPLACE_WITH_REFERENCE_VERSION",
+    "candidateGeneratorVersion": "REPLACE_WITH_CANDIDATE_VERSION"
+  },
+  "files": [
+    {
+      "name": "device-one.txt",
+      "scheme": "SI-1"
+    },
+    {
+      "name": "device-two.txt",
+      "scheme": "SI-5"
+    }
+  ]
+}

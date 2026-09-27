@@ -1,0 +1,194 @@
+# Deployment record — 25 September 2026
+
+- SSH alias: `homeserver`; user: `appserver`; host: `web01`.
+- OS: Debian 13.6, x86_64; LAN address: `192.168.1.4`.
+- Server project directory: `/home/appserver/vzljot-operations`.
+- Application: https://192.168.1.4 (LAN).
+- Compose project: `vzljot-operations`; PostgreSQL/app healthy, proxy running.
+- Docker enabled at boot; all three services restart unless stopped.
+- Image built on Linux: `vzljot-operations:local`, image ID
+  `sha256:23d85418161287f7cd01ca608c66de7cd8424340ab35a712f0a9f335637b318f`.
+- SQL target supplied: `192.168.1.10`; TCP port 1433 reachable from Linux.
+- SQL authentication/database identity/TLS: **not yet verified**; SQL disabled.
+- No Windows settings or vendor database records changed.
+
+## First access
+
+Import and trust the public Caddy CA in each client OS/browser. Local workspace
+copy: `artifacts/deployment/homeserver-root.crt`; server copy:
+`/home/appserver/vzljot-operations/caddy-root.crt`.
+Verify its SHA-256 fingerprint:
+
+`E3:DD:38:50:46:EC:58:E7:71:99:70:5B:7A:3C:BE:63:4A:65:24:7B:3A:93:C1:E8:D5:FA:C1:BE:9C:2D:C5:98`
+
+Connect with `ssh homeserver`, then open `~/vzljot-operations/.env.production`
+locally on the server. This mode-0600 file contains the generated initial
+`BOOTSTRAP_ADMIN_PASSWORD`. Username: `admin`. Change that password on first
+login. Disable bootstrap provisioning and clear its password afterward as
+explained in [the runbook](README.md). Never share the environment file.
+
+The application has no production inventory yet. To connect SQL, confirm the
+database name (currently the unverified `VzljotSp` default), dedicated login and
+certificate identity/trust chain. Fill the protected SQL settings and truststore,
+enable the connection and recreate the app. Then use the administrator-only
+`/api/v1/administration/vzljot-connection` probe. Follow the runbook for Windows
+permissions and certificates. Inventory synchronization and live readings
+adapters still need implementation against the verified source mappings.
+
+## Verification
+
+Full gate passed in a temporary local copy (the workspace's Maven clean operation
+stalled in a macOS filesystem directory read). All 84 backend tests ran, including
+database suites; discovery, verification tests, frontend lint/tests/build, API
+contract comparison, and 3 browser authentication tests passed. Evidence copied
+to `artifacts/verification/deployment-20260925`.
+
+On the deployed server: certificate-validated HTTPS homepage returned 200;
+readiness returned UP; HTTP redirected with 308; real initial-admin login,
+Secure session cookie and logout passed. The initial password was not changed
+by verification. PostgreSQL applied only production migrations V1–V3.
+
+The proxy uses Caddy's [default SNI setting](https://caddyserver.com/docs/caddyfile/options#default_sni)
+so clients opening the IP address can receive the correct certificate even when
+they omit SNI. No client or SQL certificate validation was bypassed.
+
+## Connection preparation — 27 September 2026
+
+SSH access now uses `homeserver-ts` (`homeserver` closed the SSH connection).
+The application and PostgreSQL remained healthy; Windows TCP 1433 was reachable.
+The user confirmed instance `VZLJOT`, version `11.0.7001.0`, SQL authentication
+and existence of the dedicated login. The actual database name is still unconfirmed.
+
+Imported the supplied self-signed Windows certificate into a PKCS12 truststore
+at `deploy/certs/sql-truststore.p12` on Linux. Its SAN is `DESKTOP-MRKCO91`
+(letter O before 91), and its SHA-256 fingerprint is
+`25:F5:45:8A:A0:24:76:35:BA:BB:2C:30:F3:12:E7:DC:2B:67:11:61:ED:A6:80:AE:9A:5D:88:F3:B2:71:E8:3B`.
+The truststore password is saved in the protected server `.env.production`.
+Certificate expiry: 25 September 2027, 23:29:28 UTC; arrange renewal before then.
+
+Added `deploy/compose.homeserver.yml` to map that hostname to `192.168.1.10`
+inside the application container. Use both Compose files for future operations:
+
+```sh
+cd ~/vzljot-operations
+docker compose --env-file .env.production -f compose.prod.yml \
+  -f deploy/compose.homeserver.yml up -d --wait --wait-timeout 180
+```
+
+Configuration was validated but containers were not recreated during this
+preparation. SQL remains disabled. Before enabling, confirm the database name,
+enter the dedicated SQL login password privately in `.env.production`, and
+verify the actual TLS/login connection. Importing a certificate alone does not
+prove SQL Server is serving that certificate or that authentication succeeds.
+
+## Successful Windows connection — 27 September 2026
+
+A temporary container using the production Java runtime, JDBC driver, hostname
+mapping and truststore authenticated successfully to `VzljotSp` as
+`vzljot_operations_read`. TLS encryption and certificate validation remained
+mandatory. The login has no sysadmin, db_owner, db_datawriter, CONTROL SERVER
+or database CONTROL permission. Database-level effective permissions returned
+CONNECT only. Seven visible object EXECUTE permissions were found: SQL Server
+`dbo.fn_diagramobjects` and the six `sp_*diagram*` database-diagram procedures.
+No visible vendor-table write permissions were detected. This is a scoped
+permission check, not an exhaustive DBA audit; do not describe the account as
+having no EXECUTE permissions. No procedures were executed or vendor data changed.
+
+`VZLJOT_SQL_ENABLED` was set to true and the application recreated with both
+Compose files. This enables the existing database-name connection probe only.
+Live inventory/readings adapters are still absent, and no operational SELECT
+grants were added by this work.
+
+## Pilot code deployed — 28 September 2026 (local time)
+
+Deployed image `vzljot-operations:pilot-20260927`:
+`sha256:dbbe1245a8bade101fffd03f6fe6cd06ab040ae48714f3cb301f3a0e1260a1c4`.
+Previous image retained as `vzljot-operations:pre-pilot-20260927`.
+Before migration, stopped the app and captured PostgreSQL plus export artifacts
+under `backups/pre-pilot-20260927T231005Z` on Linux. `pg_restore --list` verified
+the dump catalogue; this is not a full restore drill. Backup bytes remain private
+on the server. The new application started healthy.
+
+The administrator integration page now includes the SPT940 pilot candidate list
+and refresh controls. Pilot capture is deliberately disabled: no device IDs or
+comparison period have been supplied, and the SQL account still receives error
+229 on the required identity SELECT. No vendor records or SQL permissions were
+changed during deployment. Follow [PILOT.md](PILOT.md) and run the prepared
+[column grant script](sql/pilot-read-grants.sql) in Windows SSMS before live testing.
+
+Verification evidence is retained locally under
+`artifacts/verification/pilot-20260927`: 97 backend tests, 67 frontend tests,
+discovery tests, contract checks, build/lint and three Chromium tests passed.
+
+
+## Live pilot activation — 28 September 2026
+
+The operator confirmed the Windows column-grant script succeeded. Configured:
+
+- `VZLJOT_PILOT_ENABLED=true`
+- `VZLJOT_PILOT_DEVICE_IDS=413` — Ивановская 34, СПТ940, serial 2161
+- `VZLJOT_PILOT_START=2026-06-10T00:00:00+03:00`
+- `VZLJOT_PILOT_END=2026-06-17T00:00:00+03:00` (exclusive)
+
+Capture produced 168 distinct hourly records. All 336 temperature values and
+168 timestamps match the independent SQL reference, paginated API and CSV exactly.
+A second capture retained the same version, one snapshot and 168 rows. Chromium
+verified login, device navigation, both charts, all table rows and CSV download.
+Application recreation preserved readings and an existing CSV with its original hash.
+No vendor records were written and no vendor procedures executed.
+
+Current image `vzljot-operations:pilot-20260928`:
+`sha256:607f317c1d5de1afcbaaa10a5d82a91f24e1c8e835cf10739868d27f3f41d3e8`.
+This image corrects the inventory warning to describe disabled automatic refresh,
+while retaining manual pilot capture. It was built successfully and exercised by
+live API/browser checks; the prior full verification remains applicable to the
+unchanged ingestion/export behavior.
+
+Local private, ignored evidence: `artifacts/deployment/pilot-live/` (source CSV,
+API response, exported CSV, parity result, browser screenshot). Server evidence:
+`~/vzljot-operations/artifacts/pilot-live/`. Temporary validation credentials are
+not part of deployment documentation. The operator's administrator password was
+not changed. Open https://192.168.1.4, then **Приборы → Ивановская 34 → Показания**.
+This is a manually refreshed historical archive pilot; no full-installation polling,
+UUTE mapping, vendor report equivalence or decoded quality status is implied.
+
+Failure/recovery acceptance also passed: disabling only the app SQL connector
+made refresh return 503 and integration status UNAVAILABLE, while cached readings
+and the previously generated CSV remained accessible and unchanged. Restoring the
+connector and refreshing returned PILOT status with 168 rows. Windows SQL Server
+was never stopped. The temporary application validation account is now disabled,
+its roles removed and sessions revoked; temporary credential files were deleted.
+Audit records and export ownership remain intact.
+
+## Runtime role hardening — 28 September 2026
+
+Deployed `vzljot-operations:hardening-20260928`, immutable image ID
+`sha256:cadb71d2106876a80cf0747e64ba8bae05da80792660b41a29f045361f985115`.
+The production pool now has ten `vzljot_runtime` connections; that login is not
+a superuser and cannot create databases or roles. `vzljot_migrator` owns the
+application schema and runs only in the explicit maintenance container. The
+cluster administrator remains separate. Inspection verified the runtime
+container has neither the administrator nor migrator password. Password values
+were not emitted. Existing vendor connector settings and source data remain unchanged.
+
+The maintenance process validated all four migrations and exited successfully.
+Application health and certificate-validated HTTPS readiness returned UP;
+unauthenticated session handling passed and all 168 pilot readings remain.
+The prior `pilot-20260928` image remains available. Private pre-cutover config
+is in `backups/pre-hardening-config/`; paired pre-cutover recovery data is in
+`backups/20260927T234130.026018Z/`.
+
+An isolated PostgreSQL restore recovered 27 public tables, 168 readings and
+three active artifacts with matching database SHA-256/size metadata. Effective
+runtime DML and default grants passed; DDL, truncate, migration-history writes,
+role creation, migration-role escalation and temporary-table creation failed as
+expected. The disposable database had no network or published ports and was
+removed after verification. This verifies database/artifact recovery, not a
+full-host disaster recovery or application login from a restored instance.
+
+Verification: full gate passed with 97 backend tests, no skipped DB suites,
+frontend/discovery/contract/lint/build/browser checks; two additional backup
+failure/restart regression tests passed. Production Compose configuration and
+pinned-base image build passed. See [hardening runbook](HARDENING.md).
+Off-server encrypted storage, automation, retention and secret/Caddy recovery
+remain pending destination configuration. Priority 1 is not yet complete.

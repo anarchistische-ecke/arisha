@@ -1,0 +1,473 @@
+# API and user-interface design
+
+## 1. API conventions
+
+- Base path: `/api/v1`.
+- JSON uses `camelCase`.
+- Dates use ISO `YYYY-MM-DD`; instants use RFC 3339 UTC.
+- IDs are UUID strings; external Vzljot IDs are explicitly named
+  `vzljotAddressId`, `vzljotNodeId`, `vzljotMeasureSchemeId`,
+  `vzljotNodeEquipId`, or `vzljotDeviceId`.
+- List endpoints use cursor pagination and deterministic secondary sorting by
+  UUID.
+- Mutation requests carry `expectedVersion`.
+- Recoverable commands use the `Idempotency-Key` header.
+- Validation and errors use `application/problem+json`.
+- Downloads use authenticated endpoints and safe server-generated filenames.
+- OpenAPI is the contract source for the generated TypeScript client.
+
+## 2. Common types
+
+### Page
+
+```text
+items: T[]
+nextCursor: string | null
+totalEstimate: number | null
+sourceUpdatedAt: instant | null
+warnings: Warning[]
+```
+
+### Problem
+
+```text
+type: URI
+title: localized short text
+status: HTTP status
+detail: localized explanation
+code: stable machine code
+fieldErrors: { field, code, message }[]
+correlationId: UUID
+currentResource: optional current representation for conflicts
+```
+
+### Mutable resource metadata
+
+```text
+version: integer
+createdAt: instant
+createdBy: actor summary
+updatedAt: instant
+updatedBy: actor summary
+```
+
+### Job summary
+
+```text
+id, type, state, progressCurrent, progressTotal
+queuedAt, startedAt, finishedAt, heartbeatAt
+requestedBy, resultSummary, warnings
+```
+
+Job states are `QUEUED`, `RUNNING`, `SUCCEEDED`, `PARTIAL`, `FAILED`, and
+`CANCELLED`.
+
+## 3. Endpoint groups
+
+### 3.1 Session and account
+
+- `POST /session/login`
+- `POST /session/logout`
+- `GET /session`
+- `POST /session/change-password`
+- `POST /session/reauthenticate`
+
+Login creates a server-side session and secure cookie. Reauthentication returns
+a short-lived proof bound to the session and permitted bulk command.
+
+### 3.2 Inventory
+
+- `GET /addresses`
+- `GET /addresses/{id}`
+- `GET /addresses/{id}/nodes`
+- `GET /nodes/{id}`
+- `GET /metering-schemes/{id}`
+- `GET /uutes`
+- `GET /uutes/{id}`
+- `GET /uutes/{id}/devices`
+- `GET /devices`
+- `GET /devices/{id}`
+- `GET /saved-views`
+- `POST /saved-views`
+- `PUT /saved-views/{id}`
+- `DELETE /saved-views/{id}`
+
+List endpoints accept:
+
+- `q`;
+- stable sort fields/directions;
+- cursor and limit;
+- repeated filters for ЖЭС, РСО, type, state, readiness, communication,
+  verification range, attachment, and issue state;
+- requested column projection where useful.
+
+Unsupported sort/filter fields return validation errors rather than being
+inserted into SQL identifiers.
+
+### 3.3 Readings
+
+- `GET /devices/{id}/reading-channels`
+- `GET /devices/{id}/readings`
+- `POST /devices/{id}/reading-exports`
+
+Reading requests include start, exclusive end, channels, resolution, cursor,
+and limit. The response includes mapping version, source freshness, units,
+quality flags, and gap warnings.
+
+When an interactive limit would be exceeded, return `413` with code
+`READING_RANGE_REQUIRES_EXPORT` and a suggested export request.
+
+### 3.4 Operational profiles
+
+- `GET /uutes/{id}/operational-profile`
+- `PATCH /uutes/{id}/operational-profile`
+- `GET /operational-dictionaries`
+
+The patch accepts only named managed fields, `expectedVersion`, and an optional
+reason. State/readiness changes require a reason; ordinary note corrections do
+not.
+
+### 3.5 Issues
+
+- `GET /issues`
+- `POST /issues`
+- `GET /issues/{id}`
+- `PATCH /issues/{id}`
+- `POST /issues/{id}/transitions`
+- `POST /issues/{id}/comments`
+
+Issue deletion is not exposed. Cancellation is a transition requiring a reason.
+Resolution requires a summary and may include verification result.
+
+### 3.6 History
+
+- `GET /history`
+- `GET /addresses/{id}/history`
+- `GET /uutes/{id}/history`
+- `GET /devices/{id}/history`
+- `GET /issues/{id}/history`
+- `GET /change-events/{id}`
+
+Filters include event type, source, actor, date interval, changed field, and
+precision. Responses expose before/after domain values and never password,
+session, credential, or full reading payloads.
+
+### 3.7 Device change previews and commands
+
+- `POST /device-change-previews`
+- `POST /device-change-commands`
+- `GET /device-change-commands/{id}`
+- `POST /device-change-commands/{id}/resolve` for Administrator review
+
+Preview request:
+
+```text
+deviceId
+changeType: METADATA | REASSIGNMENT | VERIFICATION
+requestedChanges
+effectiveAt
+reason
+```
+
+Preview response:
+
+```text
+previewId
+expiresAt
+deviceVersion
+vzljotFingerprint
+before
+after
+effects
+warnings
+capabilityPath: API | MSSQL
+```
+
+Execution requires preview ID, unchanged requested values, expected version,
+reason/effective time, and idempotency key. A preview expires after ten minutes
+or any fingerprint change.
+
+### 3.8 Reports and artifacts
+
+- `GET /report-profiles`
+- `GET /report-profiles/{id}`
+- `POST /report-runs`
+- `GET /report-runs`
+- `GET /report-runs/{id}`
+- `POST /report-runs/{id}/cancel`
+- `GET /report-runs/{id}/items`
+- `GET /artifacts/{id}/download`
+- `GET /report-schedules`
+- `POST /report-schedules`
+- `PUT /report-schedules/{id}`
+- `POST /report-schedules/{id}/enable`
+- `POST /report-schedules/{id}/disable`
+- `POST /report-schedules/preview-periods`
+
+Creating a run snapshots the chosen profile version and returns a job/run ID.
+Changing a profile never modifies an existing run.
+
+Registry ordering: `GET /uutes` sorts by address, and `GET /devices` by name.
+Both accept `direction=asc|desc`, defaulting to ascending, with UUID tie-breakers
+in the same direction. New cursors are bound to registry and direction; reusing
+one across those boundaries returns 422. Previously issued unscoped ascending
+cursors remain compatible only with ascending requests. Sorting returns the UI
+to page one without clearing selected identities. Personal views retain direction;
+older views restore ascending order. The separate address-list endpoint remains
+ascending-only.
+
+Device registry placement filters: `GET /devices?attachmentState=UNATTACHED|SINGLE|MULTIPLE`
+counts active NodeEquip links as zero, one, or more than one. `MULTIPLE` identifies
+placement conflicts for review; it does not select an authoritative location.
+The older `attached=true|false` filter remains supported (any/no active links).
+Supplying both filters or an unknown attachment state returns 422. Saved device
+views retain either filter, and registry filter changes clear selection and reset
+pagination. These filters operate on the retained source snapshot.
+
+### 3.9 Bulk verification and exports
+
+- `POST /bulk-verification-jobs` with uploaded CSV/XLSX
+- `GET /bulk-verification-jobs/{id}`
+- `GET /bulk-verification-jobs/{id}/rows`
+- `POST /bulk-verification-jobs/{id}/confirm`
+- `POST /device-list-exports`
+- `POST /inventory-exports`
+
+Confirmation requires unchanged preview hash and a reauthentication proof.
+
+### 3.10 Administration
+
+- Users and role grants
+- Dictionary values
+- Vzljot capabilities and mutation kill switch
+- Integration health
+- Sheet conflicts and resolutions
+- Job inspection/retry for explicitly retryable jobs
+
+There is no endpoint for arbitrary SQL, arbitrary Vzljot field updates, direct
+audit modification, or destructive address hierarchy operations.
+
+## 4. HTTP behavior
+
+| Situation | Status/code |
+| --- | --- |
+| Unauthenticated | `401` |
+| Authenticated but not permitted | `403` |
+| Resource absent or no longer active | `404` |
+| Stale application version | `409 RESOURCE_VERSION_CONFLICT` |
+| Stale Vzljot fingerprint | `409 VZLJOT_STATE_CONFLICT` |
+| Sheet conflict | `409 SHEET_SYNC_CONFLICT` |
+| Validation failure | `422` |
+| Vzljot unavailable | `503 VZLJOT_UNAVAILABLE` |
+| Write disabled after schema change | `503 VZLJOT_WRITE_DISABLED` |
+| Duplicate identical idempotent request | Original status/result |
+| Reused key with different request | `409 IDEMPOTENCY_KEY_REUSED` |
+| Unexpected server error | `500` with correlation ID, no stack trace |
+
+## 5. Server-sent events
+
+`GET /api/v1/events` provides authenticated session-scoped events:
+
+- job progress/state;
+- report completion;
+- export completion;
+- integration degradation;
+- conflict count changes relevant to Administrators.
+
+Events contain IDs and summary data. The SPA refetches the authoritative
+resource after an event rather than treating the stream as state storage.
+
+## 6. Navigation and information architecture
+
+The implementation layouts for the shared shell and every primary module are
+defined in [Frontend module wireframes](10-frontend-wireframes.md). Those
+wireframes are the layout/interaction contract; this document remains
+authoritative for API behavior and functional requirements.
+
+Primary navigation:
+
+1. Обзор
+2. Адреса и УУТЭ
+3. Приборы
+4. Неисправности
+5. Отчеты
+6. История
+7. Администрирование, when permitted
+
+The header contains global search, integration-health indicator, active jobs,
+and user menu.
+
+## 7. Screen specifications
+
+### 7.1 Overview
+
+Wireframe: [Overview module](10-frontend-wireframes.md#3-overview-module).
+
+Show:
+
+- counts by operational state and readiness;
+- UUTEs with missing/recently stopped data;
+- open critical/high issues and overdue work;
+- verification dates approaching;
+- latest report runs;
+- integration freshness and unresolved sync conflicts.
+
+Dashboard cards link to prefiltered list views. The dashboard does not
+automatically change operational status.
+
+### 7.2 Address/UUTE list
+
+Wireframe: [Address and UUTE registry workspace](10-frontend-wireframes.md#4-address-and-uute-registry-workspace).
+Sheet compatibility: [exact `Текущее состояние УУТЭ` field map](11-uute-sheet-field-map.md).
+
+The grid supports:
+
+- server-side filters/sorts;
+- quick search;
+- saved personal views;
+- column visibility/order;
+- row selection;
+- export;
+- status/readiness/issue indicators;
+- source freshness.
+
+Postal address and UUTE are separate columns. Rows are reviewed UUTE bindings,
+not deduplicated postal addresses or an unreviewed assumption that `Node` and
+`MeasureScheme` are the same record. Diagnostic columns may expose both source
+IDs to authorized users.
+
+### 7.3 UUTE detail
+
+Wireframe: [UUTE detail workspace](10-frontend-wireframes.md#5-uute-detail-workspace).
+
+Tabs:
+
+- **Обзор**: identity, operational profile, warnings, Google link.
+- **Приборы**: current devices with readings/verification summaries.
+- **Неисправности**: structured issues and comments.
+- **История**: event timeline and device attachment intervals.
+
+Editing uses explicit forms, not in-grid free text for critical fields.
+
+### 7.4 Device list and detail
+
+Wireframes: [Device inventory and device detail](10-frontend-wireframes.md#6-device-inventory-and-device-detail).
+
+The list provides selection and safe bulk actions. The detail page tabs are:
+
+- summary/configuration;
+- readings;
+- attachments;
+- issues;
+- history.
+
+The edit action shows only fields enabled by current Vzljot capabilities.
+
+### 7.5 Reassignment flow
+
+Wireframe: [Reassignment preview and command](10-frontend-wireframes.md#63-reassignment-preview-and-command).
+
+1. User chooses “Переназначить”.
+2. Current device identity and all `NodeEquip` attachments are fixed at the top.
+3. Destination search lists reviewed active UUTEs and the existing Vzljot node
+   each resolves to, with full address path.
+4. User supplies effective date/time and mandatory reason.
+5. Preview displays the complete old/new attachment set, dependent
+   `MeasureScheme`/report warnings, and capability path. The new set contains
+   exactly the selected destination; all other current links for this device
+   are explicitly listed for removal. If safe removal cannot preserve dependent
+   schemes, confirmation is unavailable and the reason is displayed.
+6. Confirmation executes the idempotent command.
+7. Success displays verified Vzljot state and history link.
+8. Conflict displays the new current state and requires a fresh preview.
+
+There is no optimistic UI update for Vzljot-owned state.
+
+### 7.6 Readings
+
+Wireframe: [Readings module](10-frontend-wireframes.md#7-readings-module).
+
+- Default period: last seven days.
+- Presets: day, week, month, custom.
+- Channel selector groups values by measurement system.
+- Table and chart share the same normalized response.
+- Gaps are visually distinct from zeros.
+- Tooltip includes exact time, value/unit, and quality.
+- Large ranges prompt a background export instead of freezing the page.
+
+### 7.7 Issues
+
+Wireframes: [Issues module](10-frontend-wireframes.md#8-issues-module).
+
+List/board views filter by UUTE, device, assignee, priority, state, due date,
+category, ЖЭС, and РСО.
+
+The issue page contains structured fields, work log, state timeline, linked
+UUTE/device, and a Sheet-sync indicator. Users cannot erase comments or
+transitions.
+
+### 7.8 History
+
+Wireframe: [Unified history module](10-frontend-wireframes.md#9-unified-history-module).
+
+Timeline rows show:
+
+- action and changed fields;
+- actor/source;
+- exact/observed time;
+- reason;
+- precision badge;
+- expandable before/after comparison;
+- command, batch, report, or Sheet-conflict link.
+
+Externally detected events display “изменено между … и …” and do not show an
+invented exact time.
+
+### 7.9 Reports
+
+Wireframe: [Reports module](10-frontend-wireframes.md#10-reports-module).
+
+- Select profile, period, saved filter or individual devices.
+- Validate unsupported device/scheme combinations before starting.
+- Show queued/running progress and per-device outcomes.
+- Permit ZIP, manifest, individual file, and error-summary downloads.
+- Schedule editor previews future run and reporting periods.
+- Existing runs remain immutable.
+
+### 7.10 Bulk verification
+
+Wireframe: [Bulk verification module](10-frontend-wireframes.md#11-bulk-verification-module).
+
+1. Upload CSV/XLSX.
+2. Parse and display valid/missing/ambiguous/invalid counts.
+3. Review rows and download problems.
+4. Reauthenticate and confirm.
+5. Show per-device execution progress.
+6. Download final missing/error/log artifacts.
+
+Ambiguous matches are never automatically updated.
+
+### 7.11 Administration
+
+Wireframe: [Administration module](10-frontend-wireframes.md#12-administration-module).
+
+Sections:
+
+- users and roles;
+- dictionaries;
+- Vzljot installation/capabilities and write kill switch;
+- Google Sheet health and conflict queue;
+- background jobs;
+- backup/retention status.
+
+Potentially dangerous controls require confirmation and a reason.
+
+## 8. Localization and accessibility
+
+- Russian labels and messages are the v1 default.
+- Store machine codes independently of translated labels.
+- Use locale-aware display for dates/numbers while sending ISO values to APIs.
+- Provide keyboard navigation, visible focus, labelled controls, non-color
+  status cues, and accessible table alternatives for charts.
+- Minimum supported viewport is a typical 1280-pixel office desktop; narrower
+  screens remain readable but are not the primary optimization target.
