@@ -37,8 +37,8 @@ def main():
         capture()
 
 
-def capture():
-    directory = ROOT / 'backups' / datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%S.%fZ')
+def capture(directory=None):
+    directory = directory or ROOT / 'backups' / datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%S.%fZ')
     directory.mkdir(parents=True, mode=0o700)
     container = run('ps', '-q', 'app', capture_output=True, text=True).stdout.strip()
     if not container:
@@ -78,6 +78,7 @@ def capture():
         tar.add(directory, arcname='backup')
     archive.with_suffix('.partial').rename(archive)
     print(archive)
+    return archive
 
 
 if __name__ == '__main__':

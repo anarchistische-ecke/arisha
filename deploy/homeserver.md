@@ -222,3 +222,31 @@ channel queries were denied with SQL error 229. No grants were changed. The
 [discovery record](../docs/discovery/current-source-2026-09-28.md) includes the
 separate-account DBA grant proposal and clearly distinguishes partial evidence
 from a complete, approved discovery bundle.
+
+## Backup location correction — 28 September 2026, 23:45 Moscow
+
+At the user's request, stopped and removed the hourly Mac LaunchAgent. Removed
+its encrypted backup directory, recovery key, copied release archives/Git bundles,
+imported recovery image and backup-specific local reports. Project source remains.
+The recovery identity was moved to Linux (mode 0600 inside a mode-0700 directory)
+and decryption was verified before removing the Mac copy. No Mac backup transfer
+or hourly backup job remains; previous off-server notes above are historical.
+
+The Linux user crontab now runs daily at 03:30 Moscow with seven copies/seven days
+and a 2 GiB encrypted-archive cap. It verifies encryption by authenticated streaming
+decryption, removes plaintext staging, verifies checksums before retention deletes
+old archives, and reserves staging space plus 1 GiB before capture. The last good
+recovery point is preserved on failure. The schedule overwrites its last-run log.
+
+A fresh Linux-local backup passed isolated database/artifact and application-boot
+recovery checks (27 tables, 168 readings, three verified artifacts). Removed nine
+obsolete plaintext/manual backup copies afterward. Backup directory occupancy was
+136 KiB; production remained healthy. Release files remain on Linux only.
+These are deliberately server-local backups, not off-server disaster protection.
+
+The grants-only script's missing-user error was a prerequisite failure before
+grants. `tools/discovery/dba/discovery-setup.sql` now provides login creation,
+database-user mapping and the same scoped grants as one SSMS batch. It requires a
+DBA-supplied password on initial creation, preserves existing credentials and
+fails on conflicting principal mapping. It has not been executed with DBA rights
+by this agent; no Windows account or permissions were changed here.

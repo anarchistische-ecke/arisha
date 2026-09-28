@@ -176,3 +176,19 @@ visibility is partial, and identity/channel queries require additional reviewed
 DBA access (error 229). See the current-source evidence record and proposed
 separate discovery-account grants. Business UUTE review and channel/time approval
 remain open; no acceptance gate has been bypassed.
+
+### User-directed backup change — 28 September 2026, evening
+
+The user requested removal of Mac backups and hourly transfers. Those files,
+credentials and schedule were removed; backup/recovery storage now resides only
+on Linux. Daily 03:30 Moscow backups retain at most seven copies/seven days and
+2 GiB, with verified encryption, automatic staging cleanup and space checks.
+A new encrypted server-local restore and application startup passed. The original
+off-server completion criterion is no longer met under this chosen local-only
+policy; do not describe it as off-server protection.
+
+For the discovery-user prerequisite error, a complete `discovery-setup.sql`
+SSMS script now creates the missing login/user and applies the reviewed column
+list. Initial password entry and execution remain DBA actions. Current evidence
+and business approval gaps are unchanged until collection succeeds under that
+separate account.

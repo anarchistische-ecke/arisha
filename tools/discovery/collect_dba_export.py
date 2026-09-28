@@ -97,7 +97,7 @@ def collect(connection, output, database, source_id, collector, samples):
                 'database': database, 'collector': collector, 'capturedAtUtc': utcnow(),
                 'scope': 'DBA export; current state claimed by collector, not independently attested',
                 'consistentSnapshot': False, 'capabilityApproved': False, 'files': {},
-                'queries': {p.name: sha(p) for p in sorted(SQL_DIR.glob('*.sql'))},
+                'queries': {name + '.sql': sha(SQL_DIR / (name + '.sql')) for name in DATASETS[:-1]},
                 'collectorSha256': sha(__file__), 'sampleSelection': samples,
                 'valueEncoding': {'decimal': 'exact string', 'binary': '0x hex',
                                   'datetime': 'ISO 8601; no inferred timezone'}}

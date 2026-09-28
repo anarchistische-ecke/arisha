@@ -150,3 +150,15 @@ the runner with an explicit container name and a fresh output directory.
 
 For complete discovery, review `discovery-read-grants.sql.review` for a separate
 DBA-provisioned discovery principal. It is a proposal, never executed by tools.
+
+## Creating the discovery account
+
+If the grants-only proposal reports `DBA must provision the separate discovery
+user first`, it stopped before applying its grants. Use `discovery-setup.sql`
+in SSMS as a DBA: replace the password placeholder at the top with a unique strong
+password, then run the entire file. It creates the SQL login if absent, maps its
+database user and applies the same explicit read-only grants in a transaction.
+Rerunning it does not reset an existing login password. A conflicting user/login
+mapping fails for DBA review instead of silently remapping another principal.
+Keep the password in the administrative credential store, not in chat or Git.
+Neither setup nor grants scripts are executed by the collector.

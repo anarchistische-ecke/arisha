@@ -12,7 +12,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 from collect_dba_export import dataset_value, SQL_DIR
-from discovery_bundle import sha, utcnow, write_new, row_counts, QUERY_VERSION
+from discovery_bundle import sha, utcnow, write_new, row_counts, QUERY_VERSION, DATASETS
 
 
 def main():
@@ -27,7 +27,7 @@ def main():
     env = [value for value in app['Config']['Env'] if value.startswith('VZLJOT_SQL_')]
     status = {'queryVersion': QUERY_VERSION, 'capturedAtUtc': utcnow(), 'capabilityApproved': False,
               'scope': 'Read-only application principal; partial current evidence, not a DBA-approved bundle',
-              'consistentSnapshot': False, 'queries': {p.name: sha(p) for p in SQL_DIR.glob('*.sql')},
+              'consistentSnapshot': False, 'queries': {name + '.sql': sha(SQL_DIR / (name + '.sql')) for name in DATASETS[:-1]},
               'datasets': {}}
     with tempfile.NamedTemporaryFile(mode='w', dir=args.output, prefix='.jdbc-env-', delete=False) as stream:
         private = Path(stream.name)

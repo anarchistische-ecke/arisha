@@ -1,3 +1,4 @@
+-- Missing login/user? Use discovery-setup.sql first (set its password in SSMS).
 -- PROPOSAL FOR DBA REVIEW ONLY. Not executed by the collector or application.
 -- Use the actual Vzljot database and a SEPARATE discovery-only user provisioned
 -- through the DBA's credential process; do not use the runtime pilot account.
