@@ -151,10 +151,28 @@ source baseline `94a42e7` and matching release recovery files are recorded. See 
 [deployment record](../deploy/homeserver.md) and
 [recovery runbook](../deploy/HARDENING.md) for evidence and limitations.
 
-Still open for priority 1: agreed encrypted off-server backup destination,
-automated transfer/retention/failure alerting, secret/Caddy-state recovery, and
-full application recovery from release artifacts. Source builds are not claimed
+At the initial cutover, encrypted off-server transfer and application recovery
+were still open; the follow-on execution below records their implementation.
+Still open for priority 1: independent key escrow, long-term retention,
+always-on alert routing and a full trusted-HTTPS/authenticated-workflow drill. Source builds are not claimed
 to be byte-for-byte reproducible; exact saved image identity enables executable
 recovery. Priorities 2–8 remain in the delivery order above. No business mappings,
 reading semantics, Phase 1 acceptance or source-write capability were approved
 by this infrastructure work.
+
+### Follow-on execution
+
+Automated encrypted off-server backups now run daily on Linux with hourly Mac
+transfers. An actual encrypted Mac copy restored all 27 tables, 168 readings and
+three artifacts; the saved release also booted successfully on an internal Docker
+network. Source, bundle and saved image recovery files are held on both machines.
+The initial destination depends on Mac availability. Independent key escrow,
+long-term retention, trusted-HTTPS recovery and authenticated-workflow recovery
+remain follow-up operations work; see the updated hardening runbook.
+
+Priority 2's SQL Server 2012-compatible collector is implemented. It passed 86
+unit/regression tests, and live metadata/permission queries succeeded. Current
+visibility is partial, and identity/channel queries require additional reviewed
+DBA access (error 229). See the current-source evidence record and proposed
+separate discovery-account grants. Business UUTE review and channel/time approval
+remain open; no acceptance gate has been bypassed.

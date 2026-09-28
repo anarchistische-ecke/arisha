@@ -11,4 +11,4 @@ WHERE s.name='dbo' AND t.name IN
  'Table_SPT943_Full_Present_Hour','Table_SPT944_Present_Hour','Table_VKT_7_Present_Hour',
  'Table_TV7_Present_Hour','Table_TV7M_Present_Hour','Table_TSRV_024M_Present_Hour',
  'Table_TSRV_026M_Present_Hour','Table_TSRV_043_Present_Hour')
-ORDER BY t.name,c.column_id FOR JSON PATH,INCLUDE_NULL_VALUES;
+ORDER BY t.name,c.column_id;

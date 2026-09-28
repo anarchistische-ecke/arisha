@@ -5,8 +5,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 from collect_mapping import TABLES
-from collect_dba_export import sample_sql, json_results, collect, SQL_DIR
-from discovery_bundle import (DATASETS, compare_schema, compare_inventory, digest, identity_errors,
+from collect_dba_export import sample_sql, row_results, json_value, dataset_value, collect, SQL_DIR
+from discovery_bundle import (DATASETS, IDENTITIES, compare_schema, compare_inventory, digest, identity_errors,
                               normalized, row_counts, schema_errors, sha, validate_bundle, write_new, read)
 
 
@@ -174,10 +174,12 @@ class CollectorTests(unittest.TestCase):
                   'schema': schema(), 'identity': identity(), 'channels': [], 'permissions': []}
         def execute(connection, sql):
             name = next(n for n in values if (SQL_DIR / (n + '.sql')).read_text() == sql)
+            if name == 'environment': return [[values[name]], []]
+            if name == 'identity': return [values[name][key] for key in IDENTITIES]
             return values[name] if name == 'schema' else [values[name]]
         with tempfile.TemporaryDirectory() as directory:
             out = Path(directory) / 'capture'
-            with patch('collect_dba_export.json_results', side_effect=execute):
+            with patch('collect_dba_export.row_results', side_effect=execute):
                 collect(Connection(), out, 'fixture', 'synthetic', 'tester', {})
             result, _ = validate_bundle(out)
             self.assertTrue(result['valid'])
@@ -185,7 +187,7 @@ class CollectorTests(unittest.TestCase):
             self.assertIn('ARCHIVE_UNAVAILABLE:' + TABLES[0], result['unknowns'])
             with self.assertRaises(ValueError): collect(Connection(), out, 'fixture', 'id', 'tester', {})
             interrupted = Path(directory) / 'interrupted'
-            with patch('collect_dba_export.json_results', side_effect=RuntimeError('failure')):
+            with patch('collect_dba_export.row_results', side_effect=RuntimeError('failure')):
                 with self.assertRaises(RuntimeError): collect(Connection(), interrupted, 'fixture', 'id', 'tester', {})
             self.assertFalse((interrupted / 'manifest.json').exists())
             with self.assertRaises(ValueError): collect(Connection(), Path(directory) / 'wrong', 'other-db', 'id', 'tester', {})
@@ -195,24 +197,40 @@ class CollectorTests(unittest.TestCase):
         sql = sample_sql(table, ['EquipId', 'TimeStamp', 'SourceTime', 'Time', 'odd]name'], [1])[0]
         self.assertEqual(sql.count('TOP(36)'), 2)
         self.assertIn('[odd]]name]', sql)
-        self.assertIn('INCLUDE_NULL_VALUES', sql)
+        self.assertNotIn('FOR JSON', sql)
         with self.assertRaises(ValueError): sample_sql('other', [], [1])
         with self.assertRaises(ValueError): sample_sql(table, [], [1])
         with self.assertRaises(ValueError): sample_sql(table, ['EquipId', 'TimeStamp', 'SourceTime', 'Time'], ['1;delete'])
 
-    def test_odbc_chunked_json_and_cursor_close(self):
+    def test_sql_2012_queries_have_no_server_json_dependency(self):
+        for path in SQL_DIR.glob('*.sql'):
+            self.assertNotRegex(path.read_text().upper(), r'FOR\s+JSON|JSON_QUERY|OPENJSON|STRING_AGG')
+
+    def test_lossless_client_value_encoding(self):
+        from decimal import Decimal
+        from datetime import datetime
+        self.assertEqual(json_value(Decimal('12345678901234567890.123456789')), '12345678901234567890.123456789')
+        self.assertEqual(json_value(datetime(2026, 6, 10, 0, 0)), '2026-06-10T00:00:00')
+        self.assertEqual(json_value(b'\x00\xff'), '0x00ff')
+        self.assertIsNone(json_value(None))
+        self.assertEqual(json_value(0), 0)
+        with self.assertRaises(TypeError): json_value(object())
+        with self.assertRaises(ValueError): dataset_value('environment', [[], []])
+        with self.assertRaises(ValueError): dataset_value('identity', [[]])
+
+    def test_odbc_rowsets_keep_null_zero_and_cursor_close(self):
         class Cursor:
-            description = [('json',)]
+            description = [('v',)]
             closed = False
             def execute(self, sql): pass
-            def fetchall(self): return [('[{"v":',), ('null},{"v":0}]',)]
+            def fetchall(self): return [(None,), (0,)]
             def nextset(self): return False
             def close(self): self.closed = True
         class Connection:
             c = Cursor()
             def cursor(self): return self.c
         connection = Connection()
-        self.assertEqual(json_results(connection, 'SELECT'), [[{'v': None}, {'v': 0}]])
+        self.assertEqual(row_results(connection, 'SELECT'), [[{'v': None}, {'v': 0}]])
         self.assertTrue(connection.c.closed)
 
 

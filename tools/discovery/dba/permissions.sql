@@ -7,4 +7,4 @@ FROM sys.tables t JOIN sys.schemas s ON s.schema_id=t.schema_id
 JOIN sys.columns c ON c.object_id=t.object_id
 WHERE s.name='dbo' AND (t.name IN ('Address','Node','Equip','NodeEquip','MeasureScheme','Scheme','EquipType','EquipTGK01','TableField','MeasureUnit','MeasureUnitGroup')
  OR t.name LIKE 'Table[_]%[_]Present[_]Hour')
-ORDER BY s.name,t.name,c.column_id FOR JSON PATH,INCLUDE_NULL_VALUES;
+ORDER BY s.name,t.name,c.column_id;

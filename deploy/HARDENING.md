@@ -38,9 +38,9 @@ previous release has been checked; changing an image does not reverse migrations
 
 ## Backups and restore drills
 
-`backup.py` serializes concurrent backup runs using a file lock, stops the app,
-dumps PostgreSQL and copies exports, then restarts the existing container even
-when capture fails. It waits for healthy status before publishing an archive.
+`backup.py` serializes concurrent backup runs using a file lock, stops the proxy and app,
+dumps PostgreSQL and copies exports/Caddy/configuration, then attempts to restart
+both existing services even when capture fails. It waits for healthy status before publishing an archive.
 Each archive contains SHA-256 checksums and the immutable app image ID. The
 operation entails brief application downtime. No retention deletion is automatic.
 
@@ -48,14 +48,14 @@ operation entails brief application downtime. No retention deletion is automatic
 container with no network and no published ports, checks every active artifact
 against database size/hash metadata, and exercises allowed and denied runtime
 operations. It removes only its own container/volume and records a private JSON
-report. It does not boot the application or prove full machine/disaster recovery.
+report. The optional `--app-image` check also boots the saved application release on an
+internal network. Neither mode proves full machine/disaster recovery.
 
-Backup directories contain private data and are mode 0700. Archives must be
-encrypted and copied to an agreed off-server destination before this recovery
-criterion is complete. Back up secrets, public SQL truststore, Caddy state/CA,
-and the release image through a separate protected recovery process. Database
-archives intentionally contain no deployment secrets. Off-server scheduling,
-retention and alert routing still need destination configuration.
+Backup directories contain private data and are mode 0700. Archives include deployment secrets and Caddy CA state and must remain private.
+The configured wrapper encrypts them before hourly transfer to the Mac, described
+below. Source and saved release images are retained separately. Long-term
+retention, independent key escrow and always-on alert routing remain follow-up
+operations work.
 
 ## Release record
 
@@ -64,3 +64,58 @@ archive together with release verification evidence. Restore the saved image by
 identity for an exact executable rollback. PostgreSQL, Caddy and all Docker build bases are pinned
 by digest. Remote Maven dependencies are versioned but not vendored or checksum
 locked; a source rebuild is not claimed to be byte-for-byte reproducible.
+
+## Automated encrypted off-server recovery — 28 September 2026
+
+The initial off-server destination is the development Mac:
+`~/Library/Application Support/VzljotBackups/`. Its directory is mode 0700;
+`identity.agekey` is mode 0600. Linux has only the public age recipient. Keep the
+private recovery key in an independent protected recovery location: loss of this
+Mac without a key backup would make the encrypted archives unusable.
+
+The server's user crontab runs `encrypted_backup.py` daily at **03:30 server local
+time (Moscow)**. It stops the proxy and app for a consistent capture of PostgreSQL,
+artifacts and Caddy state, includes the protected environment/configuration and
+SQL truststore, and restarts the services in a finally block. The resulting tar
+archive is encrypted with age and published with a SHA-256 transfer checksum.
+All plaintext staging stays under the private server `backups/` directory.
+No existing cron entries are removed. The age executable was extracted from the
+Debian package into `~/.local/share/vzljot-backup-tools/`; no system privileges or
+package changes were needed.
+
+The Mac's `local.vzljot.backup-pull` LaunchAgent runs on user login and every hour.
+It copies only encrypted archives/checksums over SSH, verifies each archive and
+writes `encrypted/status.json`. It fails if the latest recovery point is more
+than 36 hours old and requests a macOS notification on a new failure. macOS
+notification settings govern delivery. The Mac must be awake, logged in and able
+to reach `homeserver-ts`; it catches up with retained archives when available.
+This is an initial off-server destination, not an always-on backup appliance.
+
+Logs: server `backups/scheduled-backup.log`; Mac `transfer.log` and
+`transfer-error.log`. Archives currently retain all recovery points: no automated
+deletion policy has been applied. Establish long-term capacity/retention and
+independent key escrow before relying on this as the sole disaster-recovery copy.
+
+A scheduled Mac transfer passed. The transferred encrypted archive was decrypted
+with the Mac-only identity and restored in disposable local Docker resources.
+All 27 tables, 168 pilot readings, three artifacts and permission checks passed.
+The saved Linux release image started against that restored database and passed
+readiness/session checks with source connectors disabled. Caddy/configuration
+file hashes were also verified; externally trusted HTTPS/client trust recovery
+and authenticated user workflows were not exercised by that isolated boot.
+Temporary decrypted files and disposable containers/network/volume were removed.
+
+To repeat, decrypt an archive into a private temporary directory with `age -d`,
+verify archive paths before extraction, and run:
+
+```sh
+python3 tools/operations/restore_drill.py /private/extracted/backup \
+  --app-image vzljot-operations:hardening-20260928 \
+  --image-archive artifacts/releases/94a42e7/image.tar.gz
+```
+
+The source Git bundle, source tar archive and exact saved image are also held on
+the Mac and Linux under `artifacts/releases/94a42e7/`. Compare archive checksums
+before `docker image load`. Docker's classic and containerd stores can expose
+different image IDs; the drill verifies the original config digest and compares
+loaded configuration, architecture and layer content against the saved archive.

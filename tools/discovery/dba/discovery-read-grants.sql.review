@@ -1,0 +1,28 @@
+-- PROPOSAL FOR DBA REVIEW ONLY. Not executed by the collector or application.
+-- Use the actual Vzljot database and a SEPARATE discovery-only user provisioned
+-- through the DBA's credential process; do not use the runtime pilot account.
+-- VIEW DEFINITION reveals database code/metadata: review that exposure first.
+-- No blanket table SELECT, archive SELECT, vendor EXECUTE or data writes.
+USE [VzljotSp];
+GO
+SET XACT_ABORT ON;
+IF USER_ID(N'vzljot_operations_discovery') IS NULL
+    THROW 50001, 'DBA must provision the separate discovery user first.', 1;
+BEGIN TRANSACTION;
+GRANT CONNECT TO [vzljot_operations_discovery];
+GRANT VIEW DEFINITION TO [vzljot_operations_discovery];
+GRANT SELECT ON OBJECT::dbo.Address (Id, Name, AddressId) TO [vzljot_operations_discovery];
+GRANT SELECT ON OBJECT::dbo.Node (Id, Name, AddressId) TO [vzljot_operations_discovery];
+GRANT SELECT ON OBJECT::dbo.Equip (Id, Name, SerialNumber, EquipTypeId) TO [vzljot_operations_discovery];
+GRANT SELECT ON OBJECT::dbo.NodeEquip (Id, NodeId, EquipId) TO [vzljot_operations_discovery];
+GRANT SELECT ON OBJECT::dbo.MeasureScheme (Id, Name, NodeId, NodeEquipId, SchemeId, TimeStart, TimeEnd) TO [vzljot_operations_discovery];
+GRANT SELECT ON OBJECT::dbo.Scheme (Id, Name, Guid) TO [vzljot_operations_discovery];
+GRANT SELECT ON OBJECT::dbo.EquipType (Id, Name, Guid) TO [vzljot_operations_discovery];
+GRANT SELECT ON OBJECT::dbo.EquipTGK01 (EquipID, SchemeMeasure, EquipTypeActual, SchemeMeasureActual, SerialNumber) TO [vzljot_operations_discovery];
+GRANT SELECT ON OBJECT::dbo.TableField (TableId, Name, MeasureUnit) TO [vzljot_operations_discovery];
+GRANT SELECT ON OBJECT::dbo.MeasureUnit (Id, Name, MeasureUnitGroupId) TO [vzljot_operations_discovery];
+GRANT SELECT ON OBJECT::dbo.MeasureUnitGroup (Id, Name) TO [vzljot_operations_discovery];
+COMMIT TRANSACTION;
+GO
+-- Collect with samples {} initially. Archive projections need a separate reviewed
+-- column list and explicit device selection; this proposal grants none.

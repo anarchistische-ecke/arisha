@@ -200,3 +200,25 @@ application image are retained at `artifacts/releases/94a42e7/` on Linux.
 The post-cutover backup `backups/20260927T234722.818619Z/` also passed the same
 isolated restore, artifact integrity and role-boundary checks. The app returned
 healthy after that backup. No off-server database backup is claimed.
+
+## Encrypted off-server recovery and current-source discovery — 28 September 2026
+
+Configured a daily 03:30 Moscow encrypted backup in the existing user's crontab,
+and an hourly Mac LaunchAgent pull. The first encrypted transfer succeeded via
+the scheduled agent. Recovery includes database, exports, private deployment
+configuration, SQL truststore and Caddy state; Linux stores only the public age
+recipient. The Mac-held encrypted copy passed authenticated decryption, database
+restore, all three artifact integrity checks and isolated application startup
+from the exact saved release. Readiness and anonymous session checks passed;
+external source connectors were disabled in the restored application. See
+[recovery instructions and limitations](HARDENING.md). Independent key escrow,
+long-term retention and full trusted-HTTPS/user-workflow disaster exercises remain
+open. No automated retention deletion was enabled.
+
+The SQL Server 2012 collector now uses plain rowsets with client serialization.
+Live collection confirmed server 11.0.7001.0 and captured limited current schema
+and permission evidence. Full metadata visibility is unavailable and identity /
+channel queries were denied with SQL error 229. No grants were changed. The
+[discovery record](../docs/discovery/current-source-2026-09-28.md) includes the
+separate-account DBA grant proposal and clearly distinguishes partial evidence
+from a complete, approved discovery bundle.

@@ -1,8 +1,11 @@
-# DBA evidence collection package — version 1
+# DBA evidence collection package — bundle v1 / queries v2
 
 This package collects evidence only. It does not enable application capabilities,
 grant permissions, change vendor records, execute vendor procedures or send data
-anywhere. A current production bundle has **not yet been supplied**.
+anywhere. A full current production bundle has **not yet been supplied**. The
+[28 September current capture](../../../docs/discovery/current-source-2026-09-28.md)
+contains only the metadata visible to the pilot principal; identity/channel
+collection was denied.
 
 ## DBA handoff
 
@@ -126,3 +129,24 @@ never broad access to vendor credential fields. Determine future write rights
 only after the API capability/trigger review. No general DELETE grant is proposed.
 Any reassignment path that deletes `NodeEquip` remains blocked until an approved
 operation proves preservation of dependent schemes and other devices' links.
+
+## SQL Server 2012 compatibility
+
+Queries now return ordinary rowsets; no server JSON functions are required. The
+Python client preserves nulls, zeros, original column names and identity arrays.
+`decimal`/`numeric` values serialize as exact strings to prevent binary-float
+rounding; binary values use `0x` hex and dates/times use ISO 8601 without an
+inferred timezone. These encodings are recorded in query-version-2 manifests.
+The validator continues accepting historical query-version-1 bundles.
+
+The optional Java 21 `java/Sql2012Evidence.java` bridge runs the same fixed
+queries using the deployed Microsoft JDBC driver. `capture_jdbc_evidence.py`
+uses an existing application's read-only SQL credentials without printing them,
+retains successful datasets and explicit sanitized failures, and never publishes
+a partial capture as a complete DBA bundle. Its current host runner targets the
+`vzljot-operations_default` Docker network. Compile the bridge separately, put
+its class beside `mssql-jdbc.jar` in private `artifacts/sql-probe/`, and invoke
+the runner with an explicit container name and a fresh output directory.
+
+For complete discovery, review `discovery-read-grants.sql.review` for a separate
+DBA-provisioned discovery principal. It is a proposal, never executed by tools.

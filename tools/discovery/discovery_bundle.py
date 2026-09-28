@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 
 VERSION = 1
+QUERY_VERSION = 2
 DATASETS = ('environment', 'schema', 'identity', 'channels', 'permissions', 'readings')
 IDENTITIES = ('addresses', 'nodes', 'devices', 'attachments', 'schemes', 'schemeCatalog', 'types', 'tgk01')
 IDENTITY_FIELDS = {
@@ -129,7 +130,7 @@ def validate_bundle(directory):
     directory = Path(directory)
     errors, unknowns, data = [], [], {}
     manifest = read(directory / 'manifest.json')
-    if manifest.get('bundleVersion') != VERSION or manifest.get('queryVersion') != VERSION:
+    if manifest.get('bundleVersion') != VERSION or manifest.get('queryVersion') not in (1, QUERY_VERSION):
         errors.append('UNSUPPORTED_BUNDLE_VERSION')
     for field in ('sourceId', 'database', 'capturedAtUtc', 'collector', 'scope'):
         if not isinstance(manifest.get(field), str) or not manifest[field].strip():
