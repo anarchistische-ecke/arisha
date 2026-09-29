@@ -302,3 +302,11 @@ Linux paths, hashes, counts and remaining acceptance inputs. No application imag
 change was needed. Production stayed healthy. The daily backup job and bounded
 retention remain active; four encrypted archives totaled 223,583 bytes. No raw
 current-source evidence or backup was transferred to the Mac.
+
+## Backup capacity increase — 29 September 2026
+
+At the user's request, the combined encrypted-backup limit was raised to
+15 GB (15,000,000,000 bytes). The live crontab and script default agree. Daily
+03:30 Moscow scheduling and seven-copy/seven-day retention are unchanged.
+This cap covers retained encrypted archives; temporary staging still needs
+additional free space. Earlier 2 GiB policy records above are historical.

@@ -44,8 +44,8 @@ agent, copied release archives, imported recovery image and temporary restore
 reports were removed. Current backups and recovery material reside on Linux.
 
 User crontab: daily at **03:30 Moscow**, running `encrypted_backup.py`. It keeps
-at most **seven copies / seven days**, with a **2 GiB total encrypted-archive
-cap**. Older copies and their checksum files are deleted automatically. If a
+at most **seven copies / seven days**, with a **15 GB total encrypted-archive
+cap (15,000,000,000 bytes)**. Older copies and their checksum files are deleted automatically. If a
 failure leaves only an old last-known-good backup, that final copy is retained.
 Checksums are verified before retention removes anything; corrupt/incomplete
 sets cause failure instead of erasing previous recovery points.

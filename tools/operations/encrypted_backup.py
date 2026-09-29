@@ -101,7 +101,7 @@ def main():
     parser.add_argument('--recipient-file', required=True, type=Path)
     parser.add_argument('--identity-file', required=True, type=Path)
     parser.add_argument('--keep', type=int, default=7, help='Maximum daily copies and age in days')
-    parser.add_argument('--max-bytes', type=int, default=2 * 1024 ** 3)
+    parser.add_argument('--max-bytes', type=int, default=15_000_000_000)
     args = parser.parse_args()
     os.umask(0o077)
     destination = ROOT / 'backups/encrypted'
