@@ -162,3 +162,33 @@ Rerunning it does not reset an existing login password. A conflicting user/login
 mapping fails for DBA review instead of silently remapping another principal.
 Keep the password in the administrative credential store, not in chat or Git.
 Neither setup nor grants scripts are executed by the collector.
+
+## Use the separate login from Linux
+
+After running the SSMS setup, save its password privately on the Linux host:
+
+```sh
+ssh -t homeserver-ts 'cd ~/vzljot-operations && python3 tools/discovery/configure_discovery.py'
+```
+
+The hidden prompt writes `.discovery-credentials.json` with mode 0600. It is
+excluded from Git and Docker build contexts; the application login is unchanged.
+Do not paste the password into a shell command or a chat. Then run on Linux:
+
+```sh
+python3 tools/discovery/capture_jdbc_evidence.py artifacts/discovery/current-NEW \
+  --container vzljot-operations-app-1 \
+  --credentials-file .discovery-credentials.json \
+  --source-id VzljotSp-DESKTOP-MRKCO91
+python3 tools/discovery/discovery_bundle.py artifacts/discovery/current-NEW \
+  --output artifacts/discovery/current-intake-NEW.json
+```
+
+A metadata bundle is published only when environment, schema, identities, channels
+and permissions all return successfully. It contains explicit NOT_SELECTED archive
+samples: no archive readings are collected by this bridge. Intake keeps product
+version, application-account permission review, cross-query consistency and
+business/time approvals open. Nonzero intake status can indicate those known
+gaps; inspect the report rather than claiming acceptance. Keep this evidence on
+Linux. Server capture and diagnostic commands must not copy credentials or raw
+source data to the Mac.

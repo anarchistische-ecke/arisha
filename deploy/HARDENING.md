@@ -98,3 +98,14 @@ report different IDs; `--image-archive` can verify config digest, architecture a
 layers against an archived image. All Docker bases, PostgreSQL and Caddy are
 pinned by digest; remote Maven artifacts are versioned but not vendored, so a
 source rebuild is not claimed to be byte-for-byte reproducible.
+
+## Artifact readiness
+
+The application readiness group includes PostgreSQL and the `artifactStorage`
+check. It creates a unique small temporary file, forces its bytes to disk,
+atomically moves it into the export directory, verifies the bytes and deletes
+both probe paths. Existing exports are never changed. A blocked directory, failed
+atomic move, I/O error or less than 64 MiB usable space makes readiness DOWN/HTTP
+503; liveness remains independent so a storage outage does not imply a dead JVM.
+Anonymous health responses do not expose filesystem paths or exception details.
+`app.exports.minimum-free-bytes` controls the threshold (default 67108864).

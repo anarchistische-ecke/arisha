@@ -18,3 +18,6 @@ __pycache__/
 # Browser verification output
 frontend/test-results/
 frontend/playwright-report/
+
+# Separate, server-only discovery credentials
+.discovery-credentials.*

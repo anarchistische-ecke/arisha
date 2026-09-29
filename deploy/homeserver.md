@@ -250,3 +250,34 @@ database-user mapping and the same scoped grants as one SSMS batch. It requires 
 DBA-supplied password on initial creation, preserves existing credentials and
 fails on conflicting principal mapping. It has not been executed with DBA rights
 by this agent; no Windows account or permissions were changed here.
+
+## Artifact storage readiness — 29 September 2026
+
+Deployed `vzljot-operations:storage-health-20260929`, image
+`sha256:28bbb220b5c2ea244d337ae04371c7e2c0bb8d8055f9dde35eab70c90cea17e1`.
+Readiness now exercises export storage: write/force, atomic publication, byte
+verification and cleanup; it also requires 64 MiB usable space. Storage failure
+returns readiness 503 without affecting liveness or exposing filesystem paths.
+The previous hardening image remains available; no schema migration was needed.
+
+The full gate passed 102 backend tests with zero skipped database suites, 67
+frontend tests, lint/build/contract and three browser checks. Focused discovery
+verification subsequently passed 91 tests; operations passed nine. Integration
+coverage proved a real filesystem outage causes readiness 503 and recovers to
+200 while liveness stays 200. Concurrent health probes preserve existing files.
+
+The scheduled 03:30 Moscow Linux backup succeeded. A separate encrypted
+pre-deployment backup also passed verification under the same seven-copy/seven-day
+and 2 GiB cap. After deployment, certificate-validated readiness returned UP,
+ten pool connections used `vzljot_runtime`, and 168 pilot readings plus three
+active artifacts remained. No `.health-*` files were left in the artifact volume.
+Mac backup storage and hourly tasks remain absent.
+
+The user reports completing the discovery-account setup in SSMS. Linux now has a
+hidden-prompt `configure_discovery.py` helper and collector credential override,
+so discovery can use that account without changing the application login. The
+private credential file is excluded from Git/Docker builds and included in the
+server's encrypted configuration backup when present. At this record's creation
+the credential file was not yet supplied; no fresh full discovery capture or
+business approval is claimed. The next capture can publish a metadata-only bundle
+only after all five fixed dataset queries succeed.

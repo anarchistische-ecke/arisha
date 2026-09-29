@@ -54,6 +54,9 @@ def capture(directory=None):
         config.mkdir(mode=0o700)
         for name in ('.env.production', 'compose.prod.yml'):
             shutil.copy2(ROOT / name, config / name)
+        discovery_credentials = ROOT / '.discovery-credentials.json'
+        if discovery_credentials.is_file():
+            shutil.copy2(discovery_credentials, config / discovery_credentials.name)
         shutil.copytree(ROOT / 'deploy', config / 'deploy')
     finally:
         try:

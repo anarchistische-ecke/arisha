@@ -34,7 +34,7 @@ management:
       show-details: when_authorized
       group:
         readiness:
-          include: readinessState,db
+          include: readinessState,db,artifactStorage
 
 app:
   pilot:
@@ -54,6 +54,7 @@ app:
   exports:
     directory: ${ARTIFACT_DIRECTORY:./artifacts}
     retention-days: ${EXPORT_RETENTION_DAYS:1826}
+    minimum-free-bytes: ${EXPORT_MINIMUM_FREE_BYTES:67108864}
     poll-delay-ms: 2000
     maintenance-delay-ms: 3600000
   security:

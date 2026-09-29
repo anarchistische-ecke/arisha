@@ -23,6 +23,34 @@ class ArtifactStorage {
 
     ArtifactStorage(ExportProperties properties, Clock clock) { this.properties = properties; this.clock = clock; }
 
+    /** Exercise the same write/atomic-publish path used by exports, without exposing a file. */
+    void checkWritable(long minimumFreeBytes) throws IOException {
+        var temporaryDirectory = directory("tmp");
+        var publishedDirectory = directory("readings");
+        if (Files.getFileStore(temporaryDirectory).getUsableSpace() < minimumFreeBytes
+                || Files.getFileStore(publishedDirectory).getUsableSpace() < minimumFreeBytes) {
+            throw new IOException("Insufficient artifact storage space");
+        }
+        var name = ".health-" + UUID.randomUUID() + ".tmp";
+        var temporary = temporaryDirectory.resolve(name);
+        var published = publishedDirectory.resolve(name);
+        var payload = UUID.randomUUID().toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        try {
+            try (var channel = FileChannel.open(temporary, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
+                var buffer = java.nio.ByteBuffer.wrap(payload);
+                while (buffer.hasRemaining()) channel.write(buffer);
+                channel.force(true);
+            }
+            Files.move(temporary, published, StandardCopyOption.ATOMIC_MOVE);
+            if (!java.util.Arrays.equals(payload, Files.readAllBytes(published))) {
+                throw new IOException("Artifact storage verification failed");
+            }
+        } finally {
+            try { Files.deleteIfExists(temporary); }
+            finally { Files.deleteIfExists(published); }
+        }
+    }
+
     Path temporary(UUID job, UUID token) throws IOException {
         return Files.createFile(directory("tmp").resolve(job + "-" + token + ".tmp"));
     }

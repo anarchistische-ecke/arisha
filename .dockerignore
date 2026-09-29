@@ -11,3 +11,6 @@ backups
 .env
 .env.*
 deploy/certs
+
+# Separate, server-only discovery credentials
+.discovery-credentials.*
