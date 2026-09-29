@@ -1,7 +1,9 @@
 # Phase 0 decision workspace
 
-Prepared 23 September 2026. **Phase 0 remains open. No current DBA export or
-trusted numerical golden run has been received in this implementation.**
+Prepared 23 September 2026. **This packet is historical. Phase 0 remains open.**
+The [29 September current-source capture and regenerated review](discovery/current-source-2026-09-29.md)
+supersede its inventory evidence. The counts and paths below describe the original
+packet; no trusted numerical golden run or business acceptance is implied.
 
 The project owner selected a fresh DBA export as the next current-source evidence
 path, will review business bindings, and selected the local Java report-generator

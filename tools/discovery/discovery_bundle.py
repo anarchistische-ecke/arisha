@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 
 VERSION = 1
-QUERY_VERSION = 2
+QUERY_VERSION = 3
 DATASETS = ('environment', 'schema', 'identity', 'channels', 'permissions', 'readings')
 IDENTITIES = ('addresses', 'nodes', 'devices', 'attachments', 'schemes', 'schemeCatalog', 'types', 'tgk01')
 IDENTITY_FIELDS = {
@@ -16,7 +16,7 @@ IDENTITY_FIELDS = {
     'devices': {'Id', 'Name', 'SerialNumber', 'EquipTypeId'}, 'attachments': {'Id', 'NodeId', 'EquipId'},
     'schemes': {'Id', 'Name', 'NodeId', 'NodeEquipId', 'SchemeId', 'TimeStart', 'TimeEnd'},
     'schemeCatalog': {'Id', 'Name', 'Guid'}, 'types': {'Id', 'Name', 'Guid'},
-    'tgk01': {'EquipID', 'SchemeMeasure', 'EquipTypeActual', 'SchemeMeasureActual', 'SerialNumber'}}
+    'tgk01': {'ID', 'EquipID', 'SchemeMeasure', 'EquipTypeActual', 'SchemeMeasureActual', 'SerialNumber'}}
 
 
 def utcnow():
@@ -64,7 +64,7 @@ def row_counts(data):
     return {k: len(v) for k, v in data.items() if isinstance(v, list)}
 
 
-def identity_errors(data):
+def identity_errors(data, allow_legacy_tgk01=False):
     errors = []
     indexes = {}
     for name in IDENTITIES:
@@ -72,9 +72,15 @@ def identity_errors(data):
         if not isinstance(rows, list) or any(not isinstance(r, dict) for r in rows):
             errors.append(f'IDENTITY_SECTION_INVALID:{name}')
             continue
-        key = 'EquipID' if name == 'tgk01' else 'Id'
-        if any(not IDENTITY_FIELDS[name] <= set(row) for row in rows):
+        key = 'ID' if name == 'tgk01' else 'Id'
+        legacy = name == 'tgk01' and allow_legacy_tgk01 and bool(rows) and all('ID' not in r for r in rows)
+        required = IDENTITY_FIELDS[name] - ({'ID'} if legacy else set())
+        if any(not required <= set(row) for row in rows):
             errors.append(f'IDENTITY_FIELDS_MISSING:{name}')
+        if legacy:
+            # Preserve every legacy row for relationship checks; never use EquipID as a row key.
+            indexes[name] = dict(enumerate(rows))
+            continue
         ids = [r.get(key) for r in rows]
         if any(type(i) is not int for i in ids):
             errors.append(f'IDENTITY_ID_INVALID:{name}')
@@ -85,7 +91,7 @@ def identity_errors(data):
                  ('nodes', 'AddressId', 'addresses', True), ('devices', 'EquipTypeId', 'types', False),
                  ('attachments', 'EquipId', 'devices', False), ('attachments', 'NodeId', 'nodes', False),
                  ('schemes', 'NodeId', 'nodes', False), ('schemes', 'NodeEquipId', 'attachments', True),
-                 ('schemes', 'SchemeId', 'schemeCatalog', False), ('tgk01', 'EquipID', 'devices', False)]
+                 ('schemes', 'SchemeId', 'schemeCatalog', False), ('tgk01', 'EquipID', 'devices', True)]
     for source, field, target, nullable in relations:
         for row in indexes.get(source, {}).values():
             if field not in row or (row[field] is None and not nullable) or (
@@ -130,7 +136,7 @@ def validate_bundle(directory):
     directory = Path(directory)
     errors, unknowns, data = [], [], {}
     manifest = read(directory / 'manifest.json')
-    if manifest.get('bundleVersion') != VERSION or manifest.get('queryVersion') not in (1, QUERY_VERSION):
+    if manifest.get('bundleVersion') != VERSION or manifest.get('queryVersion') not in (1, 2, QUERY_VERSION):
         errors.append('UNSUPPORTED_BUNDLE_VERSION')
     for field in ('sourceId', 'database', 'capturedAtUtc', 'collector', 'scope'):
         if not isinstance(manifest.get(field), str) or not manifest[field].strip():
@@ -164,7 +170,11 @@ def validate_bundle(directory):
             errors.append('INVALID_DATASET_SHAPE:' + name)
             del data[name]
     if 'identity' in data:
-        errors += identity_errors(data['identity'])
+        legacy = manifest.get('queryVersion') in (1, 2)
+        errors += identity_errors(data['identity'], allow_legacy_tgk01=legacy)
+        tgk_rows = data['identity'].get('tgk01')
+        if legacy and isinstance(tgk_rows, list) and any('ID' not in r for r in tgk_rows if isinstance(r, dict)):
+            unknowns.append('TGK01_ROW_IDENTITIES_UNAVAILABLE')
     if 'schema' in data:
         unknowns += schema_errors(data['schema'])
     if 'channels' in data:
@@ -251,18 +261,39 @@ def compare_schema(before, after):
     return changes
 
 
+def inventory_row(row, section):
+    result = dict(row)
+    if section == 'schemes':
+        # ODBC emits zero seconds; JDBC omits them. Normalize only known SQL
+        # datetime fields, without inferring a timezone or changing evidence.
+        for field in ('TimeStart', 'TimeEnd'):
+            value = result.get(field)
+            if isinstance(value, str):
+                try:
+                    result[field] = datetime.fromisoformat(value).isoformat(timespec='microseconds')
+                except ValueError:
+                    pass  # Preserve unknown encodings as differences for review.
+    return normalized(result)
+
+
 def compare_inventory(before, after):
     result = {}
     for section in IDENTITIES:
         if section not in before or section not in after:
             result[section] = {'state': 'BASELINE_OR_CURRENT_MISSING'}
             continue
-        key = 'EquipID' if section == 'tgk01' else 'Id'
+        key = 'ID' if section == 'tgk01' else 'Id'
+        rows = before[section] + after[section]
+        if any(type(r.get(key)) is not int for r in rows):
+            result[section] = {'state': 'ROW_IDENTITIES_UNAVAILABLE'}
+            continue
+        if any(len({r[key] for r in side[section]}) != len(side[section]) for side in (before, after)):
+            raise ValueError('Duplicate inventory identity')
         left = {r[key]: r for r in before[section]}
         right = {r[key]: r for r in after[section]}
         result[section] = {'addedIds': sorted(right.keys() - left.keys()),
                            'removedIds': sorted(left.keys() - right.keys()),
-                           'changedIds': sorted(k for k in left.keys() & right.keys() if normalized(left[k]) != normalized(right[k]))}
+                           'changedIds': sorted(k for k in left.keys() & right.keys() if inventory_row(left[k], section) != inventory_row(right[k], section))}
     return result
 
 
@@ -281,7 +312,7 @@ def main():
         result['schemaChanges'] = compare_schema(baseline, data['schema'])
     if result['valid'] and args.baseline_identity:
         baseline_identity = read(args.baseline_identity)
-        baseline_errors = [e for e in identity_errors(baseline_identity) if e != 'IDENTITY_SECTION_INVALID:tgk01']
+        baseline_errors = [e for e in identity_errors(baseline_identity, allow_legacy_tgk01=True) if e != 'IDENTITY_SECTION_INVALID:tgk01']
         result['baselineIdentitySha256'] = sha(args.baseline_identity)
         result['baselineIdentityErrors'] = baseline_errors
         if not baseline_errors:

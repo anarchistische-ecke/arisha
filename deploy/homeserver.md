@@ -281,3 +281,24 @@ server's encrypted configuration backup when present. At this record's creation
 the credential file was not yet supplied; no fresh full discovery capture or
 business approval is claimed. The next capture can publish a metadata-only bundle
 only after all five fixed dataset queries succeed.
+
+## Current discovery and UUTE review — 29 September 2026
+
+The separate discovery account now connects successfully. After the DBA's
+single-column `EquipTGK01.ID` grant, query version 3 captured the complete current
+metadata/identity projections on Linux. Integrity and relationship validation
+passed: 2,246 devices, 386 nodes, 385 schemes, 85 TGK01 rows and 907 channel rows.
+All 630 module definitions were visible. Schema matches the historical baseline;
+one device serial differs, and TGK01 has no historical comparison section.
+
+The collector now uses TGK01's actual row primary key and preserves nullable,
+repeated device references. Cross-driver scheme datetime formatting is normalized
+only during comparison. All 95 discovery tests passed. The refreshed workbook
+review has 183 provisional matches, 225 unresolved content rows and 652 exclusions.
+No business decisions or source-write capabilities were approved.
+
+See [current evidence](../docs/discovery/current-source-2026-09-29.md) for private
+Linux paths, hashes, counts and remaining acceptance inputs. No application image
+change was needed. Production stayed healthy. The daily backup job and bounded
+retention remain active; four encrypted archives totaled 223,583 bytes. No raw
+current-source evidence or backup was transferred to the Mac.

@@ -1,11 +1,11 @@
-# DBA evidence collection package — bundle v1 / queries v2
+# DBA evidence collection package — bundle v1 / queries v3
 
 This package collects evidence only. It does not enable application capabilities,
 grant permissions, change vendor records, execute vendor procedures or send data
-anywhere. A full current production bundle has **not yet been supplied**. The
-[28 September current capture](../../../docs/discovery/current-source-2026-09-28.md)
-contains only the metadata visible to the pilot principal; identity/channel
-collection was denied.
+anywhere. A [29 September metadata bundle](../../../docs/discovery/current-source-2026-09-29.md)
+was collected with the separate discovery account and passed integrity and
+relationship checks. Archive samples and technical/business approval remain open.
+The earlier pilot-principal capture is retained as historical evidence.
 
 ## DBA handoff
 
@@ -137,7 +137,16 @@ Python client preserves nulls, zeros, original column names and identity arrays.
 `decimal`/`numeric` values serialize as exact strings to prevent binary-float
 rounding; binary values use `0x` hex and dates/times use ISO 8601 without an
 inferred timezone. These encodings are recorded in query-version-2 manifests.
-The validator continues accepting historical query-version-1 bundles.
+Query version 3 adds `EquipTGK01.ID`, its actual primary key. `EquipID` is a
+nullable device reference and can repeat; every TGK01 row must be preserved.
+Existing discovery accounts need the DBA to add the single-column ID grant from
+the updated proposal. The validator accepts historical versions 1 and 2 but
+records missing TGK01 row identities as unknown and excludes them from keyed drift
+comparison. It never substitutes device IDs for row IDs.
+
+Inventory comparison canonicalizes the two scheme datetime fields so JDBC's
+omitted zero seconds do not become false changes. It preserves timezone presence,
+actual timestamp differences and the original evidence bytes.
 
 The optional Java 21 `java/Sql2012Evidence.java` bridge runs the same fixed
 queries using the deployed Microsoft JDBC driver. `capture_jdbc_evidence.py`

@@ -18,7 +18,7 @@ def identity():
             'attachments': [{'Id': 4, 'NodeId': 2, 'EquipId': 3}],
             'schemes': [{'Id': 5, 'Name': 'scheme', 'NodeId': 2, 'NodeEquipId': 4, 'SchemeId': 7, 'TimeStart': None, 'TimeEnd': None}],
             'schemeCatalog': [{'Id': 7, 'Name': 'Scheme', 'Guid': None}],
-            'tgk01': [{'EquipID': 3, 'SchemeMeasure': 'SI-1', 'EquipTypeActual': None, 'SchemeMeasureActual': None, 'SerialNumber': '001'}]}
+            'tgk01': [{'ID': 8, 'EquipID': 3, 'SchemeMeasure': 'SI-1', 'EquipTypeActual': None, 'SchemeMeasureActual': None, 'SerialNumber': '001'}]}
 
 
 def schema():
@@ -36,7 +36,7 @@ class BundleTests(unittest.TestCase):
                                      'vzljotProductVersion': 'test', 'readAccountPermissionsVerified': True},
                      'identity': identity(), 'schema': schema(), 'channels': [], 'permissions': [],
                      'readings': [{'archive': table, 'status': 'COLLECTED', 'rows': []} for table in TABLES]}
-        self.manifest = {'bundleVersion': 1, 'queryVersion': 1, 'sourceId': 'synthetic', 'database': 'fixture',
+        self.manifest = {'bundleVersion': 1, 'queryVersion': 3, 'sourceId': 'synthetic', 'database': 'fixture',
                          'capturedAtUtc': '2026-01-01T00:00:00Z', 'collector': 'test', 'scope': 'synthetic fixture',
                          'consistentSnapshot': True, 'files': {}}
         self.save()
@@ -54,6 +54,24 @@ class BundleTests(unittest.TestCase):
         result, _ = validate_bundle(self.root)
         self.assertTrue(result['valid'])
         self.assertFalse(result['capabilityApproved'])
+
+    def test_legacy_tgk01_ids_are_explicitly_unknown(self):
+        for version in (1, 2):
+            self.manifest['queryVersion'] = version
+            self.data['identity']['tgk01'][0].pop('ID', None)
+            self.save()
+            result, _ = validate_bundle(self.root)
+            self.assertTrue(result['valid'])
+            self.assertIn('TGK01_ROW_IDENTITIES_UNAVAILABLE', result['unknowns'])
+        self.manifest['queryVersion'] = 3
+        self.save()
+        self.assertFalse(validate_bundle(self.root)[0]['valid'])
+
+    def test_invalid_legacy_tgk01_section_fails_without_exception(self):
+        self.manifest['queryVersion'] = 2
+        self.data['identity']['tgk01'] = None
+        self.save()
+        self.assertIn('IDENTITY_SECTION_INVALID:tgk01', validate_bundle(self.root)[0]['errors'])
 
     def test_missing_file_and_bad_hash(self):
         (self.root / 'identity.json').unlink()
@@ -151,6 +169,37 @@ class DriftTests(unittest.TestCase):
         self.assertEqual(identity_errors(data), [])
         data['attachments'].append({'Id': 12, 'NodeId': 10, 'EquipId': 3})
         self.assertIn('DUPLICATE_ATTACHMENT_PAIR', identity_errors(data))
+
+    def test_inventory_datetime_encoding_does_not_invent_changes(self):
+        before = identity(); after = copy.deepcopy(before)
+        before['schemes'][0]['TimeStart'] = '2026-03-18T00:00:00'
+        after['schemes'][0]['TimeStart'] = '2026-03-18T00:00'
+        self.assertEqual(compare_inventory(before, after)['schemes']['changedIds'], [])
+        after['schemes'][0]['TimeStart'] = '2026-03-18T00:00:00.003'
+        self.assertEqual(compare_inventory(before, after)['schemes']['changedIds'], [5])
+        after['schemes'][0]['TimeStart'] = '2026-03-18T00:00:00+03:00'
+        self.assertEqual(compare_inventory(before, after)['schemes']['changedIds'], [5])
+        after['schemes'][0]['TimeStart'] = 'unrecognized'
+        self.assertEqual(compare_inventory(before, after)['schemes']['changedIds'], [5])
+
+    def test_tgk01_row_identity_preserves_repeated_and_null_device_links(self):
+        before = identity()
+        before['tgk01'] += [dict(before['tgk01'][0], ID=9), dict(before['tgk01'][0], ID=10, EquipID=None)]
+        self.assertEqual(identity_errors(before), [])
+        after = copy.deepcopy(before)
+        after['tgk01'][1]['SchemeMeasure'] = 'changed'
+        self.assertEqual(compare_inventory(before, after)['tgk01']['changedIds'], [9])
+        after['tgk01'][2]['EquipID'] = 999
+        self.assertIn('BROKEN_RELATION:tgk01.EquipID', identity_errors(after))
+        after['tgk01'][1]['ID'] = 8
+        self.assertIn('DUPLICATE_ID:tgk01', identity_errors(after))
+        with self.assertRaises(ValueError): compare_inventory(before, after)
+        before['tgk01'][0].pop('ID')
+        self.assertEqual(compare_inventory(before, after)['tgk01']['state'], 'ROW_IDENTITIES_UNAVAILABLE')
+        self.assertIn('IDENTITY_ID_INVALID:tgk01', identity_errors(before, allow_legacy_tgk01=True))
+        for row in before['tgk01']:
+            row.pop('ID', None)
+        self.assertEqual(identity_errors(before, allow_legacy_tgk01=True), [])
 
     def test_inventory_changes_and_missing_baseline_sections(self):
         before = identity(); after = copy.deepcopy(before)

@@ -32,7 +32,7 @@ BEGIN TRY
     GRANT SELECT ON OBJECT::dbo.MeasureScheme (Id, Name, NodeId, NodeEquipId, SchemeId, TimeStart, TimeEnd) TO [vzljot_operations_discovery];
     GRANT SELECT ON OBJECT::dbo.Scheme (Id, Name, Guid) TO [vzljot_operations_discovery];
     GRANT SELECT ON OBJECT::dbo.EquipType (Id, Name, Guid) TO [vzljot_operations_discovery];
-    GRANT SELECT ON OBJECT::dbo.EquipTGK01 (EquipID, SchemeMeasure, EquipTypeActual, SchemeMeasureActual, SerialNumber) TO [vzljot_operations_discovery];
+    GRANT SELECT ON OBJECT::dbo.EquipTGK01 (ID, EquipID, SchemeMeasure, EquipTypeActual, SchemeMeasureActual, SerialNumber) TO [vzljot_operations_discovery];
     GRANT SELECT ON OBJECT::dbo.TableField (TableId, Name, MeasureUnit) TO [vzljot_operations_discovery];
     GRANT SELECT ON OBJECT::dbo.MeasureUnit (Id, Name, MeasureUnitGroupId) TO [vzljot_operations_discovery];
     GRANT SELECT ON OBJECT::dbo.MeasureUnitGroup (Id, Name) TO [vzljot_operations_discovery];

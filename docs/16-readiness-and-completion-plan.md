@@ -21,7 +21,7 @@ inferred, and wider channel/time/report semantics still need review.
 | Priority | Current evidence | Remaining completion criteria |
 | --- | --- | --- |
 | 1 — Deployment and recovery | Separate PostgreSQL runtime/migration roles; committed source; pinned image bases and saved Linux releases; daily encrypted Linux backups with seven-copy/seven-day/2 GiB retention; isolated DB/artifact/application recovery; export-storage readiness check | Authenticated workflow/trusted-HTTPS disaster exercise, durable operational alerting, measured recovery targets and hosted CI/branch protection. The user explicitly replaced off-server backups with Linux-only storage; off-server protection is not claimed. |
-| 2 — Current discovery and business mapping | SQL Server 2012 rowset collectors, private separate-account credential support, complete-file metadata bundle generation, offline validation/drift comparison; existing pilot-account capture remains partial | User reports discovery account setup completed. Save its password privately on Linux, verify the login, capture/validate full current metadata and identities, then refresh UUTE reviews and obtain channel/time/quality decisions. |
+| 2 — Current discovery and business mapping | Full current metadata/identity capture validated on Linux; no schema drift from baseline; one device serial change; refreshed 1,060-row workbook review | Review current UUTE bindings, supply product/build and consistency evidence, review application permissions, and approve channel/time/quality semantics with scoped archive samples. |
 | 3 — Read-only foundation | Registries, saved views, selection/sorting, detail inspectors, pilot charts/table and durable CSV exports | Full scoped inventory polling and external-change history; supported device families; XLSX/inventory exports; complete workspaces and integration metrics. |
 | 4 — Accept Phase 1 | Narrow pilot numerical/browser/restart/failure checks passed | Full scoped source reconciliation and performance at twice the measured dataset and 25 users; all Phase 1 exit criteria and owner acceptance. |
 | 5 — Operational workflows | Database scaffolding and selected audit producers | Shared history/outbox boundaries, profiles/dictionaries, issue lifecycle, comments, assignments and full timeline. |
@@ -29,33 +29,25 @@ inferred, and wider channel/time/report semantics still need review.
 | 7 — Guarded device changes | Source writes remain disabled | Preview, concurrency/idempotency, reauthentication, verification/recovery and safe reassignment tested against a restored source database. |
 | 8 — Reporting and handover | Export job infrastructure and offline report-comparison tools | TGK01 profiles/schedules/bulk utilities, two reporting cycles of parity, monitoring/manuals/support ownership and departmental UAT. |
 
-## Current-source collection handoff
+## Current-source evidence
 
-The old pilot login cannot collect all identities/channel catalogues and lacks
-full metadata visibility. The 28 September capture contains 96 visible column
-rows and explicit permission failures, not a complete schema fingerprint.
-[Evidence and limitations](discovery/current-source-2026-09-28.md) remain valid
-until a new capture succeeds.
+The separate discovery login succeeded on 29 September. The query-version-3
+bundle contains 10,304 column rows, 630 visible module definitions, 2,246 devices,
+386 nodes, 385 schemes, 85 TGK01 selections and 907 channel definitions. Integrity
+and identity relationships pass; schema comparison finds no changes against the
+retained baseline. One device serial number differs. TGK01 had no baseline.
+See the [capture and review record](discovery/current-source-2026-09-29.md).
 
-The user has reported completing `discovery-setup.sql` in SSMS. To use that
-separate login without changing the application account, run:
-
-```sh
-ssh -t homeserver-ts 'cd ~/vzljot-operations && python3 tools/discovery/configure_discovery.py'
-```
-
-The password is entered at hidden prompts and saved mode 0600 on Linux. It must
-not be sent in chat. See the [collector runbook](../tools/discovery/dba/README.md)
-for capture and intake commands. Current evidence stays on Linux. Failed queries
-remain explicit; a metadata-only bundle never claims archive sample coverage,
-transactional snapshot consistency, application-account review or business approval.
+Current evidence and the regenerated binding review stay on Linux. The application
+account is unchanged. Metadata collection does not establish archive sample
+coverage, transactional consistency, application-account review or business approval.
 
 ## Unchanged acceptance constraints
 
-The historical workbook packet has 408 content rows (182 provisional matches,
-226 unresolved) and 652 exclusions. These describe older inputs. Current source
-identities must be reconciled and review packets regenerated before accepting
-business bindings. Multiple attachments remain explicit.
+The refreshed review compares the September 22 workbook with September 29 source
+identities: 408 content rows (183 provisional matches, 225 unresolved) and 652
+exclusions. The workbook itself has not been refreshed. Bindings require explicit
+owner decisions against the new packet hashes. Multiple attachments remain explicit.
 
 Initial supported report families extend beyond SPT940. Do not extrapolate the
 pilot's temperature coverage or raw timestamp interpretation to other families.

@@ -7,4 +7,4 @@ SELECT Id,NodeId,EquipId FROM dbo.NodeEquip ORDER BY Id;
 SELECT Id,Name,NodeId,NodeEquipId,SchemeId,TimeStart,TimeEnd FROM dbo.MeasureScheme ORDER BY Id;
 SELECT Id,Name,Guid FROM dbo.Scheme ORDER BY Id;
 SELECT Id,Name,Guid FROM dbo.EquipType ORDER BY Id;
-SELECT EquipID,SchemeMeasure,EquipTypeActual,SchemeMeasureActual,SerialNumber FROM dbo.EquipTGK01 ORDER BY EquipID;
+SELECT ID,EquipID,SchemeMeasure,EquipTypeActual,SchemeMeasureActual,SerialNumber FROM dbo.EquipTGK01 ORDER BY ID;
