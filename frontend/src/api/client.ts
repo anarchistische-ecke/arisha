@@ -44,6 +44,24 @@ export async function downloadArtifact(id: string, filename: string): Promise<vo
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
+export async function downloadDeviceList(filters: URLSearchParams): Promise<void> {
+  const response = await fetch(`/api/v1/devices/export.xlsx?${filters}`, { credentials: 'same-origin' })
+  if (!response.ok) {
+    const problem = await response.json().catch(() => ({ detail: 'Не удалось скачать реестр приборов.' }))
+    notifyPasswordChange(problem)
+    throw problem
+  }
+  const filename = response.headers.get('Content-Disposition')?.match(/filename="?([^";]+)"?/)?.[1] ?? 'devices.xlsx'
+  const url = URL.createObjectURL(await response.blob())
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  document.body.append(link)
+  link.click()
+  link.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
 function cookie(name: string): string | undefined {
   return document.cookie
     .split('; ')

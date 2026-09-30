@@ -367,6 +367,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/devices/export.xlsx": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Bounded export of the active local device snapshot using the same filters and ordering as the registry. Requires inventory.read. At most 10,000 rows; this is not a reviewed full-source inventory or the future background compatibility export. */
+        get: operations["exportDeviceListXlsx"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/devices/{id}": {
         parameters: {
             query?: never;
@@ -1684,6 +1701,38 @@ export interface operations {
                 };
             };
             403: components["responses"]["PasswordChangeRequired"];
+        };
+    };
+    exportDeviceListXlsx: {
+        parameters: {
+            query?: {
+                q?: components["parameters"]["Query"];
+                type?: string;
+                attached?: boolean;
+                attachmentState?: "UNATTACHED" | "SINGLE" | "MULTIPLE";
+                /** @description Endpoint-specific allowlisted sort field. */
+                sort?: components["parameters"]["Sort"];
+                /** @description UUTE and device registries support asc/desc. Address listing supports asc only. */
+                direction?: components["parameters"]["Direction"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description XLSX workbook with source timestamps, current attachment counts, and explicit snapshot-scope note. Audited with output hash. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["PasswordChangeRequired"];
+            422: components["responses"]["Problem"];
         };
     };
     getDevice: {

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { downloadArtifact } from './client'
+import { downloadArtifact, downloadDeviceList } from './client'
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers() })
 
@@ -34,4 +34,18 @@ describe('artifact downloads', () => {
     await expect(downloadArtifact('artifact-id', 'readings-job.csv')).rejects.toEqual(problem)
     expect(click).not.toHaveBeenCalled()
   })
+})
+
+it('downloads a scoped device XLSX using the server filename', async () => {
+  vi.useFakeTimers()
+  const blob = new Blob(['xlsx'], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+  const fetcher = vi.fn().mockResolvedValue({ ok: true, headers: new Headers({ 'Content-Disposition': 'attachment; filename="devices-20260930T120000Z.xlsx"' }), blob: async () => blob })
+  vi.stubGlobal('fetch', fetcher)
+  vi.stubGlobal('URL', { createObjectURL: () => 'blob:devices', revokeObjectURL: vi.fn() })
+  let filename = ''
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { filename = this.download })
+  await downloadDeviceList(new URLSearchParams('attachmentState=MULTIPLE'))
+  expect(fetcher).toHaveBeenCalledWith('/api/v1/devices/export.xlsx?attachmentState=MULTIPLE', { credentials: 'same-origin' })
+  expect(filename).toBe('devices-20260930T120000Z.xlsx')
+  await vi.advanceTimersByTimeAsync(1000)
 })

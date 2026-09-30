@@ -1,5 +1,5 @@
 import { Fragment, FormEvent, useRef, useState } from 'react'
-import { type Device, type DevicePage, type Uute, type UutePage, type Session, type SavedViewSettings } from '../api/client'
+import { downloadDeviceList, type Device, type DevicePage, type Uute, type UutePage, type Session, type SavedViewSettings } from '../api/client'
 import { DeviceHistory } from './DeviceHistory'
 import { ReadingsPage } from './ReadingsPage'
 import { useInventoryDetail, useInventoryPage } from './useInventoryPage'
@@ -100,6 +100,8 @@ export function DeviceRegistry({ session }: { session: Session }) {
   const [query, setQuery] = useState('')
   const [submittedQuery, setSubmittedQuery] = useState('')
   const [attachmentFilter, setAttachmentFilter] = useState('')
+  const [exportBusy, setExportBusy] = useState(false)
+  const [exportError, setExportError] = useState('')
   const params = new URLSearchParams({ limit: '50' })
   if (submittedQuery) params.set('q', submittedQuery)
   if (attachmentFilter === 'true' || attachmentFilter === 'false') params.set('attached', attachmentFilter)
@@ -120,6 +122,16 @@ export function DeviceRegistry({ session }: { session: Session }) {
     setSubmittedQuery(nextQuery)
   }
 
+  async function exportDevices() {
+    const filters = new URLSearchParams(params)
+    filters.delete('limit')
+    setExportBusy(true)
+    setExportError('')
+    try { await downloadDeviceList(filters) }
+    catch (failure) { setExportError((failure as { detail?: string }).detail ?? 'Не удалось скачать реестр приборов.') }
+    finally { setExportBusy(false) }
+  }
+
   if (readingDevice) return <ReadingsPage key={readingDevice.id} device={readingDevice} session={session} onBack={() => setReadingDevice(null)} />
 
   return (
@@ -138,8 +150,10 @@ export function DeviceRegistry({ session }: { session: Session }) {
           </form>
           <label className="compact-label">Размещение<select value={attachmentFilter} onChange={(event) => { detail.close(); setAttachmentFilter(event.target.value) }}><option value="">Все</option><option value="true">Привязан</option><option value="false">Не привязан</option><option value="SINGLE">Одна привязка</option><option value="MULTIPLE">Конфликт размещения</option></select></label>
           <label className="compact-label">Порядок названий<select value={direction} onChange={event => { detail.close(); setDirection(event.target.value as 'asc' | 'desc') }}><option value="asc">По возрастанию</option><option value="desc">По убыванию</option></select></label>
+          <button className="secondary" type="button" disabled={exportBusy} onClick={exportDevices}>{exportBusy ? 'Подготовка XLSX…' : 'Скачать XLSX'}</button>
           <span className="registry-count">Приборов: {data?.totalEstimate ?? '—'}</span>
         </div>
+        {exportError && <p role="alert">{exportError}</p>}
         <InventoryLayoutControls resource="DEVICES" value={layout} onChange={setLayout} />
         <SelectionReview selection={selection} visibleIds={data?.items.map(item => item.id) ?? []} onOpen={detail.select} />
         <div className="table-scroll"><table className="registry-table device-table" data-density={layout.density} style={{ width: tableWidth('DEVICES', layout) }}><InventoryColumnWidths resource="DEVICES" layout={layout} /><thead><tr><th className="selection-column"><PageSelection selection={selection} records={data?.items.map(deviceChoice) ?? []} loading={loading} /></th><th className="identity-column">Прибор</th>{columns.map(([id, label]) => <th key={id}>{label}</th>)}</tr></thead><tbody>

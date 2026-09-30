@@ -224,6 +224,14 @@ Supplying both filters or an unknown attachment state returns 422. Saved device
 views retain either filter, and registry filter changes clear selection and reset
 pagination. These filters operate on the retained source snapshot.
 
+`GET /devices/export.xlsx` downloads at most 10,000 active devices from that same
+local snapshot with the current registry search, attachment filter and sort. The
+workbook includes stable application/Vzljot identifiers, source timestamps and
+attachment counts; it marks the snapshot scope explicitly. The download requires
+`inventory.read` and records an audit/outbox event with its row count and SHA-256.
+It is a bounded immediate export; the planned background compatibility/device-list
+exports remain separate work.
+
 ### 3.9 Bulk verification and exports
 
 - `POST /bulk-verification-jobs` with uploaded CSV/XLSX

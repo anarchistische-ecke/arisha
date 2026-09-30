@@ -1,5 +1,11 @@
 # Read-only SPT940 vertical slice
 
+The device registry can download a bounded XLSX of the **current local snapshot**.
+During this pilot that means the allowlisted pilot device, not the full Vzljot
+inventory or an approved UUTE mapping. The file includes source timestamps and
+active attachment counts; it does not choose one attachment when several are
+present. The download is audited and requires an authenticated viewer.
+
 Scope: 1–3 explicitly chosen SPT940 devices; a fixed, hour-aligned period of at
 most seven days; raw t1/t2 temperatures. The path is Windows SQL → explicit
 administrator refresh → atomic PostgreSQL snapshot → device/location inspector

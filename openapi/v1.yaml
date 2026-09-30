@@ -385,6 +385,26 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/DevicePage' }
         '403': { $ref: '#/components/responses/PasswordChangeRequired' }
+  /devices/export.xlsx:
+    get:
+      operationId: exportDeviceListXlsx
+      description: Bounded export of the active local device snapshot using the same filters and ordering as the registry. Requires inventory.read. At most 10,000 rows; this is not a reviewed full-source inventory or the future background compatibility export.
+      parameters:
+        - $ref: '#/components/parameters/Query'
+        - { name: type, in: query, schema: { type: string } }
+        - { name: attached, in: query, schema: { type: boolean } }
+        - { name: attachmentState, in: query, schema: { type: string, enum: [UNATTACHED, SINGLE, MULTIPLE] } }
+        - $ref: '#/components/parameters/Sort'
+        - $ref: '#/components/parameters/Direction'
+      responses:
+        '200':
+          description: XLSX workbook with source timestamps, current attachment counts, and explicit snapshot-scope note. Audited with output hash.
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/PasswordChangeRequired' }
+        '422': { $ref: '#/components/responses/Problem' }
   /devices/{id}:
     get:
       operationId: getDevice
