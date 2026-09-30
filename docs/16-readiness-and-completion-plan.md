@@ -252,3 +252,28 @@ Production readiness and the local monitor are healthy. The new Linux encrypted
 recovery point passed an isolated trusted-HTTPS restore with owner-only History,
 deleted-view before-values, keyset pagination and logout denial, alongside metrics
 and all XLSX paths. See the [deployment record](../deploy/homeserver.md).
+
+## Shared export jobs tray — 30 September 2026
+
+The next unblocked Phase 1 increment exposes the existing durable reading export
+jobs through a shared header tray and `/jobs` page API. Own/all scopes, state
+filters, keyset pagination and active counts use persisted state. Metadata is
+shared with readers, matching the existing per-device jobs contract; cancellation
+and download preserve their separate permissions. The tray is nonmodal and polls
+while open, with explicit loading/error feedback and authoritative refresh after
+cancellation races. Imports, reports, commands and authenticated SSE remain open.
+V8 adds an owner/pagination index only. Wider inventory and UUTE binding import
+remain gated by source permissions and reviewed mapping; this increment expands
+no source access or capability.
+
+The full gate passed 129 backend tests with no skipped database suites, 84
+frontend tests, role/discovery/operations/contract checks and five Chromium
+scenarios. Equal-timestamp keysets survive new submissions without duplicates;
+cursors reject changed user/scope/state. Reader/forced-password boundaries,
+completed artifact metadata, status counts, stale UI responses, polling,
+cancellation conflicts, author/admin actions and viewer downloads are covered.
+The 1280-pixel tray was visually checked and stays open during workspace
+navigation; Escape returns focus and completed logout revokes API access.
+Evidence: `artifacts/verification/20260930T205811Z-bigwork-verify-3e7ff6e8f06a`.
+The first gate reached passing backend/frontend tests but caught a test-only
+TypeScript option mismatch during build; it was fixed and the full gate reran.

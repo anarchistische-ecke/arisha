@@ -486,6 +486,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Persisted reading export jobs, newest first by queuedAt and id. Requires readings.read. All employees may inspect operational metadata; mine is the default scope. Device names are current reference labels. Cursor binds the authenticated user and filters. activeCount covers queued/running jobs in the scope, regardless of the state filter. Clients must refetch authoritative state; no event stream is implemented. */
+        get: operations["listJobs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/jobs/{id}": {
         parameters: {
             query?: never;
@@ -638,6 +655,15 @@ export interface components {
             /** Format: date-time */
             retainUntil: string;
             expired: boolean;
+        };
+        JobListItem: {
+            job: components["schemas"]["ReadingExportJob"];
+            deviceName: string;
+        };
+        JobPage: {
+            items: components["schemas"]["JobListItem"][];
+            nextCursor: string | null;
+            activeCount: number;
         };
         ReadingExportJob: {
             /** Format: uuid */
@@ -2026,6 +2052,34 @@ export interface operations {
             409: components["responses"]["Problem"];
             422: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
+        };
+    };
+    listJobs: {
+        parameters: {
+            query?: {
+                scope?: "mine" | "all";
+                state?: "ACTIVE" | "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED" | "CANCELLED";
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authoritative page of reading export jobs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobPage"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
         };
     };
     getJob: {

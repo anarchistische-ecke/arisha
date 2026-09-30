@@ -17,9 +17,10 @@ import tools.jackson.databind.ObjectMapper;
 @Repository
 class ExportRepository {
     private static final String SELECT = """
-            SELECT j.*, a.id AS artifact_id, a.filename, a.size_bytes, a.sha256, a.retain_until,
+            SELECT j.*, d.name AS device_name, a.id AS artifact_id, a.filename, a.size_bytes, a.sha256, a.retain_until,
                    (a.expired_at IS NOT NULL OR a.retain_until <= now()) AS expired
             FROM reading_export_job j LEFT JOIN artifact a ON a.job_id = j.id
+            LEFT JOIN vz_device_ref d ON d.id = j.device_id
             """;
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
@@ -44,6 +45,28 @@ class ExportRepository {
     List<Job> recent(UUID deviceId) {
         return jdbc.query(SELECT + " WHERE j.device_id = ? ORDER BY j.queued_at DESC, j.id DESC LIMIT 25", this::job, deviceId)
                 .stream().map(StoredJob::job).toList();
+    }
+
+    JobPage list(UUID owner, String scope, String state, Instant before, UUID beforeId, int limit,
+                 java.util.function.Function<Job, String> cursor) {
+        var where = new StringBuilder(" WHERE true");
+        var args = new java.util.ArrayList<Object>();
+        if ("mine".equals(scope)) { where.append(" AND j.requested_by=?"); args.add(owner); }
+        if ("ACTIVE".equals(state)) where.append(" AND j.state IN ('QUEUED','RUNNING')");
+        else if (state != null) { where.append(" AND j.state=?"); args.add(state); }
+        if (before != null) {
+            where.append(" AND (j.queued_at,j.id)<(?,?)");
+            args.add(java.sql.Timestamp.from(before)); args.add(beforeId);
+        }
+        args.add(limit + 1);
+        var rows = jdbc.query(SELECT + where + " ORDER BY j.queued_at DESC,j.id DESC LIMIT ?",
+                (rs, row) -> new JobListItem(job(rs, row).job(), rs.getString("device_name")), args.toArray());
+        // Current device reference labels accompany the immutable job inputs/provenance.
+        var items = rows.stream().limit(limit).toList();
+        long active = "mine".equals(scope)
+                ? jdbc.queryForObject("SELECT count(*) FROM reading_export_job WHERE requested_by=? AND state IN ('QUEUED','RUNNING')", Long.class, owner)
+                : jdbc.queryForObject("SELECT count(*) FROM reading_export_job WHERE state IN ('QUEUED','RUNNING')", Long.class);
+        return new JobPage(items, rows.size()>limit ? cursor.apply(items.getLast().job()) : null, active);
     }
 
     UUID insert(UUID user, String key, String hash, Query query, Channels metadata, long total, String format) {

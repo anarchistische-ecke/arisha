@@ -63,6 +63,26 @@ public class ReadingExportService {
     @PreAuthorize("hasAuthority('readings.read')")
     public Job get(UUID id) { return stored(id).job(); }
 
+    @Transactional(readOnly=true, isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
+    @PreAuthorize("hasAuthority('readings.read')")
+    public JobPage list(AuthenticatedUser actor, String scope, String state, String cursor, int limit) {
+        if (actor == null || actor.forcePasswordChange()) throw new ApiException(HttpStatus.FORBIDDEN, "ACCESS_DENIED", "Необходима учётная запись приложения.");
+        if (!("mine".equals(scope) || "all".equals(scope)) || (state != null && !List.of("ACTIVE", "QUEUED", "RUNNING", "SUCCEEDED", "FAILED", "CANCELLED").contains(state)) || limit<1 || limit>100)
+            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "VALIDATION_FAILED", "Проверьте фильтры и размер страницы заданий (1–100).");
+        String prefix = "v1." + Sha256.hex(actor.userId()+"|"+scope+"|"+state) + ".";
+        java.time.Instant before = null; UUID beforeId = null;
+        if (cursor != null) try {
+            if (cursor.length()>512 || !cursor.startsWith(prefix)) throw new IllegalArgumentException();
+            var parts = new String(java.util.Base64.getUrlDecoder().decode(cursor.substring(prefix.length())), java.nio.charset.StandardCharsets.UTF_8).split("\\|", -1);
+            if (parts.length!=2) throw new IllegalArgumentException();
+            before=java.time.Instant.parse(parts[0]); beforeId=UUID.fromString(parts[1]);
+        } catch (RuntimeException error) {
+            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "INVALID_CURSOR", "Курсор заданий недействителен. Начните с первой страницы.");
+        }
+        return repository.list(actor.userId(), scope, state, before, beforeId, limit, job -> prefix+
+                java.util.Base64.getUrlEncoder().withoutPadding().encodeToString((job.queuedAt()+"|"+job.id()).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+    }
+
     @Transactional
     @PreAuthorize("hasAuthority('readings.export')")
     public Job cancel(UUID id, AuthenticatedUser actor) {

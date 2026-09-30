@@ -18,6 +18,12 @@ The Phase 1 increments add the normalized readings API and a Russian
 readings workspace with period/channel selection, charts, and paginated tables.
 It also includes durable background CSV/XLSX export jobs, progress/cancellation,
 authenticated downloads, SHA-256 integrity verification, and retention cleanup.
+Open **Фоновые задания** (the clock button in the header) to inspect your
+exports or all employees' exports without reopening device cards. The nonmodal
+tray filters state, paginates and refreshes persisted progress automatically.
+Queued cancellation requires author/admin export rights; downloads retain their
+separate permission and file integrity/retention checks. The tray currently lists
+reading exports only; imports, reports, commands and SSE remain pending.
 The `dev` profile serves explicitly labelled synthetic readings for the two
 fixture heat calculators. Production readings remain unavailable until live
 schema/channel discovery is approved. See the

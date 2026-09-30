@@ -609,6 +609,32 @@ paths:
                 items: { $ref: '#/components/schemas/ReadingExportJob' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
+  /jobs:
+    get:
+      operationId: listJobs
+      description: Persisted reading export jobs, newest first by queuedAt and id. Requires readings.read. All employees may inspect operational metadata; mine is the default scope. Device names are current reference labels. Cursor binds the authenticated user and filters. activeCount covers queued/running jobs in the scope, regardless of the state filter. Clients must refetch authoritative state; no event stream is implemented.
+      parameters:
+        - name: scope
+          in: query
+          schema: { type: string, enum: [mine, all], default: mine }
+        - name: state
+          in: query
+          schema: { type: string, enum: [ACTIVE, QUEUED, RUNNING, SUCCEEDED, FAILED, CANCELLED] }
+        - name: cursor
+          in: query
+          schema: { type: string, maxLength: 512 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+      responses:
+        '200':
+          description: Authoritative page of reading export jobs
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobPage' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
   /jobs/{id}:
     get:
       operationId: getJob
@@ -810,6 +836,21 @@ components:
         sha256: { type: string }
         retainUntil: { type: string, format: date-time }
         expired: { type: boolean }
+    JobListItem:
+      type: object
+      required: [job, deviceName]
+      properties:
+        job: { $ref: '#/components/schemas/ReadingExportJob' }
+        deviceName: { type: string }
+    JobPage:
+      type: object
+      required: [items, nextCursor, activeCount]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/JobListItem' }
+        nextCursor: { type: [string, 'null'] }
+        activeCount: { type: integer, minimum: 0 }
     ReadingExportJob:
       type: object
       required: [id, type, format, deviceId, state, progressCurrent, progressTotal, queuedAt, requestedBy, query, sourceSnapshot]

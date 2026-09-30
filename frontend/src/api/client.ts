@@ -24,6 +24,7 @@ export type ReadingQuery = components['schemas']['ReadingQuery']
 export type ReadingRow = components['schemas']['ReadingRow']
 export type ReadingValue = components['schemas']['ReadingValue']
 export type ReadingChannel = components['schemas']['ReadingChannel']
+export type JobPage = components['schemas']['JobPage']
 export type ReadingExportJob = components['schemas']['ReadingExportJob']
 export type ReadingExportRequest = components['schemas']['ReadingExportRequest']
 

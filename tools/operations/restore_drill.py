@@ -89,7 +89,7 @@ def reading_workbook(raw):
 
 
 def https_workflow(directory, name, network, username, password, xlsx_export=False,
-                   selected_xlsx_export=False, load_accounts=None, load_dataset=None, metrics_admin=None, reading_config=None, history=False):
+                   selected_xlsx_export=False, load_accounts=None, load_dataset=None, metrics_admin=None, reading_config=None, history=False, jobs=False):
     proxy = name + '-proxy'
     volume = name + '-caddy'
     loopback_network = name + '-https'
@@ -159,6 +159,10 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
                 status, _ = request('/api/v1/history')
                 if status != 401:
                     raise RuntimeError('Restored anonymous history was not denied')
+            if jobs:
+                status, _ = request('/api/v1/jobs')
+                if status != 401:
+                    raise RuntimeError('Restored anonymous jobs were not denied')
             if metrics_admin:
                 status, _ = request('/actuator/metrics')
                 if status != 401:
@@ -185,6 +189,24 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
             if status != 200 or not json.loads(raw).get('items'):
                 raise RuntimeError('Restored authenticated inventory failed')
             selected_id = json.loads(raw)['items'][0]['id']
+            if jobs:
+                status, raw = request('/api/v1/jobs?scope=mine')
+                own = json.loads(raw)
+                if status != 200 or own['items'] or own['activeCount'] != 0:
+                    raise RuntimeError('Restored viewer own job scope failed')
+                path = '/api/v1/jobs?scope=all&limit=1'
+                status, raw = request(path)
+                first = json.loads(raw)
+                if status != 200 or not first['items'] or not first['items'][0]['deviceName']:
+                    raise RuntimeError('Restored shared job metadata unavailable to viewer')
+                if first.get('nextCursor'):
+                    status, raw = request(path + '&cursor=' + first['nextCursor'])
+                    second = json.loads(raw)
+                    if status != 200 or not second['items'] or second['items'][0]['job']['id'] == first['items'][0]['job']['id']:
+                        raise RuntimeError('Restored job keyset pagination failed')
+                    status, _ = request('/api/v1/jobs?scope=mine&cursor=' + first['nextCursor'])
+                    if status != 422:
+                        raise RuntimeError('Restored job cursor was not bound to scope')
             if history:
                 status, raw = request('/api/v1/history?entityType=SAVED_VIEW')
                 if status != 200 or json.loads(raw)['items']:
@@ -234,6 +256,10 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
                 status, _ = request('/api/v1/history')
                 if status != 401:
                     raise RuntimeError('Restored history remained authorized after logout')
+            if jobs:
+                status, _ = request('/api/v1/jobs')
+                if status != 401:
+                    raise RuntimeError('Restored jobs remained authorized after logout')
             if xlsx_export:
                 status, _ = request('/api/v1/devices/export.xlsx')
                 if status != 401:
@@ -279,6 +305,11 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
                         time.sleep(1)
                     else:
                         raise RuntimeError('Restored reading XLSX job timed out')
+                    if jobs:
+                        status, raw = request('/api/v1/jobs?scope=mine&state=SUCCEEDED')
+                        own = json.loads(raw)
+                        if status != 200 or len(own['items']) != 1 or own['items'][0]['job']['id'] != job['id'] or own['items'][0]['job']['artifact']['sha256'] != job['artifact']['sha256'] or own['activeCount'] != 0:
+                            raise RuntimeError('Restored completed reading job list did not match authoritative state')
                     status, raw = request('/api/v1/artifacts/' + job['artifact']['id'] + '/download')
                     if status != 200 or hashlib.sha256(raw).hexdigest() != job['artifact']['sha256']:
                         raise RuntimeError('Restored reading XLSX download hash failed')
@@ -310,6 +341,8 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
         workflow = 'PASS; CA-validated HTTPS, login, protected inventory'
         if history:
             workflow += ', owner-scoped history with before/after and keyset pages'
+        if jobs:
+            workflow += ', own/shared export jobs with keyset pages and logout denial'
         if metrics_admin:
             workflow += ', administrator metrics with viewer denial'
         if reading_config:
@@ -341,6 +374,7 @@ def main():
                         help='Also verify a one-device selected XLSX through authenticated HTTPS')
     parser.add_argument('--reading-xlsx', action='store_true', help='Create and reconcile a durable pilot reading workbook in the isolated restore')
     parser.add_argument('--history', action='store_true', help='Verify owner-scoped timeline and before/after pagination through trusted HTTPS')
+    parser.add_argument('--jobs', action='store_true', help='Verify own/shared reading export jobs, keyset pages and authoritative completed state')
     parser.add_argument('--metrics', action='store_true', help='Verify administrator metric access and viewer denial')
     parser.add_argument('--inventory-load', action='store_true',
                         help='Seed 4,492 devices in the disposable restore and measure 25 users')
@@ -357,6 +391,8 @@ def main():
         parser.error('--metrics requires --https-workflow')
     if args.history and not args.https_workflow:
         parser.error('--history requires --https-workflow')
+    if args.jobs and not args.reading_xlsx:
+        parser.error('--jobs requires --reading-xlsx')
     if args.inventory_load and not args.https_workflow:
         parser.error('--inventory-load requires --https-workflow')
     started = time.monotonic()
@@ -525,7 +561,7 @@ def main():
             app_health = 'UP; anonymous session endpoint passed; external connections disabled'
             if args.https_workflow:
                 https_health, load_report = https_workflow(directory, name, network, test_username,
-                    test_password, args.xlsx_export, args.selected_xlsx_export, load_accounts, load_dataset, metrics_admin, reading_config, args.history)
+                    test_password, args.xlsx_export, args.selected_xlsx_export, load_accounts, load_dataset, metrics_admin, reading_config, args.history, args.jobs)
         report = {'result': 'FAIL' if load_report and load_report['result'] != 'PASS' else 'PASS',
                   'tables': counts, 'verified_artifacts': verified,
                   'role_boundary_checks': 'PASS', 'application': app_health,

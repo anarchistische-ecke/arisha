@@ -1,10 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, downloadArtifact, type Problem, type ReadingExportJob, type ReadingExportRequest, type ReadingQuery, type Session } from '../api/client'
+import { ExportJobCard } from './ExportJobCard'
 import { formatReadingTime } from './readingsModel'
-
-const stateLabels: Record<ReadingExportJob['state'], string> = {
-  QUEUED: 'В очереди', RUNNING: 'Формируется', SUCCEEDED: 'Готов', FAILED: 'Ошибка', CANCELLED: 'Отменён',
-}
 
 export function ReadingExports({ query, deviceId, session }: { query: ReadingQuery | null; deviceId: string; session: Session }) {
   const [jobs, setJobs] = useState<ReadingExportJob[] | null>(null)
@@ -16,8 +13,6 @@ export function ReadingExports({ query, deviceId, session }: { query: ReadingQue
   const [notice, setNotice] = useState('')
   const attempt = useRef<{ signature: string; key: string } | null>(null)
   const canExport = session.permissions.includes('readings.export')
-  const canDownload = session.permissions.includes('reports.download')
-  const canManage = session.permissions.includes('integrations.manage')
 
   useEffect(() => {
     const controller = new AbortController()
@@ -88,22 +83,6 @@ export function ReadingExports({ query, deviceId, session }: { query: ReadingQue
     {!jobs && !listProblem && <p role="status">Загружаем задания экспорта…</p>}
     {jobs?.length === 0 && <p className="muted">Для этого прибора экспортов пока нет.</p>}
     {!!jobs?.length && <><p className="export-list-note">Последние 25 заданий этого прибора. Состояние обновляется автоматически.</p>
-      <ul className="export-jobs">{jobs.map((job) => <li key={job.id}>
-        <div><strong>{stateLabels[job.state]} · {job.sourceSnapshot.source.kind === 'SYNTHETIC' ? 'Учебные данные' : 'Vzljot'}</strong>
-          <p>{formatReadingTime(job.query.start)} — {formatReadingTime(job.query.end)} МСК · {job.format} · {job.query.channels.join(', ')}</p>
-          <p>Создан: {formatReadingTime(job.queuedAt)} МСК · {job.progressCurrent} / {job.progressTotal} часовых отметок</p>
-          {job.state === 'RUNNING' && <progress max={Math.max(1, job.progressTotal)} value={job.progressCurrent} aria-label="Готовность экспорта" />}
-          {job.resultSummary && <p className={job.state === 'FAILED' ? 'reading-validation' : ''}>{job.resultSummary}</p>}
-          {job.artifact && <details><summary>Сведения о файле</summary><p>{job.artifact.filename} · {job.artifact.sizeBytes} байт</p>
-            <p>SHA-256: <code>{job.artifact.sha256}</code></p><p>Хранится до {formatReadingTime(job.artifact.retainUntil)} МСК</p></details>}
-        </div>
-        <div className="export-actions">
-          {canExport && job.state === 'QUEUED' && (job.requestedBy === session.id || canManage)
-            && <button className="secondary" disabled={busy} onClick={() => cancel(job.id)}>Отменить</button>}
-          {job.artifact?.expired && <span className="muted">Срок хранения истёк</span>}
-          {canDownload && job.state === 'SUCCEEDED' && job.artifact && !job.artifact.expired
-            && <button className="secondary" disabled={busy} onClick={() => download(job)}>Скачать {job.format}</button>}
-        </div>
-      </li>)}</ul></>}
+      <ul className="export-jobs">{jobs.map((job) => <ExportJobCard key={job.id} job={job} session={session} busy={busy} onCancel={() => cancel(job.id)} onDownload={() => download(job)} />)}</ul></>}
   </section>
 }

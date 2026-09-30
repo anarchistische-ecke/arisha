@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { api, type IntegrationHealth, type Problem, type Session } from '../api/client'
 import { Mark } from '../components/Mark'
 import { DeviceRegistry, UuteRegistry } from './InventoryPages'
 import { IntegrationBanner, IntegrationStatusPage } from './IntegrationStatus'
 import { healthTime, statusLabel, useIntegrationStatus, type HealthView } from './integrationHealthModel'
+import { JobsTray } from './JobsTray'
 import { HistoryPage } from './HistoryPage'
 
 type PageKey = 'overview' | 'uutes' | 'devices' | 'issues' | 'reports' | 'history' | 'admin' | 'integrations'
@@ -20,6 +21,8 @@ const pages: { key: PageKey; label: string; glyph: string }[] = [
 
 export function Workspace({ session, onSignedOut }: { session: Session; onSignedOut: () => void }) {
   const [page, setPage] = useState<PageKey>('overview')
+  const [jobsOpen, setJobsOpen] = useState(false)
+  const jobsButton = useRef<HTMLButtonElement>(null)
   const [menuOpen, setMenuOpen] = useState(false)
   const integrationStatus = useIntegrationStatus()
   const visiblePages = useMemo(() => pages.filter((item) =>
@@ -41,7 +44,8 @@ export function Workspace({ session, onSignedOut }: { session: Session; onSigned
           <kbd>⌘ K</kbd>
         </label>
         <div className="top-actions">
-          <button className="icon-button" disabled aria-label="Экспорты доступны в карточке прибора" title="Экспорты доступны в карточке прибора">◷</button>
+          {session.permissions.includes('readings.read') && <button ref={jobsButton} className="icon-button" aria-label="Фоновые задания" title="Фоновые задания"
+            aria-expanded={jobsOpen} aria-controls="jobs-tray" onClick={() => setJobsOpen(value => !value)}>◷</button>}
           <div className="user-menu">
             <button onClick={() => setMenuOpen((value) => !value)} aria-expanded={menuOpen}>
               <span className="avatar">{session.displayName?.slice(0, 1).toUpperCase()}</span>
@@ -53,6 +57,7 @@ export function Workspace({ session, onSignedOut }: { session: Session; onSigned
         </div>
       </header>
 
+      {jobsOpen && <JobsTray session={session} onClose={() => { setJobsOpen(false); jobsButton.current?.focus() }} />}
       <aside className="sidebar">
         <nav aria-label="Основная навигация">
           {visiblePages.map((item) => (

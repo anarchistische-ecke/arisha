@@ -34,6 +34,13 @@ public class ReadingExportController {
     @GetMapping("/jobs/{id}")
     public Job get(@PathVariable UUID id) { return service.get(id); }
 
+    @GetMapping("/jobs")
+    public JobPage list(@AuthenticationPrincipal AuthenticatedUser user,
+            @RequestParam(defaultValue="mine") String scope, @RequestParam(required=false) String state,
+            @RequestParam(required=false) String cursor, @RequestParam(defaultValue="25") int limit) {
+        return service.list(user, scope, state, cursor, limit);
+    }
+
     @PostMapping("/jobs/{id}/cancel")
     public Job cancel(@PathVariable UUID id, @AuthenticationPrincipal AuthenticatedUser user) { return service.cancel(id, user); }
 

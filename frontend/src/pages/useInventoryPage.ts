@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api/client'
 
 export function useInventoryPage<T extends { nextCursor?: string | null }>(path: string) {
@@ -26,13 +26,14 @@ export function useInventoryPage<T extends { nextCursor?: string | null }>(path:
     }).finally(() => clearTimeout(timeout))
     return () => { active = false; clearTimeout(timeout); controller.abort() }
   }, [url, key])
+  const retry = useCallback(() => setRevision(value => value + 1), [])
   const current = result?.key === key ? result : null
   return {
     data: current?.data ?? null, error: current?.error, loading: !current,
     page: cursors.length,
     next: () => { if (current?.data?.nextCursor) setNavigation({ path, cursors: [...cursors, current.data.nextCursor] }) },
     previous: () => { if (cursors.length > 1) setNavigation({ path, cursors: cursors.slice(0, -1) }) },
-    retry: () => setRevision(value => value + 1),
+    retry,
     reset: () => { setNavigation({ path, cursors: [''] }); setRevision(value => value + 1) },
   }
 }

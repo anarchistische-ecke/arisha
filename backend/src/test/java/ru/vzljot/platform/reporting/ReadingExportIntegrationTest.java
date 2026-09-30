@@ -97,6 +97,73 @@ class ReadingExportIntegrationTest {
     }
 
     @Test
+    void listsScopesAndStatesWithoutRestrictingSharedOperationalMetadata() {
+        var other = new AuthenticatedUser(UUID.randomUUID(), UUID.randomUUID(), "other", "Other", Set.of(RoleCode.VIEWER), RoleCode.VIEWER.permissions(), false);
+        var first = service.create(DEVICE, request(1), "list-first", actor());
+        var second = service.create(DEVICE, request(1), "list-second", actor());
+        service.cancel(second.id(), actor());
+        assertThat(service.list(actor(), "mine", null, null, 25).items()).extracting(item -> item.job().id()).containsExactly(second.id(), first.id());
+        var active = service.list(actor(), "mine", "ACTIVE", null, 25);
+        assertThat(active.items()).extracting(item -> item.job().id()).containsExactly(first.id());
+        assertThat(active.activeCount()).isEqualTo(1);
+        assertThat(active.items().getFirst().deviceName()).isNotBlank();
+        assertThat(service.list(actor(), "mine", "CANCELLED", null, 25).activeCount()).isEqualTo(1);
+        assertThat(service.list(other, "mine", null, null, 25).items()).isEmpty();
+        assertThat(service.list(other, "mine", null, null, 25).activeCount()).isZero();
+        assertThat(service.list(other, "all", null, null, 25).items()).hasSize(2);
+        worker.runOnce();
+        assertThat(service.list(actor(), "all", "SUCCEEDED", null, 25).items().getFirst().job().artifact()).isNotNull();
+        assertThat(service.list(actor(), "all", null, null, 25).activeCount()).isZero();
+    }
+
+    @Test
+    void jobKeysetHandlesEqualTimestampsAndNewInsertionsAndBindsFiltersAndUser() {
+        var ids = new java.util.HashSet<UUID>();
+        for (int i=0; i<7; i++) ids.add(service.create(DEVICE, request(1), "page-"+i, actor()).id());
+        jdbc.update("UPDATE reading_export_job SET queued_at='2026-09-01T00:00:00Z'");
+        var page = service.list(actor(), "mine", null, null, 2);
+        assertThat(page.nextCursor()).isNotNull();
+        String cursor = page.nextCursor();
+        var seen = new java.util.ArrayList<UUID>();
+        page.items().forEach(item -> seen.add(item.job().id()));
+        var newest = service.create(DEVICE, request(1), "after-page", actor());
+        while (cursor != null) {
+            page = service.list(actor(), "mine", null, cursor, 2);
+            page.items().forEach(item -> seen.add(item.job().id()));
+            cursor = page.nextCursor();
+        }
+        assertThat(seen).doesNotHaveDuplicates().containsExactlyInAnyOrderElementsOf(ids).doesNotContain(newest.id());
+        assertThat(service.list(actor(), "mine", null, null, 2).items().getFirst().job().id()).isEqualTo(newest.id());
+        final var token = service.list(actor(), "mine", null, null, 2).nextCursor();
+        assertThatThrownBy(() -> service.list(actor(), "all", null, token, 2)).isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.code()).isEqualTo("INVALID_CURSOR"));
+        assertThatThrownBy(() -> service.list(actor(), "mine", "ACTIVE", token, 2)).isInstanceOf(ApiException.class);
+        var other = new AuthenticatedUser(UUID.randomUUID(), UUID.randomUUID(), "other", "Other", Set.of(RoleCode.VIEWER), RoleCode.VIEWER.permissions(), false);
+        assertThatThrownBy(() -> service.list(other, "mine", null, token, 2)).isInstanceOf(ApiException.class);
+        assertThatThrownBy(() -> service.list(actor(), "mine", null, "invalid", 2)).isInstanceOf(ApiException.class);
+    }
+
+    @Test
+    void jobsApiRequiresReadPermissionAndValidatesFilters() throws Exception {
+        var mvc = org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        var principal = actor();
+        var auth = org.springframework.security.authentication.UsernamePasswordAuthenticationToken.authenticated(principal, null,
+                List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("readings.read")));
+        service.create(DEVICE, request(1), "api-list", actor());
+        mvc.perform(get("/api/v1/jobs").with(anonymous())).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/jobs").with(user("no-read").authorities(new org.springframework.security.core.authority.SimpleGrantedAuthority("reports.download"))))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/jobs").with(authentication(auth))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].job.requestedBy").value(USER.toString()))
+                .andExpect(jsonPath("$.items[0].deviceName").isNotEmpty()).andExpect(jsonPath("$.activeCount").value(1))
+                .andExpect(jsonPath("$.nextCursor").isEmpty());
+        for (String query : List.of("scope=unknown", "state=unknown", "limit=0", "limit=101", "cursor=garbage"))
+            mvc.perform(get("/api/v1/jobs?"+query).with(authentication(auth))).andExpect(status().isUnprocessableEntity());
+        var forced = new AuthenticatedUser(USER, UUID.randomUUID(), "export-test", "Test", principal.roles(), principal.permissions(), true);
+        var forcedAuth = org.springframework.security.authentication.UsernamePasswordAuthenticationToken.authenticated(forced, null, auth.getAuthorities());
+        mvc.perform(get("/api/v1/jobs").with(authentication(forcedAuth))).andExpect(status().isForbidden());
+    }
+
+    @Test
     void exportsFortyDaysAndAuditsTheVerifiedDownload() throws Exception {
         var job = service.create(DEVICE, request(40), "long-export", actor());
         assertThat(job.state()).isEqualTo("QUEUED");

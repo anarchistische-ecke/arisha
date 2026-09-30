@@ -28,5 +28,9 @@ public final class ExportModels {
                       Instant heartbeatAt, UUID requestedBy, Query query, Channels sourceSnapshot,
                       String resultSummary, String errorCode, ArtifactSummary artifact) {}
 
+    public record JobListItem(Job job, String deviceName) {}
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.ALWAYS)
+    public record JobPage(List<JobListItem> items, String nextCursor, long activeCount) {}
+
     record StoredJob(Job job, String requestHash, UUID runToken) {}
 }

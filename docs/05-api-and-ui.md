@@ -507,3 +507,14 @@ compressed temporary sheets are removed on close, including failed jobs.
 
 The workbook is a normalized readings export. It does not establish TGK01 or
 device-list workbook compatibility or approve new channel/period semantics.
+
+### Implemented reading export jobs tray
+
+`GET /jobs` lists the currently implemented durable reading exports under
+`readings.read`. Default `scope=mine` can be changed to `all`, consistently with
+shared per-device operational job metadata. State filters, user/filter-bound
+keyset pages and scope-wide active counts read persisted state. The workspace
+header opens a nonmodal tray with CSV/XLSX progress, queued author/admin
+cancellation and separately authorized artifact downloads. It polls while open;
+the session-scoped SSE contract above remains future work. No import/report/
+command job adapters are claimed by this increment.
