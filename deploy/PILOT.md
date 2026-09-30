@@ -130,9 +130,10 @@ and Moscow timestamps as explicit text, uses separate quality columns, and
 keeps decimals that would lose Excel precision as exact text.
 
 Migration V6 is required before starting this release. Previous jobs default
-to CSV. Roll back using the verified pre-V6 database/artifact/image backup if
-new XLSX artifacts must remain accessible; the old binary cannot serve their
-paths. Switching only the image does not undo V6 or convert XLSX artifacts.
+to CSV. For rollback, use the verified pre-V6 database/artifact/image recovery point
+and account for all changes since that backup. Retain the postdeployment backup
+before restoring the earlier state. The old binary cannot serve new XLSX paths;
+switching only the image does not undo V6 or convert XLSX artifacts.
 `run_encrypted_restore.py --https-workflow --metrics --reading-xlsx` creates
 a workbook from the restored pilot snapshot and reconciles it to the local API.
 It enables only the isolated snapshot reader: SQL Server and automatic refresh

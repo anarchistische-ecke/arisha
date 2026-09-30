@@ -542,3 +542,45 @@ artifacts and runtime role boundaries verified. The encrypted exercise took
 accounts, downloads, decrypted material and disposable Docker resources were
 removed. This remains a same-server drill; full-host recovery and remote
 alerts remain open.
+
+## Durable reading XLSX release — 30 September 2026
+
+Deployed commit `c9d82ca` as `vzljot-operations:reading-xlsx-20260930`, image
+`sha256:586ee351a1ea237ee39e7193471ce1b5541aacf69a490dac1f69623609dad9b7`.
+The full gate passed 120 backend tests with no skipped database suites, role
+checks, discovery/operations tests, frontend lint/tests/build, OpenAPI comparison
+and Chromium. Local evidence:
+`artifacts/verification/20260930T170231Z-bigwork-verify-7889a2731075`.
+Verified source/image archives are private under `artifacts/releases/c9d82ca/`
+on Linux; the previous metrics image is retained.
+
+The predeployment encrypted backup
+`20260930T170435.916976Z.tar.gz.age` passed isolated recovery with the prior
+image, trusted HTTPS, administrator metrics and both device XLSX paths
+(71.90 seconds). V6 ran through the maintenance-only migration container while
+the app was stopped. Runtime grants were reapplied separately before startup.
+The three legacy jobs all defaulted to CSV; runtime History rights remained
+SELECT/INSERT, with UPDATE/DELETE denied. The new image became healthy and the
+local monitor returned OK.
+
+The postdeployment encrypted backup
+`20260930T170917.740400Z.tar.gz.age` verified under the Linux-only
+seven-copy/seven-day/15 GB retention policy. The new format shares CSV's durable
+job, permissions, snapshot checks, retention, hashes and audit. The live pilot
+continues to use its existing seven-day snapshot scope. The pre-V6 paired
+backup is the rollback recovery point, subject to review of changes since that
+backup. Keep the postdeployment recovery point before restoring an earlier state;
+switching images alone does not undo V6 or convert artifacts.
+
+The postdeployment encrypted isolated restore passed trusted HTTPS metric
+permissions, both device XLSX downloads, and a newly created durable reading
+XLSX job using the restored allowlisted pilot snapshot. Its workbook SHA-256
+matched the artifact response, and every exported timestamp, source kind, value
+and per-channel quality code matched the local readings API. Download was
+denied after logout. SQL Server connections and automatic pilot refresh remained
+disabled in the disposable restore. All three backed-up artifacts and runtime
+role checks verified. The exercise took 64.32 seconds, with a 60.10-second-old
+recovery point at start. Temporary accounts, generated workbook, database,
+containers, volumes and decrypted material were removed. This is pilot-scope
+restored-source evidence; wider family/time semantics and owner acceptance
+remain open.

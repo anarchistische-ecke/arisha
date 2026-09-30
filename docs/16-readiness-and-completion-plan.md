@@ -197,7 +197,12 @@ The UI selects the format and labels each job/download accordingly.
 
 The existing source scope and period constraints apply. Wider live inventory,
 reviewed channel/time meanings, compatibility exports and TGK01 parity remain
-open. Production rollout and isolated restored-source XLSX evidence are pending.
+open. The release is deployed on `homeserver-ts` as `reading-xlsx-20260930`.
+Its fresh encrypted backup passed an isolated trusted-HTTPS restore that
+created and downloaded a durable reading XLSX and reconciled every row/value/quality
+against the restored pilot API, then denied download after logout. External
+SQL Server connections and automatic refresh were disabled in the restore.
+Production readiness and the monitor are healthy.
 
 The full gate passed 120 backend tests without skipped database suites, role
 checks, discovery/operations checks, frontend lint/tests/build, OpenAPI comparison
