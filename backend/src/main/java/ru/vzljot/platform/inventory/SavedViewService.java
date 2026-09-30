@@ -10,6 +10,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ru.vzljot.platform.common.ApiException;
+import ru.vzljot.platform.history.HistoryWriter;
 import tools.jackson.databind.ObjectMapper;
 
 @Service
@@ -17,8 +18,11 @@ import tools.jackson.databind.ObjectMapper;
 public class SavedViewService {
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
+    private final HistoryWriter history;
 
-    public SavedViewService(JdbcTemplate jdbc, ObjectMapper json) { this.jdbc = jdbc; this.json = json; }
+    public SavedViewService(JdbcTemplate jdbc, ObjectMapper json, HistoryWriter history) {
+        this.jdbc = jdbc; this.json = json; this.history = history;
+    }
 
     public record Request(String name, String resourceType, Map<String, Object> configuration, Integer version, Boolean isDefault) {
         public Request(String name, String resourceType, Map<String, Object> configuration, Integer version) {
@@ -175,14 +179,9 @@ public class SavedViewService {
     }
 
     private void event(UUID owner, UUID id, String type, View before, View after) {
-        jdbc.update("""
-                INSERT INTO change_event(id, entity_type, entity_id, event_type, source, actor_user_id,
-                    occurred_at, precision, observed_at, before_values, after_values)
-                VALUES (?, 'SAVED_VIEW', ?, ?, 'APPLICATION', ?, now(), 'EXACT', now(), ?::jsonb, ?::jsonb)
-                """, UUID.randomUUID(), id, type, owner, json.writeValueAsString(before), json.writeValueAsString(after));
-        jdbc.update("""
-                INSERT INTO outbox_event(id, event_type, aggregate_type, aggregate_id, payload, created_at)
-                VALUES (?, ?, 'SAVED_VIEW', ?, ?::jsonb, now())
-                """, UUID.randomUUID(), type, id, json.writeValueAsString(Map.of("userId", owner, "viewId", id)));
+        var now = Instant.now();
+        history.record(new HistoryWriter.Change("SAVED_VIEW", id, type, "APPLICATION", owner,
+                now, "EXACT", null, now, before, after, null,
+                Map.of("userId", owner, "viewId", id)));
     }
 }

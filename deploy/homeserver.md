@@ -348,3 +348,14 @@ and no external-change event was emitted for the unchanged observed state. The
 app stayed ready. The source and image archives under `artifacts/releases/6a0ea46/`
 passed SHA-256 checks. The prior `observed-history-20260930` image remains available
 for rollback. The 03:30 Moscow backup schedule and 15 GB combined limit remain.
+
+## Audit runtime grant — 30 September 2026
+
+The live `vzljot_runtime` role still had `UPDATE` and `DELETE` grants on
+`change_event`. After the 03:30 Moscow encrypted backup reported
+`VERIFIED_LOCAL`, the revised role script was copied to Linux and its audit
+grant correction was applied without restarting the app. Effective rights are
+SELECT and INSERT, with UPDATE, DELETE and TRUNCATE absent. A runtime-role read
+succeeded; runtime UPDATE and DELETE attempts with false predicates were denied.
+Application readiness stayed UP. This changed only PostgreSQL grants and the
+server copy of the role script; the application image and schema were unchanged.

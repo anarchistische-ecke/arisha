@@ -110,6 +110,11 @@ class ReadingExportIntegrationTest {
         }
         assertThat(jdbc.queryForList("SELECT event_type FROM change_event WHERE entity_id = ?", String.class, job.id()))
                 .containsExactlyInAnyOrder("READING_EXPORT_REQUESTED", "READING_EXPORT_SUCCEEDED", "READING_EXPORT_DOWNLOAD_REQUESTED");
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM outbox_event o JOIN change_event e
+                    ON (o.payload->>'changeEventId')::uuid=e.id
+                WHERE e.entity_id=? AND o.aggregate_type='READING_EXPORT'
+                """, Long.class, job.id())).isEqualTo(3);
         assertThatThrownBy(() -> jdbc.update("DELETE FROM change_event WHERE entity_id = ?", job.id())).isInstanceOf(org.springframework.dao.DataAccessException.class);
     }
 

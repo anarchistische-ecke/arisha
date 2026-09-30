@@ -22,6 +22,8 @@ ALTER DEFAULT PRIVILEGES FOR ROLE vzljot_migrator IN SCHEMA public
     GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO vzljot_runtime;
 ALTER DEFAULT PRIVILEGES FOR ROLE vzljot_migrator IN SCHEMA public
     GRANT USAGE, SELECT ON SEQUENCES TO vzljot_runtime;
+-- Audit rows are immutable even if their row trigger is changed by a later migration.
+REVOKE UPDATE, DELETE ON public.change_event FROM vzljot_runtime;
 -- Runtime must never rewrite migration history.
 SELECT 'REVOKE ALL ON public.flyway_schema_history FROM vzljot_runtime'
 WHERE to_regclass('public.flyway_schema_history') IS NOT NULL \gexec

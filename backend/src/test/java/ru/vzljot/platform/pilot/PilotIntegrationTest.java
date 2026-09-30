@@ -82,6 +82,12 @@ public class PilotIntegrationTest {
         int events=jdbc.queryForObject("SELECT count(*) FROM change_event WHERE source='VZLJOT_EXTERNAL' AND entity_id=?",Integer.class,PilotSnapshotStore.id("device",9401));
         service.refresh();
         assertEquals(events+1,jdbc.queryForObject("SELECT count(*) FROM change_event WHERE source='VZLJOT_EXTERNAL' AND entity_id=?",Integer.class,PilotSnapshotStore.id("device",9401)));
+        assertEquals(jdbc.queryForObject("SELECT count(*) FROM change_event WHERE entity_id=? AND event_type='SOURCE_CHANGED'",
+                Integer.class, PilotSnapshotStore.id("device",9401)), jdbc.queryForObject("""
+                SELECT count(*) FROM outbox_event o JOIN change_event e
+                    ON (o.payload->>'changeEventId')::uuid=e.id
+                WHERE e.entity_id=? AND e.event_type='SOURCE_CHANGED'
+                """, Integer.class, PilotSnapshotStore.id("device",9401)));
         var mvc=MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
         String path="/api/v1/devices/"+PilotSnapshotStore.id("device",9401)+"/history";
         mvc.perform(get(path)).andExpect(status().isUnauthorized());
@@ -130,11 +136,13 @@ public class PilotIntegrationTest {
     @Test void publicationFailureRollsBackInventoryAndSnapshotPointer() {
         var previous=service.refresh(); var good=snapshot("12.5");
         int events=jdbc.queryForObject("SELECT count(*) FROM change_event WHERE source='VZLJOT_EXTERNAL' AND entity_id=?",Integer.class,PilotSnapshotStore.id("device",9401));
+        int outbox=jdbc.queryForObject("SELECT count(*) FROM outbox_event WHERE aggregate_type='DEVICE' AND aggregate_id=?",Integer.class,PilotSnapshotStore.id("device",9401));
         var broken=new PilotSnapshot(List.of(new Device(9401,"Pilot","ROLLBACK",1,"СПТ940")),good.nodes(),good.addresses(),good.attachments(),
                 List.of(good.readings().getFirst(),good.readings().getFirst()),good.schemaFingerprint());
         assertThrows(RuntimeException.class,()->store.save(broken,properties));
         assertEquals(previous.version(),jdbc.queryForObject("SELECT recognized_mapping_version FROM vzljot_installation WHERE id=?",String.class,PilotSnapshotStore.INSTALLATION));
         assertEquals(events,jdbc.queryForObject("SELECT count(*) FROM change_event WHERE source='VZLJOT_EXTERNAL' AND entity_id=?",Integer.class,PilotSnapshotStore.id("device",9401)));
+        assertEquals(outbox,jdbc.queryForObject("SELECT count(*) FROM outbox_event WHERE aggregate_type='DEVICE' AND aggregate_id=?",Integer.class,PilotSnapshotStore.id("device",9401)));
     }
     @Test void pilotRangeAndDeviceAllowlistAreEnforced() {
         var saved=service.refresh();

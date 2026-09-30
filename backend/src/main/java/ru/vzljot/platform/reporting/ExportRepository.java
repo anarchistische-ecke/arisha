@@ -8,6 +8,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import ru.vzljot.platform.history.HistoryWriter;
 import ru.vzljot.platform.readings.ReadingModels.Channels;
 import ru.vzljot.platform.readings.ReadingModels.Query;
 import ru.vzljot.platform.reporting.ExportModels.*;
@@ -22,8 +23,11 @@ class ExportRepository {
             """;
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
+    private final HistoryWriter history;
 
-    ExportRepository(JdbcTemplate jdbc, ObjectMapper json) { this.jdbc = jdbc; this.json = json; }
+    ExportRepository(JdbcTemplate jdbc, ObjectMapper json, HistoryWriter history) {
+        this.jdbc = jdbc; this.json = json; this.history = history;
+    }
 
     void lockRequest(UUID user, String key) {
         jdbc.query("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", rs -> {}, user + ":reading-export:" + key);
@@ -145,11 +149,9 @@ class ExportRepository {
     void markExpired(UUID id) { jdbc.update("UPDATE artifact SET expired_at = now() WHERE id = ? AND expired_at IS NULL", id); }
 
     void audit(UUID job, UUID actor, String event, Object details) {
-        jdbc.update("""
-                INSERT INTO change_event(id, entity_type, entity_id, event_type, source, actor_user_id,
-                    occurred_at, precision, observed_at, metadata)
-                VALUES (?, 'READING_EXPORT', ?, ?, 'APPLICATION', ?, now(), 'EXACT', now(), ?::jsonb)
-                """, UUID.randomUUID(), job, event, actor, json.writeValueAsString(details));
+        var now = Instant.now();
+        history.record(new HistoryWriter.Change("READING_EXPORT", job, event, "APPLICATION", actor,
+                now, "EXACT", null, now, null, null, details, java.util.Map.of("jobId", job)));
     }
 
     private StoredJob job(ResultSet rs, int row) throws SQLException {

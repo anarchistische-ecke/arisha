@@ -78,6 +78,9 @@ def main():
             'SELECT * FROM public.permission_probe; DELETE FROM public.permission_probe;', 'vzljot_runtime')
         for forbidden in ('CREATE TABLE public.forbidden(id integer)', 'DROP TABLE public.permission_probe',
                           'TRUNCATE public.permission_probe', 'DELETE FROM public.flyway_schema_history',
+                          'UPDATE public.change_event SET event_type=event_type WHERE false',
+                          'DELETE FROM public.change_event WHERE false', 'TRUNCATE public.change_event',
+                          'ALTER TABLE public.change_event DISABLE TRIGGER ALL',
                           'CREATE ROLE forbidden', 'SET ROLE vzljot_migrator',
                           'CREATE TEMP TABLE forbidden(id integer)'):
             sql(forbidden, 'vzljot_runtime', success=False)

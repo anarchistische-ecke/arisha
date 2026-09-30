@@ -100,6 +100,7 @@ def main():
         run('backend', ['mvn', '-B', 'clean', 'verify'], ROOT / 'backend')
         count = check_database_suites(ROOT / 'backend/src/test/java', ROOT / 'backend/target/surefire-reports')
         print(f'Backend: {count} tests, no skipped database suites', flush=True)
+        run('postgres-role-boundary', [sys.executable, 'tools/verification/check_postgres_roles.py', name])
         run('discovery', [sys.executable, '-m', 'unittest', 'discover', '-s', 'tools/discovery', '-p', 'test_*.py'])
         run('operations-tests', [sys.executable, '-m', 'unittest', 'discover', '-s', 'tools/operations', '-p', 'test_*.py'])
         run('verification-tests', [sys.executable, '-m', 'unittest', 'discover', '-s', 'tools/verification', '-p', 'test_*.py'])

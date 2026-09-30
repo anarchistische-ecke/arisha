@@ -37,6 +37,9 @@ management:
           include: readinessState,db,artifactStorage
 
 app:
+  outbox:
+    enabled: ${OUTBOX_DISPATCH_ENABLED:false}
+    poll-delay-ms: 5000
   pilot:
     enabled: ${VZLJOT_PILOT_ENABLED:false}
     auto-refresh-enabled: ${VZLJOT_PILOT_AUTO_REFRESH_ENABLED:false}

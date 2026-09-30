@@ -36,6 +36,25 @@ startup never runs Flyway automatically. Do not enable the dev profile.
 If migration fails, keep the app stopped until schema compatibility with the
 previous release has been checked; changing an image does not reverse migrations.
 
+## Outbox delivery
+
+Migration V5 adds bounded claims and retry scheduling to `outbox_event`.
+`OUTBOX_DISPATCH_ENABLED` defaults to false. Keep it false until a concrete
+consumer is registered and its idempotency and recovery behavior are accepted;
+the application refuses to start with dispatch enabled and no consumer. Pending
+events are retained. The dispatcher claims one supported event at a time,
+retries failed delivery with backoff, and records attempts, the next retry time
+and a sanitized error code. The `vzljot.outbox.delivery` metric counts published
+and retried attempts.
+
+Operators can inspect backlog without reading event payloads:
+
+```sql
+SELECT event_type, count(*) AS pending, max(attempt_count) AS max_attempts,
+       min(next_attempt_at) AS next_attempt
+FROM outbox_event WHERE published_at IS NULL GROUP BY event_type ORDER BY event_type;
+```
+
 ## Current backup policy: Linux only
 
 The Mac transfer was removed at the user's request on 28 September 2026. There

@@ -1,10 +1,10 @@
 package ru.vzljot.platform.pilot;
 
-import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.*;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
+import ru.vzljot.platform.history.HistoryWriter;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -13,9 +13,10 @@ import tools.jackson.databind.ObjectMapper;
 public class PilotInventoryHistory {
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
+    private final HistoryWriter writer;
 
-    public PilotInventoryHistory(JdbcTemplate jdbc, ObjectMapper json) {
-        this.jdbc = jdbc; this.json = json;
+    public PilotInventoryHistory(JdbcTemplate jdbc, ObjectMapper json, HistoryWriter writer) {
+        this.jdbc = jdbc; this.json = json; this.writer = writer;
     }
 
     record Observation(JsonNode values, Instant observedAt) {}
@@ -48,15 +49,13 @@ public class PilotInventoryHistory {
             String event = previous == null ? "SOURCE_FIRST_OBSERVED"
                     : !after.values().get("active").asBoolean() ? "SOURCE_NO_LONGER_OBSERVED"
                     : !previous.values().get("active").asBoolean() ? "SOURCE_REOBSERVED" : "SOURCE_CHANGED";
-            jdbc.update("""
-                INSERT INTO change_event(id,entity_type,entity_id,event_type,source,occurred_at,
-                    precision,observed_after,observed_at,before_values,after_values,metadata)
-                VALUES (?,'DEVICE',?,?,'VZLJOT_EXTERNAL',?,'OBSERVATION_ONLY',null,?,?::jsonb,?::jsonb,?::jsonb)
-                """, UUID.randomUUID(), id, event, Timestamp.from(observedAt), Timestamp.from(observedAt),
-                    previous == null ? null : previous.values().toString(), after.values().toString(),
-                    json.writeValueAsString(Map.of("scope", "PILOT_INVENTORY", "installationId", PilotSnapshotStore.INSTALLATION,
+            writer.record(new HistoryWriter.Change("DEVICE", id, event, "VZLJOT_EXTERNAL", null,
+                    observedAt, "OBSERVATION_ONLY", previous == null ? null : previous.observedAt(),
+                    observedAt, previous == null ? null : previous.values(), after.values(),
+                    Map.of("scope", "PILOT_INVENTORY", "installationId", PilotSnapshotStore.INSTALLATION,
                             "actorKnown", false, "sourceChangeTimeKnown", false,
-                            "previousObservedAt", previous == null ? "" : previous.observedAt().toString())));
+                            "previousObservedAt", previous == null ? "" : previous.observedAt().toString()),
+                    Map.of("installationId", PilotSnapshotStore.INSTALLATION)));
         });
     }
 }

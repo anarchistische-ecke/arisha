@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""Exercise production role grants inside the full gate's disposable PostgreSQL."""
+from pathlib import Path
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[2]
+DATABASE = 'vzljot_operations'
+
+
+def main(container):
+    def sql(statement, user='vzljot_verify', expected=True):
+        result = subprocess.run(
+            ['docker', 'exec', '-i', container, 'psql', '-X', '-A', '-t', '-v', 'ON_ERROR_STOP=1',
+             '-U', user, '-d', DATABASE], input=statement, text=True, capture_output=True)
+        if (result.returncode == 0) != expected:
+            raise RuntimeError(f'Unexpected {user} permission result: {statement[:100]}: {result.stderr.strip()}')
+        return result.stdout.strip()
+
+    subprocess.run(['docker', 'exec', container, 'createdb', '-U', 'vzljot_verify', DATABASE], check=True)
+    sql('''
+        CREATE TABLE public.change_event (id integer PRIMARY KEY);
+        CREATE TABLE public.outbox_event (id integer PRIMARY KEY, published_at timestamptz);
+        CREATE TABLE public.flyway_schema_history (id integer PRIMARY KEY);
+        INSERT INTO public.change_event VALUES (1);
+    ''')
+    sql((ROOT / 'deploy/sql/postgres-roles.sql').read_text())
+    sql('''
+        SELECT id FROM public.change_event;
+        INSERT INTO public.change_event VALUES (2);
+        INSERT INTO public.outbox_event VALUES (1, null);
+        UPDATE public.outbox_event SET published_at=now() WHERE id=1;
+    ''', 'vzljot_runtime')
+    sql('CREATE TABLE public.permission_probe (id integer)', 'vzljot_migrator')
+    sql('INSERT INTO public.permission_probe VALUES (1); UPDATE public.permission_probe SET id=2; '
+        'DELETE FROM public.permission_probe WHERE id=2', 'vzljot_runtime')
+    for statement in (
+        'UPDATE public.change_event SET id=id WHERE false',
+        'DELETE FROM public.change_event WHERE false',
+        'TRUNCATE public.change_event',
+        'ALTER TABLE public.change_event DISABLE TRIGGER ALL',
+        'DELETE FROM public.flyway_schema_history WHERE false',
+        'CREATE TABLE public.forbidden(id integer)',
+        'SET ROLE vzljot_migrator',
+    ):
+        sql(statement, 'vzljot_runtime', expected=False)
+    if sql("SELECT has_table_privilege('vzljot_runtime', 'public.change_event', 'UPDATE')") != 'f':
+        raise RuntimeError('Runtime still has change_event UPDATE privilege')
+    if sql("SELECT has_table_privilege('vzljot_runtime', 'public.change_event', 'DELETE')") != 'f':
+        raise RuntimeError('Runtime still has change_event DELETE privilege')
+    print('Runtime can append audit rows and maintain outbox; audit mutation and schema operations denied.')
+
+
+if __name__ == '__main__':
+    if len(sys.argv) != 2:
+        raise SystemExit('Usage: check_postgres_roles.py DISPOSABLE_CONTAINER')
+    main(sys.argv[1])
