@@ -164,6 +164,14 @@ owner-only personal events, retained deleted-view values and keyset pagination
 using a temporary viewer's saved-view operations. These operations run only in
 the isolated restored database.
 
+For releases with the shared reading export jobs API/tray, add `--jobs` to the
+`--https-workflow --metrics --reading-xlsx` restore exercise. It verifies a
+new viewer's empty own scope, shared operational metadata, keyset pagination
+when multiple jobs exist, changed-scope cursor rejection, and completed XLSX
+job/artifact metadata in the temporary administrator's own scope. Anonymous
+and completed-logout requests are denied. The tray itself is exercised against
+the real verification backend by Chromium; this restore check covers its API.
+
 ## Release recovery
 
 Source archives/Git bundles and the saved application image remain on Linux under

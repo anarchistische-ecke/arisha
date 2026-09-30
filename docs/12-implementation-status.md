@@ -744,3 +744,22 @@ connector and refreshing returned PILOT status with 168 rows. Windows SQL Server
 was never stopped. The temporary application validation account is now disabled,
 its roles removed and sessions revoked; temporary credential files were deleted.
 Audit records and export ownership remain intact.
+
+## Shared reading export jobs tray — 1 October 2026
+
+The header now opens a nonmodal tray for durable reading exports across devices.
+Persisted own/all job pages support state filters, active counts, polling,
+progress, author/admin queued cancellation and separately authorized downloads.
+Keyset cursors bind the user and filters. Device labels are current references;
+job parameters and provenance remain the stored snapshot. The same job card
+and permission presentation are used in the device export panel. No SSE or
+import/report/command job adapters are included.
+
+The full gate passed 129 backend tests without skips, 84 frontend tests and five
+Chromium scenarios, plus role/discovery/operations/contract checks. The release
+is deployed on the homeserver and V8/readiness/unchanged pilot/audit boundaries
+were checked. The postdeployment encrypted backup verified, but subsequent
+Tailscale/LAN loss prevents confirmation of the final new-image restore result,
+cleanup and monitor. This is pending operational verification, not completed
+production acceptance. See the [deployment record](../deploy/homeserver.md) and
+[current readiness plan](16-readiness-and-completion-plan.md).

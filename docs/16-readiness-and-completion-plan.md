@@ -1,6 +1,6 @@
 # Project readiness and completion plan
 
-Current assessment: 30 September 2026. Historical assessments and implementation
+Current assessment: 1 October 2026. Historical assessments and implementation
 records remain in Git and the [deployment record](../deploy/homeserver.md).
 The [delivery plan](07-delivery-and-verification.md) defines acceptance; this
 summary does not substitute for owner or technical approval.
@@ -23,7 +23,7 @@ inferred, and wider channel/time/report semantics still need review.
 | --- | --- | --- |
 | 1 — Deployment and recovery | Separate PostgreSQL runtime/migration roles; runtime audit insert/select grant applied and checked on Linux; committed source; pinned image bases and saved Linux releases; daily encrypted Linux backups with seven-copy/seven-day/15 GB retention; isolated DB/artifact/application recovery including CA-validated HTTPS login, protected inventory and logout; export-storage readiness check; local service/backup/disk/pilot monitor with persisted transition events and journal notices | Full-host recovery and human/browser trust exercise, remote alert delivery and escalation, production-scale RTO/RPO evidence and hosted CI/branch protection. The user explicitly replaced off-server backups with Linux-only storage; off-server protection is not claimed. |
 | 2 — Current discovery and business mapping | Full current metadata/identity capture validated on Linux; no schema drift from baseline; one device serial change; refreshed 1,060-row workbook review; owner bulk approval of 183 unambiguous bindings validated against retained evidence; current app-account permission capture matches its narrow pilot grant script | Resolve the 225 pending UUTE content rows and review exclusions, supply product/build and consistency evidence, obtain DBA approval of application rights, and approve channel/time/quality semantics with scoped archive samples. |
-| 3 — Read-only foundation | Registries, saved views, selection/sorting, detail inspectors, pilot charts/table, durable CSV/XLSX reading exports, bounded current-snapshot device XLSX download including exact selected-device bulk export, and observed device/attachment history on each pilot refresh; opt-in two-minute automatic refresh for the same allowlisted pilot | Measured five-minute detection under failures and automatic refresh across the reviewed wider inventory; supported device families; durable/compatibility XLSX and wider inventory exports; complete workspaces and integration metrics. |
+| 3 — Read-only foundation | Registries, saved views, selection/sorting, detail inspectors, pilot charts/table, durable CSV/XLSX reading exports with shared filtered/paginated jobs tray, bounded current-snapshot device XLSX download including exact selected-device bulk export, and observed device/attachment history on each pilot refresh; opt-in two-minute automatic refresh for the same allowlisted pilot | Measured five-minute detection under failures and automatic refresh across the reviewed wider inventory; supported device families; durable/compatibility XLSX and wider inventory exports; complete workspaces, session-scoped SSE and wider integration metrics. |
 | 4 — Accept Phase 1 | Narrow pilot numerical/browser/restart/failure checks passed; isolated two-times-source-size device, address and node inventory/detail load passed the two-second p95 target with 25 authenticated accounts | Full scoped source reconciliation and performance for UUTE, 31-day readings and concurrent exports at representative distributions; all Phase 1 exit criteria and owner acceptance. |
 | 5 — Operational workflows | Database scaffolding; shared transactional History writer and owner-scoped reader/UI for existing pilot and personal-operation events; claim/retry outbox dispatcher and idempotent-consumer tests, disabled until a real consumer exists | Real outbox consumers and alerting, profiles/dictionaries, issue lifecycle, comments, assignments and timeline coverage for these additional modules. |
 | 6 — Google Sheets coexistence | Historical reconciliation/field-map/review tooling | Reviewed current import, identity protection, event processing/projection, conflict resolution and no-loop recovery tests. |
@@ -253,9 +253,9 @@ recovery point passed an isolated trusted-HTTPS restore with owner-only History,
 deleted-view before-values, keyset pagination and logout denial, alongside metrics
 and all XLSX paths. See the [deployment record](../deploy/homeserver.md).
 
-## Shared export jobs tray — 30 September 2026
+## Shared export jobs tray — 1 October 2026
 
-The next unblocked Phase 1 increment exposes the existing durable reading export
+This Phase 1 increment exposes the existing durable reading export
 jobs through a shared header tray and `/jobs` page API. Own/all scopes, state
 filters, keyset pagination and active counts use persisted state. Metadata is
 shared with readers, matching the existing per-device jobs contract; cancellation
@@ -277,3 +277,13 @@ navigation; Escape returns focus and completed logout revokes API access.
 Evidence: `artifacts/verification/20260930T205811Z-bigwork-verify-3e7ff6e8f06a`.
 The first gate reached passing backend/frontend tests but caught a test-only
 TypeScript option mismatch during build; it was fixed and the full gate reran.
+
+The tray release is deployed on `homeserver-ts` as `export-jobs-20261001`.
+V8, the expected image, production readiness and narrow pilot/audit boundaries
+were verified before a subsequent connectivity interruption. Its fresh Linux
+encrypted backup verified and restarted the app to healthy. The final new-image
+restore result and postdeployment monitor remain unconfirmed: Tailscale reports
+the server offline and both Tailscale/LAN SSH timed out. Confirm restore outcome,
+cleanup and health when access returns; see the [deployment record](../deploy/homeserver.md).
+This does not complete Phase 1; authenticated SSE and wider reviewed source access
+remain open.

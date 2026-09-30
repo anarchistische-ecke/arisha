@@ -636,3 +636,52 @@ connectors and automatic refresh were disabled in the disposable restore; its
 temporary accounts, generated files, containers, networks, volumes and plaintext
 were removed. Production readiness and the local monitor remained healthy. This
 is same-server recovery evidence, not full-host-loss acceptance.
+
+## Shared reading export jobs tray release — 1 October 2026
+
+Deployed commit `c297fe6` as `vzljot-operations:export-jobs-20261001`, image
+`sha256:35fb554fa2c48aecfa31b577b04c54bfc924a998639e06ea981c95fab9429528`.
+The full gate passed 129 backend tests without skips, 84 frontend tests,
+role/discovery/operations/contract checks and five Chromium scenarios. The tray
+was visually checked at 1280 pixels. Source bytes matched the temporary tested
+checkout before documentation-only updates. Evidence:
+`artifacts/verification/20260930T205811Z-bigwork-verify-3e7ff6e8f06a`.
+
+Source/image archives are protected on Linux under `artifacts/releases/c297fe6/`.
+Source archive SHA-256:
+`b2e7820ba62c4700cf5be3c37cbb7aff66ec58969c2eb228145db93c5b11edfd`;
+image archive SHA-256:
+`4543b19aca7287fb1abb67aac28c368c94034b45101c81771941c0957ec15338`.
+The private predeployment environment and prior History image are retained.
+V8 adds an owner/keyset index only; switching to the prior image does not remove
+it, and existing export formats/schema remain compatible.
+
+The predeployment encrypted recovery point
+`20260930T205717.755514Z.tar.gz.age` passed isolated restoration with the prior
+History image, CA-validated HTTPS, owner-only History, administrator metrics,
+both device XLSX paths and durable reading XLSX reconciliation (57.18 seconds).
+V8 ran in the maintenance-only container with the app stopped; runtime grants
+were reapplied before startup. The running image matched the archived identity.
+Production CA-validated readiness returned UP/200 and anonymous `/jobs` returned
+401. The database retained 168 current pilot readings, one active device and
+zero UUTE bindings. Runtime audit grants remained SELECT/INSERT, with UPDATE/
+DELETE denied. No source grant, binding decision or external write changed.
+
+The postdeployment encrypted recovery point
+`20260930T210718.109149Z.tar.gz.age` verified under the Linux-only seven-copy/
+seven-day/15 GB policy. Its capture restarted the app to healthy before returning.
+The new-image restore was dispatched with `--history --jobs` alongside metrics
+and all XLSX checks, but its completion report has not been received. Tailscale
+subsequently reported the homeserver offline (last seen 21:10 UTC on September
+30); fresh Tailscale SSH and direct LAN SSH timed out. The final restore result,
+postdeployment monitor and current reachability are therefore **unconfirmed**.
+This is a transport interruption, not evidence of a failed restore or an identified
+application fault. Disposable restore cleanup must also be confirmed after access
+returns. The Linux rollout record remains `DEPLOYED_PENDING_RESTORE`.
+
+Recovery follow-up: restore server/network reachability; read the encrypted
+`restore-verification.json` and confirm its recovery point/image before accepting
+its result; inspect only this exercise's disposable resources if cleanup is not
+confirmed; rerun the new-image encrypted exercise if needed, run the local monitor
+with backup hash validation, and update the rollout/documentation record. Do not
+start a second exercise until the earlier process/resource state is known.
