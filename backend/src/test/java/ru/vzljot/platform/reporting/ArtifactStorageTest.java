@@ -18,12 +18,13 @@ class ArtifactStorageTest {
 
     ArtifactStorage storage() { return new ArtifactStorage(new ExportProperties(directory.toString(), 365), clock); }
 
-    @Test
-    void publishesAndVerifiesTheExactBytesAndRejectsCorruption() throws Exception {
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"CSV", "XLSX"})
+    void publishesAndVerifiesTheExactBytesAndRejectsCorruption(String format) throws Exception {
         var storage = storage();
         var temporary = storage.temporary(UUID.randomUUID(), UUID.randomUUID());
         Files.writeString(temporary, "\ufeffa,b\r\n0,NULL_VALUE\r\n");
-        var artifact = storage.publish(UUID.randomUUID(), temporary);
+        var artifact = storage.publish(UUID.randomUUID(), temporary, format);
         assertThat(temporary).doesNotExist();
         try (var input = storage.verifiedStream(artifact)) {
             assertThat(input.readAllBytes()).isEqualTo(Files.readAllBytes(directory.resolve(artifact.relativePath())));

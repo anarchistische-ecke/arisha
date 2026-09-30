@@ -23,7 +23,7 @@ public final class ExportModels {
     public record ArtifactSummary(UUID id, String filename, long sizeBytes, String sha256,
                                   Instant retainUntil, boolean expired) {}
 
-    public record Job(UUID id, String type, UUID deviceId, String state, long progressCurrent,
+    public record Job(UUID id, String type, String format, UUID deviceId, String state, long progressCurrent,
                       long progressTotal, Instant queuedAt, Instant startedAt, Instant finishedAt,
                       Instant heartbeatAt, UUID requestedBy, Query query, Channels sourceSnapshot,
                       String resultSummary, String errorCode, ArtifactSummary artifact) {}

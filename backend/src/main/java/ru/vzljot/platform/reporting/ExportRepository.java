@@ -46,14 +46,14 @@ class ExportRepository {
                 .stream().map(StoredJob::job).toList();
     }
 
-    UUID insert(UUID user, String key, String hash, Query query, Channels metadata, long total) {
+    UUID insert(UUID user, String key, String hash, Query query, Channels metadata, long total, String format) {
         var id = UUID.randomUUID();
         jdbc.update("""
                 INSERT INTO reading_export_job(id, device_id, requested_by, idempotency_key, request_hash,
-                    parameters, source_snapshot, state, progress_total, queued_at)
-                VALUES (?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, 'QUEUED', ?, now())
-                """, id, query.deviceId(), user, key, hash, json.writeValueAsString(query), json.writeValueAsString(metadata), total);
-        audit(id, user, "READING_EXPORT_REQUESTED", query);
+                    parameters, source_snapshot, state, progress_total, queued_at, format)
+                VALUES (?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, 'QUEUED', ?, now(), ?)
+                """, id, query.deviceId(), user, key, hash, json.writeValueAsString(query), json.writeValueAsString(metadata), total, format);
+        audit(id, user, "READING_EXPORT_REQUESTED", java.util.Map.of("query", query, "format", format));
         return id;
     }
 
@@ -93,16 +93,16 @@ class ExportRepository {
                 UPDATE reading_export_job SET state = 'SUCCEEDED', progress_current = ?,
                     finished_at = now(), heartbeat_at = now(), result_summary = ?
                 WHERE id = ? AND run_token = ? AND state = 'RUNNING'
-                """, rows, "CSV готов. Часовых отметок: " + rows + ".", stored.job().id(), stored.runToken());
+                """, rows, stored.job().format() + " готов. Часовых отметок: " + rows + ".", stored.job().id(), stored.runToken());
         if (updated != 1) throw new IllegalStateException("Export claim lost");
         jdbc.update("""
                 INSERT INTO artifact(id, job_id, artifact_type, relative_path, filename, size_bytes,
                     sha256, media_type, created_at, retain_until)
-                VALUES (?, ?, 'READING_CSV', ?, ?, ?, ?, ?, ?, ?)
-                """, artifact.id(), artifact.jobId(), artifact.relativePath(), artifact.filename(), artifact.sizeBytes(),
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, artifact.id(), artifact.jobId(), "READING_" + stored.job().format(), artifact.relativePath(), artifact.filename(), artifact.sizeBytes(),
                 artifact.sha256(), artifact.mediaType(), java.sql.Timestamp.from(artifact.createdAt()), java.sql.Timestamp.from(artifact.retainUntil()));
         audit(stored.job().id(), stored.job().requestedBy(), "READING_EXPORT_SUCCEEDED",
-                java.util.Map.of("artifactId", artifact.id(), "sha256", artifact.sha256(), "rows", rows));
+                java.util.Map.of("artifactId", artifact.id(), "sha256", artifact.sha256(), "rows", rows, "format", stored.job().format()));
     }
 
     void fail(StoredJob stored, String code, String message) {
@@ -158,7 +158,7 @@ class ExportRepository {
         var artifactId = rs.getObject("artifact_id", UUID.class);
         var artifact = artifactId == null ? null : new ArtifactSummary(artifactId, rs.getString("filename"),
                 rs.getLong("size_bytes"), rs.getString("sha256"), instant(rs, "retain_until"), rs.getBoolean("expired"));
-        return new StoredJob(new Job(rs.getObject("id", UUID.class), "READING_EXPORT", rs.getObject("device_id", UUID.class),
+        return new StoredJob(new Job(rs.getObject("id", UUID.class), "READING_EXPORT", rs.getString("format"), rs.getObject("device_id", UUID.class),
                 rs.getString("state"), rs.getLong("progress_current"), rs.getLong("progress_total"), instant(rs, "queued_at"),
                 instant(rs, "started_at"), instant(rs, "finished_at"), instant(rs, "heartbeat_at"), rs.getObject("requested_by", UUID.class),
                 json.readValue(rs.getString("parameters"), Query.class), json.readValue(rs.getString("source_snapshot"), Channels.class),

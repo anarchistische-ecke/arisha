@@ -55,17 +55,21 @@ class ArtifactStorage {
         return Files.createFile(directory("tmp").resolve(job + "-" + token + ".tmp"));
     }
 
-    Artifact publish(UUID job, Path temporary) throws IOException {
+    Artifact publish(UUID job, Path temporary) throws IOException { return publish(job, temporary, "CSV"); }
+
+    Artifact publish(UUID job, Path temporary, String format) throws IOException {
+        if (!java.util.List.of("CSV", "XLSX").contains(format)) throw new IOException("Unsupported artifact format");
+        var extension = format.toLowerCase(java.util.Locale.ROOT);
         var id = UUID.randomUUID();
         var digest = digest();
         try (var input = Files.newInputStream(temporary, LinkOption.NOFOLLOW_LINKS)) { hash(input, digest); }
         long size = Files.size(temporary);
-        var finalPath = directory("readings").resolve(id + ".csv");
+        var finalPath = directory("readings").resolve(id + "." + extension);
         // Fail if atomic rename is unsupported: never publish a partially copied file.
         Files.move(temporary, finalPath, StandardCopyOption.ATOMIC_MOVE);
         var now = clock.instant();
-        return new Artifact(id, job, "readings/" + id + ".csv", "readings-" + job + ".csv", size,
-                HexFormat.of().formatHex(digest.digest()), "text/csv;charset=UTF-8", now,
+        return new Artifact(id, job, "readings/" + id + "." + extension, "readings-" + job + "." + extension, size,
+                HexFormat.of().formatHex(digest.digest()), format.equals("CSV") ? "text/csv;charset=UTF-8" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", now,
                 now.plus(Duration.ofDays(properties.retentionDays())), null);
     }
 
@@ -106,7 +110,7 @@ class ArtifactStorage {
         try (var entries = Files.list(directory("readings"))) {
             for (var path : entries.toList()) {
                 var name = path.getFileName().toString();
-                if (name.matches("[0-9a-f-]{36}\\.csv") && Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)
+                if (name.matches("[0-9a-f-]{36}\\.(csv|xlsx)") && Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)
                         && Files.getLastModifiedTime(path, LinkOption.NOFOLLOW_LINKS).toInstant().isBefore(cutoff)
                         && !repository.fileReferenced("readings/" + name)) Files.delete(path);
             }
@@ -114,7 +118,7 @@ class ArtifactStorage {
     }
 
     private Path path(String relative) throws IOException {
-        if (!relative.matches("readings/[0-9a-f-]{36}\\.csv")) throw new IOException("Invalid artifact path");
+        if (!relative.matches("readings/[0-9a-f-]{36}\\.(csv|xlsx)")) throw new IOException("Invalid artifact path");
         return directory("readings").resolve(relative.substring("readings/".length()));
     }
 

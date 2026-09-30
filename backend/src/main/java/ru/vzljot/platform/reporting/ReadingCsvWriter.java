@@ -9,7 +9,7 @@ import java.util.List;
 import ru.vzljot.platform.readings.ReadingModels.*;
 
 /** UTF-8 with BOM, RFC 4180 quoting and CRLF. Numeric cells are never formula strings. */
-final class ReadingCsvWriter {
+final class ReadingCsvWriter implements ReadingFileWriter {
     private static final ZoneId MOSCOW = ZoneId.of("Europe/Moscow");
     private final Writer writer;
     private final Channels metadata;
@@ -26,7 +26,7 @@ final class ReadingCsvWriter {
         line(headers.stream().map(ReadingCsvWriter::textCell).toList());
     }
 
-    void write(List<Row> rows) throws IOException {
+    public void write(List<Row> rows) throws IOException {
         for (var row : rows) {
             var cells = new ArrayList<>(List.of(textCell(row.timestamp().toString()),
                     textCell(DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(row.timestamp().atZone(MOSCOW))),
@@ -41,6 +41,9 @@ final class ReadingCsvWriter {
             line(cells);
         }
     }
+
+    public void finish() throws IOException { writer.flush(); }
+    public void close() throws IOException { writer.close(); }
 
     static String textCell(String value) {
         var inspected = value.stripLeading();

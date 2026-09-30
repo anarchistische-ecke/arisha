@@ -10,7 +10,7 @@ const mockApi = vi.mocked(api)
 const query: ReadingQuery = { deviceId: 'device', start: '2026-08-12T00:00:00Z', end: '2026-09-21T00:00:00Z', channels: ['T1', 'M1'], resolution: 'RAW_HOURLY' }
 const session: Session = { id: 'employee', authenticated: true, roles: ['DEVICE_MANAGER'], permissions: ['readings.read', 'readings.export', 'reports.download'], forcePasswordChange: false }
 const queued: ReadingExportJob = {
-  id: 'job', type: 'READING_EXPORT', deviceId: 'device', requestedBy: 'employee', state: 'QUEUED', progressCurrent: 0, progressTotal: 960,
+  id: 'job', type: 'READING_EXPORT', format: 'CSV', deviceId: 'device', requestedBy: 'employee', state: 'QUEUED', progressCurrent: 0, progressTotal: 960,
   queuedAt: '2026-09-21T00:00:00Z', query,
   sourceSnapshot: { deviceId: 'device', vzljotDeviceId: 1101, channels: [], resolutions: ['RAW_HOURLY'],
     availableStart: query.start, availableEnd: query.end, warnings: [],
@@ -23,6 +23,29 @@ beforeEach(() => { mockApi.mockReset(); mockApi.mockResolvedValue([]); vi.mocked
 afterEach(() => { cleanup(); vi.useRealTimers() })
 
 describe('reading exports', () => {
+  it('changes the retry key when switching to XLSX and downloads the XLSX artifact', async () => {
+    const xlsx = { ...done, format: 'XLSX' as const, artifact: { ...done.artifact!, filename: 'readings-job.xlsx' } }
+    let requests = 0
+    mockApi.mockImplementation(async (_path, init) => {
+      if (init?.method === 'POST') {
+        if (++requests === 1) throw new Error('connection lost')
+        return xlsx
+      }
+      return [xlsx]
+    })
+    render(<ReadingExports query={query} deviceId="device" session={session} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Создать CSV' }))
+    await screen.findByRole('alert')
+    fireEvent.change(screen.getByRole('combobox', { name: 'Формат экспорта' }), { target: { value: 'XLSX' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Создать XLSX' }))
+    await screen.findByText('Экспорт зарегистрирован. Текущее состояние показано в списке заданий.')
+    const posts = mockApi.mock.calls.filter((call) => call[1]?.method === 'POST')
+    expect(JSON.parse(posts[1][1]!.body as string).format).toBe('XLSX')
+    expect(posts[1][1]!.headers).not.toEqual(posts[0][1]!.headers)
+    fireEvent.click(await screen.findByRole('button', { name: 'Скачать XLSX' }))
+    await waitFor(() => expect(downloadArtifact).toHaveBeenCalledWith('artifact', 'readings-job.xlsx'))
+  })
+
   it('creates an export for the entire applied period and reuses the key after an uncertain failure', async () => {
     let requests = 0
     mockApi.mockImplementation(async (_path, init) => {

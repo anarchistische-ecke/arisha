@@ -3,6 +3,8 @@
 import argparse
 import base64
 from datetime import datetime, timezone
+from decimal import Decimal
+from urllib.parse import urlencode
 import hashlib
 import io
 import os
@@ -65,8 +67,29 @@ def workbook_rows(raw):
         return sum(int(row.attrib.get('r', '0')) > 5 for row in rows)
 
 
+def reading_workbook(raw):
+    namespace = '{http://schemas.openxmlformats.org/spreadsheetml/2006/main}'
+    with zipfile.ZipFile(io.BytesIO(raw)) as workbook:
+        if workbook.testzip() is not None:
+            raise RuntimeError('Reading XLSX has a corrupt ZIP member')
+        sheet = ET.fromstring(workbook.read('xl/worksheets/sheet1.xml'))
+        rows = []
+        for row in sheet.findall('.//' + namespace + 'row'):
+            cells = {}
+            for cell in row.findall(namespace + 'c'):
+                if cell.find(namespace + 'f') is not None:
+                    raise RuntimeError('Reading XLSX contains a formula')
+                column = ''.join(ch for ch in cell.attrib['r'] if ch.isalpha())
+                value = (''.join(cell.itertext()) if cell.attrib.get('t') == 'inlineStr'
+                         else cell.findtext(namespace + 'v', ''))
+                cells[column] = value
+            if int(row.attrib['r']) > 1:
+                rows.append(cells)
+        return rows
+
+
 def https_workflow(directory, name, network, username, password, xlsx_export=False,
-                   selected_xlsx_export=False, load_accounts=None, load_dataset=None, metrics_admin=None):
+                   selected_xlsx_export=False, load_accounts=None, load_dataset=None, metrics_admin=None, reading_config=None):
     proxy = name + '-proxy'
     volume = name + '-caddy'
     loopback_network = name + '-https'
@@ -98,7 +121,7 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
             body = Path(temp) / 'body'
             os.chmod(temp, 0o700)
 
-            def request(path, method='GET', payload=None, csrf=None):
+            def request(path, method='GET', payload=None, csrf=None, idempotency_key=None):
                 args = ['curl', '--silent', '--show-error', '--noproxy', '*', '--max-time', '20',
                         '--cacert', str(ca), '--connect-to', f'{hostname}:{port}:127.0.0.1:{port}',
                         '--cookie', str(cookies), '--cookie-jar', str(cookies),
@@ -106,6 +129,8 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
                         '--request', method]
                 if csrf:
                     args += ['--header', 'X-XSRF-TOKEN: ' + csrf]
+                if idempotency_key:
+                    args += ['--header', 'Idempotency-Key: ' + idempotency_key]
                 if payload is not None:
                     args += ['--header', 'Content-Type: application/json', '--data-binary', '@-']
                 args += [f'https://{hostname}:{port}{path}']
@@ -197,15 +222,64 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
                 status, raw = request('/actuator/metrics/vzljot.pilot.refresh.snapshot.age')
                 if status != 200 or json.loads(raw).get('name') != 'vzljot.pilot.refresh.snapshot.age':
                     raise RuntimeError('Restored pilot metric read failed')
+                if reading_config:
+                    device_id = reading_config['deviceId']
+                    status, raw = request('/api/v1/devices/' + device_id + '/reading-channels')
+                    if status != 200:
+                        raise RuntimeError('Restored reading channels unavailable')
+                    metadata = json.loads(raw)
+                    parameters = {'start': metadata['availableStart'], 'end': metadata['availableEnd'],
+                                  'channels': ['t1', 't2'], 'resolution': 'RAW_HOURLY', 'format': 'XLSX'}
+                    export_path = '/api/v1/devices/' + device_id + '/reading-exports'
+                    status, raw = request(export_path, 'POST', parameters, csrf, 'restore-reading-xlsx')
+                    if status != 202:
+                        raise RuntimeError('Restored reading XLSX job creation failed')
+                    job = json.loads(raw)
+                    for _ in range(60):
+                        status, raw = request('/api/v1/jobs/' + job['id'])
+                        if status != 200:
+                            raise RuntimeError('Restored reading XLSX job lookup failed')
+                        job = json.loads(raw)
+                        if job['state'] == 'SUCCEEDED':
+                            break
+                        if job['state'] in ('FAILED', 'CANCELLED'):
+                            raise RuntimeError('Restored reading XLSX job did not succeed')
+                        time.sleep(1)
+                    else:
+                        raise RuntimeError('Restored reading XLSX job timed out')
+                    status, raw = request('/api/v1/artifacts/' + job['artifact']['id'] + '/download')
+                    if status != 200 or hashlib.sha256(raw).hexdigest() != job['artifact']['sha256']:
+                        raise RuntimeError('Restored reading XLSX download hash failed')
+                    actual = reading_workbook(raw)
+                    query = {key: parameters[key] for key in ('start', 'end', 'resolution')}
+                    query.update(channels='t1,t2', limit=500)
+                    status, raw = request('/api/v1/devices/' + device_id + '/readings?' + urlencode(query))
+                    expected = json.loads(raw, parse_float=Decimal)
+                    if status != 200 or expected.get('nextCursor') or len(actual) != len(expected['items']):
+                        raise RuntimeError('Restored reading XLSX row reconciliation failed')
+                    for row, source in zip(actual, expected['items']):
+                        if row['A'] != source['timestamp'] or row['E'] != 'VZLJOT':
+                            raise RuntimeError('Restored reading XLSX provenance mismatch')
+                        for channel, column, quality in [('t1', 'I', 'J'), ('t2', 'K', 'L')]:
+                            value = source['values'][channel]
+                            if row[quality] != value['quality'] or (row.get(column, '') != '' if value.get('value') is None
+                                    else Decimal(row[column]) != Decimal(str(value['value']))):
+                                raise RuntimeError('Restored reading XLSX value/quality mismatch')
                 status, _ = request('/api/v1/session/logout', 'POST', csrf=csrf)
                 if status != 204:
                     raise RuntimeError('Restored metrics administrator logout failed')
                 status, _ = request('/actuator/metrics')
                 if status != 401:
                     raise RuntimeError('Restored metrics remained authorized after logout')
+                if reading_config:
+                    status, _ = request('/api/v1/artifacts/' + job['artifact']['id'] + '/download')
+                    if status != 401:
+                        raise RuntimeError('Restored reading XLSX download remained authorized after logout')
         workflow = 'PASS; CA-validated HTTPS, login, protected inventory'
         if metrics_admin:
             workflow += ', administrator metrics with viewer denial'
+        if reading_config:
+            workflow += ', durable reading XLSX with API value/quality reconciliation'
         if xlsx_export:
             workflow += ', XLSX'
         if selected_xlsx_export:
@@ -231,6 +305,7 @@ def main():
                         help='Also verify authenticated device XLSX export in the HTTPS workflow')
     parser.add_argument('--selected-xlsx-export', action='store_true',
                         help='Also verify a one-device selected XLSX through authenticated HTTPS')
+    parser.add_argument('--reading-xlsx', action='store_true', help='Create and reconcile a durable pilot reading workbook in the isolated restore')
     parser.add_argument('--metrics', action='store_true', help='Verify administrator metric access and viewer denial')
     parser.add_argument('--inventory-load', action='store_true',
                         help='Seed 4,492 devices in the disposable restore and measure 25 users')
@@ -241,6 +316,8 @@ def main():
         parser.error('--xlsx-export requires --https-workflow')
     if args.selected_xlsx_export and not args.xlsx_export:
         parser.error('--selected-xlsx-export requires --xlsx-export')
+    if args.reading_xlsx and not args.metrics:
+        parser.error('--reading-xlsx requires --metrics')
     if args.metrics and not args.https_workflow:
         parser.error('--metrics requires --https-workflow')
     if args.inventory_load and not args.https_workflow:
@@ -319,7 +396,7 @@ def main():
         https_health = 'NOT_REQUESTED'
         load_report = None
         test_username = test_password = metrics_admin = None
-        load_accounts = load_dataset = None
+        load_accounts = load_dataset = reading_config = None
         if args.https_workflow:
             test_username = 'restore_probe_' + secrets.token_hex(8)
             test_password = secrets.token_urlsafe(24)
@@ -347,6 +424,20 @@ def main():
                     "force_password_change,password_changed_at,created_at,updated_at) VALUES " + values +
                     " RETURNING id) INSERT INTO user_role(user_id,role_code,granted_at) "
                     "SELECT id,'VIEWER',now() FROM users")
+        if args.reading_xlsx:
+            reading_config = json.loads(sql("""
+                SELECT json_build_object('deviceId', d.id, 'externalId', d.external_device_id,
+                    'start', s.period_start, 'end', s.period_end)
+                FROM vz_device_ref d JOIN vzljot_installation i ON i.id=d.installation_id
+                JOIN pilot_snapshot s ON s.version=i.recognized_mapping_version
+                WHERE d.active AND d.installation_id='25dddb59-781d-48c4-9c2d-8f090b5b5df1'
+                ORDER BY d.external_device_id LIMIT 1
+                """))
+        pilot_arguments = (['-e', 'VZLJOT_PILOT_ENABLED=true', '-e', 'VZLJOT_PILOT_AUTO_REFRESH_ENABLED=false',
+                            '-e', 'VZLJOT_PILOT_DEVICE_IDS=' + str(reading_config['externalId']),
+                            '-e', 'VZLJOT_PILOT_START=' + reading_config['start'],
+                            '-e', 'VZLJOT_PILOT_END=' + reading_config['end']]
+                           if reading_config else ['-e', 'VZLJOT_PILOT_ENABLED=false'])
         if args.app_image:
             inspected = json.loads(subprocess.check_output(['docker', 'image', 'inspect', args.app_image]))[0]
             if inspected['Id'] != manifest['image']:
@@ -374,8 +465,8 @@ def main():
                             '-e', 'POSTGRES_URL=jdbc:postgresql://' + name + ':5432/vzljot_operations',
                             '-e', 'POSTGRES_USER=vzljot_runtime', '-e', 'POSTGRES_PASSWORD=isolated-trust-only',
                             '-e', 'BOOTSTRAP_ADMIN_ENABLED=false', '-e', 'VZLJOT_SQL_ENABLED=false',
-                            '-e', 'VZLJOT_PILOT_ENABLED=false', '-e', 'ARTIFACT_DIRECTORY=/app/artifacts',
-                            args.app_image], check=True, stdout=subprocess.DEVNULL)
+                            '-e', 'ARTIFACT_DIRECTORY=/app/artifacts',
+                            *pilot_arguments, args.app_image], check=True, stdout=subprocess.DEVNULL)
             app_created = True
             subprocess.run(['docker', 'cp', str(directory / 'artifacts') + '/.', app_name + ':/app/artifacts'], check=True)
             subprocess.run(['docker', 'run', '--rm', '--network', 'none', '--user', '0',
@@ -397,7 +488,7 @@ def main():
             app_health = 'UP; anonymous session endpoint passed; external connections disabled'
             if args.https_workflow:
                 https_health, load_report = https_workflow(directory, name, network, test_username,
-                    test_password, args.xlsx_export, args.selected_xlsx_export, load_accounts, load_dataset, metrics_admin)
+                    test_password, args.xlsx_export, args.selected_xlsx_export, load_accounts, load_dataset, metrics_admin, reading_config)
         report = {'result': 'FAIL' if load_report and load_report['result'] != 'PASS' else 'PASS',
                   'tables': counts, 'verified_artifacts': verified,
                   'role_boundary_checks': 'PASS', 'application': app_health,

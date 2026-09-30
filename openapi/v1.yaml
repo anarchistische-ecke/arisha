@@ -523,7 +523,7 @@ paths:
   /devices/{id}/reading-exports:
     post:
       operationId: createReadingExport
-      description: Creates a durable CSV export for at most 366 days. Requires readings.export. Identical retries with the same user and key return the existing job, including after completion.
+      description: Creates a durable CSV or XLSX export for at most 366 days. Requires readings.export. Identical retries with the same user and key return the existing job, including after completion.
       parameters:
         - $ref: '#/components/parameters/Id'
         - name: Idempotency-Key
@@ -595,12 +595,12 @@ paths:
   /artifacts/{id}/download:
     get:
       operationId: downloadArtifact
-      description: Rechecks reports.download, retention deadline, file size and SHA-256. Streams a server-named CSV attachment; never accepts a filesystem path.
+      description: Rechecks reports.download, retention deadline, file size and SHA-256. Streams a server-named CSV or XLSX attachment; never accepts a filesystem path.
       parameters:
         - $ref: '#/components/parameters/Id'
       responses:
         '200':
-          description: UTF-8 CSV with BOM, CRLF, UTC and Moscow timestamps, source provenance, channel units and per-channel quality
+          description: CSV or XLSX with UTC and Moscow timestamps, source provenance, channel units and per-channel quality
           headers:
             Content-Disposition:
               schema: { type: string }
@@ -608,6 +608,8 @@ paths:
               schema: { type: string }
           content:
             text/csv:
+              schema: { type: string, format: binary }
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
               schema: { type: string, format: binary }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
@@ -720,7 +722,7 @@ components:
           maxItems: 50
           items: { type: string, minLength: 1, maxLength: 80 }
         resolution: { type: string, enum: [RAW_HOURLY] }
-        format: { type: string, enum: [CSV] }
+        format: { type: string, enum: [CSV, XLSX] }
     ExportArtifact:
       type: object
       required: [id, filename, sizeBytes, sha256, retainUntil, expired]
@@ -733,10 +735,11 @@ components:
         expired: { type: boolean }
     ReadingExportJob:
       type: object
-      required: [id, type, deviceId, state, progressCurrent, progressTotal, queuedAt, requestedBy, query, sourceSnapshot]
+      required: [id, type, format, deviceId, state, progressCurrent, progressTotal, queuedAt, requestedBy, query, sourceSnapshot]
       properties:
         id: { type: string, format: uuid }
         type: { type: string, enum: [READING_EXPORT] }
+        format: { type: string, enum: [CSV, XLSX] }
         deviceId: { type: string, format: uuid }
         state: { type: string, enum: [QUEUED, RUNNING, SUCCEEDED, FAILED, CANCELLED] }
         progressCurrent: { type: integer }

@@ -488,3 +488,22 @@ Potentially dangerous controls require confirmation and a reason.
   status cues, and accessible table alternatives for charts.
 - Minimum supported viewport is a typical 1280-pixel office desktop; narrower
   screens remain readable but are not the primary optimization target.
+
+### Durable reading export formats
+
+`POST /devices/{id}/reading-exports` accepts `format: CSV | XLSX`. Job responses
+include the persisted format, including queued and failed jobs. Both formats
+use the same bounded period, snapshot checks, claim/progress/cancellation,
+retention, audit and authorized download workflow. A format change with the
+same user/idempotency key returns a conflict. Legacy jobs remain CSV.
+
+The XLSX sheet contains UTC and Moscow timestamp text, stable device identity,
+source provenance, selected channel units, values and individual quality codes.
+Nulls and missing timestamps are blank values with distinct quality codes; zero
+is numeric. Values with more than 15 significant digits or a failed decimal
+round trip through Excel's numeric representation are exact text. Source text
+is never a formula. Streaming generation keeps only 100 workbook rows in memory;
+compressed temporary sheets are removed on close, including failed jobs.
+
+The workbook is a normalized readings export. It does not establish TGK01 or
+device-list workbook compatibility or approve new channel/period semantics.

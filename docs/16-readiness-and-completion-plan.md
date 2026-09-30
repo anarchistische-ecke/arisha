@@ -22,7 +22,7 @@ inferred, and wider channel/time/report semantics still need review.
 | --- | --- | --- |
 | 1 — Deployment and recovery | Separate PostgreSQL runtime/migration roles; runtime audit insert/select grant applied and checked on Linux; committed source; pinned image bases and saved Linux releases; daily encrypted Linux backups with seven-copy/seven-day/15 GB retention; isolated DB/artifact/application recovery including CA-validated HTTPS login, protected inventory and logout; export-storage readiness check; local service/backup/disk/pilot monitor with persisted transition events and journal notices | Full-host recovery and human/browser trust exercise, remote alert delivery and escalation, production-scale RTO/RPO evidence and hosted CI/branch protection. The user explicitly replaced off-server backups with Linux-only storage; off-server protection is not claimed. |
 | 2 — Current discovery and business mapping | Full current metadata/identity capture validated on Linux; no schema drift from baseline; one device serial change; refreshed 1,060-row workbook review; current app-account permission capture matches its narrow pilot grant script | Review current UUTE bindings, supply product/build and consistency evidence, obtain DBA approval of application rights, and approve channel/time/quality semantics with scoped archive samples. |
-| 3 — Read-only foundation | Registries, saved views, selection/sorting, detail inspectors, pilot charts/table, durable CSV exports, bounded current-snapshot device XLSX download including exact selected-device bulk export, and observed device/attachment history on each pilot refresh; opt-in two-minute automatic refresh for the same allowlisted pilot | Measured five-minute detection under failures and automatic refresh across the reviewed wider inventory; supported device families; durable/compatibility XLSX and wider inventory exports; complete workspaces and integration metrics. |
+| 3 — Read-only foundation | Registries, saved views, selection/sorting, detail inspectors, pilot charts/table, durable CSV/XLSX reading exports, bounded current-snapshot device XLSX download including exact selected-device bulk export, and observed device/attachment history on each pilot refresh; opt-in two-minute automatic refresh for the same allowlisted pilot | Measured five-minute detection under failures and automatic refresh across the reviewed wider inventory; supported device families; durable/compatibility XLSX and wider inventory exports; complete workspaces and integration metrics. |
 | 4 — Accept Phase 1 | Narrow pilot numerical/browser/restart/failure checks passed; isolated two-times-source-size device, address and node inventory/detail load passed the two-second p95 target with 25 authenticated accounts | Full scoped source reconciliation and performance for UUTE, 31-day readings and concurrent exports at representative distributions; all Phase 1 exit criteria and owner acceptance. |
 | 5 — Operational workflows | Database scaffolding; shared transactional History writer; claim/retry outbox dispatcher and idempotent-consumer tests, disabled until a real consumer exists | Real outbox consumers and alerting, profiles/dictionaries, issue lifecycle, comments, assignments and full timeline. |
 | 6 — Google Sheets coexistence | Historical reconciliation/field-map/review tooling | Reviewed current import, identity protection, event processing/projection, conflict resolution and no-loop recovery tests. |
@@ -185,3 +185,24 @@ restore with trusted HTTPS metric discovery/detail reads by a temporary
 administrator, anonymous/viewer denial and logout revocation. Both XLSX paths
 also passed. Production readiness and the local monitor are healthy. See the
 [deployment record](../deploy/homeserver.md) for release and backup identities.
+
+## Durable reading XLSX — 30 September 2026
+
+Reading exports now accept CSV or XLSX through the existing durable job path.
+Migration V6 defaults previous jobs to CSV and permits the new artifact type.
+Format is stored independently of parameters and is part of the idempotency
+hash. Streaming XLSX preserves timestamps, units, source provenance, blanks,
+zeroes and quality codes; precision-sensitive decimals are retained as text.
+The UI selects the format and labels each job/download accordingly.
+
+The existing source scope and period constraints apply. Wider live inventory,
+reviewed channel/time meanings, compatibility exports and TGK01 parity remain
+open. Production rollout and isolated restored-source XLSX evidence are pending.
+
+The full gate passed 120 backend tests without skipped database suites, role
+checks, discovery/operations checks, frontend lint/tests/build, OpenAPI comparison
+and Chromium. Evidence: `artifacts/verification/20260930T170231Z-bigwork-verify-7889a2731075`.
+XLSX regressions compare all 960 rows of a 40-day synthetic export to the API,
+exercise precision/underflow text fallback and streaming, format idempotency
+conflicts, stale source rejection, download permissions/headers, corruption and
+retention. This synthetic period does not expand the live pilot's seven-day scope.

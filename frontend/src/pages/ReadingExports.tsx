@@ -11,6 +11,7 @@ export function ReadingExports({ query, deviceId, session }: { query: ReadingQue
   const [refresh, setRefresh] = useState(0)
   const [listProblem, setListProblem] = useState<Problem | null>(null)
   const [actionProblem, setActionProblem] = useState<Problem | null>(null)
+  const [format, setFormat] = useState<ReadingExportRequest['format']>('CSV')
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const attempt = useRef<{ signature: string; key: string } | null>(null)
@@ -37,7 +38,7 @@ export function ReadingExports({ query, deviceId, session }: { query: ReadingQue
 
   async function create() {
     if (!query) return
-    const body: ReadingExportRequest = { start: query.start, end: query.end, channels: [...query.channels].sort(), resolution: query.resolution, format: 'CSV' }
+    const body: ReadingExportRequest = { start: query.start, end: query.end, channels: [...query.channels].sort(), resolution: query.resolution, format }
     const signature = JSON.stringify({ deviceId: query.deviceId, ...body })
     if (attempt.current?.signature !== signature) attempt.current = { signature, key: crypto.randomUUID() }
     setBusy(true); setActionProblem(null); setNotice('')
@@ -74,9 +75,11 @@ export function ReadingExports({ query, deviceId, session }: { query: ReadingQue
   return <section className="panel reading-exports" aria-label="Экспорт показаний">
     <div className="export-heading"><div><h2>Экспорт показаний</h2>
       {query ? <><p>Применённый период: {formatReadingTime(query.start)} — {formatReadingTime(query.end)} МСК (конец не включается).</p>
-      <p>Каналы: {query.channels.join(', ')} · CSV · до 366 дней · весь период, включая все страницы.</p></>
+      <p>Каналы: {query.channels.join(', ')} · CSV / XLSX · до 366 дней · весь период, включая все страницы.</p></>
         : <p>Ранее созданные файлы доступны независимо от состояния источника.</p>}</div>
-      {canExport && query && <button className="secondary" disabled={busy} onClick={create}>{busy ? 'Выполняется…' : 'Создать CSV'}</button>}
+      {canExport && query && <div className="export-actions"><label>Формат экспорта <select aria-label="Формат экспорта" value={format} disabled={busy}
+        onChange={(event) => setFormat(event.target.value as ReadingExportRequest['format'])}><option value="CSV">CSV</option><option value="XLSX">XLSX</option></select></label>
+        <button className="secondary" disabled={busy} onClick={create}>{busy ? 'Выполняется…' : `Создать ${format}`}</button></div>}
     </div>
     {notice && <p className="export-notice" role="status">{notice}</p>}
     {actionProblem && <p className="reading-validation" role="alert">{actionProblem.detail || 'Не удалось выполнить действие. Повторите запрос.'}</p>}
@@ -87,7 +90,7 @@ export function ReadingExports({ query, deviceId, session }: { query: ReadingQue
     {!!jobs?.length && <><p className="export-list-note">Последние 25 заданий этого прибора. Состояние обновляется автоматически.</p>
       <ul className="export-jobs">{jobs.map((job) => <li key={job.id}>
         <div><strong>{stateLabels[job.state]} · {job.sourceSnapshot.source.kind === 'SYNTHETIC' ? 'Учебные данные' : 'Vzljot'}</strong>
-          <p>{formatReadingTime(job.query.start)} — {formatReadingTime(job.query.end)} МСК · {job.query.channels.join(', ')}</p>
+          <p>{formatReadingTime(job.query.start)} — {formatReadingTime(job.query.end)} МСК · {job.format} · {job.query.channels.join(', ')}</p>
           <p>Создан: {formatReadingTime(job.queuedAt)} МСК · {job.progressCurrent} / {job.progressTotal} часовых отметок</p>
           {job.state === 'RUNNING' && <progress max={Math.max(1, job.progressTotal)} value={job.progressCurrent} aria-label="Готовность экспорта" />}
           {job.resultSummary && <p className={job.state === 'FAILED' ? 'reading-validation' : ''}>{job.resultSummary}</p>}
@@ -99,7 +102,7 @@ export function ReadingExports({ query, deviceId, session }: { query: ReadingQue
             && <button className="secondary" disabled={busy} onClick={() => cancel(job.id)}>Отменить</button>}
           {job.artifact?.expired && <span className="muted">Срок хранения истёк</span>}
           {canDownload && job.state === 'SUCCEEDED' && job.artifact && !job.artifact.expired
-            && <button className="secondary" disabled={busy} onClick={() => download(job)}>Скачать CSV</button>}
+            && <button className="secondary" disabled={busy} onClick={() => download(job)}>Скачать {job.format}</button>}
         </div>
       </li>)}</ul></>}
   </section>

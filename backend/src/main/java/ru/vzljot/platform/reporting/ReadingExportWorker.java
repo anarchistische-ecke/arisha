@@ -55,8 +55,9 @@ class ReadingExportWorker {
             }
             temporary = storage.temporary(job.id(), stored.runToken());
             long count = 0;
-            try (var writer = Files.newBufferedWriter(temporary, StandardCharsets.UTF_8)) {
-                var csv = new ReadingCsvWriter(writer, job.sourceSnapshot(), job.query().channels());
+            try (ReadingFileWriter writer = job.format().equals("XLSX")
+                    ? new ReadingXlsxWriter(Files.newOutputStream(temporary), job.sourceSnapshot(), job.query().channels())
+                    : new ReadingCsvWriter(Files.newBufferedWriter(temporary, StandardCharsets.UTF_8), job.sourceSnapshot(), job.query().channels())) {
                 String cursor = null;
                 do {
                     if (Thread.currentThread().isInterrupted()) throw new IllegalStateException("Worker interrupted");
@@ -64,14 +65,14 @@ class ReadingExportWorker {
                     count += page.items().size();
                     if (page.totalEstimate() != job.progressTotal() || count > job.progressTotal()
                             || page.items().isEmpty() && page.nextCursor() != null) throw new IllegalStateException("Export page inconsistent");
-                    csv.write(page.items());
-                    writer.flush();
+                    writer.write(page.items());
                     if (!repository.heartbeat(job.id(), stored.runToken(), count)) throw new IllegalStateException("Export claim lost");
                     cursor = page.nextCursor();
                 } while (cursor != null);
+                if (count != job.progressTotal()) throw new IllegalStateException("Export incomplete");
+                writer.finish();
             }
-            if (count != job.progressTotal()) throw new IllegalStateException("Export incomplete");
-            var artifact = storage.publish(job.id(), temporary);
+            var artifact = storage.publish(job.id(), temporary, job.format());
             long finalCount = count;
             transactions.executeWithoutResult(status -> repository.succeed(stored, artifact, finalCount));
             outcome = "SUCCEEDED";

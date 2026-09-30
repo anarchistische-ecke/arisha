@@ -461,7 +461,7 @@ export interface paths {
         /** @description Latest 25 exports for this device, newest first. Requires readings.read; all employees can inspect operational job metadata. */
         get: operations["listReadingExports"];
         put?: never;
-        /** @description Creates a durable CSV export for at most 366 days. Requires readings.export. Identical retries with the same user and key return the existing job, including after completion. */
+        /** @description Creates a durable CSV or XLSX export for at most 366 days. Requires readings.export. Identical retries with the same user and key return the existing job, including after completion. */
         post: operations["createReadingExport"];
         delete?: never;
         options?: never;
@@ -509,7 +509,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Rechecks reports.download, retention deadline, file size and SHA-256. Streams a server-named CSV attachment; never accepts a filesystem path. */
+        /** @description Rechecks reports.download, retention deadline, file size and SHA-256. Streams a server-named CSV or XLSX attachment; never accepts a filesystem path. */
         get: operations["downloadArtifact"];
         put?: never;
         post?: never;
@@ -574,7 +574,7 @@ export interface components {
             /** @enum {string} */
             resolution: "RAW_HOURLY";
             /** @enum {string} */
-            format: "CSV";
+            format: "CSV" | "XLSX";
         };
         ExportArtifact: {
             /** Format: uuid */
@@ -591,6 +591,8 @@ export interface components {
             id: string;
             /** @enum {string} */
             type: "READING_EXPORT";
+            /** @enum {string} */
+            format: "CSV" | "XLSX";
             /** Format: uuid */
             deviceId: string;
             /** @enum {string} */
@@ -2000,7 +2002,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description UTF-8 CSV with BOM, CRLF, UTC and Moscow timestamps, source provenance, channel units and per-channel quality */
+            /** @description CSV or XLSX with UTC and Moscow timestamps, source provenance, channel units and per-channel quality */
             200: {
                 headers: {
                     "Content-Disposition"?: string;
@@ -2009,6 +2011,7 @@ export interface operations {
                 };
                 content: {
                     "text/csv": string;
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
                 };
             };
             401: components["responses"]["Problem"];

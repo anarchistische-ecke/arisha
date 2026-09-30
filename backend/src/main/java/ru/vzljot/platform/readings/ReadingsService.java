@@ -66,7 +66,7 @@ public class ReadingsService {
         }
         if (!export && Duration.between(start, end).compareTo(Duration.ofDays(31)) > 0) {
             throw new ApiException(HttpStatus.CONTENT_TOO_LARGE, "READING_RANGE_REQUIRES_EXPORT",
-                    "На экране доступно не более 31 дня. Для этого периода создайте фоновый экспорт CSV.", query);
+                    "На экране доступно не более 31 дня. Для этого периода создайте фоновый экспорт CSV или XLSX.", query);
         }
         var after = ReadingCursor.decode(cursor, query, metadata.source().mappingVersion());
         var fetched = provider.read(device, query, after, limit + 1);

@@ -37,9 +37,9 @@ public class ReadingExportService {
         if (key == null || !key.matches("[A-Za-z0-9._:-]{1,120}")) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "INVALID_IDEMPOTENCY_KEY", "Укажите корректный ключ повторного запроса.");
         }
-        if (!"CSV".equals(request.format())) throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "EXPORT_FORMAT_UNSUPPORTED", "Сейчас доступен экспорт CSV.");
+        if (!"CSV".equals(request.format()) && !"XLSX".equals(request.format())) throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "EXPORT_FORMAT_UNSUPPORTED", "Доступен экспорт CSV или XLSX.");
         var canonical = new Query(deviceId, request.start(), request.end(), request.channels().stream().distinct().sorted().toList(), request.resolution());
-        var hash = Sha256.hex("CSV|" + json.writeValueAsString(canonical));
+        var hash = Sha256.hex(request.format() + "|" + json.writeValueAsString(canonical));
         repository.lockRequest(actor.userId(), key);
         var previous = repository.findReplay(actor.userId(), key);
         if (previous.isPresent()) {
@@ -53,7 +53,7 @@ public class ReadingExportService {
         var first = query.start().truncatedTo(ChronoUnit.HOURS);
         if (first.isBefore(query.start())) first = first.plus(1, ChronoUnit.HOURS);
         var total = first.isBefore(query.end()) ? Duration.between(first, query.end().minusNanos(1)).toHours() + 1 : 0;
-        var id = repository.insert(actor.userId(), key, hash, query, source, total);
+        var id = repository.insert(actor.userId(), key, hash, query, source, total, request.format());
         return repository.find(id).orElseThrow().job();
     }
 

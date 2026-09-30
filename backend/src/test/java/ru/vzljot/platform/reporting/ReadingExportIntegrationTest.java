@@ -89,9 +89,11 @@ class ReadingExportIntegrationTest {
         return new AuthenticatedUser(USER, UUID.randomUUID(), "export-test", "Test", Set.of(RoleCode.DEVICE_MANAGER), RoleCode.DEVICE_MANAGER.permissions(), false);
     }
 
-    Request request(int days) {
+    Request request(int days) { return request(days, "CSV"); }
+
+    Request request(int days, String format) {
         var end = readings.channels(DEVICE).availableEnd();
-        return new Request(end.minusSeconds(days * 86400L), end, List.of("T1", "M1"), "RAW_HOURLY", "CSV");
+        return new Request(end.minusSeconds(days * 86400L), end, List.of("T1", "M1"), "RAW_HOURLY", format);
     }
 
     @Test
@@ -116,6 +118,55 @@ class ReadingExportIntegrationTest {
                 WHERE e.entity_id=? AND o.aggregate_type='READING_EXPORT'
                 """, Long.class, job.id())).isEqualTo(3);
         assertThatThrownBy(() -> jdbc.update("DELETE FROM change_event WHERE entity_id = ?", job.id())).isInstanceOf(org.springframework.dao.DataAccessException.class);
+    }
+
+    @Test
+    void durableXlsxMatchesAllPagesAndRejectsFormatReplayConflicts() throws Exception {
+        var csv = request(40);
+        var requested = new Request(csv.start(), csv.end(), csv.channels(), csv.resolution(), "XLSX");
+        var job = service.create(DEVICE, requested, "xlsx-export", actor());
+        assertThat(job.format()).isEqualTo("XLSX");
+        assertThat(service.create(DEVICE, requested, "xlsx-export", actor()).id()).isEqualTo(job.id());
+        assertThatThrownBy(() -> service.create(DEVICE, csv, "xlsx-export", actor()))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.code()).isEqualTo("IDEMPOTENCY_KEY_REUSED"));
+        worker.runOnce();
+        var done = service.get(job.id());
+        assertThat(done.state()).isEqualTo("SUCCEEDED");
+        assertThat(done.artifact().filename()).endsWith(".xlsx");
+        assertThat(done.progressCurrent()).isEqualTo(960);
+        try (var input = service.download(done.artifact().id(), actor()).input();
+             var workbook = new org.apache.poi.xssf.usermodel.XSSFWorkbook(input)) {
+            var sheet = workbook.getSheet("Показания");
+            assertThat(sheet.getLastRowNum()).isEqualTo(960);
+            String cursor = null;
+            int index = 1;
+            do {
+                var page = readings.exportPage(done.query(), cursor, done.sourceSnapshot().source().mappingVersion());
+                for (var row : page.items()) {
+                    var actual = sheet.getRow(index++);
+                    assertThat(actual.getCell(0).getStringCellValue()).isEqualTo(row.timestamp().toString());
+                    assertThat(actual.getCell(4).getStringCellValue()).isEqualTo("SYNTHETIC");
+                    int column = 8;
+                    for (var channel : done.query().channels()) {
+                        var value = row.values().get(channel);
+                        var cell = actual.getCell(column++);
+                        if (value.value() == null) assertThat(cell.getCellType()).isEqualTo(org.apache.poi.ss.usermodel.CellType.BLANK);
+                        else assertThat(java.math.BigDecimal.valueOf(cell.getNumericCellValue())).isEqualByComparingTo(value.value());
+                        assertThat(actual.getCell(column++).getStringCellValue()).isEqualTo(value.quality().name());
+                    }
+                }
+                cursor = page.nextCursor();
+            } while (cursor != null);
+            assertThat(index).isEqualTo(961);
+        }
+        var artifact = repository.artifact(done.artifact().id()).orElseThrow();
+        assertThat(artifact.mediaType()).isEqualTo("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        assertThat(jdbc.queryForObject("SELECT artifact_type FROM artifact WHERE id=?", String.class, artifact.id())).isEqualTo("READING_XLSX");
+        assertThat(service.create(DEVICE, requested, "xlsx-export", actor()).id()).isEqualTo(job.id());
+        jdbc.update("UPDATE artifact SET retain_until = now() - interval '1 day' WHERE id=?", artifact.id());
+        worker.maintain();
+        assertThat(directory.resolve(artifact.relativePath())).doesNotExist();
+        assertThat(service.get(job.id()).artifact().expired()).isTrue();
     }
 
     @Test
@@ -174,13 +225,14 @@ class ReadingExportIntegrationTest {
                 e -> assertThat(e.code()).isEqualTo("EXPORT_NOT_CANCELLABLE"));
     }
 
-    @Test
-    void failsChangedSourceAndInterruptedJobsWithoutReplay() {
-        var changed = service.create(DEVICE, request(1), "changed", actor());
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"CSV", "XLSX"})
+    void failsChangedSourceAndInterruptedJobsWithoutReplay(String format) {
+        var changed = service.create(DEVICE, request(1, format), "changed", actor());
         jdbc.update("UPDATE reading_export_job SET source_snapshot = jsonb_set(source_snapshot, '{source,mappingVersion}', '\"old-mapping\"') WHERE id = ?", changed.id());
         worker.runOnce();
         assertThat(service.get(changed.id()).errorCode()).isEqualTo("READING_SOURCE_CHANGED");
-        var interrupted = service.create(DEVICE, request(1), "interrupted", actor());
+        var interrupted = service.create(DEVICE, request(1, format), "interrupted", actor());
         transactions.execute(status -> repository.claim());
         jdbc.update("UPDATE reading_export_job SET heartbeat_at = now() - interval '6 minutes' WHERE id = ?", interrupted.id());
         worker.runOnce();
@@ -193,7 +245,7 @@ class ReadingExportIntegrationTest {
         assertThatThrownBy(() -> service.create(DEVICE, request(367), "too-large", actor()))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.code()).isEqualTo("EXPORT_RANGE_TOO_LARGE"));
         var requested = request(1);
-        assertThatThrownBy(() -> service.create(DEVICE, new Request(requested.start(), requested.end(), requested.channels(), "RAW_HOURLY", "XLSX"), "format", actor()))
+        assertThatThrownBy(() -> service.create(DEVICE, new Request(requested.start(), requested.end(), requested.channels(), "RAW_HOURLY", "PDF"), "format", actor()))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.code()).isEqualTo("EXPORT_FORMAT_UNSUPPORTED"));
         var job = service.create(DEVICE, request(1), "revoked", actor());
         jdbc.update("UPDATE app_user SET enabled = false WHERE id = ?", USER);
@@ -239,14 +291,15 @@ class ReadingExportIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM artifact", Integer.class)).isZero();
     }
 
-    @Test
-    void apiEnforcesCsrfPermissionsValidationAndDownloadHeaders() throws Exception {
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"CSV", "XLSX"})
+    void apiEnforcesCsrfPermissionsValidationAndDownloadHeaders(String format) throws Exception {
         var mvc = org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
         var principal = actor();
         var auth = org.springframework.security.authentication.UsernamePasswordAuthenticationToken.authenticated(principal, null,
                 principal.permissions().stream().map(org.springframework.security.core.authority.SimpleGrantedAuthority::new).toList());
         var path = "/api/v1/devices/" + DEVICE + "/reading-exports";
-        var body = json.writeValueAsString(request(2));
+        var body = json.writeValueAsString(request(2, format));
         mvc.perform(get(path).with(anonymous())).andExpect(status().isUnauthorized());
         mvc.perform(post(path).with(authentication(auth)).header("Idempotency-Key", "csrf")
                 .contentType("application/json").content(body)).andExpect(status().isForbidden());
@@ -260,14 +313,14 @@ class ReadingExportIntegrationTest {
                 .andExpect(status().isUnprocessableEntity());
         var response = mvc.perform(post(path).with(authentication(auth)).with(csrf()).header("Idempotency-Key", "api-export")
                 .contentType("application/json").content(body)).andExpect(status().isAccepted())
-                .andExpect(jsonPath("$.state").value("QUEUED")).andReturn();
+                .andExpect(jsonPath("$.state").value("QUEUED")).andExpect(jsonPath("$.format").value(format)).andReturn();
         var id = UUID.fromString(json.readTree(response.getResponse().getContentAsString()).get("id").asString());
         worker.runOnce();
         var artifact = repository.find(id).orElseThrow().job().artifact();
         mvc.perform(get("/api/v1/artifacts/" + artifact.id() + "/download").with(authentication(auth)))
                 .andExpect(status().isOk()).andExpect(header().string("X-Artifact-SHA256", artifact.sha256()))
                 .andExpect(header().string("Content-Disposition", "attachment; filename=\"" + artifact.filename() + "\""))
-                .andExpect(content().contentTypeCompatibleWith("text/csv"));
+                .andExpect(content().contentTypeCompatibleWith(format.equals("CSV") ? "text/csv" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"));
         mvc.perform(get("/api/v1/artifacts/" + artifact.id() + "/download")
                 .with(user("no-download").authorities(new org.springframework.security.core.authority.SimpleGrantedAuthority("readings.read"))))
                 .andExpect(status().isForbidden());

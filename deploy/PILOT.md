@@ -120,3 +120,20 @@ A collector and remote alerts are not configured. The metrics endpoint is an
 Actuator diagnostic endpoint, outside the versioned application OpenAPI contract.
 The isolated restore runner's `--https-workflow --metrics` checks anonymous and
 viewer denial, administrator reads and logout over CA-validated HTTPS.
+
+### Durable reading XLSX
+
+Select CSV or XLSX in the reading export panel. Both formats use retained jobs
+and SHA-256-verified downloads. The pilot retains its seven-day period limit;
+other reviewed providers may support the job's 366-day bound. XLSX stores UTC
+and Moscow timestamps as explicit text, uses separate quality columns, and
+keeps decimals that would lose Excel precision as exact text.
+
+Migration V6 is required before starting this release. Previous jobs default
+to CSV. Roll back using the verified pre-V6 database/artifact/image backup if
+new XLSX artifacts must remain accessible; the old binary cannot serve their
+paths. Switching only the image does not undo V6 or convert XLSX artifacts.
+`run_encrypted_restore.py --https-workflow --metrics --reading-xlsx` creates
+a workbook from the restored pilot snapshot and reconciles it to the local API.
+It enables only the isolated snapshot reader: SQL Server and automatic refresh
+remain disabled, and no production account or source data is changed.
