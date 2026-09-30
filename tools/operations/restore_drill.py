@@ -1,14 +1,147 @@
 #!/usr/bin/env python3
 """Verify a private backup directory in a disposable, network-isolated PostgreSQL."""
 import argparse
+import base64
+from datetime import datetime, timezone
 import hashlib
+import os
 import tarfile
 from backup import file_sha256
 import json
 from pathlib import Path
 import secrets
+import socket
 import subprocess
+import tempfile
 import time
+import uuid
+
+PROXY_IMAGE = 'caddy:2-alpine@sha256:6aeddd44c3078b0f9a35206472a11420648a79c184603ef95957d0a20044cb2b'
+
+
+def test_password_hash(password):
+    """Generate Spring-compatible Argon2id for a disposable restore-only account."""
+    salt = secrets.token_hex(8).encode('ascii')
+    result = subprocess.check_output(['openssl', 'kdf', '-keylen', '32',
+        '-kdfopt', 'pass:' + password, '-kdfopt', 'salt:' + salt.decode('ascii'),
+        '-kdfopt', 'iter:2', '-kdfopt', 'lanes:1', '-kdfopt', 'memcost:16384', 'ARGON2ID'], text=True)
+    digest = bytes.fromhex(result.replace(':', '').strip())
+    if len(digest) != 32:
+        raise RuntimeError('Restore test password hashing failed')
+    b64 = lambda value: base64.b64encode(value).decode('ascii').rstrip('=')
+    return '$argon2id$v=19$m=16384,t=2,p=1$' + b64(salt) + '$' + b64(digest)
+
+
+def backup_hostname(directory):
+    for line in (directory / 'configuration/.env.production').read_text().splitlines():
+        if line.startswith('APP_HOSTNAME='):
+            hostname = line.partition('=')[2].strip().strip('"\'')
+            if hostname and all(ch.isalnum() or ch in '.-' for ch in hostname):
+                return hostname
+    raise RuntimeError('Backup has no valid APP_HOSTNAME')
+
+
+def local_port():
+    with socket.socket() as sock:
+        sock.bind(('127.0.0.1', 0))
+        return sock.getsockname()[1]
+
+
+def https_workflow(directory, name, network, username, password):
+    proxy = name + '-proxy'
+    volume = name + '-caddy'
+    loopback_network = name + '-https'
+    hostname = backup_hostname(directory)
+    ca = directory / 'caddy-data/caddy/pki/authorities/local/root.crt'
+    if not ca.is_file():
+        raise RuntimeError('Backup is missing its Caddy root CA')
+    port = local_port()
+    volume_created = proxy_created = loopback_network_created = False
+    try:
+        # Docker does not publish host ports from an --internal bridge. Keep the
+        # restored app/DB on that bridge and attach only this proxy to a second
+        # disposable bridge whose HTTPS port binds to host loopback.
+        subprocess.run(['docker', 'network', 'create', loopback_network], check=True, stdout=subprocess.DEVNULL)
+        loopback_network_created = True
+        subprocess.run(['docker', 'volume', 'create', volume], check=True, stdout=subprocess.DEVNULL)
+        volume_created = True
+        subprocess.run(['docker', 'create', '--name', proxy, '--network', loopback_network,
+                        '-p', f'127.0.0.1:{port}:443', '-e', 'APP_HOSTNAME=' + hostname,
+                        '-v', volume + ':/data',
+                        '-v', str(directory / 'configuration/deploy/Caddyfile') + ':/etc/caddy/Caddyfile:ro',
+                        PROXY_IMAGE], check=True, stdout=subprocess.DEVNULL)
+        proxy_created = True
+        subprocess.run(['docker', 'cp', str(directory / 'caddy-data') + '/.', proxy + ':/data'], check=True)
+        subprocess.run(['docker', 'network', 'connect', network, proxy], check=True)
+        subprocess.run(['docker', 'start', proxy], check=True, stdout=subprocess.DEVNULL)
+        with tempfile.TemporaryDirectory(prefix='vzljot-https-', dir=directory) as temp:
+            cookies = Path(temp) / 'cookies.txt'
+            body = Path(temp) / 'body'
+            os.chmod(temp, 0o700)
+
+            def request(path, method='GET', payload=None, csrf=None):
+                args = ['curl', '--silent', '--show-error', '--noproxy', '*', '--max-time', '20',
+                        '--cacert', str(ca), '--connect-to', f'{hostname}:{port}:127.0.0.1:{port}',
+                        '--cookie', str(cookies), '--cookie-jar', str(cookies),
+                        '--output', str(body), '--write-out', '%{http_code}',
+                        '--request', method]
+                if csrf:
+                    args += ['--header', 'X-XSRF-TOKEN: ' + csrf]
+                if payload is not None:
+                    args += ['--header', 'Content-Type: application/json', '--data-binary', '@-']
+                args += [f'https://{hostname}:{port}{path}']
+                result = subprocess.run(args, input=json.dumps(payload) if payload is not None else None,
+                                        text=True, capture_output=True, timeout=25)
+                if result.returncode:
+                    raise RuntimeError('Trusted HTTPS restore request failed: ' + result.stderr.strip()[:200])
+                return int(result.stdout), body.read_bytes()
+
+            last_failure = 'no response'
+            for _ in range(30):
+                try:
+                    status, raw = request('/actuator/health/readiness')
+                    if status == 200 and json.loads(raw)['status'] == 'UP':
+                        break
+                    last_failure = 'HTTP ' + str(status)
+                except (RuntimeError, ValueError, KeyError) as error:
+                    last_failure = str(error)[:240]
+                time.sleep(1)
+            else:
+                raise RuntimeError('Restored trusted HTTPS readiness failed: ' + last_failure)
+            status, _ = request('/api/v1/devices?limit=1')
+            if status != 401:
+                raise RuntimeError('Restored anonymous inventory was not denied')
+            status, raw = request('/api/v1/session')
+            if status != 200 or json.loads(raw)['authenticated'] is not False:
+                raise RuntimeError('Restored anonymous session was invalid')
+            csrf = None
+            for line in cookies.read_text().splitlines():
+                fields = line.split('\t')
+                if len(fields) == 7 and fields[5] == 'XSRF-TOKEN':
+                    csrf = fields[6]
+            if not csrf:
+                raise RuntimeError('Restored HTTPS session did not issue CSRF cookie')
+            status, raw = request('/api/v1/session/login', 'POST',
+                                  {'username': username, 'password': password}, csrf)
+            if status != 200 or json.loads(raw).get('username') != username or not json.loads(raw).get('authenticated'):
+                raise RuntimeError('Restored test-account login failed')
+            status, raw = request('/api/v1/devices?limit=1')
+            if status != 200 or not json.loads(raw).get('items'):
+                raise RuntimeError('Restored authenticated inventory failed')
+            status, _ = request('/api/v1/session/logout', 'POST', csrf=csrf)
+            if status != 204:
+                raise RuntimeError('Restored logout failed')
+            status, _ = request('/api/v1/devices?limit=1')
+            if status != 401:
+                raise RuntimeError('Restored session remained authorized after logout')
+        return 'PASS; CA-validated HTTPS, login, protected inventory and logout'
+    finally:
+        if proxy_created:
+            subprocess.run(['docker', 'rm', '-f', proxy], check=True, stdout=subprocess.DEVNULL)
+        if volume_created:
+            subprocess.run(['docker', 'volume', 'rm', volume], check=True, stdout=subprocess.DEVNULL)
+        if loopback_network_created:
+            subprocess.run(['docker', 'network', 'rm', loopback_network], check=True, stdout=subprocess.DEVNULL)
 
 
 def main():
@@ -16,7 +149,13 @@ def main():
     parser.add_argument('backup', type=Path, help='Extracted directory containing manifest.json')
     parser.add_argument('--app-image', help='Also boot this saved release image on an internal Docker network')
     parser.add_argument('--image-archive', type=Path, help='Saved image for config-digest verification across Docker storage backends')
+    parser.add_argument('--https-workflow', action='store_true',
+                        help='Exercise restored Caddy CA, login and protected inventory over isolated HTTPS')
     args = parser.parse_args()
+    if args.https_workflow and not args.app_image:
+        parser.error('--https-workflow requires --app-image')
+    started = time.monotonic()
+    started_at = datetime.now(timezone.utc)
     directory = args.backup.resolve()
     manifest = json.loads((directory / 'manifest.json').read_text())
     for relative, expected in manifest['files'].items():
@@ -86,6 +225,17 @@ def main():
             sql(forbidden, 'vzljot_runtime', success=False)
         sql('DROP TABLE public.permission_probe', 'vzljot_migrator')
         app_health = 'NOT_REQUESTED'
+        https_health = 'NOT_REQUESTED'
+        test_username = test_password = None
+        if args.https_workflow:
+            test_username = 'restore_probe_' + secrets.token_hex(8)
+            test_password = secrets.token_urlsafe(24)
+            user_id = str(uuid.uuid4())
+            password_hash = test_password_hash(test_password)
+            sql("INSERT INTO app_user(id,username,display_name,password_hash,enabled,force_password_change,"
+                "password_changed_at,created_at,updated_at) VALUES ('" + user_id + "','" + test_username +
+                "','Restore test account','" + password_hash + "',true,false,now(),now(),now()); "
+                "INSERT INTO user_role(user_id,role_code,granted_at) VALUES ('" + user_id + "','VIEWER',now());")
         if args.app_image:
             inspected = json.loads(subprocess.check_output(['docker', 'image', 'inspect', args.app_image]))[0]
             if inspected['Id'] != manifest['image']:
@@ -107,6 +257,7 @@ def main():
             subprocess.run(['docker', 'volume', 'create', volume], check=True, stdout=subprocess.DEVNULL)
             volume_created = True
             subprocess.run(['docker', 'create', '--name', app_name, '--network', network,
+                            '--network-alias', 'app',
                             '-v', volume + ':/app/artifacts',
                             '-e', 'SPRING_PROFILES_ACTIVE=production',
                             '-e', 'POSTGRES_URL=jdbc:postgresql://' + name + ':5432/vzljot_operations',
@@ -133,8 +284,15 @@ def main():
             if json.loads(session).get('authenticated') is not False:
                 raise RuntimeError('Unexpected restored session response')
             app_health = 'UP; anonymous session endpoint passed; external connections disabled'
+            if args.https_workflow:
+                https_health = https_workflow(directory, name, network, test_username, test_password)
         report = {'result': 'PASS', 'tables': counts, 'verified_artifacts': verified,
-                  'role_boundary_checks': 'PASS', 'application': app_health, 'production_modified': False}
+                  'role_boundary_checks': 'PASS', 'application': app_health,
+                  'trusted_https_workflow': https_health,
+                  'restore_elapsed_seconds': round(time.monotonic() - started, 2),
+                  'backup_age_at_start_seconds': round(started_at.timestamp() -
+                      (directory / 'postgres.dump').stat().st_mtime, 2),
+                  'production_modified': False}
         (directory / 'restore-verification.json').write_text(json.dumps(report, indent=2) + '\n')
         print(json.dumps(report, indent=2))
     finally:

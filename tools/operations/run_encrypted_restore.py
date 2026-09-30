@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Run the isolated restore from a verified encrypted Linux backup, then erase plaintext."""
+import argparse
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+
+from backup import ROOT, file_sha256
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--age', required=True, type=Path)
+    parser.add_argument('--identity-file', required=True, type=Path)
+    parser.add_argument('--app-image', required=True)
+    parser.add_argument('--image-archive', type=Path)
+    parser.add_argument('--https-workflow', action='store_true')
+    args = parser.parse_args()
+    os.umask(0o077)
+    started = time.monotonic()
+    started_at = datetime.now(timezone.utc)
+    backups = ROOT / 'backups/encrypted'
+    latest = json.loads((backups / 'latest.json').read_text())
+    if latest.get('status') != 'VERIFIED_LOCAL':
+        raise RuntimeError('Latest recovery point was not verified')
+    name = latest['archive']
+    if Path(name).name != name or not name.endswith('.tar.gz.age'):
+        raise RuntimeError('Invalid recovery archive name')
+    archive = backups / name
+    checksum = (backups / (name + '.sha256')).read_text().strip()
+    if checksum != file_sha256(archive) + '  ' + name:
+        raise RuntimeError('Encrypted recovery archive checksum failed')
+    with tempfile.TemporaryDirectory(prefix='restore-exercise-', dir=ROOT / 'backups') as temporary:
+        location = Path(temporary)
+        plaintext = location / 'backup.tar.gz'
+        subprocess.run([str(args.age), '--decrypt', '--identity', str(args.identity_file),
+                        '--output', str(plaintext), str(archive)], check=True)
+        with tarfile.open(plaintext, 'r:gz') as bundle:
+            bundle.extractall(location, filter='data')
+        plaintext.unlink()
+        restored = location / 'backup'
+        command = [sys.executable, str(ROOT / 'tools/operations/restore_drill.py'),
+                   str(restored), '--app-image', args.app_image]
+        if args.image_archive:
+            command += ['--image-archive', str(args.image_archive)]
+        if args.https_workflow:
+            command.append('--https-workflow')
+        subprocess.run(command, check=True, stdout=subprocess.DEVNULL)
+        report = json.loads((restored / 'restore-verification.json').read_text())
+        report['encrypted_exercise_elapsed_seconds'] = round(time.monotonic() - started, 2)
+        report['backup_age_at_exercise_start_seconds'] = round(
+            started_at.timestamp() - (restored / 'postgres.dump').stat().st_mtime, 2)
+        report['recovery_point'] = name
+        target = backups / 'restore-verification.json'
+        temporary_report = backups / 'restore-verification.json.tmp'
+        temporary_report.write_text(json.dumps(report, indent=2) + '\n')
+        temporary_report.replace(target)
+        print(json.dumps({key: report[key] for key in ('result', 'application',
+            'trusted_https_workflow', 'verified_artifacts', 'restore_elapsed_seconds',
+            'encrypted_exercise_elapsed_seconds', 'backup_age_at_exercise_start_seconds')}))
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+        raise SystemExit(str(error))

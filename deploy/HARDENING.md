@@ -117,22 +117,46 @@ Production crontab includes these entries alongside the backup job:
 
 ## Restore drills
 
-Decrypt an archive with the Linux recovery identity into a temporary mode-0700
-server directory; safely extract it and run:
+Run the current encrypted Linux recovery point through the isolated database,
+artifact, app and trusted-HTTPS workflow drill:
+
+```sh
+python3 tools/operations/run_encrypted_restore.py \
+  --age /home/appserver/.local/share/vzljot-backup-tools/package/usr/bin/age \
+  --identity-file /home/appserver/.local/share/vzljot-backup-tools/identity.agekey \
+  --app-image vzljot-operations:history-outbox-20260930 \
+  --image-archive artifacts/releases/964cfaa/image.tar \
+  --https-workflow
+```
+
+The runner verifies the encrypted archive checksum, decrypts into a private
+temporary directory, safely extracts it, invokes `restore_drill.py`, writes a
+mode-0600 summary to `backups/encrypted/restore-verification.json`, and removes
+plaintext on success or failure. Use the image tag and saved archive matching the
+backup's manifest. A mismatched image is rejected before application startup.
+The HTTPS option requires host OpenSSL with Argon2id KDF support and `curl`.
+
+For a manually extracted backup, run:
 
 ```sh
 python3 tools/operations/restore_drill.py /private/extracted/backup \
-  --app-image vzljot-operations:hardening-20260928
+  --app-image MATCHING_SAVED_IMAGE --image-archive MATCHING_IMAGE_ARCHIVE \
+  --https-workflow
 ```
 
 The drill checks manifest hashes, restores into a disposable PostgreSQL instance,
 verifies all active artifact sizes/hashes and tests runtime permission boundaries.
 With `--app-image`, it checks the saved image identity and boots the application
-on an internal Docker network, with external connectors disabled. It cleans up
-its disposable resources. Remove decrypted temporary files after the drill.
-The latest server-local encrypted copy was exercised this way; the private report
-is `backups/encrypted/restore-verification.json`. Full trusted-HTTPS/client-trust
-and authenticated workflow disaster exercises remain separate acceptance work.
+on an internal Docker network, with external connectors disabled. With
+`--https-workflow`, the restored Caddy data serves a loopback-only HTTPS port.
+The client validates the backed-up CA and original site identity, then tests
+anonymous denial, a temporary restore-only account's login, protected inventory
+and logout. Only the disposable proxy joins the second network needed for the
+loopback port. All disposable containers, networks, volumes and the test account
+are removed. The report measures elapsed restore time and recovery-point age.
+This is a same-server isolated exercise; loss of the entire host or its local
+recovery material, browser trust-store setup and human support handover remain
+outside this drill.
 
 ## Release recovery
 

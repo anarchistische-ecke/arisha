@@ -399,3 +399,27 @@ The complete verification gate passed 106 backend tests with zero skipped databa
 suites, plus role, discovery/operations, frontend, contract and Chromium stages.
 This is a server-local signal and audit trail. Remote alert delivery and a support
 escalation destination remain unconfigured and are not claimed.
+
+## Isolated encrypted HTTPS recovery — 30 September 2026
+
+A fresh encrypted Linux recovery point `20260930T103952.137684Z.tar.gz.age` was
+taken after the current `history-outbox-20260930` release. The production app and
+proxy restarted healthy. The earlier backup's manifest rejected this newer image,
+correctly preventing a mismatched restore.
+
+`run_encrypted_restore.py` verified the new archive, decrypted it only in a private
+temporary directory and invoked the disposable restore drill using the matching
+saved image. PostgreSQL tables and all three active artifacts passed, as did the
+runtime role boundaries and restored application readiness. The restored Caddy
+data served HTTPS on a host-loopback port. `curl` validated the backed-up CA and
+site certificate, then a temporary account logged in, read protected inventory
+and logged out; anonymous access was denied before and after the session. The
+temporary account existed only in the disposable database.
+
+The final private report is `backups/encrypted/restore-verification.json` (mode 0600):
+backup age at start 707.43 seconds, database/app/HTTPS drill 49.06 seconds, and
+full encrypted exercise 52.35 seconds. The runner removed decrypted material and
+all disposable Docker resources. Subsequent production readiness over trusted
+HTTPS returned `UP`, and the local monitor returned `OK`. This measures a
+same-server isolated restore; loss of this server's local backup and key, browser
+trust-store setup and production-scale RTO/RPO remain untested.

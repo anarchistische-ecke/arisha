@@ -20,7 +20,7 @@ inferred, and wider channel/time/report semantics still need review.
 
 | Priority | Current evidence | Remaining completion criteria |
 | --- | --- | --- |
-| 1 — Deployment and recovery | Separate PostgreSQL runtime/migration roles; runtime audit insert/select grant applied and checked on Linux; committed source; pinned image bases and saved Linux releases; daily encrypted Linux backups with seven-copy/seven-day/15 GB retention; isolated DB/artifact/application recovery; export-storage readiness check; local service/backup/disk/pilot monitor with persisted transition events and journal notices | Authenticated workflow/trusted-HTTPS disaster exercise, remote alert delivery and escalation, measured recovery targets and hosted CI/branch protection. The user explicitly replaced off-server backups with Linux-only storage; off-server protection is not claimed. |
+| 1 — Deployment and recovery | Separate PostgreSQL runtime/migration roles; runtime audit insert/select grant applied and checked on Linux; committed source; pinned image bases and saved Linux releases; daily encrypted Linux backups with seven-copy/seven-day/15 GB retention; isolated DB/artifact/application recovery including CA-validated HTTPS login, protected inventory and logout; export-storage readiness check; local service/backup/disk/pilot monitor with persisted transition events and journal notices | Full-host recovery and human/browser trust exercise, remote alert delivery and escalation, production-scale RTO/RPO evidence and hosted CI/branch protection. The user explicitly replaced off-server backups with Linux-only storage; off-server protection is not claimed. |
 | 2 — Current discovery and business mapping | Full current metadata/identity capture validated on Linux; no schema drift from baseline; one device serial change; refreshed 1,060-row workbook review; current app-account permission capture matches its narrow pilot grant script | Review current UUTE bindings, supply product/build and consistency evidence, obtain DBA approval of application rights, and approve channel/time/quality semantics with scoped archive samples. |
 | 3 — Read-only foundation | Registries, saved views, selection/sorting, detail inspectors, pilot charts/table, durable CSV exports, and observed device/attachment history on each pilot refresh; opt-in two-minute automatic refresh for the same allowlisted pilot | Measured five-minute detection under failures and automatic refresh across the reviewed wider inventory; supported device families; XLSX/inventory exports; complete workspaces and integration metrics. |
 | 4 — Accept Phase 1 | Narrow pilot numerical/browser/restart/failure checks passed | Full scoped source reconciliation and performance at twice the measured dataset and 25 users; all Phase 1 exit criteria and owner acceptance. |
@@ -82,6 +82,12 @@ The 03:30 Moscow Linux backup ran successfully on 29 September. It retained thre
 archives totaling about 167 KiB before the deployment backup. Mac backup storage,
 keys, hourly tasks and recovery images remain removed. Current backup policy and
 restore procedures are in the [hardening runbook](../deploy/HARDENING.md).
+
+The 30 September same-server encrypted restore exercise also passed the restored
+proxy's CA-validated HTTPS readiness, temporary-account login, protected inventory
+and logout. The latest backup was 707 seconds old at the final exercise start;
+encrypted archive verification, decryption and workflow completion took 52 seconds. These are measured drill
+results, not a promise for a full-host disaster or production-scale recovery.
 
 ## Observed pilot inventory changes — 30 September 2026
 
