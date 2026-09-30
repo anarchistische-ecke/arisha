@@ -7,7 +7,8 @@ summary does not substitute for owner or technical approval.
 
 ## Current position
 
-The application supports a supervised, manually refreshed, read-only SPT940 pilot.
+The application supports a supervised, read-only SPT940 pilot with manual and
+opt-in automatic refresh.
 It is not yet ready to replace department-wide Vzljot, workbook or reporting
 workflows. Phase 0 is open and Phase 1 is partial.
 
@@ -24,7 +25,7 @@ inferred, and wider channel/time/report semantics still need review.
 | 2 — Current discovery and business mapping | Full current metadata/identity capture validated on Linux; no schema drift from baseline; one device serial change; refreshed 1,060-row workbook review; owner bulk approval of 183 unambiguous bindings validated against retained evidence; current app-account permission capture matches its narrow pilot grant script | Resolve the 225 pending UUTE content rows and review exclusions, supply product/build and consistency evidence, obtain DBA approval of application rights, and approve channel/time/quality semantics with scoped archive samples. |
 | 3 — Read-only foundation | Registries, saved views, selection/sorting, detail inspectors, pilot charts/table, durable CSV/XLSX reading exports, bounded current-snapshot device XLSX download including exact selected-device bulk export, and observed device/attachment history on each pilot refresh; opt-in two-minute automatic refresh for the same allowlisted pilot | Measured five-minute detection under failures and automatic refresh across the reviewed wider inventory; supported device families; durable/compatibility XLSX and wider inventory exports; complete workspaces and integration metrics. |
 | 4 — Accept Phase 1 | Narrow pilot numerical/browser/restart/failure checks passed; isolated two-times-source-size device, address and node inventory/detail load passed the two-second p95 target with 25 authenticated accounts | Full scoped source reconciliation and performance for UUTE, 31-day readings and concurrent exports at representative distributions; all Phase 1 exit criteria and owner acceptance. |
-| 5 — Operational workflows | Database scaffolding; shared transactional History writer; claim/retry outbox dispatcher and idempotent-consumer tests, disabled until a real consumer exists | Real outbox consumers and alerting, profiles/dictionaries, issue lifecycle, comments, assignments and full timeline. |
+| 5 — Operational workflows | Database scaffolding; shared transactional History writer and owner-scoped reader/UI for existing pilot and personal-operation events; claim/retry outbox dispatcher and idempotent-consumer tests, disabled until a real consumer exists | Real outbox consumers and alerting, profiles/dictionaries, issue lifecycle, comments, assignments and timeline coverage for these additional modules. |
 | 6 — Google Sheets coexistence | Historical reconciliation/field-map/review tooling | Reviewed current import, identity protection, event processing/projection, conflict resolution and no-loop recovery tests. |
 | 7 — Guarded device changes | Source writes remain disabled | Preview, concurrency/idempotency, reauthentication, verification/recovery and safe reassignment tested against a restored source database. |
 | 8 — Reporting and handover | Export job infrastructure and offline report-comparison tools | TGK01 profiles/schedules/bulk utilities, two reporting cycles of parity, monitoring/manuals/support ownership and departmental UAT. |
@@ -215,3 +216,33 @@ XLSX regressions compare all 960 rows of a 40-day synthetic export to the API,
 exercise precision/underflow text fallback and streaming, format idempotency
 conflicts, stale source rejection, download permissions/headers, corruption and
 retention. This synthetic period does not expand the live pilot's seven-day scope.
+
+## Shared History reader — 30 September 2026
+
+The shared History API and Russian workspace now list existing pilot device
+observations alongside the current user's saved-view and export operations.
+Filters cover object/source/event, self or unknown actor, Moscow observation-date
+interval, changed field and precision. Keyset pagination is tied to the user and
+filters; refresh starts at the newest page. Deleted saved views retain their
+before-values. Administrators also see only their own personal operations.
+
+Responses project allowlisted values and export summaries, excluding credentials,
+unknown aggregate schemas and reading payloads. External events return no exact
+source change time. Their previous successful publication is an observation
+reference, not a guaranteed lower bound on source mutation time. The screen
+preserves unknown actor/time labels and the absence-versus-deletion distinction.
+Migration V7 adds timeline indexes without changing existing event records.
+
+The full gate passed 126 backend tests with no skipped database suites, 78
+frontend tests, role/discovery/operations/contract checks and four Chromium
+scenarios. A 1280-pixel browser scenario compared actual saved-view before/after
+values and verified history denial after completed logout. Evidence:
+`artifacts/verification/20260930T202359Z-bigwork-verify-5fb0d59efc0a`.
+Verification ran from an identical temporary source checkout after the original
+Maven clean stalled on a build-output directory. The added database suite exposed
+cached test pools exhausting disposable PostgreSQL; the gate now bounds cached
+Spring contexts while preserving normal pool sizes and required database tests.
+
+This completes the reader for currently emitted events. Wider inventory,
+operational/issue/Sheet/command timelines, attachment-interval reconstruction and
+History export remain open. No reviewed UUTE import or external write is enabled.

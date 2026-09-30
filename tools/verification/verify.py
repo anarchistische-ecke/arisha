@@ -17,7 +17,7 @@ import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
 REQUIRED_DATABASE_SUITES = {'AuthenticationIntegrationTest', 'ReadingExportIntegrationTest',
-                            'IntegrationHealthIntegrationTest', 'AttachmentFilterIntegrationTest', 'SavedViewIntegrationTest', 'PilotIntegrationTest', 'PilotExportIntegrationTest', 'ArtifactReadinessIntegrationTest'}
+                            'IntegrationHealthIntegrationTest', 'AttachmentFilterIntegrationTest', 'SavedViewIntegrationTest', 'PilotIntegrationTest', 'PilotExportIntegrationTest', 'ArtifactReadinessIntegrationTest', 'HistoryIntegrationTest'}
 
 
 def check_database_suites(source, reports):
@@ -97,7 +97,9 @@ def main():
             time.sleep(.3)
         port = subprocess.check_output(['docker', 'port', name, '5432'], text=True).strip().rsplit(':', 1)[1]
         env['TEST_POSTGRES_URL'] = env['POSTGRES_URL'] = 'jdbc:postgresql://127.0.0.1:' + port + '/verification'
-        run('backend', ['mvn', '-B', 'clean', 'verify'], ROOT / 'backend')
+        # Bound cached Spring contexts, each with its own pool, rather than
+        # exhausting disposable PostgreSQL as integration suites are added.
+        run('backend', ['mvn', '-B', '-Dspring.test.context.cache.maxSize=4', 'clean', 'verify'], ROOT / 'backend')
         count = check_database_suites(ROOT / 'backend/src/test/java', ROOT / 'backend/target/surefire-reports')
         print(f'Backend: {count} tests, no skipped database suites', flush=True)
         run('postgres-role-boundary', [sys.executable, 'tools/verification/check_postgres_roles.py', name])

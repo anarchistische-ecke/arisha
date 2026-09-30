@@ -98,8 +98,10 @@ it.each(['DEVICES', 'UUTES'] as const)('automatically applies the default when %
   expect(screen.getByLabelText(resource === 'DEVICES' ? 'Поиск прибора' : 'Поиск УУТЭ')).toHaveValue(configuration.q)
   expect(screen.getByLabelText(resource === 'DEVICES' ? 'Размещение' : 'Сопоставление', { selector: 'select' })).toHaveValue(resource === 'DEVICES' ? 'false' : 'AMBIGUOUS')
   expect(screen.getByRole('checkbox', { name: 'По умолчанию для этого реестра' })).toBeChecked()
-  const path = mockApi.mock.calls.filter(call => call[0].startsWith(resource === 'DEVICES' ? '/devices?' : '/uutes?')).at(-1)![0]
-  expect(new URLSearchParams(path.split('?')[1]).get(resource === 'DEVICES' ? 'attached' : 'reviewState')).toBe(resource === 'DEVICES' ? 'false' : 'AMBIGUOUS')
+  await waitFor(() => {
+    const path = mockApi.mock.calls.filter(call => call[0].startsWith(resource === 'DEVICES' ? '/devices?' : '/uutes?')).at(-1)![0]
+    expect(new URLSearchParams(path.split('?')[1]).get(resource === 'DEVICES' ? 'attached' : 'reviewState')).toBe(resource === 'DEVICES' ? 'false' : 'AMBIGUOUS')
+  })
 })
 
 it.each(['DEVICES', 'UUTES'] as const)('never overwrites a draft search with a delayed %s default', async resource => {

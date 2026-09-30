@@ -1,0 +1,155 @@
+package ru.vzljot.platform.history;
+
+import java.nio.charset.StandardCharsets;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.*;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.stereotype.Service;
+import ru.vzljot.platform.common.ApiException;
+import ru.vzljot.platform.common.Sha256;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+/** Read boundary: explicitly supported events only, with personal operations owner-scoped. */
+@Service
+@PreAuthorize("hasAuthority('inventory.read')")
+public class HistoryService {
+    static final List<String> DEVICE_FIELDS = List.of("externalDeviceId", "name", "serial", "externalTypeId", "typeName", "active", "attachments");
+    static final List<String> VIEW_FIELDS = List.of("name", "resourceType", "configuration", "version", "isDefault");
+    static final Set<String> EVENT_TYPES = Set.of("SOURCE_FIRST_OBSERVED", "SOURCE_CHANGED", "SOURCE_NO_LONGER_OBSERVED", "SOURCE_REOBSERVED",
+            "SAVED_VIEW_CREATED", "SAVED_VIEW_UPDATED", "SAVED_VIEW_DELETED", "SAVED_VIEW_DEFAULT_CLEARED",
+            "READING_EXPORT_REQUESTED", "READING_EXPORT_SUCCEEDED", "READING_EXPORT_FAILED", "READING_EXPORT_CANCELLED",
+            "READING_EXPORT_DOWNLOAD_REQUESTED", "DEVICE_LIST_EXPORT_DOWNLOADED");
+    private final JdbcTemplate jdbc;
+    private final ObjectMapper json;
+
+    public HistoryService(JdbcTemplate jdbc, ObjectMapper json) { this.jdbc = jdbc; this.json = json; }
+
+    public record Filter(String entityType, UUID entityId, String source, String eventType, String actor,
+                         String precision, Instant from, Instant to, String changedField) {}
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.ALWAYS)
+    public record Page(List<Event> items, String nextCursor) {}
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.ALWAYS)
+    public record Event(UUID id, String entityType, UUID entityId, String eventType, String source,
+                        UUID actorUserId, String actorName, String precision, Instant occurredAt,
+                        Instant observedAfter, Instant observedAt, List<String> changedFields,
+                        JsonNode beforeValues, JsonNode afterValues, JsonNode details) {}
+
+    public Page list(UUID owner, Filter filter, String cursor, int limit) {
+        if (owner == null) throw new ApiException(HttpStatus.FORBIDDEN, "ACCESS_DENIED", "Необходима учётная запись приложения.");
+        allowed(filter.entityType(), Set.of("DEVICE", "SAVED_VIEW", "READING_EXPORT", "DEVICE_LIST_EXPORT"));
+        allowed(filter.source(), Set.of("APPLICATION", "VZLJOT_EXTERNAL"));
+        allowed(filter.eventType(), EVENT_TYPES);
+        allowed(filter.actor(), Set.of("ME", "UNKNOWN"));
+        allowed(filter.precision(), Set.of("EXACT", "OBSERVATION_ONLY"));
+        var fields = new HashSet<>(DEVICE_FIELDS); fields.addAll(VIEW_FIELDS);
+        allowed(filter.changedField(), fields);
+        if (limit < 1 || limit > 100 || (filter.from() != null && filter.to() != null && !filter.from().isBefore(filter.to())))
+            throw invalid("Укажите размер страницы от 1 до 100 и возрастающий интервал дат.");
+        String scope = Sha256.hex(owner + "|" + filter);
+        var sql = new StringBuilder("""
+                SELECT e.*, u.display_name AS actor_name FROM change_event e
+                LEFT JOIN app_user u ON u.id=e.actor_user_id
+                WHERE ((e.entity_type='DEVICE' AND e.source='VZLJOT_EXTERNAL' AND e.precision='OBSERVATION_ONLY'
+                         AND e.event_type IN ('SOURCE_FIRST_OBSERVED','SOURCE_CHANGED','SOURCE_NO_LONGER_OBSERVED','SOURCE_REOBSERVED'))
+                    OR (e.source='APPLICATION' AND e.precision='EXACT' AND e.actor_user_id=?
+                        AND ((e.entity_type='SAVED_VIEW' AND e.event_type IN ('SAVED_VIEW_CREATED','SAVED_VIEW_UPDATED','SAVED_VIEW_DELETED','SAVED_VIEW_DEFAULT_CLEARED'))
+                          OR (e.entity_type='READING_EXPORT' AND e.event_type IN ('READING_EXPORT_REQUESTED','READING_EXPORT_SUCCEEDED','READING_EXPORT_FAILED','READING_EXPORT_CANCELLED','READING_EXPORT_DOWNLOAD_REQUESTED'))
+                          OR (e.entity_type='DEVICE_LIST_EXPORT' AND e.event_type='DEVICE_LIST_EXPORT_DOWNLOADED'))))
+                """);
+        var args = new ArrayList<Object>(); args.add(owner);
+        condition(sql, args, "e.entity_type", filter.entityType());
+        condition(sql, args, "e.entity_id", filter.entityId());
+        condition(sql, args, "e.source", filter.source());
+        condition(sql, args, "e.event_type", filter.eventType());
+        condition(sql, args, "e.precision", filter.precision());
+        if ("ME".equals(filter.actor())) condition(sql, args, "e.actor_user_id", owner);
+        if ("UNKNOWN".equals(filter.actor())) sql.append(" AND e.actor_user_id IS NULL");
+        if (filter.from() != null) { sql.append(" AND e.observed_at>=?"); args.add(Timestamp.from(filter.from())); }
+        if (filter.to() != null) { sql.append(" AND e.observed_at<?"); args.add(Timestamp.from(filter.to())); }
+        if (filter.changedField() != null) {
+            // Parameterized field code; fields absent from both states (or explicit nulls) are unchanged.
+            sql.append(" AND coalesce(e.before_values->?, 'null'::jsonb) IS DISTINCT FROM coalesce(e.after_values->?, 'null'::jsonb)");
+            args.add(filter.changedField()); args.add(filter.changedField());
+        }
+        if (cursor != null) {
+            try {
+                String prefix = "v1." + scope + ".";
+                if (cursor.length() > 512 || !cursor.startsWith(prefix)) throw new IllegalArgumentException();
+                var parts = new String(Base64.getUrlDecoder().decode(cursor.substring(prefix.length())), StandardCharsets.UTF_8).split("\\|", -1);
+                if (parts.length != 2) throw new IllegalArgumentException();
+                sql.append(" AND (e.observed_at,e.id)<(?,?)");
+                args.add(Timestamp.from(Instant.parse(parts[0]))); args.add(UUID.fromString(parts[1]));
+            } catch (RuntimeException error) {
+                throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "INVALID_CURSOR", "Курсор истории недействителен. Начните с первой страницы.");
+            }
+        }
+        sql.append(" ORDER BY e.observed_at DESC,e.id DESC LIMIT ?"); args.add(limit + 1);
+        var rows = jdbc.query(sql.toString(), this::event, args.toArray());
+        var page = rows.stream().limit(limit).toList();
+        String next = null;
+        if (rows.size() > limit) {
+            var last = page.getLast();
+            next = "v1." + scope + "." + Base64.getUrlEncoder().withoutPadding().encodeToString(
+                    (last.observedAt() + "|" + last.id()).getBytes(StandardCharsets.UTF_8));
+        }
+        return new Page(page, next);
+    }
+
+    private Event event(ResultSet rs, int row) throws SQLException {
+        String entity = rs.getString("entity_type");
+        var before = state(entity, tree(rs.getString("before_values")));
+        var after = state(entity, tree(rs.getString("after_values")));
+        var fields = "DEVICE".equals(entity) ? DEVICE_FIELDS : "SAVED_VIEW".equals(entity) ? VIEW_FIELDS : List.<String>of();
+        var changed = fields.stream().filter(field -> !Objects.equals(before == null ? null : before.get(field), after == null ? null : after.get(field))).toList();
+        String precision = rs.getString("precision");
+        return new Event(rs.getObject("id", UUID.class), entity, rs.getObject("entity_id", UUID.class), rs.getString("event_type"),
+                rs.getString("source"), rs.getObject("actor_user_id", UUID.class), rs.getString("actor_name"), precision,
+                "EXACT".equals(precision) ? rs.getTimestamp("occurred_at").toInstant() : null,
+                rs.getTimestamp("observed_after") == null ? null : rs.getTimestamp("observed_after").toInstant(),
+                rs.getTimestamp("observed_at").toInstant(), changed, before, after,
+                pick(tree(rs.getString("metadata")), List.of("rows", "sha256", "format", "code", "state", "artifactId")));
+    }
+
+    private JsonNode state(String entity, JsonNode input) {
+        if (input == null || input.isNull()) return null;
+        if ("DEVICE".equals(entity)) {
+            var result = pick(input, DEVICE_FIELDS);
+            var attachments = json.createArrayNode();
+            var raw = input.get("attachments");
+            if (raw != null && raw.isArray()) raw.forEach(a -> attachments.add(pick(a,
+                    List.of("externalAttachmentId", "externalNodeId", "nodeName", "addressPath"))));
+            result.set("attachments", attachments);
+            return result;
+        }
+        if ("SAVED_VIEW".equals(entity)) {
+            var result = pick(input, VIEW_FIELDS);
+            var configuration = input.get("configuration");
+            if (configuration != null && configuration.isObject()) {
+                var settings = pick(configuration, List.of("q", "reviewState", "direction", "density", "hiddenColumns", "columnOrder", "attached", "attachmentState"));
+                if (configuration.has("columnWidths")) settings.set("columnWidths", pick(configuration.get("columnWidths"),
+                        List.of("ordinal", "zhes", "rso", "deviceCount", "reviewState", "serial", "type", "address", "verification", "attachmentCount")));
+                result.set("configuration", settings);
+            }
+            return result;
+        }
+        return null; // Export payloads and future aggregate schemas are not exposed.
+    }
+
+    private tools.jackson.databind.node.ObjectNode pick(JsonNode input, List<String> keys) {
+        var result = json.createObjectNode();
+        if (input != null && input.isObject()) for (var key : keys) if (input.has(key)) result.set(key, input.get(key));
+        return result;
+    }
+    private JsonNode tree(String value) { return value == null ? null : json.readTree(value); }
+    private static void condition(StringBuilder sql, List<Object> args, String column, Object value) {
+        if (value != null) { sql.append(" AND ").append(column).append("=?"); args.add(value); }
+    }
+    private static void allowed(String value, Set<String> values) { if (value != null && !values.contains(value)) throw invalid("Неподдерживаемый фильтр истории."); }
+    private static ApiException invalid(String message) { return new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "VALIDATION_FAILED", message); }
+}

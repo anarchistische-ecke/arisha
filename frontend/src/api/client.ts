@@ -113,3 +113,5 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 
 export type DeviceHistoryPage = components['schemas']['DeviceHistory']
 export type ObservedDeviceState = components['schemas']['ObservedDeviceState']
+export type HistoryPage = components['schemas']['HistoryPage']
+export type HistoryEvent = components['schemas']['HistoryEvent']

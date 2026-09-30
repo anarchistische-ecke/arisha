@@ -309,3 +309,21 @@ select { min-height: 38px; padding: 8px 30px 8px 10px; color: var(--ink); border
 .registry-table[data-density] { table-layout: fixed; min-width: 0; }
 .registry-table[data-density] th, .registry-table[data-density] td { overflow-wrap: anywhere; white-space: normal; }
 .registry-table[data-density] .identity-column { min-width: 0; }
+.history-panel { padding: 24px; }
+.history-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; margin: 20px 0; }
+.history-filters label { display: grid; gap: 6px; font-size: 13px; }
+.history-filters select, .history-filters input { width: 100%; min-height: 38px; }
+.history-actions { display: flex; gap: 8px; align-items: end; }
+.history-timeline { margin-top: 20px; }
+.history-event { padding: 20px 0; border-top: 1px solid var(--line); }
+.history-event-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 12px; }
+.history-event h2 { font-size: 17px; }
+.history-event p { font-size: 13px; }
+.history-event summary { cursor: pointer; padding: 10px 0; }
+.history-comparison { overflow-x: auto; }
+.history-comparison table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.history-comparison caption { text-align: left; padding: 10px 0; font-weight: 600; }
+.history-comparison th, .history-comparison td { text-align: left; padding: 10px; border-bottom: 1px solid var(--line); }
+.history-comparison thead { background: var(--cream); }
+.history-comparison td { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 400px; vertical-align: top; }
+.history-details dd { white-space: pre-wrap; overflow-wrap: anywhere; }

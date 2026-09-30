@@ -4,6 +4,7 @@ import { Mark } from '../components/Mark'
 import { DeviceRegistry, UuteRegistry } from './InventoryPages'
 import { IntegrationBanner, IntegrationStatusPage } from './IntegrationStatus'
 import { healthTime, statusLabel, useIntegrationStatus, type HealthView } from './integrationHealthModel'
+import { HistoryPage } from './HistoryPage'
 
 type PageKey = 'overview' | 'uutes' | 'devices' | 'issues' | 'reports' | 'history' | 'admin' | 'integrations'
 
@@ -68,18 +69,19 @@ export function Workspace({ session, onSignedOut }: { session: Session; onSigned
 
       <main className="main-content">
         {(page === 'uutes' || page === 'devices') && <IntegrationBanner view={integrationStatus} onOpen={() => setPage('integrations')} />}
-        {page === 'overview' && <Overview view={integrationStatus} onHealth={() => setPage('integrations')} />}
+        {page === 'overview' && <Overview view={integrationStatus} onHealth={() => setPage('integrations')} onHistory={() => setPage('history')} />}
         {page === 'integrations' && <IntegrationStatusPage view={integrationStatus} canManage={session.permissions.includes('integrations.manage')} />}
         {page === 'uutes' && <UuteRegistry />}
         {page === 'devices' && <DeviceRegistry session={session} />}
-        {(page === 'issues' || page === 'reports' || page === 'history') && <ModulePage page={page} />}
+        {page === 'history' && <HistoryPage />}
+        {(page === 'issues' || page === 'reports') && <ModulePage page={page} />}
         {page === 'admin' && <AdminPage />}
       </main>
     </div>
   )
 }
 
-function Overview({ view, onHealth }: { view: HealthView; onHealth: () => void }) {
+function Overview({ view, onHealth, onHistory }: { view: HealthView; onHealth: () => void; onHistory: () => void }) {
   return (
     <>
       <div className="page-heading">
@@ -111,8 +113,8 @@ function Overview({ view, onHealth }: { view: HealthView; onHealth: () => void }
       </section>
 
       <section className="panel recent-panel">
-        <div className="panel-heading"><div><p className="eyebrow dark">ПОСЛЕДНИЕ СОБЫТИЯ</p><h2>История операций</h2></div><button className="text-button" disabled>Вся история →</button></div>
-        <div className="empty-row"><span className="empty-icon">↺</span><div><strong>Лента событий ещё не подключена</strong><p>Сохранённые события будут отображаться здесь после реализации ленты.</p></div></div>
+        <div className="panel-heading"><div><p className="eyebrow dark">ЖУРНАЛ ИЗМЕНЕНИЙ</p><h2>История операций</h2></div><button className="text-button" onClick={onHistory}>Вся история →</button></div>
+        <div className="empty-row"><span className="empty-icon">↺</span><div><strong>Наблюдения и ваши операции</strong><p>Откройте журнал для поиска событий и сравнения значений.</p></div></div>
       </section>
     </>
   )
@@ -122,13 +124,12 @@ function Metric({ title, value, detail, accent }: { title: string; value: string
   return <article className={`metric ${accent}`}><div className="metric-top"><span>{title}</span><i /></div><strong>{value}</strong><p>{detail}</p></article>
 }
 
-const moduleCopy: Record<'issues' | 'reports' | 'history', { title: string; description: string; phase: string }> = {
+const moduleCopy: Record<'issues' | 'reports', { title: string; description: string; phase: string }> = {
   issues: { title: 'Неисправности', description: 'Структурированный жизненный цикл будет включён после базового импорта УУТЭ.', phase: 'Этап 2 · Операционный процесс' },
   reports: { title: 'Отчёты', description: 'TGK01 останется недоступен до проверки совместимости по золотым файлам.', phase: 'Этап 4 · Совместимость' },
-  history: { title: 'История', description: 'Неизменяемый журнал готов; события появятся по мере работы модулей.', phase: 'Базовая возможность' },
 }
 
-function ModulePage({ page }: { page: 'issues' | 'reports' | 'history' }) {
+function ModulePage({ page }: { page: 'issues' | 'reports' }) {
   const copy = moduleCopy[page]
   return <><div className="page-heading"><div><p className="breadcrumbs">Главная / {copy.title}</p><h1>{copy.title}</h1><p>{copy.description}</p></div><span className="phase-pill">{copy.phase}</span></div><section className="panel module-empty"><div className="module-symbol">◇</div><h2>Модуль подготовлен</h2><p>Пустое состояние показано намеренно: реальные внешние данные не используются до завершения проверки и сопоставления.</p></section></>
 }

@@ -26,6 +26,7 @@ def main():
     parser.add_argument('--inventory-load', action='store_true')
     parser.add_argument('--metrics', action='store_true')
     parser.add_argument('--reading-xlsx', action='store_true')
+    parser.add_argument('--history', action='store_true')
     args = parser.parse_args()
     os.umask(0o077)
     started = time.monotonic()
@@ -62,6 +63,8 @@ def main():
             command.append('--selected-xlsx-export')
         if args.reading_xlsx:
             command.append('--reading-xlsx')
+        if args.history:
+            command.append('--history')
         if args.metrics:
             command.append('--metrics')
         if args.inventory_load:

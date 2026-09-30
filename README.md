@@ -16,7 +16,7 @@ live-system changes are performed.
 
 The Phase 1 increments add the normalized readings API and a Russian
 readings workspace with period/channel selection, charts, and paginated tables.
-It also includes durable background CSV export jobs, progress/cancellation,
+It also includes durable background CSV/XLSX export jobs, progress/cancellation,
 authenticated downloads, SHA-256 integrity verification, and retention cleanup.
 The `dev` profile serves explicitly labelled synthetic readings for the two
 fixture heat calculators. Production readings remain unavailable until live
@@ -115,10 +115,20 @@ boundary. Its gaps, nulls, zeros, and quality flags are intentional. It is
 generated in memory and never stored as a PostgreSQL archive.
 
 Users with `readings.export` can apply a period of up to 366 days and select
-**Создать CSV**. All pages of that period are included; the chart's 31-day limit
+an export format and create the export. All pages of that period are included; the chart's 31-day limit
 does not apply to the export. The device's export panel shows recent jobs and
 downloads. CSV files retain source labels, units, timestamps, and quality flags.
-XLSX exports and the global job/event center remain future work.
+XLSX uses the same durable job and authenticated artifact path. A global job center
+remains future work.
+
+**История** opens a paginated timeline of pilot device observations and your own
+saved-view and export operations. Filter by object type, source, event, actor,
+Moscow date interval, changed field and time precision; expand an event to compare
+before/after values. Personal operations remain private to their actor, including
+for administrators and after a saved view is deleted. Device observations show
+detection time and the previous publication without inventing an exact Vzljot
+change time or source actor. Source coverage remains limited to the pilot; issues,
+Sheet events and guarded commands will enter the timeline when implemented.
 
 `ARTIFACT_DIRECTORY` selects the writable artifact volume (`./artifacts` relative
 to the backend working directory by default). Back it up with PostgreSQL.

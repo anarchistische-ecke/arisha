@@ -89,7 +89,7 @@ def reading_workbook(raw):
 
 
 def https_workflow(directory, name, network, username, password, xlsx_export=False,
-                   selected_xlsx_export=False, load_accounts=None, load_dataset=None, metrics_admin=None, reading_config=None):
+                   selected_xlsx_export=False, load_accounts=None, load_dataset=None, metrics_admin=None, reading_config=None, history=False):
     proxy = name + '-proxy'
     volume = name + '-caddy'
     loopback_network = name + '-https'
@@ -155,6 +155,10 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
             status, _ = request('/api/v1/devices?limit=1')
             if status != 401:
                 raise RuntimeError('Restored anonymous inventory was not denied')
+            if history:
+                status, _ = request('/api/v1/history')
+                if status != 401:
+                    raise RuntimeError('Restored anonymous history was not denied')
             if metrics_admin:
                 status, _ = request('/actuator/metrics')
                 if status != 401:
@@ -181,6 +185,30 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
             if status != 200 or not json.loads(raw).get('items'):
                 raise RuntimeError('Restored authenticated inventory failed')
             selected_id = json.loads(raw)['items'][0]['id']
+            if history:
+                status, raw = request('/api/v1/history?entityType=SAVED_VIEW')
+                if status != 200 or json.loads(raw)['items']:
+                    raise RuntimeError('Restored history exposed another user\'s personal views')
+                status, raw = request('/api/v1/saved-views', 'POST',
+                    {'name': 'Restore-only history view', 'resourceType': 'DEVICES', 'configuration': {}}, csrf)
+                if status != 201:
+                    raise RuntimeError('Restored history test view could not be created')
+                view = json.loads(raw)
+                status, _ = request('/api/v1/saved-views/' + view['id'] + '?version=' + str(view['version']), 'DELETE', csrf=csrf)
+                if status != 204:
+                    raise RuntimeError('Restored history test view could not be deleted')
+                path = '/api/v1/history?' + urlencode({'entityType': 'SAVED_VIEW', 'entityId': view['id'], 'limit': 1})
+                status, raw = request(path)
+                page = json.loads(raw)
+                if status != 200 or len(page['items']) != 1 or not page.get('nextCursor'):
+                    raise RuntimeError('Restored history first page failed')
+                deleted = page['items'][0]
+                if deleted['eventType'] != 'SAVED_VIEW_DELETED' or deleted['afterValues'] is not None or deleted['beforeValues']['name'] != view['name'] or deleted['precision'] != 'EXACT' or not deleted['occurredAt']:
+                    raise RuntimeError('Restored history lost deleted-view values or exact precision')
+                status, raw = request(path + '&cursor=' + page['nextCursor'])
+                page = json.loads(raw)
+                if status != 200 or len(page['items']) != 1 or page.get('nextCursor') is not None or page['items'][0]['eventType'] != 'SAVED_VIEW_CREATED' or page['items'][0]['afterValues']['name'] != view['name']:
+                    raise RuntimeError('Restored history second page failed')
             if metrics_admin:
                 status, _ = request('/actuator/metrics')
                 if status != 403:
@@ -202,6 +230,10 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
             status, _ = request('/api/v1/devices?limit=1')
             if status != 401:
                 raise RuntimeError('Restored session remained authorized after logout')
+            if history:
+                status, _ = request('/api/v1/history')
+                if status != 401:
+                    raise RuntimeError('Restored history remained authorized after logout')
             if xlsx_export:
                 status, _ = request('/api/v1/devices/export.xlsx')
                 if status != 401:
@@ -276,6 +308,8 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
                     if status != 401:
                         raise RuntimeError('Restored reading XLSX download remained authorized after logout')
         workflow = 'PASS; CA-validated HTTPS, login, protected inventory'
+        if history:
+            workflow += ', owner-scoped history with before/after and keyset pages'
         if metrics_admin:
             workflow += ', administrator metrics with viewer denial'
         if reading_config:
@@ -306,6 +340,7 @@ def main():
     parser.add_argument('--selected-xlsx-export', action='store_true',
                         help='Also verify a one-device selected XLSX through authenticated HTTPS')
     parser.add_argument('--reading-xlsx', action='store_true', help='Create and reconcile a durable pilot reading workbook in the isolated restore')
+    parser.add_argument('--history', action='store_true', help='Verify owner-scoped timeline and before/after pagination through trusted HTTPS')
     parser.add_argument('--metrics', action='store_true', help='Verify administrator metric access and viewer denial')
     parser.add_argument('--inventory-load', action='store_true',
                         help='Seed 4,492 devices in the disposable restore and measure 25 users')
@@ -320,6 +355,8 @@ def main():
         parser.error('--reading-xlsx requires --metrics')
     if args.metrics and not args.https_workflow:
         parser.error('--metrics requires --https-workflow')
+    if args.history and not args.https_workflow:
+        parser.error('--history requires --https-workflow')
     if args.inventory_load and not args.https_workflow:
         parser.error('--inventory-load requires --https-workflow')
     started = time.monotonic()
@@ -488,7 +525,7 @@ def main():
             app_health = 'UP; anonymous session endpoint passed; external connections disabled'
             if args.https_workflow:
                 https_health, load_report = https_workflow(directory, name, network, test_username,
-                    test_password, args.xlsx_export, args.selected_xlsx_export, load_accounts, load_dataset, metrics_admin, reading_config)
+                    test_password, args.xlsx_export, args.selected_xlsx_export, load_accounts, load_dataset, metrics_admin, reading_config, args.history)
         report = {'result': 'FAIL' if load_report and load_report['result'] != 'PASS' else 'PASS',
                   'tables': counts, 'verified_artifacts': verified,
                   'role_boundary_checks': 'PASS', 'application': app_health,

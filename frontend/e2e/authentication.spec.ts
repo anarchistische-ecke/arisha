@@ -55,4 +55,35 @@ test.describe.serial('real backend authentication', () => {
     await expect(page.getByRole('heading', { name: 'Вход в систему' })).toBeVisible()
     expect((await page.request.get('/api/v1/devices')).status()).toBe(401)
   })
+
+  test('opens real history and compares saved-view changes through the browser', async ({ page, context }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await login(page, password + '-changed')
+    await expect(page.getByRole('heading', { name: 'Обзор', exact: true })).toBeVisible()
+    const csrf = (await context.cookies()).find(c => c.name === 'XSRF-TOKEN')!.value
+    const created = await page.request.post('/api/v1/saved-views', {
+      headers: { 'X-XSRF-TOKEN': decodeURIComponent(csrf) },
+      data: { name: 'Browser history before', resourceType: 'DEVICES', configuration: {} },
+    })
+    expect(created.status()).toBe(201)
+    const view = await created.json()
+    expect((await page.request.put('/api/v1/saved-views/' + view.id, {
+      headers: { 'X-XSRF-TOKEN': decodeURIComponent(csrf) },
+      data: { name: 'Browser history after', resourceType: 'DEVICES', configuration: {}, version: view.version },
+    })).status()).toBe(200)
+    await page.getByRole('button', { name: 'Вся история →' }).click()
+    await expect(page.getByRole('heading', { name: 'История', exact: true })).toBeVisible()
+    await page.getByRole('combobox', { name: 'Изменённое поле', exact: true }).selectOption('name')
+    await page.getByRole('button', { name: 'Применить', exact: true }).click()
+    const updated = page.locator('.history-event').filter({ has: page.getByRole('heading', { name: 'Представление изменено' }) })
+    await updated.getByText('Подробнее', { exact: true }).click()
+    await expect(updated.getByRole('cell', { name: 'Browser history before', exact: true })).toBeVisible()
+    await expect(updated.getByRole('cell', { name: 'Browser history after', exact: true })).toBeVisible()
+    await expect(updated.getByText('Точное время', { exact: true })).toBeVisible()
+    await page.screenshot({ path: testInfo.outputPath('history.png'), fullPage: true })
+    await page.getByRole('button', { name: /Verification Admin/ }).click()
+    await page.getByRole('button', { name: 'Выйти из системы' }).click()
+    await expect(page.getByRole('heading', { name: 'Вход в систему' })).toBeVisible()
+    expect((await page.request.get('/api/v1/history')).status()).toBe(401)
+  })
 })
