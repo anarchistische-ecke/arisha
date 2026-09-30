@@ -96,3 +96,15 @@ desktop/vendor examples, units, timestamp and interval interpretation and an
 explicit limited-quality scope remain outstanding. The SPT940 pilot's historical
 temperature match cannot approve other device families. The owner can record a
 defer decision without enabling a capability.
+
+## Shared History reader — 30 September 2026
+
+The deployed History workspace now lists existing pilot device observations and
+the current user's saved-view/export events with filters and before/after values.
+Personal operations remain owner-only, including for administrators. External
+events return no exact source change time; the previous successful publication
+is an observation reference, not a guaranteed mutation-time bound. The browser
+and encrypted trusted-HTTPS restore verified the reader, pagination and logout
+revocation. This exposes existing application events; the file-based binding
+approvals above have not been imported. Wider inventory and additional workflow
+history remain open. See the [current plan](../16-readiness-and-completion-plan.md).

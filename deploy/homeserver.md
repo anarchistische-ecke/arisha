@@ -584,3 +584,55 @@ recovery point at start. Temporary accounts, generated workbook, database,
 containers, volumes and decrypted material were removed. This is pilot-scope
 restored-source evidence; wider family/time semantics and owner acceptance
 remain open.
+
+## Shared History reader release — 30 September 2026
+
+Deployed commit `8edc81d` as `vzljot-operations:history-reader-20260930`, image
+`sha256:3d24bcd5a739c4d3146cd74de067ee0db2008883a040c179fcb12fb99170e86f`.
+The full gate passed 126 backend tests with zero skips, 78 frontend tests,
+role/discovery/operations/contract checks and four Chromium scenarios. The
+1280-pixel History screen was visually checked; actual saved-view changes and
+completed-logout denial passed in the browser. Evidence:
+`artifacts/verification/20260930T202359Z-bigwork-verify-5fb0d59efc0a`.
+An identical temporary checkout bypassed a stalled local build-output cleanup;
+test-context cache limits now prevent pooled integration connections exhausting
+disposable PostgreSQL.
+
+Verified source/image archives and the private rollout record are on Linux under
+`artifacts/releases/8edc81d/`. Source archive SHA-256:
+`d0ba30a6e15411762fdd03178d134b57e2af279b1d41d85464572fe93fb41546`;
+image archive SHA-256:
+`7619a23caad1b412ef74d57fe512baa18f67618c6f77c80a8d231f17dfad6f1e`.
+The prior reading-XLSX image and private predeployment environment remain there
+for recovery. V7 adds only timeline indexes and is compatible with the prior
+application's event schema; reverting the image does not remove these indexes.
+
+The predeployment recovery point `20260930T202001.541713Z.tar.gz.age` verified
+and passed isolated restoration with the prior image, trusted HTTPS, administrator
+metrics and both device XLSX paths plus durable reading XLSX reconciliation
+(56.64 seconds). V7 ran through the maintenance-only container with the app
+stopped. Runtime grants were reapplied before healthy startup. Audit rights
+remain SELECT/INSERT, with UPDATE/DELETE denied. CA-validated production readiness
+returned UP; anonymous History access returned 401. The pilot still has 168
+current readings and one active device, with zero imported UUTE bindings. The
+local monitor returned OK after cutover.
+
+The postdeployment recovery point `20260930T203454.718180Z.tar.gz.age` verified
+under the Linux-only seven-copy/seven-day/15 GB policy. The 183 owner-approved
+binding decisions and original packet hashes remain unchanged. History exposes
+existing pilot observations and only the current user's personal operations,
+including deleted-view values; administrators receive the same personal scope.
+External events retain unknown source actor/change time and explicit observation
+references. Wider source coverage and operational/issue/Sheet/command timelines
+remain open.
+
+The postdeployment encrypted restore passed CA-validated HTTPS anonymous and
+logout denial, an isolated viewer's owner-only History, deleted-view before-values
+and two keyset pages. Administrator metric permissions, both device XLSX paths
+and durable reading XLSX value/quality reconciliation also passed. All three
+backed-up artifacts and runtime role boundaries verified. The encrypted exercise
+took 60.26 seconds; the recovery point was 64.33 seconds old at start. External
+connectors and automatic refresh were disabled in the disposable restore; its
+temporary accounts, generated files, containers, networks, volumes and plaintext
+were removed. Production readiness and the local monitor remained healthy. This
+is same-server recovery evidence, not full-host-loss acceptance.

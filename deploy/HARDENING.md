@@ -158,6 +158,12 @@ This is a same-server isolated exercise; loss of the entire host or its local
 recovery material, browser trust-store setup and human support handover remain
 outside this drill.
 
+For releases with the shared History reader, combine `--history` with
+`--https-workflow`. The disposable restore verifies anonymous/logout denial,
+owner-only personal events, retained deleted-view values and keyset pagination
+using a temporary viewer's saved-view operations. These operations run only in
+the isolated restored database.
+
 ## Release recovery
 
 Source archives/Git bundles and the saved application image remain on Linux under

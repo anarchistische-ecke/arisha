@@ -246,3 +246,9 @@ Spring contexts while preserving normal pool sizes and required database tests.
 This completes the reader for currently emitted events. Wider inventory,
 operational/issue/Sheet/command timelines, attachment-interval reconstruction and
 History export remain open. No reviewed UUTE import or external write is enabled.
+
+The reader is deployed on `homeserver-ts` as `history-reader-20260930`.
+Production readiness and the local monitor are healthy. The new Linux encrypted
+recovery point passed an isolated trusted-HTTPS restore with owner-only History,
+deleted-view before-values, keyset pagination and logout denial, alongside metrics
+and all XLSX paths. See the [deployment record](../deploy/homeserver.md).
