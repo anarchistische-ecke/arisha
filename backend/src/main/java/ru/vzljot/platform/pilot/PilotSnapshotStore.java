@@ -14,7 +14,10 @@ public class PilotSnapshotStore {
     public static final UUID INSTALLATION = UUID.fromString("25dddb59-781d-48c4-9c2d-8f090b5b5df1");
     private final JdbcTemplate jdbc;
     private final Clock clock;
-    public PilotSnapshotStore(JdbcTemplate jdbc, Clock clock) { this.jdbc=jdbc; this.clock=clock; }
+    private final PilotInventoryHistory history;
+    public PilotSnapshotStore(JdbcTemplate jdbc, Clock clock, PilotInventoryHistory history) {
+        this.jdbc=jdbc; this.clock=clock; this.history=history;
+    }
     public static UUID id(String kind, int sourceId) {
         return UUID.nameUUIDFromBytes((INSTALLATION+"/"+kind+"/"+sourceId).getBytes(StandardCharsets.UTF_8));
     }
@@ -22,10 +25,11 @@ public class PilotSnapshotStore {
 
     @Transactional
     public Result save(PilotSnapshot source, PilotProperties p) {
-        var now=clock.instant(); var stamp=Timestamp.from(now);
         var version="pilot-spt940-v1-"+Sha256.hex(source.toString()+"|"+p.start()+"|"+p.end());
         // Serializes refresh publication even if more than one app process is running.
         jdbc.execute("SELECT pg_advisory_xact_lock(7400940)");
+        var now=clock.instant(); var stamp=Timestamp.from(now);
+        var previousInventory = history.capture();
         jdbc.update("""
             INSERT INTO vzljot_installation(id,installation_code,database_product,schema_fingerprint,
                 recognized_mapping_version,last_successful_connection_at,read_enabled,write_enabled,
@@ -81,6 +85,7 @@ public class PilotSnapshotStore {
             ON CONFLICT(id) DO UPDATE SET node_id=excluded.node_id,device_id=excluded.device_id,source_hash=excluded.source_hash,
                 observed_at=excluded.observed_at,last_seen_at=excluded.last_seen_at,active=true
             """,id("attachment",a.id()),INSTALLATION,a.id(),id("node",a.nodeId()),id("device",a.deviceId()),Sha256.hex(a.toString()),stamp,stamp);
+        history.recordChanges(previousInventory, now);
         int inserted=jdbc.update("""
             INSERT INTO pilot_snapshot(version,installation_id,schema_fingerprint,period_start,period_end,captured_at)
             VALUES (?,?,?,?,?,?) ON CONFLICT(version) DO NOTHING

@@ -398,6 +398,21 @@ paths:
               schema: { $ref: '#/components/schemas/Device' }
         '404': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/PasswordChangeRequired' }
+  /devices/{id}/history:
+    get:
+      operationId: getDeviceHistory
+      description: Latest 50 observed pilot inventory changes. Requires inventory.read. Exact source change time and actor are unknown; no archive-reading changes are included.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Observed device and attachment history, newest first
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DeviceHistory' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /devices/{id}/reading-channels:
     get:
       operationId: getReadingChannels
@@ -595,6 +610,57 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
   schemas:
+    DeviceHistory:
+      type: object
+      required: [items, hasMore, precision]
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/DeviceHistoryEvent' }
+        hasMore: { type: boolean }
+        precision: { type: string, enum: [OBSERVATION_ONLY] }
+    DeviceHistoryEvent:
+      type: object
+      required: [id, eventType, observedAt, beforeValues, afterValues, metadata]
+      properties:
+        id: { type: string, format: uuid }
+        eventType: { type: string, enum: [SOURCE_FIRST_OBSERVED, SOURCE_CHANGED, SOURCE_NO_LONGER_OBSERVED, SOURCE_REOBSERVED] }
+        observedAt: { type: string, format: date-time }
+        beforeValues:
+          anyOf:
+            - $ref: '#/components/schemas/ObservedDeviceState'
+            - { type: 'null' }
+        afterValues: { $ref: '#/components/schemas/ObservedDeviceState' }
+        metadata:
+          type: object
+          required: [scope, installationId, actorKnown, sourceChangeTimeKnown, previousObservedAt]
+          properties:
+            scope: { type: string, enum: [PILOT_INVENTORY] }
+            installationId: { type: string, format: uuid }
+            actorKnown: { type: boolean, enum: [false] }
+            sourceChangeTimeKnown: { type: boolean, enum: [false] }
+            previousObservedAt: { type: string, description: Previous successful publication time, or empty for first observation. Not a lower bound on source mutation time. }
+    ObservedDeviceState:
+      type: object
+      required: [externalDeviceId, name, serial, externalTypeId, typeName, active, attachments]
+      properties:
+        externalDeviceId: { type: integer }
+        name: { type: string }
+        serial: { type: [string, 'null'] }
+        externalTypeId: { type: [integer, 'null'] }
+        typeName: { type: [string, 'null'] }
+        active: { type: boolean }
+        attachments:
+          type: array
+          items:
+            type: object
+            required: [externalAttachmentId, externalNodeId, nodeName, addressPath]
+            properties:
+              externalAttachmentId: { type: integer }
+              externalNodeId: { type: integer }
+              nodeName: { type: string }
+              addressPath: { type: [string, 'null'] }
     ReadingExportRequest:
       type: object
       required: [start, end, channels, resolution, format]

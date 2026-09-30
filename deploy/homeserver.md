@@ -310,3 +310,12 @@ At the user's request, the combined encrypted-backup limit was raised to
 03:30 Moscow scheduling and seven-copy/seven-day retention are unchanged.
 This cap covers retained encrypted archives; temporary staging still needs
 additional free space. Earlier 2 GiB policy records above are historical.
+
+## Device observation history — 30 September 2026
+
+The read-only pilot refresh records device and attachment state changes in the
+existing append-only `change_event` table as part of snapshot publication. The
+inspector exposes the 50 newest events through an `inventory.read` endpoint.
+Events describe when a change was observed; the source actor and exact mutation
+time remain unknown. Existing devices do not receive invented initial events
+until a changed state is observed. No source write or database migration is needed.

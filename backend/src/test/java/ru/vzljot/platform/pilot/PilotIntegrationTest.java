@@ -64,6 +64,7 @@ public class PilotIntegrationTest {
     Query query() { return new Query(PilotSnapshotStore.id("device",9401),START,START.plusSeconds(10800),List.of("t1","t2"),"RAW_HOURLY"); }
 
     @Test void repeatedRefreshKeepsIdentityAndAllAttachments() {
+        int events = jdbc.queryForObject("SELECT count(*) FROM change_event WHERE source='VZLJOT_EXTERNAL' AND entity_id=?", Integer.class, PilotSnapshotStore.id("device",9401));
         var a=service.refresh(); var b=service.refresh();
         assertEquals(a.version(),b.version());
         assertEquals(1,jdbc.queryForObject("SELECT count(*) FROM vz_device_ref WHERE installation_id=?",Integer.class,PilotSnapshotStore.INSTALLATION));
@@ -71,6 +72,30 @@ public class PilotIntegrationTest {
         assertEquals("City / Street",jdbc.queryForObject("SELECT canonical_full_path FROM vz_address_ref WHERE external_address_id=21",String.class));
         assertEquals(0,jdbc.queryForObject("SELECT count(*) FROM uute_binding",Integer.class));
         assertEquals("PILOT",health.status().state());
+        assertEquals(events,jdbc.queryForObject("SELECT count(*) FROM change_event WHERE source='VZLJOT_EXTERNAL' AND entity_id=?", Integer.class, PilotSnapshotStore.id("device",9401)));
+    }
+    @Test void deviceHistoryCapturesSerialAndAttachmentChangesWithUnknownActor() throws Exception {
+        var base=snapshot("12.5");
+        var changed=new PilotSnapshot(List.of(new Device(9401,"Pilot", "SERIAL-2", 1,"СПТ940")),
+                base.nodes(),base.addresses(),List.of(base.attachments().getFirst()),base.readings(),base.schemaFingerprint());
+        doReturn(changed).when(gateway).capture(properties);
+        int events=jdbc.queryForObject("SELECT count(*) FROM change_event WHERE source='VZLJOT_EXTERNAL' AND entity_id=?",Integer.class,PilotSnapshotStore.id("device",9401));
+        service.refresh();
+        assertEquals(events+1,jdbc.queryForObject("SELECT count(*) FROM change_event WHERE source='VZLJOT_EXTERNAL' AND entity_id=?",Integer.class,PilotSnapshotStore.id("device",9401)));
+        var mvc=MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        String path="/api/v1/devices/"+PilotSnapshotStore.id("device",9401)+"/history";
+        mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        mvc.perform(get(path).with(user("other"))).andExpect(status().isForbidden());
+        mvc.perform(get(path).with(user("viewer").authorities(new SimpleGrantedAuthority("inventory.read"))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].eventType").value("SOURCE_CHANGED"))
+                .andExpect(jsonPath("$.items[0].beforeValues.serial").value("SERIAL"))
+                .andExpect(jsonPath("$.items[0].afterValues.serial").value("SERIAL-2"))
+                .andExpect(jsonPath("$.items[0].beforeValues.attachments.length()").value(2))
+                .andExpect(jsonPath("$.items[0].afterValues.attachments.length()").value(1))
+                .andExpect(jsonPath("$.items[0].metadata.actorKnown").value(false))
+                .andExpect(jsonPath("$.precision").value("OBSERVATION_ONLY"));
+        service.refresh();
+        assertEquals(events+1,jdbc.queryForObject("SELECT count(*) FROM change_event WHERE source='VZLJOT_EXTERNAL' AND entity_id=?",Integer.class,PilotSnapshotStore.id("device",9401)));
     }
     @Test void rawValuesNullsGapsAndZeroStayDistinctAcrossPages() {
         var metadata=readings.channels(query().deviceId());
@@ -104,10 +129,12 @@ public class PilotIntegrationTest {
     }
     @Test void publicationFailureRollsBackInventoryAndSnapshotPointer() {
         var previous=service.refresh(); var good=snapshot("12.5");
-        var broken=new PilotSnapshot(good.devices(),good.nodes(),good.addresses(),good.attachments(),
+        int events=jdbc.queryForObject("SELECT count(*) FROM change_event WHERE source='VZLJOT_EXTERNAL' AND entity_id=?",Integer.class,PilotSnapshotStore.id("device",9401));
+        var broken=new PilotSnapshot(List.of(new Device(9401,"Pilot","ROLLBACK",1,"СПТ940")),good.nodes(),good.addresses(),good.attachments(),
                 List.of(good.readings().getFirst(),good.readings().getFirst()),good.schemaFingerprint());
         assertThrows(RuntimeException.class,()->store.save(broken,properties));
         assertEquals(previous.version(),jdbc.queryForObject("SELECT recognized_mapping_version FROM vzljot_installation WHERE id=?",String.class,PilotSnapshotStore.INSTALLATION));
+        assertEquals(events,jdbc.queryForObject("SELECT count(*) FROM change_event WHERE source='VZLJOT_EXTERNAL' AND entity_id=?",Integer.class,PilotSnapshotStore.id("device",9401)));
     }
     @Test void pilotRangeAndDeviceAllowlistAreEnforced() {
         var saved=service.refresh();

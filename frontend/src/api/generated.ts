@@ -383,6 +383,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/devices/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Latest 50 observed pilot inventory changes. Requires inventory.read. Exact source change time and actor are unknown; no archive-reading changes are included. */
+        get: operations["getDeviceHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/devices/{id}/reading-channels": {
         parameters: {
             query?: never;
@@ -488,6 +505,48 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        DeviceHistory: {
+            items: components["schemas"]["DeviceHistoryEvent"][];
+            hasMore: boolean;
+            /** @enum {string} */
+            precision: "OBSERVATION_ONLY";
+        };
+        DeviceHistoryEvent: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            eventType: "SOURCE_FIRST_OBSERVED" | "SOURCE_CHANGED" | "SOURCE_NO_LONGER_OBSERVED" | "SOURCE_REOBSERVED";
+            /** Format: date-time */
+            observedAt: string;
+            beforeValues: components["schemas"]["ObservedDeviceState"] | null;
+            afterValues: components["schemas"]["ObservedDeviceState"];
+            metadata: {
+                /** @enum {string} */
+                scope: "PILOT_INVENTORY";
+                /** Format: uuid */
+                installationId: string;
+                /** @enum {boolean} */
+                actorKnown: false;
+                /** @enum {boolean} */
+                sourceChangeTimeKnown: false;
+                /** @description Previous successful publication time */
+                previousObservedAt: string;
+            };
+        };
+        ObservedDeviceState: {
+            externalDeviceId: number;
+            name: string;
+            serial: string | null;
+            externalTypeId: number | null;
+            typeName: string | null;
+            active: boolean;
+            attachments: {
+                externalAttachmentId: number;
+                externalNodeId: number;
+                nodeName: string;
+                addressPath: string | null;
+            }[];
+        };
         ReadingExportRequest: {
             /** Format: date-time */
             start: string;
@@ -1648,6 +1707,31 @@ export interface operations {
                 };
             };
             403: components["responses"]["PasswordChangeRequired"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    getDeviceHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Observed device and attachment history, newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceHistory"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
         };
     };

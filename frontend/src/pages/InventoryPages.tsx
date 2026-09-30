@@ -1,5 +1,6 @@
 import { Fragment, FormEvent, useRef, useState } from 'react'
 import { type Device, type DevicePage, type Uute, type UutePage, type Session, type SavedViewSettings } from '../api/client'
+import { DeviceHistory } from './DeviceHistory'
 import { ReadingsPage } from './ReadingsPage'
 import { useInventoryDetail, useInventoryPage } from './useInventoryPage'
 import { InventoryDetailStatus, InventoryNavigation } from './InventoryNavigation'
@@ -176,6 +177,7 @@ function UuteInspector({ value, onClose }: { value: Uute; onClose: () => void })
 
 function DeviceInspector({ value, onClose, onReadings }: { value: Device; onClose: () => void; onReadings: () => void }) {
   return <div className="inspector-backdrop" onMouseDown={onClose}><aside className="inspector" aria-label="Карточка прибора" onMouseDown={(event) => event.stopPropagation()}><div className="inspector-header"><div><p className="eyebrow dark">КАРТОЧКА ПРИБОРА</p><h2>{value.name}</h2><small>Equip {value.vzljotDeviceId}</small></div><button className="close-button" onClick={onClose} aria-label="Закрыть">×</button></div><div className="inspector-body">
+    <DeviceHistory key={value.id} deviceId={value.id} />
     <button className="secondary readings-open" onClick={onReadings}>Показания · график и таблица →</button>
     {value.currentAttachments.length > 1 && <div className="multi-warning"><strong>Несколько текущих привязок</strong><p>Обнаружены лишние привязки: у прибора должно быть одно текущее размещение. Требуется выбрать правильное размещение и проверить безопасное удаление прежних связей. Автоматическое исправление не выполняется.</p></div>}
     <section><h3>Паспортные данные</h3><dl><div><dt>Серийный номер</dt><dd>{value.serial ?? '—'}</dd></div><div><dt>Тип</dt><dd>{value.type ?? '—'} {value.vzljotTypeId ? `· ${value.vzljotTypeId}` : ''}</dd></div><div><dt>Модификация</dt><dd>{value.modification ?? '—'}</dd></div><div><dt>Следующая поверка</dt><dd>{formatDate(value.nextVerificationDate)}</dd></div></dl></section>
