@@ -65,6 +65,8 @@ rows. Another 652 blank/helper rows remain explicit exclusions for review.
 The packet is bound to source, field-map and row hashes. No decisions were recorded.
 Packet SHA-256: `f9adaa6ac983b3089e3a6d9327eed50a31d8e01670f067231e30e78a3372bf39`.
 The workbook is older than the source capture, so temporal mismatch remains explicit.
+The [30 September owner handoff](current-owner-review-2026-09-30.md) records the
+current private review path, batch order and validation command.
 
 ## Remaining evidence
 

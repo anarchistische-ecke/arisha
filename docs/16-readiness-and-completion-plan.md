@@ -21,7 +21,7 @@ inferred, and wider channel/time/report semantics still need review.
 | Priority | Current evidence | Remaining completion criteria |
 | --- | --- | --- |
 | 1 — Deployment and recovery | Separate PostgreSQL runtime/migration roles; runtime audit insert/select grant applied and checked on Linux; committed source; pinned image bases and saved Linux releases; daily encrypted Linux backups with seven-copy/seven-day/15 GB retention; isolated DB/artifact/application recovery; export-storage readiness check | Authenticated workflow/trusted-HTTPS disaster exercise, durable operational alerting, measured recovery targets and hosted CI/branch protection. The user explicitly replaced off-server backups with Linux-only storage; off-server protection is not claimed. |
-| 2 — Current discovery and business mapping | Full current metadata/identity capture validated on Linux; no schema drift from baseline; one device serial change; refreshed 1,060-row workbook review | Review current UUTE bindings, supply product/build and consistency evidence, review application permissions, and approve channel/time/quality semantics with scoped archive samples. |
+| 2 — Current discovery and business mapping | Full current metadata/identity capture validated on Linux; no schema drift from baseline; one device serial change; refreshed 1,060-row workbook review; current app-account permission capture matches its narrow pilot grant script | Review current UUTE bindings, supply product/build and consistency evidence, obtain DBA approval of application rights, and approve channel/time/quality semantics with scoped archive samples. |
 | 3 — Read-only foundation | Registries, saved views, selection/sorting, detail inspectors, pilot charts/table, durable CSV exports, and observed device/attachment history on each pilot refresh; opt-in two-minute automatic refresh for the same allowlisted pilot | Measured five-minute detection under failures and automatic refresh across the reviewed wider inventory; supported device families; XLSX/inventory exports; complete workspaces and integration metrics. |
 | 4 — Accept Phase 1 | Narrow pilot numerical/browser/restart/failure checks passed | Full scoped source reconciliation and performance at twice the measured dataset and 25 users; all Phase 1 exit criteria and owner acceptance. |
 | 5 — Operational workflows | Database scaffolding; shared transactional History writer; claim/retry outbox dispatcher and idempotent-consumer tests, disabled until a real consumer exists | Real outbox consumers and alerting, profiles/dictionaries, issue lifecycle, comments, assignments and full timeline. |
@@ -41,13 +41,19 @@ See the [capture and review record](discovery/current-source-2026-09-29.md).
 Current evidence and the regenerated binding review stay on Linux. The application
 account is unchanged. Metadata collection does not establish archive sample
 coverage, transactional consistency, application-account review or business approval.
+The [30 September application-account comparison](discovery/application-permissions-2026-09-30.md)
+shows exact pilot-grant coverage within its visible tables; DBA review and any
+wider read grant remain open.
 
 ## Unchanged acceptance constraints
 
 The refreshed review compares the September 22 workbook with September 29 source
 identities: 408 content rows (183 provisional matches, 225 unresolved) and 652
 exclusions. The workbook itself has not been refreshed. Bindings require explicit
-owner decisions against the new packet hashes. Multiple attachments remain explicit.
+owner decisions against the new packet hashes. The
+[current owner review handoff](discovery/current-owner-review-2026-09-30.md)
+records the private review path and validation command. Multiple attachments
+remain explicit.
 
 Initial supported report families extend beyond SPT940. Do not extrapolate the
 pilot's temperature coverage or raw timestamp interpretation to other families.
