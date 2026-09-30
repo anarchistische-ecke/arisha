@@ -41,7 +41,10 @@ class SessionAuthenticationFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !request.getRequestURI().startsWith("/api/");
+        var path = request.getServletPath();
+        boolean diagnostics = path.startsWith("/actuator/")
+                && !path.equals("/actuator/health") && !path.startsWith("/actuator/health/");
+        return !path.startsWith("/api/") && !diagnostics;
     }
 
     String cookieValue(HttpServletRequest request) {

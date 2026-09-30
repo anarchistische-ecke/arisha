@@ -59,6 +59,13 @@ class SecurityConfig {
                             return new AuthorizationDecision(publicSession || (auth.isAuthenticated() && !(auth instanceof AnonymousAuthenticationToken)));
                         })
                         .requestMatchers(HttpMethod.GET, "/actuator/health/**").permitAll()
+                        .requestMatchers("/actuator/**").access((authentication, context) -> {
+                            var auth = authentication.get();
+                            boolean passwordChange = auth.getPrincipal() instanceof AuthenticatedUser user
+                                    && user.forcePasswordChange();
+                            return new AuthorizationDecision(!passwordChange && auth.getAuthorities().stream()
+                                    .anyMatch(authority -> authority.getAuthority().equals("integrations.manage")));
+                        })
                         .requestMatchers("/", "/index.html", "/assets/**", "/favicon.svg").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(errors -> errors

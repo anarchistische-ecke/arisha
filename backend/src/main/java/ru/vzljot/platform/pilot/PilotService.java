@@ -1,6 +1,13 @@
 package ru.vzljot.platform.pilot;
 
 import org.springframework.stereotype.Service;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 @Service
 public class PilotService {
@@ -8,20 +15,42 @@ public class PilotService {
     private final PilotGateway gateway;
     private final PilotSnapshotStore store;
     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
-    public PilotService(PilotProperties properties, PilotGateway gateway, PilotSnapshotStore store, org.springframework.jdbc.core.JdbcTemplate jdbc) {
+    private final MeterRegistry metrics;
+    private final AtomicInteger consecutiveFailures = new AtomicInteger();
+    private final AtomicReference<Instant> lastSuccess = new AtomicReference<>();
+    public PilotService(PilotProperties properties, PilotGateway gateway, PilotSnapshotStore store, org.springframework.jdbc.core.JdbcTemplate jdbc, MeterRegistry metrics, Clock clock) {
         this.properties=properties; this.gateway=gateway; this.store=store; this.jdbc=jdbc;
+        this.metrics=metrics;
+        metrics.gauge("vzljot.pilot.refresh.consecutive.failures", consecutiveFailures);
+        metrics.gauge("vzljot.pilot.refresh.snapshot.age", lastSuccess, success -> {
+            var observed = success.get();
+            return observed == null ? Double.NaN : Math.max(0, Duration.between(observed, clock.instant()).toMillis() / 1000.0);
+        });
     }
     public synchronized PilotSnapshotStore.Result refresh() {
         if (!properties.enabled()) throw PilotGateway.invalid("PILOT_DISABLED", "Пилот отключён.");
-        jdbc.update("INSERT INTO pilot_refresh_status(id,last_attempt_at) VALUES(1,now()) ON CONFLICT(id) DO UPDATE SET last_attempt_at=excluded.last_attempt_at");
+        var timing = Timer.start(metrics);
+        String outcome = "failure";
         try {
+            jdbc.update("INSERT INTO pilot_refresh_status(id,last_attempt_at) VALUES(1,now()) ON CONFLICT(id) DO UPDATE SET last_attempt_at=excluded.last_attempt_at");
             // No PostgreSQL transaction is held open while querying Windows SQL Server.
             var snapshot=gateway.capture(properties);
             var result=store.save(snapshot,properties);
+            lastSuccess.set(result.observedAt());
+            consecutiveFailures.set(0);
+            outcome = "success";
             return result;
         } catch (RuntimeException failure) {
-            jdbc.update("UPDATE pilot_refresh_status SET last_error='PILOT_REFRESH_FAILED' WHERE id=1");
+            consecutiveFailures.incrementAndGet();
+            try {
+                jdbc.update("UPDATE pilot_refresh_status SET last_error='PILOT_REFRESH_FAILED' WHERE id=1");
+            } catch (RuntimeException statusFailure) {
+                failure.addSuppressed(statusFailure);
+            }
             throw failure;
+        } finally {
+            metrics.counter("vzljot.pilot.refresh", "outcome", outcome).increment();
+            timing.stop(metrics.timer("vzljot.pilot.refresh.duration", "outcome", outcome));
         }
     }
 }

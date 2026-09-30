@@ -147,3 +147,35 @@ The database integration tests cover rollback after a failed consumer, retry
 backoff, stale-claim recovery and idempotent redelivery. Dispatch remains disabled
 in production because no real consumer is registered; pending events are not
 marked delivered merely because the dispatcher exists.
+
+## Pilot refresh instrumentation — 30 September 2026
+
+The service now records manual and automatic refresh outcomes and elapsed time
+in the application Micrometer registry. Consecutive failures reset only after
+successful transactional publication. Snapshot age measures seconds since the
+last successful publication observed by this application process; it remains
+unknown (NaN) until that process publishes successfully and does not measure
+archive recency. Counters and failure streaks restart with the process.
+
+Database failures while recording an attempt also count as failed refreshes.
+If recording the failure status fails too, the original exception is retained
+with the status-write exception suppressed. Metric tags contain only the fixed
+success/failure outcome, with no device identities or source error details.
+
+This increment does not provide remote alert delivery, durable failure counts,
+a metrics collector, or measured five-minute detection evidence. Production
+rollout of this instrumentation is pending.
+
+Verification passed with 114 backend tests and zero skipped database suites,
+PostgreSQL role checks, discovery/operations checks, frontend lint/tests/build,
+OpenAPI comparison and Chromium. Local evidence:
+`artifacts/verification/20260930T161659Z-bigwork-verify-8a2083cab445`.
+Regression coverage includes publication failure, recovery after repeated source
+failures, and simultaneous attempt/status persistence failure.
+
+Administrator diagnostic access is now implemented through Actuator metrics.
+Session authentication covers protected Actuator routes; health probes remain
+independent. Diagnostic routes require `integrations.manage` and completion of
+any required password change. HTTP integration tests verify anonymous/viewer
+denial, administrator metric reads and revocation after logout. The encrypted
+restore drill includes equivalent CA-validated HTTPS checks with `--metrics`.

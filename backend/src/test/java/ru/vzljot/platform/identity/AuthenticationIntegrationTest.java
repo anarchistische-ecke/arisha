@@ -152,7 +152,7 @@ class AuthenticationIntegrationTest {
             var login = browser.login(PASSWORD);
             assertThat(login.statusCode()).isEqualTo(200);
             assertThat(json.readTree(login.body()).path("forcePasswordChange").asBoolean()).isTrue();
-            for (var path : List.of("/api/v1/devices", "/api/v1/administration/integration-health", "/api/v1/saved-views?resourceType=DEVICES")) {
+            for (var path : List.of("/api/v1/devices", "/api/v1/administration/integration-health", "/api/v1/saved-views?resourceType=DEVICES", "/actuator/metrics", "/actuator/metrics/vzljot.pilot.refresh.snapshot.age")) {
                 var response = browser.request("GET",path,null,false);
                 assertThat(response.statusCode()).isEqualTo(403); assertThat(code(response)).isEqualTo("PASSWORD_CHANGE_REQUIRED");
             }
@@ -163,6 +163,26 @@ class AuthenticationIntegrationTest {
             assertThat(browser.request("GET","/actuator/health",null,false).statusCode()).isEqualTo(200);
             assertThat(browser.request("POST","/api/v1/session/logout",null,true).statusCode()).isEqualTo(204);
             assertThat(browser.request("GET","/api/v1/devices",null,false).statusCode()).isEqualTo(401);
+        }
+    }
+
+    @Test void diagnosticMetricsRequireAdministratorSessionAndLogoutRevokesAccess() throws Exception {
+        try (var browser = new Browser()) {
+            assertThat(browser.request("GET", "/actuator/metrics", null, false).statusCode()).isEqualTo(401);
+            assertThat(browser.login(PASSWORD).statusCode()).isEqualTo(200);
+            assertThat(browser.request("GET", "/actuator/metrics", null, false).statusCode()).isEqualTo(403);
+            assertThat(browser.request("GET", "/actuator/metrics/vzljot.pilot.refresh.snapshot.age", null, false).statusCode()).isEqualTo(403);
+            assertThat(browser.request("POST", "/api/v1/session/logout", null, true).statusCode()).isEqualTo(204);
+            jdbc.update("INSERT INTO user_role(user_id,role_code,granted_at) VALUES (?,'ADMINISTRATOR',now())", userId);
+            assertThat(browser.login(PASSWORD).statusCode()).isEqualTo(200);
+            var names = browser.request("GET", "/actuator/metrics", null, false);
+            assertThat(names.statusCode()).isEqualTo(200);
+            assertThat(names.body()).contains("vzljot.pilot.refresh.snapshot.age");
+            var age = browser.request("GET", "/actuator/metrics/vzljot.pilot.refresh.snapshot.age", null, false);
+            assertThat(age.statusCode()).isEqualTo(200);
+            assertThat(json.readTree(age.body()).path("name").asText()).isEqualTo("vzljot.pilot.refresh.snapshot.age");
+            assertThat(browser.request("POST", "/api/v1/session/logout", null, true).statusCode()).isEqualTo(204);
+            assertThat(browser.request("GET", "/actuator/metrics", null, false).statusCode()).isEqualTo(401);
         }
     }
 

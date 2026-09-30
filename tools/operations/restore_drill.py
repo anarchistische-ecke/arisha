@@ -66,7 +66,7 @@ def workbook_rows(raw):
 
 
 def https_workflow(directory, name, network, username, password, xlsx_export=False,
-                   selected_xlsx_export=False, load_accounts=None, load_dataset=None):
+                   selected_xlsx_export=False, load_accounts=None, load_dataset=None, metrics_admin=None):
     proxy = name + '-proxy'
     volume = name + '-caddy'
     loopback_network = name + '-https'
@@ -130,6 +130,10 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
             status, _ = request('/api/v1/devices?limit=1')
             if status != 401:
                 raise RuntimeError('Restored anonymous inventory was not denied')
+            if metrics_admin:
+                status, _ = request('/actuator/metrics')
+                if status != 401:
+                    raise RuntimeError('Restored anonymous metrics were not denied')
             if xlsx_export:
                 status, _ = request('/api/v1/devices/export.xlsx')
                 if status != 401:
@@ -152,6 +156,10 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
             if status != 200 or not json.loads(raw).get('items'):
                 raise RuntimeError('Restored authenticated inventory failed')
             selected_id = json.loads(raw)['items'][0]['id']
+            if metrics_admin:
+                status, _ = request('/actuator/metrics')
+                if status != 403:
+                    raise RuntimeError('Restored viewer metrics were not denied')
             if xlsx_export:
                 status, raw = request('/api/v1/devices/export.xlsx')
                 if status != 200 or workbook_rows(raw) < 1:
@@ -178,7 +186,26 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
                                     {'deviceIds': [selected_id]}, csrf)
                 if status != 401:
                     raise RuntimeError('Restored selected XLSX remained authorized after logout')
+            if metrics_admin:
+                status, _ = request('/api/v1/session/login', 'POST',
+                                      {'username': metrics_admin, 'password': password}, csrf)
+                if status != 200:
+                    raise RuntimeError('Restored metrics administrator login failed')
+                status, raw = request('/actuator/metrics')
+                if status != 200 or 'vzljot.pilot.refresh.snapshot.age' not in json.loads(raw).get('names', []):
+                    raise RuntimeError('Restored pilot metric discovery failed')
+                status, raw = request('/actuator/metrics/vzljot.pilot.refresh.snapshot.age')
+                if status != 200 or json.loads(raw).get('name') != 'vzljot.pilot.refresh.snapshot.age':
+                    raise RuntimeError('Restored pilot metric read failed')
+                status, _ = request('/api/v1/session/logout', 'POST', csrf=csrf)
+                if status != 204:
+                    raise RuntimeError('Restored metrics administrator logout failed')
+                status, _ = request('/actuator/metrics')
+                if status != 401:
+                    raise RuntimeError('Restored metrics remained authorized after logout')
         workflow = 'PASS; CA-validated HTTPS, login, protected inventory'
+        if metrics_admin:
+            workflow += ', administrator metrics with viewer denial'
         if xlsx_export:
             workflow += ', XLSX'
         if selected_xlsx_export:
@@ -204,6 +231,7 @@ def main():
                         help='Also verify authenticated device XLSX export in the HTTPS workflow')
     parser.add_argument('--selected-xlsx-export', action='store_true',
                         help='Also verify a one-device selected XLSX through authenticated HTTPS')
+    parser.add_argument('--metrics', action='store_true', help='Verify administrator metric access and viewer denial')
     parser.add_argument('--inventory-load', action='store_true',
                         help='Seed 4,492 devices in the disposable restore and measure 25 users')
     args = parser.parse_args()
@@ -213,6 +241,8 @@ def main():
         parser.error('--xlsx-export requires --https-workflow')
     if args.selected_xlsx_export and not args.xlsx_export:
         parser.error('--selected-xlsx-export requires --xlsx-export')
+    if args.metrics and not args.https_workflow:
+        parser.error('--metrics requires --https-workflow')
     if args.inventory_load and not args.https_workflow:
         parser.error('--inventory-load requires --https-workflow')
     started = time.monotonic()
@@ -288,7 +318,7 @@ def main():
         app_health = 'NOT_REQUESTED'
         https_health = 'NOT_REQUESTED'
         load_report = None
-        test_username = test_password = None
+        test_username = test_password = metrics_admin = None
         load_accounts = load_dataset = None
         if args.https_workflow:
             test_username = 'restore_probe_' + secrets.token_hex(8)
@@ -299,6 +329,13 @@ def main():
                 "password_changed_at,created_at,updated_at) VALUES ('" + user_id + "','" + test_username +
                 "','Restore test account','" + password_hash + "',true,false,now(),now(),now()); "
                 "INSERT INTO user_role(user_id,role_code,granted_at) VALUES ('" + user_id + "','VIEWER',now());")
+            if args.metrics:
+                metrics_admin = 'restore_metrics_' + secrets.token_hex(8)
+                admin_id = str(uuid.uuid4())
+                sql("INSERT INTO app_user(id,username,display_name,password_hash,enabled,force_password_change,"
+                    "password_changed_at,created_at,updated_at) VALUES ('" + admin_id + "','" + metrics_admin +
+                    "','Restore metrics account','" + password_hash + "',true,false,now(),now(),now()); "
+                    "INSERT INTO user_role(user_id,role_code,granted_at) VALUES ('" + admin_id + "','ADMINISTRATOR',now());")
             if args.inventory_load:
                 load_dataset = seed_inventory(sql)
                 load_accounts = ['restore_load_' + secrets.token_hex(6) + '_' + str(i)
@@ -360,7 +397,7 @@ def main():
             app_health = 'UP; anonymous session endpoint passed; external connections disabled'
             if args.https_workflow:
                 https_health, load_report = https_workflow(directory, name, network, test_username,
-                    test_password, args.xlsx_export, args.selected_xlsx_export, load_accounts, load_dataset)
+                    test_password, args.xlsx_export, args.selected_xlsx_export, load_accounts, load_dataset, metrics_admin)
         report = {'result': 'FAIL' if load_report and load_report['result'] != 'PASS' else 'PASS',
                   'tables': counts, 'verified_artifacts': verified,
                   'role_boundary_checks': 'PASS', 'application': app_health,
