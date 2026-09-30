@@ -451,3 +451,29 @@ with healthy status. The local monitor including full encrypted-backup hash
 returned `OK`; the pilot still had 168 readings and one active device. The XLSX
 contains the current local registry snapshot, which is limited by the pilot
 scope; it is not a complete Vzljot inventory or an approved UUTE mapping.
+
+## Selected-device XLSX release — 30 September 2026
+
+Deployed commit `c37c77d` as `vzljot-operations:selected-xlsx-20260930`, image
+`sha256:db73da9be895c9e3cac334e260234f4de67177650e3a23752f2111b1c289a75e`.
+The full gate passed 111 backend tests without skipped database suites, role,
+discovery and operations checks, frontend lint/tests/build, API contract and
+Chromium. Source/image archives and verified checksums are private on Linux
+under `artifacts/releases/c37c77d/`; the prior image remains for rollback.
+No schema migration was needed (Flyway V5).
+
+The predeployment encrypted backup `20260930T153156.658410Z.tar.gz.age` passed
+an isolated restore of the prior image and trusted HTTPS XLSX workflow. The
+postdeployment encrypted backup `20260930T153513.830204Z.tar.gz.age` passed
+verification under the seven-copy/seven-day/15 GB policy. Its isolated restore
+used the new image and temporary viewer account to download both the full and
+one-device selected XLSX through CA-validated HTTPS. Workbook integrity and
+row counts passed, and the selected POST was denied after logout. The account
+and downloads existed only in the disposable restored database. The encrypted
+exercise took 57.15 seconds with a 53.81-second-old recovery point at start.
+
+Production readiness and the local monitor with full backup hash returned `UP`
+and `OK`; the running container matched the new image. The pilot still had 168
+readings and one active device. Selected export rejects missing/inactive IDs as
+a whole and remains limited to the current local snapshot. Wider inventory,
+compatibility formatting and UUTE decisions are still open.

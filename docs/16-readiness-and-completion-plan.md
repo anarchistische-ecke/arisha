@@ -96,6 +96,13 @@ Production readiness and the local monitor are healthy. This confirms the bounde
 current local snapshot export only; it does not resolve deferred UUTE decisions or
 complete the wider inventory and reporting acceptance work.
 
+The registry can now export exactly 1–500 selected active devices across pages.
+The server checks the entire selection against one snapshot and fails a stale
+request instead of omitting rows. The deployed release passed the full gate and
+an isolated encrypted restore with an authenticated selected-device XLSX POST.
+This is still a pilot-scope, immediate download; durable compatibility export
+and wider reviewed inventory remain open.
+
 ## Observed pilot inventory changes — 30 September 2026
 
 Successful pilot refreshes compare the previous and newly published device state
