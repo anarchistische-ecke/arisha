@@ -381,3 +381,21 @@ and scheduled refresh reported OK. Runtime audit UPDATE/DELETE remain denied.
 `OUTBOX_DISPATCH_ENABLED=false` because no production consumer is registered.
 The shared History writer is active for new events, while pending outbox events
 remain retained for future reviewed consumers.
+
+## Local operations monitor — 30 September 2026
+
+Installed `tools/operations/monitor.py` on `homeserver-ts` without restarting the
+application. The preserved backup cron entry is joined by a once-per-minute local
+check and a daily 05:03 Moscow encrypted-backup checksum check. The monitor checks
+Compose PostgreSQL/app/proxy state, readiness-based app health, pilot refresh
+failure/age, backup presence/age and disk thresholds. A held backup lock suppresses
+expected service downtime; a lock older than 30 minutes alerts. Status and
+raise/clear events are private under `artifacts/operations/`; event transitions
+also go through `logger` with the `vzljot-monitor` tag. Cron logs use umask 077.
+
+Live initial check, full encrypted-backup hash and scheduled check each returned
+`OK` with no failures; pilot automatic refresh monitoring was confirmed enabled.
+The complete verification gate passed 106 backend tests with zero skipped database
+suites, plus role, discovery/operations, frontend, contract and Chromium stages.
+This is a server-local signal and audit trail. Remote alert delivery and a support
+escalation destination remain unconfigured and are not claimed.

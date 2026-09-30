@@ -1,6 +1,6 @@
 # Project readiness and completion plan
 
-Current assessment: 29 September 2026. Historical assessments and implementation
+Current assessment: 30 September 2026. Historical assessments and implementation
 records remain in Git and the [deployment record](../deploy/homeserver.md).
 The [delivery plan](07-delivery-and-verification.md) defines acceptance; this
 summary does not substitute for owner or technical approval.
@@ -20,7 +20,7 @@ inferred, and wider channel/time/report semantics still need review.
 
 | Priority | Current evidence | Remaining completion criteria |
 | --- | --- | --- |
-| 1 — Deployment and recovery | Separate PostgreSQL runtime/migration roles; runtime audit insert/select grant applied and checked on Linux; committed source; pinned image bases and saved Linux releases; daily encrypted Linux backups with seven-copy/seven-day/15 GB retention; isolated DB/artifact/application recovery; export-storage readiness check | Authenticated workflow/trusted-HTTPS disaster exercise, durable operational alerting, measured recovery targets and hosted CI/branch protection. The user explicitly replaced off-server backups with Linux-only storage; off-server protection is not claimed. |
+| 1 — Deployment and recovery | Separate PostgreSQL runtime/migration roles; runtime audit insert/select grant applied and checked on Linux; committed source; pinned image bases and saved Linux releases; daily encrypted Linux backups with seven-copy/seven-day/15 GB retention; isolated DB/artifact/application recovery; export-storage readiness check; local service/backup/disk/pilot monitor with persisted transition events and journal notices | Authenticated workflow/trusted-HTTPS disaster exercise, remote alert delivery and escalation, measured recovery targets and hosted CI/branch protection. The user explicitly replaced off-server backups with Linux-only storage; off-server protection is not claimed. |
 | 2 — Current discovery and business mapping | Full current metadata/identity capture validated on Linux; no schema drift from baseline; one device serial change; refreshed 1,060-row workbook review; current app-account permission capture matches its narrow pilot grant script | Review current UUTE bindings, supply product/build and consistency evidence, obtain DBA approval of application rights, and approve channel/time/quality semantics with scoped archive samples. |
 | 3 — Read-only foundation | Registries, saved views, selection/sorting, detail inspectors, pilot charts/table, durable CSV exports, and observed device/attachment history on each pilot refresh; opt-in two-minute automatic refresh for the same allowlisted pilot | Measured five-minute detection under failures and automatic refresh across the reviewed wider inventory; supported device families; XLSX/inventory exports; complete workspaces and integration metrics. |
 | 4 — Accept Phase 1 | Narrow pilot numerical/browser/restart/failure checks passed | Full scoped source reconciliation and performance at twice the measured dataset and 25 users; all Phase 1 exit criteria and owner acceptance. |
@@ -44,6 +44,11 @@ coverage, transactional consistency, application-account review or business appr
 The [30 September application-account comparison](discovery/application-permissions-2026-09-30.md)
 shows exact pilot-grant coverage within its visible tables; DBA review and any
 wider read grant remain open.
+
+The project owner deferred the current UUTE binding review on 30 September while
+engineering proceeds on independent readiness work. The private packet and
+decision templates remain prepared; no binding decisions or approvals were
+recorded by this deferral.
 
 ## Unchanged acceptance constraints
 

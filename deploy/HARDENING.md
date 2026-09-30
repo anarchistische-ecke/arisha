@@ -89,6 +89,32 @@ count/bytes and policy. `backups/scheduled-backup.log` contains the last run and
 is overwritten rather than appended indefinitely. Existing cron jobs are kept.
 No remote transfers, Mac notifications or Mac recovery key are required.
 
+## Local operations monitor
+
+`tools/operations/monitor.py` checks the current encrypted recovery point (present,
+verified metadata, at most 26 hours old), disk use (80/90 percent), Compose
+PostgreSQL/application/proxy state, and the pilot refresh error/age when automatic
+refresh is enabled. It uses the application's readiness-based Docker health check;
+the proxy check confirms its process is running. A backup holding the shared lock
+temporarily suppresses service and pilot checks; a lock held longer than 30 minutes
+raises an alert. Run the checksum mode daily to rehash the encrypted archive.
+
+The monitor writes private `artifacts/operations/monitor-status.json` and an
+append-only `monitor-events.jsonl` with raise/clear transitions. Transitions also
+go to the host journal under `vzljot-monitor`. Repeated failures do not flood the
+journal. The files contain only codes and timestamps. These are **local alerts**;
+no remote notification destination or support escalation is configured yet.
+Inspect with `sudo journalctl -t vzljot-monitor` and `cat
+artifacts/operations/monitor-status.json` on the server. The scheduled run log is
+overwritten each minute.
+
+Production crontab includes these entries alongside the backup job:
+
+```cron
+* * * * * umask 077; cd /home/appserver/vzljot-operations && /usr/bin/python3 tools/operations/monitor.py > artifacts/operations/monitor-run.log 2>&1 # vzljot-operations-monitor
+3 5 * * * umask 077; cd /home/appserver/vzljot-operations && /usr/bin/python3 tools/operations/monitor.py --check-backup-hash > artifacts/operations/monitor-hash.log 2>&1 # vzljot-operations-monitor-hash
+```
+
 ## Restore drills
 
 Decrypt an archive with the Linux recovery identity into a temporary mode-0700
