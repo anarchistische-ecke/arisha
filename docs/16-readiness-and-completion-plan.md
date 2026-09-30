@@ -23,7 +23,7 @@ inferred, and wider channel/time/report semantics still need review.
 | 1 — Deployment and recovery | Separate PostgreSQL runtime/migration roles; runtime audit insert/select grant applied and checked on Linux; committed source; pinned image bases and saved Linux releases; daily encrypted Linux backups with seven-copy/seven-day/15 GB retention; isolated DB/artifact/application recovery including CA-validated HTTPS login, protected inventory and logout; export-storage readiness check; local service/backup/disk/pilot monitor with persisted transition events and journal notices | Full-host recovery and human/browser trust exercise, remote alert delivery and escalation, production-scale RTO/RPO evidence and hosted CI/branch protection. The user explicitly replaced off-server backups with Linux-only storage; off-server protection is not claimed. |
 | 2 — Current discovery and business mapping | Full current metadata/identity capture validated on Linux; no schema drift from baseline; one device serial change; refreshed 1,060-row workbook review; current app-account permission capture matches its narrow pilot grant script | Review current UUTE bindings, supply product/build and consistency evidence, obtain DBA approval of application rights, and approve channel/time/quality semantics with scoped archive samples. |
 | 3 — Read-only foundation | Registries, saved views, selection/sorting, detail inspectors, pilot charts/table, durable CSV exports, bounded current-snapshot device XLSX download including exact selected-device bulk export, and observed device/attachment history on each pilot refresh; opt-in two-minute automatic refresh for the same allowlisted pilot | Measured five-minute detection under failures and automatic refresh across the reviewed wider inventory; supported device families; durable/compatibility XLSX and wider inventory exports; complete workspaces and integration metrics. |
-| 4 — Accept Phase 1 | Narrow pilot numerical/browser/restart/failure checks passed | Full scoped source reconciliation and performance at twice the measured dataset and 25 users; all Phase 1 exit criteria and owner acceptance. |
+| 4 — Accept Phase 1 | Narrow pilot numerical/browser/restart/failure checks passed; isolated two-times-source-size device inventory/detail load passed the two-second p95 target with 25 authenticated accounts | Full scoped source reconciliation and performance for UUTE/address, 31-day readings and concurrent exports at representative distributions; all Phase 1 exit criteria and owner acceptance. |
 | 5 — Operational workflows | Database scaffolding; shared transactional History writer; claim/retry outbox dispatcher and idempotent-consumer tests, disabled until a real consumer exists | Real outbox consumers and alerting, profiles/dictionaries, issue lifecycle, comments, assignments and full timeline. |
 | 6 — Google Sheets coexistence | Historical reconciliation/field-map/review tooling | Reviewed current import, identity protection, event processing/projection, conflict resolution and no-loop recovery tests. |
 | 7 — Guarded device changes | Source writes remain disabled | Preview, concurrency/idempotency, reauthentication, verification/recovery and safe reassignment tested against a restored source database. |
@@ -102,6 +102,12 @@ request instead of omitting rows. The deployed release passed the full gate and
 an isolated encrypted restore with an authenticated selected-device XLSX POST.
 This is still a pilot-scope, immediate download; durable compatibility export
 and wider reviewed inventory remain open.
+
+An [isolated 25-account load exercise](performance/device-inventory-load-2026-09-30.md)
+on the production host measured 250 device inventory and 250 device detail
+requests against 4,492 active devices. Both p95 latencies met the two-second
+target. The fixtures are synthetic and the remaining Phase 1 load routes are
+not yet covered.
 
 ## Observed pilot inventory changes — 30 September 2026
 

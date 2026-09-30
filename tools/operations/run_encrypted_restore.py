@@ -23,6 +23,7 @@ def main():
     parser.add_argument('--https-workflow', action='store_true')
     parser.add_argument('--xlsx-export', action='store_true')
     parser.add_argument('--selected-xlsx-export', action='store_true')
+    parser.add_argument('--inventory-load', action='store_true')
     args = parser.parse_args()
     os.umask(0o077)
     started = time.monotonic()
@@ -57,6 +58,8 @@ def main():
             command.append('--xlsx-export')
         if args.selected_xlsx_export:
             command.append('--selected-xlsx-export')
+        if args.inventory_load:
+            command.append('--inventory-load')
         subprocess.run(command, check=True, stdout=subprocess.DEVNULL)
         report = json.loads((restored / 'restore-verification.json').read_text())
         report['encrypted_exercise_elapsed_seconds'] = round(time.monotonic() - started, 2)
@@ -67,9 +70,14 @@ def main():
         temporary_report = backups / 'restore-verification.json.tmp'
         temporary_report.write_text(json.dumps(report, indent=2) + '\n')
         temporary_report.replace(target)
-        print(json.dumps({key: report[key] for key in ('result', 'application',
+        summary = {key: report[key] for key in ('result', 'application',
             'trusted_https_workflow', 'verified_artifacts', 'restore_elapsed_seconds',
-            'encrypted_exercise_elapsed_seconds', 'backup_age_at_exercise_start_seconds')}))
+            'encrypted_exercise_elapsed_seconds', 'backup_age_at_exercise_start_seconds')}
+        if report.get('inventory_load') is not None:
+            summary['inventory_load'] = report['inventory_load']
+        print(json.dumps(summary))
+        if report['result'] != 'PASS':
+            raise RuntimeError('Isolated restore or inventory load did not pass')
 
 
 if __name__ == '__main__':

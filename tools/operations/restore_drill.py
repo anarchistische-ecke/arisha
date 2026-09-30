@@ -8,6 +8,7 @@ import io
 import os
 import tarfile
 from backup import file_sha256
+from inventory_load import CONCURRENT_USERS, run_load, seed_inventory
 import json
 from pathlib import Path
 import secrets
@@ -65,7 +66,7 @@ def workbook_rows(raw):
 
 
 def https_workflow(directory, name, network, username, password, xlsx_export=False,
-                   selected_xlsx_export=False):
+                   selected_xlsx_export=False, load_accounts=None, load_dataset=None):
     proxy = name + '-proxy'
     volume = name + '-caddy'
     loopback_network = name + '-https'
@@ -160,6 +161,8 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
                                       {'deviceIds': [selected_id]}, csrf)
                 if status != 200 or workbook_rows(raw) != 1:
                     raise RuntimeError('Restored selected-device XLSX export failed')
+            load_report = (run_load(hostname, port, ca, load_accounts, password, load_dataset, directory)
+                           if load_accounts is not None else None)
             status, _ = request('/api/v1/session/logout', 'POST', csrf=csrf)
             if status != 204:
                 raise RuntimeError('Restored logout failed')
@@ -180,7 +183,7 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
             workflow += ', XLSX'
         if selected_xlsx_export:
             workflow += ', selected XLSX'
-        return workflow + ' and logout'
+        return workflow + ' and logout', load_report
     finally:
         if proxy_created:
             subprocess.run(['docker', 'rm', '-f', proxy], check=True, stdout=subprocess.DEVNULL)
@@ -201,6 +204,8 @@ def main():
                         help='Also verify authenticated device XLSX export in the HTTPS workflow')
     parser.add_argument('--selected-xlsx-export', action='store_true',
                         help='Also verify a one-device selected XLSX through authenticated HTTPS')
+    parser.add_argument('--inventory-load', action='store_true',
+                        help='Seed 4,492 devices in the disposable restore and measure 25 users')
     args = parser.parse_args()
     if args.https_workflow and not args.app_image:
         parser.error('--https-workflow requires --app-image')
@@ -208,6 +213,8 @@ def main():
         parser.error('--xlsx-export requires --https-workflow')
     if args.selected_xlsx_export and not args.xlsx_export:
         parser.error('--selected-xlsx-export requires --xlsx-export')
+    if args.inventory_load and not args.https_workflow:
+        parser.error('--inventory-load requires --https-workflow')
     started = time.monotonic()
     started_at = datetime.now(timezone.utc)
     directory = args.backup.resolve()
@@ -280,7 +287,9 @@ def main():
         sql('DROP TABLE public.permission_probe', 'vzljot_migrator')
         app_health = 'NOT_REQUESTED'
         https_health = 'NOT_REQUESTED'
+        load_report = None
         test_username = test_password = None
+        load_accounts = load_dataset = None
         if args.https_workflow:
             test_username = 'restore_probe_' + secrets.token_hex(8)
             test_password = secrets.token_urlsafe(24)
@@ -290,6 +299,17 @@ def main():
                 "password_changed_at,created_at,updated_at) VALUES ('" + user_id + "','" + test_username +
                 "','Restore test account','" + password_hash + "',true,false,now(),now(),now()); "
                 "INSERT INTO user_role(user_id,role_code,granted_at) VALUES ('" + user_id + "','VIEWER',now());")
+            if args.inventory_load:
+                load_dataset = seed_inventory(sql)
+                load_accounts = ['restore_load_' + secrets.token_hex(6) + '_' + str(i)
+                                 for i in range(CONCURRENT_USERS)]
+                values = ','.join("('" + str(uuid.uuid4()) + "','" + username +
+                                  "','Restore load account','" + password_hash +
+                                  "',true,false,now(),now(),now())" for username in load_accounts)
+                sql("WITH users AS (INSERT INTO app_user(id,username,display_name,password_hash,enabled,"
+                    "force_password_change,password_changed_at,created_at,updated_at) VALUES " + values +
+                    " RETURNING id) INSERT INTO user_role(user_id,role_code,granted_at) "
+                    "SELECT id,'VIEWER',now() FROM users")
         if args.app_image:
             inspected = json.loads(subprocess.check_output(['docker', 'image', 'inspect', args.app_image]))[0]
             if inspected['Id'] != manifest['image']:
@@ -339,11 +359,13 @@ def main():
                 raise RuntimeError('Unexpected restored session response')
             app_health = 'UP; anonymous session endpoint passed; external connections disabled'
             if args.https_workflow:
-                https_health = https_workflow(directory, name, network, test_username, test_password,
-                                             args.xlsx_export, args.selected_xlsx_export)
-        report = {'result': 'PASS', 'tables': counts, 'verified_artifacts': verified,
+                https_health, load_report = https_workflow(directory, name, network, test_username,
+                    test_password, args.xlsx_export, args.selected_xlsx_export, load_accounts, load_dataset)
+        report = {'result': 'FAIL' if load_report and load_report['result'] != 'PASS' else 'PASS',
+                  'tables': counts, 'verified_artifacts': verified,
                   'role_boundary_checks': 'PASS', 'application': app_health,
                   'trusted_https_workflow': https_health,
+                  'inventory_load': load_report,
                   'restore_elapsed_seconds': round(time.monotonic() - started, 2),
                   'backup_age_at_start_seconds': round(started_at.timestamp() -
                       (directory / 'postgres.dump').stat().st_mtime, 2),

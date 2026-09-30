@@ -477,3 +477,17 @@ and `OK`; the running container matched the new image. The pilot still had 168
 readings and one active device. Selected export rejects missing/inactive IDs as
 a whole and remains limited to the current local snapshot. Wider inventory,
 compatibility formatting and UUTE decisions are still open.
+
+## Isolated device inventory load — 30 September 2026
+
+The verified postrelease backup `20260930T153513.830204Z.tar.gz.age` was restored
+on the server with the saved `selected-xlsx-20260930` image. In the disposable
+database only, the load drill expanded the active device count to 4,492 (twice
+the 29 September 2,246-device source capture) and added 772 synthetic nodes.
+Twenty-five temporary viewer accounts ran 250 device-list and 250 device-detail
+requests through CA-validated HTTPS. Warmup verified the total count and detail
+IDs. Device-list p95 was 1,265.61 ms and detail p95 was 1,103.58 ms, both below
+the two-second target. The complete load stage took 19.94 seconds. Full results
+and limitations are in the [performance record](../docs/performance/device-inventory-load-2026-09-30.md);
+the private machine-readable report remains on Linux. Disposable resources were
+removed, and production readiness and the local monitor stayed healthy.
