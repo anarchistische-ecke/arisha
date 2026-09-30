@@ -501,3 +501,44 @@ detail, 770.71 ms for nodes at an address and 764.85 ms for node detail. All
 met the two-second target. The encrypted exercise took 115.16 seconds; its
 private report replaced the earlier load report. Production readiness and
 the local monitor remained healthy, and no disposable resources remained.
+
+## Pilot refresh metrics and administrator diagnostics — 30 September 2026
+
+Deployed commit `9bd9f20` as `vzljot-operations:pilot-metrics-20260930`, image
+`sha256:e3e7b11ed0fc6ae27778412313a33e3449a937cb45093a6deb05fcefe4284615`.
+The full gate passed 115 backend tests with no skipped database suites, role,
+discovery/operations, frontend lint/tests/build, OpenAPI comparison and Chromium.
+Evidence is local at
+`artifacts/verification/20260930T162910Z-bigwork-verify-5b3b3fa684ed`.
+Verified source/image archives are private on Linux under
+`artifacts/releases/9bd9f20/`; the selected-XLSX image remains for rollback.
+No database migration was needed (Flyway V5).
+
+The release records refresh success/failure counts and duration, consecutive
+failures and age since this process last published a successful snapshot.
+The age remains unknown until a successful refresh and does not describe the
+recency of the historical readings. Metrics reset at restart. Failure-status
+persistence no longer masks the original refresh exception when PostgreSQL
+is unavailable.
+
+`/actuator/metrics` and its metric-detail routes require the normal application
+session with `integrations.manage` and no pending password change. Viewers are
+denied. Public health probes bypass session authentication. This release does
+not configure a collector, remote alerts or a service account for scraping.
+
+The predeployment encrypted recovery point
+`20260930T163042.143203Z.tar.gz.age` passed the isolated prior-image restore with
+CA-validated HTTPS login, both XLSX downloads and logout (74.49 seconds). The
+postdeployment backup `20260930T163441.407944Z.tar.gz.age` verified under the
+seven-copy/seven-day/15 GB policy. Production readiness and the local monitor
+returned `UP` and `OK`, anonymous metric access returned 401, and the expected
+image was healthy with 168 pilot readings and one active device.
+
+The postdeployment isolated restore passed the same workflow plus anonymous and
+viewer metric denial, temporary-administrator metric discovery/detail reads,
+and denial after logout, all through CA-validated HTTPS. All three active
+artifacts and runtime role boundaries verified. The encrypted exercise took
+57.55 seconds; the recovery point was 74.17 seconds old at start. Temporary
+accounts, downloads, decrypted material and disposable Docker resources were
+removed. This remains a same-server drill; full-host recovery and remote
+alerts remain open.

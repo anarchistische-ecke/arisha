@@ -163,13 +163,13 @@ with the status-write exception suppressed. Metric tags contain only the fixed
 success/failure outcome, with no device identities or source error details.
 
 This increment does not provide remote alert delivery, durable failure counts,
-a metrics collector, or measured five-minute detection evidence. Production
-rollout of this instrumentation is pending.
+a metrics collector, or measured five-minute detection evidence. The instrumentation is deployed on `homeserver-ts` as
+`pilot-metrics-20260930`.
 
-Verification passed with 114 backend tests and zero skipped database suites,
+Verification passed with 115 backend tests and zero skipped database suites,
 PostgreSQL role checks, discovery/operations checks, frontend lint/tests/build,
 OpenAPI comparison and Chromium. Local evidence:
-`artifacts/verification/20260930T161659Z-bigwork-verify-8a2083cab445`.
+`artifacts/verification/20260930T162910Z-bigwork-verify-5b3b3fa684ed`.
 Regression coverage includes publication failure, recovery after repeated source
 failures, and simultaneous attempt/status persistence failure.
 
@@ -179,3 +179,9 @@ independent. Diagnostic routes require `integrations.manage` and completion of
 any required password change. HTTP integration tests verify anonymous/viewer
 denial, administrator metric reads and revocation after logout. The encrypted
 restore drill includes equivalent CA-validated HTTPS checks with `--metrics`.
+
+The deployed release and fresh Linux encrypted recovery point passed an isolated
+restore with trusted HTTPS metric discovery/detail reads by a temporary
+administrator, anonymous/viewer denial and logout revocation. Both XLSX paths
+also passed. Production readiness and the local monitor are healthy. See the
+[deployment record](../deploy/homeserver.md) for release and backup identities.
