@@ -330,3 +330,21 @@ UP. The 168 pilot readings and three active artifacts remained; zero observed
 history events existed before a subsequent source change. `.env.production` now
 pins this image tag. The source archive and image archive are retained on Linux
 under `artifacts/releases/5b60aa7/`; the previous image remains for rollback.
+
+## Automatic pilot refresh — 30 September 2026
+
+Deployed commit `6a0ea46` as `vzljot-operations:pilot-auto-refresh-20260930`,
+image `sha256:a014ec3219e7157d937c9a6235aa9f5b04d8bb44cd6a786b5180171fbb7c1f76`.
+The protected production environment enables `VZLJOT_PILOT_AUTO_REFRESH_ENABLED`
+for the existing one-device read-only pilot. The scheduler waits 30 seconds after
+startup, then waits 120 seconds after each completed refresh. It invokes the same
+allowlisted SQL capture and atomic PostgreSQL publication as manual refresh.
+Failures preserve the last good snapshot and set the existing sanitized status.
+
+Clean verification passed 104 backend tests with no skipped database suites, 68
+frontend tests, contract checks and Chromium. No migration was required. The first
+scheduled live refresh succeeded (`last_error=OK`); the 168 pilot readings remained
+and no external-change event was emitted for the unchanged observed state. The
+app stayed ready. The source and image archives under `artifacts/releases/6a0ea46/`
+passed SHA-256 checks. The prior `observed-history-20260930` image remains available
+for rollback. The 03:30 Moscow backup schedule and 15 GB combined limit remain.
