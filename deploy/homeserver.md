@@ -423,3 +423,31 @@ all disposable Docker resources. Subsequent production readiness over trusted
 HTTPS returned `UP`, and the local monitor returned `OK`. This measures a
 same-server isolated restore; loss of this server's local backup and key, browser
 trust-store setup and production-scale RTO/RPO remain untested.
+
+## Device snapshot XLSX release — 30 September 2026
+
+Deployed commit `a5880ba` as `vzljot-operations:device-xlsx-20260930`, image
+`sha256:d78eed1dfcd1844cdfbad663e03ceb276fd13e6ed61f240a7410841dff696957`.
+The full predeployment gate passed 110 backend tests with no skipped database
+suites, frontend lint/tests/build, contract comparison and Chromium. Source and
+image archives with verified checksums are stored privately on Linux under
+`artifacts/releases/a5880ba/`; the previous image remains available for rollback.
+No database migration was needed (Flyway remains at V5).
+
+The predeployment encrypted backup `20260930T114721.918839Z.tar.gz.age` passed
+verification and an isolated restore with CA-validated HTTPS login, protected
+inventory and logout. After deployment, encrypted backup
+`20260930T115357.025039Z.tar.gz.age` verified under the seven-copy/seven-day/
+15 GB policy. Its isolated restore used the new saved image and passed the same
+HTTPS workflow plus an authenticated XLSX download. The workbook ZIP and sheet
+contained inventory rows; anonymous requests were denied before login and after
+logout. The temporary account and downloaded file existed only in the isolated
+restore. The full encrypted exercise took 57.55 seconds, with a 50-second-old
+recovery point at start.
+
+Production's certificate-validated readiness returned `UP`, the XLSX route denied
+an anonymous request with HTTP 401, and the app container ran the expected image
+with healthy status. The local monitor including full encrypted-backup hash
+returned `OK`; the pilot still had 168 readings and one active device. The XLSX
+contains the current local registry snapshot, which is limited by the pilot
+scope; it is not a complete Vzljot inventory or an approved UUTE mapping.

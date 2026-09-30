@@ -89,6 +89,13 @@ and logout. The latest backup was 707 seconds old at the final exercise start;
 encrypted archive verification, decryption and workflow completion took 52 seconds. These are measured drill
 results, not a promise for a full-host disaster or production-scale recovery.
 
+The device snapshot XLSX release is now live on `homeserver-ts`. Its predeployment
+and postdeployment encrypted backups verified, and the postdeployment isolated
+restore passed an authenticated workbook download through CA-validated HTTPS.
+Production readiness and the local monitor are healthy. This confirms the bounded
+current local snapshot export only; it does not resolve deferred UUTE decisions or
+complete the wider inventory and reporting acceptance work.
+
 ## Observed pilot inventory changes — 30 September 2026
 
 Successful pilot refreshes compare the previous and newly published device state
