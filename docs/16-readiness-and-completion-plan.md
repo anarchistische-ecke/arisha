@@ -22,7 +22,7 @@ inferred, and wider channel/time/report semantics still need review.
 | --- | --- | --- |
 | 1 — Deployment and recovery | Separate PostgreSQL runtime/migration roles; committed source; pinned image bases and saved Linux releases; daily encrypted Linux backups with seven-copy/seven-day/15 GB retention; isolated DB/artifact/application recovery; export-storage readiness check | Authenticated workflow/trusted-HTTPS disaster exercise, durable operational alerting, measured recovery targets and hosted CI/branch protection. The user explicitly replaced off-server backups with Linux-only storage; off-server protection is not claimed. |
 | 2 — Current discovery and business mapping | Full current metadata/identity capture validated on Linux; no schema drift from baseline; one device serial change; refreshed 1,060-row workbook review | Review current UUTE bindings, supply product/build and consistency evidence, review application permissions, and approve channel/time/quality semantics with scoped archive samples. |
-| 3 — Read-only foundation | Registries, saved views, selection/sorting, detail inspectors, pilot charts/table, durable CSV exports, and observed device/attachment history on each supervised pilot refresh | Automatic scoped inventory polling and five-minute detection; supported device families; XLSX/inventory exports; complete workspaces and integration metrics. |
+| 3 — Read-only foundation | Registries, saved views, selection/sorting, detail inspectors, pilot charts/table, durable CSV exports, and observed device/attachment history on each pilot refresh; opt-in two-minute automatic refresh for the same allowlisted pilot | Measured five-minute detection under failures and automatic refresh across the reviewed wider inventory; supported device families; XLSX/inventory exports; complete workspaces and integration metrics. |
 | 4 — Accept Phase 1 | Narrow pilot numerical/browser/restart/failure checks passed | Full scoped source reconciliation and performance at twice the measured dataset and 25 users; all Phase 1 exit criteria and owner acceptance. |
 | 5 — Operational workflows | Database scaffolding and selected audit producers | Shared history/outbox boundaries, profiles/dictionaries, issue lifecycle, comments, assignments and full timeline. |
 | 6 — Google Sheets coexistence | Historical reconciliation/field-map/review tooling | Reviewed current import, identity protection, event processing/projection, conflict resolution and no-loop recovery tests. |
@@ -80,6 +80,7 @@ node label or address path creates an append-only event. An unchanged refresh
 creates none; failed publication rolls back events with the inventory. The device
 inspector shows the latest 50 observations. Its source actor and exact change
 time remain unknown. A record absent from the pilot scope is labelled as no
-longer observed, never as proof of deletion in Vzljot. This feature only applies
-when the supervised pilot refresh runs; the wider five-minute detection criterion
-remains open until scheduled scoped polling is designed and tested.
+longer observed, never as proof of deletion in Vzljot. The same allowlisted pilot can now refresh automatically every two minutes when
+`VZLJOT_PILOT_AUTO_REFRESH_ENABLED=true`. Failed cycles retain the last good
+snapshot and surface an unavailable integration state. Wider inventory coverage
+and measured five-minute detection under failures remain open.

@@ -39,6 +39,9 @@ management:
 app:
   pilot:
     enabled: ${VZLJOT_PILOT_ENABLED:false}
+    auto-refresh-enabled: ${VZLJOT_PILOT_AUTO_REFRESH_ENABLED:false}
+    refresh-delay-ms: 120000
+    refresh-initial-delay-ms: 30000
     device-ids: ${VZLJOT_PILOT_DEVICE_IDS:}
     start: ${VZLJOT_PILOT_START:}
     end: ${VZLJOT_PILOT_END:}
