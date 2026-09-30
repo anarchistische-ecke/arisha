@@ -21,7 +21,7 @@ inferred, and wider channel/time/report semantics still need review.
 | Priority | Current evidence | Remaining completion criteria |
 | --- | --- | --- |
 | 1 — Deployment and recovery | Separate PostgreSQL runtime/migration roles; runtime audit insert/select grant applied and checked on Linux; committed source; pinned image bases and saved Linux releases; daily encrypted Linux backups with seven-copy/seven-day/15 GB retention; isolated DB/artifact/application recovery including CA-validated HTTPS login, protected inventory and logout; export-storage readiness check; local service/backup/disk/pilot monitor with persisted transition events and journal notices | Full-host recovery and human/browser trust exercise, remote alert delivery and escalation, production-scale RTO/RPO evidence and hosted CI/branch protection. The user explicitly replaced off-server backups with Linux-only storage; off-server protection is not claimed. |
-| 2 — Current discovery and business mapping | Full current metadata/identity capture validated on Linux; no schema drift from baseline; one device serial change; refreshed 1,060-row workbook review; current app-account permission capture matches its narrow pilot grant script | Review current UUTE bindings, supply product/build and consistency evidence, obtain DBA approval of application rights, and approve channel/time/quality semantics with scoped archive samples. |
+| 2 — Current discovery and business mapping | Full current metadata/identity capture validated on Linux; no schema drift from baseline; one device serial change; refreshed 1,060-row workbook review; owner bulk approval of 183 unambiguous bindings validated against retained evidence; current app-account permission capture matches its narrow pilot grant script | Resolve the 225 pending UUTE content rows and review exclusions, supply product/build and consistency evidence, obtain DBA approval of application rights, and approve channel/time/quality semantics with scoped archive samples. |
 | 3 — Read-only foundation | Registries, saved views, selection/sorting, detail inspectors, pilot charts/table, durable CSV/XLSX reading exports, bounded current-snapshot device XLSX download including exact selected-device bulk export, and observed device/attachment history on each pilot refresh; opt-in two-minute automatic refresh for the same allowlisted pilot | Measured five-minute detection under failures and automatic refresh across the reviewed wider inventory; supported device families; durable/compatibility XLSX and wider inventory exports; complete workspaces and integration metrics. |
 | 4 — Accept Phase 1 | Narrow pilot numerical/browser/restart/failure checks passed; isolated two-times-source-size device, address and node inventory/detail load passed the two-second p95 target with 25 authenticated accounts | Full scoped source reconciliation and performance for UUTE, 31-day readings and concurrent exports at representative distributions; all Phase 1 exit criteria and owner acceptance. |
 | 5 — Operational workflows | Database scaffolding; shared transactional History writer; claim/retry outbox dispatcher and idempotent-consumer tests, disabled until a real consumer exists | Real outbox consumers and alerting, profiles/dictionaries, issue lifecycle, comments, assignments and full timeline. |
@@ -45,17 +45,21 @@ The [30 September application-account comparison](discovery/application-permissi
 shows exact pilot-grant coverage within its visible tables; DBA review and any
 wider read grant remain open.
 
-The project owner deferred the current UUTE binding review on 30 September while
-engineering proceeds on independent readiness work. The private packet and
-decision templates remain prepared; no binding decisions or approvals were
-recorded by this deferral.
+After initially deferring the current UUTE binding review on 30 September, the
+project owner explicitly authorized approval of the unambiguous matches.
+All 183 sole-candidate bindings are now recorded and validated on Linux, retaining
+both node and scheme identities. This is bulk owner authorization, with no claim
+of individual manual row inspection. The 225 unresolved content rows remain
+pending. No application import or source write was performed.
 
 ## Unchanged acceptance constraints
 
 The refreshed review compares the September 22 workbook with September 29 source
-identities: 408 content rows (183 provisional matches, 225 unresolved) and 652
-exclusions. The workbook itself has not been refreshed. Bindings require explicit
-owner decisions against the new packet hashes. The
+identities: 408 content rows (183 matches now owner-approved, 225 unresolved) and
+652 excluded evidence rows without a new owner exclusion decision. The workbook
+itself has not been refreshed. The approvals are bound to the retained packet and
+input hashes; changed evidence requires revalidation and review of changed rows.
+Import and live capability approval remain disabled. The
 [current owner review handoff](discovery/current-owner-review-2026-09-30.md)
 records the private review path and validation command. Multiple attachments
 remain explicit.
