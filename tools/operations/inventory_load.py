@@ -75,10 +75,17 @@ def seed_inventory(sql):
     actual = int(sql('SELECT count(*) FROM vz_device_ref WHERE active'))
     if actual != TARGET_DEVICES:
         raise RuntimeError('Synthetic inventory count differs from target')
+    addresses = int(sql('SELECT count(*) FROM vz_address_ref WHERE active'))
+    nodes = int(sql('SELECT count(*) FROM vz_node_ref WHERE active'))
+    if addresses < SYNTHETIC_NODES or nodes < SYNTHETIC_NODES:
+        raise RuntimeError('Synthetic address or node count differs from target')
     return {'sourceCaptureDevices': 2246, 'sourceCaptureNodes': 386,
             'restoredDevicesBeforeSeed': existing, 'activeDevices': actual,
+            'activeAddresses': addresses, 'activeNodes': nodes,
             'syntheticDevices': count, 'syntheticNodes': SYNTHETIC_NODES,
-            'deviceIds': [synthetic_id('device', i) for i in range(1, count + 1)]}
+            'deviceIds': [synthetic_id('device', i) for i in range(1, count + 1)],
+            'addressIds': [synthetic_id('address', i) for i in range(1, SYNTHETIC_NODES + 1)],
+            'nodeIds': [synthetic_id('node', i) for i in range(1, SYNTHETIC_NODES + 1)]}
 
 
 def run_load(hostname, port, ca, usernames, password, dataset, directory):
@@ -126,6 +133,8 @@ def run_load(hostname, port, ca, usernames, password, dataset, directory):
             sessions.append((cookies, body))
 
         ids = dataset['deviceIds']
+        address_ids = dataset['addressIds']
+        node_ids = dataset['nodeIds']
         barrier = threading.Barrier(CONCURRENT_USERS)
 
         def user_requests(index):
@@ -138,16 +147,37 @@ def run_load(hostname, port, ca, usernames, password, dataset, directory):
             curl('/api/v1/devices/' + ids[index], cookies, body)
             if json.loads(body.read_text()).get('id') != ids[index]:
                 raise RuntimeError('Inventory load detail did not match its requested device')
-            inventory = []
-            detail = []
+            curl('/api/v1/addresses?limit=50', cookies, body)
+            if json.loads(body.read_text()).get('totalEstimate') != dataset['activeAddresses']:
+                raise RuntimeError('Address load warmup did not return the seeded snapshot')
+            curl('/api/v1/addresses/' + address_ids[index], cookies, body)
+            if json.loads(body.read_text()).get('id') != address_ids[index]:
+                raise RuntimeError('Address load detail did not match its requested address')
+            curl('/api/v1/addresses/' + address_ids[index] + '/nodes?limit=50', cookies, body)
+            node_page = json.loads(body.read_text())
+            if node_page.get('totalEstimate') != 1 or node_page['items'][0]['id'] != node_ids[index]:
+                raise RuntimeError('Node list warmup did not return its linked node')
+            curl('/api/v1/nodes/' + node_ids[index], cookies, body)
+            if json.loads(body.read_text()).get('id') != node_ids[index]:
+                raise RuntimeError('Node load detail did not match its requested node')
+            times = {key: [] for key in ('inventory', 'detail', 'addressInventory',
+                                         'addressDetail', 'nodesForAddress', 'nodeDetail')}
             barrier.wait(timeout=30)
             for repeat in range(REQUESTS_PER_ROUTE_PER_USER):
                 query = ('/api/v1/devices?limit=50&direction=desc' if repeat % 3 == 0 else
                          '/api/v1/devices?limit=50&attachmentState=SINGLE' if repeat % 3 == 1 else
                          '/api/v1/devices?limit=50&q=Load%20meter')
-                inventory.append(curl(query, cookies, body))
-                detail.append(curl('/api/v1/devices/' + ids[(index * 13 + repeat) % len(ids)], cookies, body))
-            return inventory, detail
+                times['inventory'].append(curl(query, cookies, body))
+                times['detail'].append(curl('/api/v1/devices/' + ids[(index * 13 + repeat) % len(ids)], cookies, body))
+                address = address_ids[(index * 7 + repeat) % len(address_ids)]
+                node = node_ids[(index * 7 + repeat) % len(node_ids)]
+                address_query = ('/api/v1/addresses?limit=50&q=Load' if repeat % 2 else
+                                 '/api/v1/addresses?limit=50')
+                times['addressInventory'].append(curl(address_query, cookies, body))
+                times['addressDetail'].append(curl('/api/v1/addresses/' + address, cookies, body))
+                times['nodesForAddress'].append(curl('/api/v1/addresses/' + address + '/nodes?limit=50', cookies, body))
+                times['nodeDetail'].append(curl('/api/v1/nodes/' + node, cookies, body))
+            return times
 
         started = time.monotonic()
         with ThreadPoolExecutor(max_workers=CONCURRENT_USERS) as pool:
@@ -159,13 +189,13 @@ def run_load(hostname, port, ca, usernames, password, dataset, directory):
         return {'requests': len(samples), 'p95Ms': round(ordered[math.ceil(.95 * len(ordered)) - 1], 2),
                 'maxMs': round(ordered[-1], 2), 'meanMs': round(sum(ordered) / len(ordered), 2)}
 
-    inventory = summarize([value for pair in results for value in pair[0]])
-    detail = summarize([value for pair in results for value in pair[1]])
-    return {'result': 'PASS' if inventory['p95Ms'] <= 2000 and detail['p95Ms'] <= 2000 else 'FAIL',
+    metrics = {key: summarize([value for user in results for value in user[key]])
+               for key in results[0]}
+    return {'result': 'PASS' if all(route['p95Ms'] <= 2000 for route in metrics.values()) else 'FAIL',
             'environment': 'isolated restored production image and database on homeserver-ts',
-            'dataset': {key: value for key, value in dataset.items() if key != 'deviceIds'},
+            'dataset': {key: value for key, value in dataset.items() if not key.endswith('Ids')},
             'concurrentAuthenticatedAccounts': CONCURRENT_USERS,
-            'inventory': inventory, 'detail': detail, 'p95TargetMs': 2000,
+            **metrics, 'p95TargetMs': 2000,
             'loadElapsedSeconds': elapsed,
-            'requestMix': '10 inventory and 10 detail requests per account; TLS per request',
-            'scope': 'device inventory and device detail only; synthetic relationships and data'}
+            'requestMix': '10 requests per route per account; TLS per request',
+            'scope': 'device/address/node inventory and detail; synthetic relationships and data'}

@@ -491,3 +491,13 @@ the two-second target. The complete load stage took 19.94 seconds. Full results
 and limitations are in the [performance record](../docs/performance/device-inventory-load-2026-09-30.md);
 the private machine-readable report remains on Linux. Disposable resources were
 removed, and production readiness and the local monitor stayed healthy.
+
+The load exercise was then expanded to address and node routes using the same
+disposable restored image and 25 temporary viewer accounts. The fixture held
+4,492 devices, 774 addresses and 773 nodes. Across six routes, 250 requests
+each completed in 51.23 seconds; p95 values were 1,028.06 ms for device list,
+841.94 ms for device detail, 855.27 ms for address list, 706.46 ms for address
+detail, 770.71 ms for nodes at an address and 764.85 ms for node detail. All
+met the two-second target. The encrypted exercise took 115.16 seconds; its
+private report replaced the earlier load report. Production readiness and
+the local monitor remained healthy, and no disposable resources remained.
