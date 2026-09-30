@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { downloadArtifact, downloadDeviceList } from './client'
+import { downloadArtifact, downloadDeviceList, downloadSelectedDeviceList } from './client'
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers() })
 
@@ -48,4 +48,21 @@ it('downloads a scoped device XLSX using the server filename', async () => {
   expect(fetcher).toHaveBeenCalledWith('/api/v1/devices/export.xlsx?attachmentState=MULTIPLE', { credentials: 'same-origin' })
   expect(filename).toBe('devices-20260930T120000Z.xlsx')
   await vi.advanceTimersByTimeAsync(1000)
+})
+
+it('posts selected device IDs with CSRF and saves the returned workbook', async () => {
+  document.cookie = 'XSRF-TOKEN=selected%20csrf'
+  const blob = new Blob(['xlsx'])
+  const fetcher = vi.fn().mockResolvedValue({ ok: true, headers: new Headers({ 'Content-Disposition': 'attachment; filename="devices-selected.xlsx"' }), blob: async () => blob })
+  vi.stubGlobal('fetch', fetcher)
+  vi.stubGlobal('URL', Object.assign(class extends URL {}, { createObjectURL: () => 'blob:selected', revokeObjectURL: vi.fn() }))
+  let filename = ''
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { filename = this.download })
+  await downloadSelectedDeviceList(['device-1', 'device-2'])
+  expect(fetcher).toHaveBeenCalledWith('/api/v1/devices/export.xlsx', {
+    method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': 'selected csrf' },
+    body: '{"deviceIds":["device-1","device-2"]}',
+  })
+  expect(filename).toBe('devices-selected.xlsx')
+  document.cookie = 'XSRF-TOKEN=; Max-Age=0'
 })

@@ -5,6 +5,9 @@ During this pilot that means the allowlisted pilot device, not the full Vzljot
 inventory or an approved UUTE mapping. The file includes source timestamps and
 active attachment counts; it does not choose one attachment when several are
 present. The download is audited and requires an authenticated viewer.
+The registry also offers **Скачать выбранные XLSX** after selecting 1–500
+devices across pages. A stale selection fails as a whole, so refresh the list
+and select again; it never silently omits a device.
 
 Scope: 1–3 explicitly chosen SPT940 devices; a fixed, hour-aligned period of at
 most seven days; raw t1/t2 temperatures. The path is Windows SQL → explicit

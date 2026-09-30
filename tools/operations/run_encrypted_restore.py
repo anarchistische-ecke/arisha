@@ -22,6 +22,7 @@ def main():
     parser.add_argument('--image-archive', type=Path)
     parser.add_argument('--https-workflow', action='store_true')
     parser.add_argument('--xlsx-export', action='store_true')
+    parser.add_argument('--selected-xlsx-export', action='store_true')
     args = parser.parse_args()
     os.umask(0o077)
     started = time.monotonic()
@@ -54,6 +55,8 @@ def main():
             command.append('--https-workflow')
         if args.xlsx_export:
             command.append('--xlsx-export')
+        if args.selected_xlsx_export:
+            command.append('--selected-xlsx-export')
         subprocess.run(command, check=True, stdout=subprocess.DEVNULL)
         report = json.loads((restored / 'restore-verification.json').read_text())
         report['encrypted_exercise_elapsed_seconds'] = round(time.monotonic() - started, 2)

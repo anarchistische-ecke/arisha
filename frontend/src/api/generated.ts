@@ -377,7 +377,8 @@ export interface paths {
         /** @description Bounded export of the active local device snapshot using the same filters and ordering as the registry. Requires inventory.read. At most 10,000 rows; this is not a reviewed full-source inventory or the future background compatibility export. */
         get: operations["exportDeviceListXlsx"];
         put?: never;
-        post?: never;
+        /** @description Export 1–500 selected active devices from one local snapshot. A missing or inactive device rejects the whole selection. Requires inventory.read and CSRF protection. */
+        post: operations["exportSelectedDevicesXlsx"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1732,6 +1733,36 @@ export interface operations {
             };
             401: components["responses"]["Problem"];
             403: components["responses"]["PasswordChangeRequired"];
+            422: components["responses"]["Problem"];
+        };
+    };
+    exportSelectedDevicesXlsx: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    deviceIds: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description XLSX workbook of exactly the selected devices, audited with output and selection hashes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["PasswordChangeRequired"];
+            409: components["responses"]["Problem"];
             422: components["responses"]["Problem"];
         };
     };

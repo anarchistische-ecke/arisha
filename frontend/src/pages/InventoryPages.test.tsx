@@ -2,14 +2,15 @@
 import '@testing-library/jest-dom/vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { api, downloadDeviceList, type Device, type DevicePage, type UutePage } from '../api/client'
+import { api, downloadDeviceList, downloadSelectedDeviceList, type Device, type DevicePage, type UutePage } from '../api/client'
 import { DeviceRegistry, UuteRegistry } from './InventoryPages'
 
-vi.mock('../api/client', () => ({ api: vi.fn(), downloadDeviceList: vi.fn() }))
+vi.mock('../api/client', () => ({ api: vi.fn(), downloadDeviceList: vi.fn(), downloadSelectedDeviceList: vi.fn() }))
 vi.mock('./ReadingsPage', () => ({ ReadingsPage: () => null }))
 vi.mock('./SavedViews', () => ({ SavedViews: () => null }))
 const mockApi = vi.mocked(api)
 const mockDownloadDeviceList = vi.mocked(downloadDeviceList)
+const mockDownloadSelectedDeviceList = vi.mocked(downloadSelectedDeviceList)
 const session = { authenticated: true, roles: [], permissions: ['inventory.read'], forcePasswordChange: false }
 const device: Device = { id: 'device-1', name: 'Прибор 1', vzljotDeviceId: 1, attachmentCount: 0,
   active: true, normalizedSerial: null, currentAttachments: [], observedAt: '2026-09-22T00:00:00Z' }
@@ -17,7 +18,7 @@ const devicePage: DevicePage = { items: [device], warnings: [], totalEstimate: 5
 const uutePage: UutePage = { items: [{ id: 'uute-1', address: 'Адрес 1', nodeName: 'Узел', vzljotNodeId: 1,
   reviewState: 'REVIEWED', deviceCount: 0, version: 0 }], warnings: [], totalEstimate: 51, nextCursor: 'cursor+/=' }
 
-beforeEach(() => { mockApi.mockReset(); mockDownloadDeviceList.mockReset() })
+beforeEach(() => { mockApi.mockReset(); mockDownloadDeviceList.mockReset(); mockDownloadSelectedDeviceList.mockReset() })
 afterEach(() => { cleanup(); vi.useRealTimers() })
 
 it.each(['devices', 'uutes'])('navigates %s with an encoded cursor and disables next on the last page', async resource => {
@@ -77,6 +78,17 @@ it('exports the active device filters and order without limiting to the visible 
   fireEvent.click(screen.getByRole('button', { name: 'Скачать XLSX' }))
   await waitFor(() => expect(mockDownloadDeviceList).toHaveBeenCalledOnce())
   expect(mockDownloadDeviceList.mock.calls[0][0].toString()).toBe('q=%D0%9F%D0%BE%D0%B8%D1%81%D0%BA&attachmentState=MULTIPLE&direction=desc')
+})
+
+it('exports only the selected device IDs', async () => {
+  mockApi.mockResolvedValue(devicePage)
+  mockDownloadSelectedDeviceList.mockResolvedValue()
+  render(<DeviceRegistry session={session} />)
+  await screen.findByRole('button', { name: 'Открыть карточку прибора: Прибор 1' })
+  fireEvent.click(screen.getByRole('checkbox', { name: /^Выбрать: Прибор 1/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Скачать выбранные XLSX (1)' }))
+  await waitFor(() => expect(mockDownloadSelectedDeviceList).toHaveBeenCalledWith(['device-1']))
+  expect(mockDownloadDeviceList).not.toHaveBeenCalled()
 })
 
 it('retries a failed page without losing its cursor or showing stale rows', async () => {

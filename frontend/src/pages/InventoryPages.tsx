@@ -1,5 +1,5 @@
 import { Fragment, FormEvent, useRef, useState } from 'react'
-import { downloadDeviceList, type Device, type DevicePage, type Uute, type UutePage, type Session, type SavedViewSettings } from '../api/client'
+import { downloadDeviceList, downloadSelectedDeviceList, type Device, type DevicePage, type Uute, type UutePage, type Session, type SavedViewSettings } from '../api/client'
 import { DeviceHistory } from './DeviceHistory'
 import { ReadingsPage } from './ReadingsPage'
 import { useInventoryDetail, useInventoryPage } from './useInventoryPage'
@@ -132,6 +132,14 @@ export function DeviceRegistry({ session }: { session: Session }) {
     finally { setExportBusy(false) }
   }
 
+  async function exportSelectedDevices() {
+    setExportBusy(true)
+    setExportError('')
+    try { await downloadSelectedDeviceList(Array.from(selection.items.keys())) }
+    catch (failure) { setExportError((failure as { detail?: string }).detail ?? 'Не удалось скачать выбранные приборы.') }
+    finally { setExportBusy(false) }
+  }
+
   if (readingDevice) return <ReadingsPage key={readingDevice.id} device={readingDevice} session={session} onBack={() => setReadingDevice(null)} />
 
   return (
@@ -151,6 +159,7 @@ export function DeviceRegistry({ session }: { session: Session }) {
           <label className="compact-label">Размещение<select value={attachmentFilter} onChange={(event) => { detail.close(); setAttachmentFilter(event.target.value) }}><option value="">Все</option><option value="true">Привязан</option><option value="false">Не привязан</option><option value="SINGLE">Одна привязка</option><option value="MULTIPLE">Конфликт размещения</option></select></label>
           <label className="compact-label">Порядок названий<select value={direction} onChange={event => { detail.close(); setDirection(event.target.value as 'asc' | 'desc') }}><option value="asc">По возрастанию</option><option value="desc">По убыванию</option></select></label>
           <button className="secondary" type="button" disabled={exportBusy} onClick={exportDevices}>{exportBusy ? 'Подготовка XLSX…' : 'Скачать XLSX'}</button>
+          {selection.items.size > 0 && <button className="secondary" type="button" disabled={exportBusy} onClick={exportSelectedDevices}>Скачать выбранные XLSX ({selection.items.size})</button>}
           <span className="registry-count">Приборов: {data?.totalEstimate ?? '—'}</span>
         </div>
         {exportError && <p role="alert">{exportError}</p>}

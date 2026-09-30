@@ -2,8 +2,10 @@ package ru.vzljot.platform.inventory;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import java.io.ByteArrayInputStream;
@@ -113,6 +115,32 @@ class DeviceListExportIntegrationTest {
         }
     }
 
+    @Test void selectedWorkbookContainsExactlyActiveIdsAndRejectsStaleSelection() throws Exception {
+        var ids = jdbc.queryForList("SELECT id FROM vz_device_ref WHERE active ORDER BY id LIMIT 2", UUID.class);
+        var result = service.createSelected(ids.reversed(), actor());
+        assertThat(result.rows()).isEqualTo(2);
+        assertThat(result.filename()).startsWith("devices-selected-");
+        try (var book = new XSSFWorkbook(new ByteArrayInputStream(result.content()))) {
+            var sheet = book.getSheetAt(0);
+            assertThat(sheet.getRow(1).getCell(0).getStringCellValue()).contains("Выбранные приборы");
+            assertThat(sheet.getLastRowNum()).isEqualTo(6);
+            assertThat(Set.of(UUID.fromString(sheet.getRow(5).getCell(0).getStringCellValue()),
+                    UUID.fromString(sheet.getRow(6).getCell(0).getStringCellValue()))).containsExactlyInAnyOrderElementsOf(ids);
+        }
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM change_event WHERE event_type='DEVICE_LIST_EXPORT_DOWNLOADED'
+                  AND metadata->>'selectionHash' IS NOT NULL AND metadata->>'sha256'=?
+                """, Long.class, result.sha256())).isEqualTo(1);
+        var before = jdbc.queryForObject("SELECT count(*) FROM change_event", Long.class);
+        assertThatThrownBy(() -> service.createSelected(List.of(ids.get(0), UUID.randomUUID()), actor()))
+                .isInstanceOf(ru.vzljot.platform.common.ApiException.class)
+                .hasMessageContaining("Обновите список");
+        assertThatThrownBy(() -> service.createSelected(List.of(ids.get(0), ids.get(0)), actor()))
+                .isInstanceOf(ru.vzljot.platform.common.ApiException.class)
+                .hasMessageContaining("разных приборов");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM change_event", Long.class)).isEqualTo(before);
+    }
+
     @Test @WithAnonymousUser void endpointRequiresAuthenticationAndRejectsConflictingFilters() throws Exception {
         var mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
         mvc.perform(get("/api/v1/devices/export.xlsx")).andExpect(status().isUnauthorized());
@@ -127,5 +155,14 @@ class DeviceListExportIntegrationTest {
                 .andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(header().exists("X-Content-SHA256"))
                 .andExpect(content().contentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"));
+        var id = jdbc.queryForObject("SELECT id FROM vz_device_ref WHERE active ORDER BY id LIMIT 1", UUID.class);
+        var body = "{\"deviceIds\":[\"" + id + "\"]}";
+        mvc.perform(post("/api/v1/devices/export.xlsx").with(csrf())
+                .contentType("application/json").content(body)).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/v1/devices/export.xlsx").with(authentication(token))
+                .contentType("application/json").content(body)).andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/devices/export.xlsx").with(authentication(token)).with(csrf())
+                .contentType("application/json").content(body)).andExpect(status().isOk())
+                .andExpect(header().exists("X-Content-SHA256"));
     }
 }

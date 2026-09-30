@@ -263,6 +263,19 @@ class InventoryRepository {
         return slice(items, limit, item -> PageCursor.encode(item.name().toLowerCase(java.util.Locale.ROOT), item.id(), order.scope("devices")));
     }
 
+    List<DeviceSummary> selectedDevices(List<UUID> ids) {
+        var placeholders = String.join(", ", java.util.Collections.nCopies(ids.size(), "?"));
+        return jdbc.query("""
+                SELECT d.id, d.external_device_id, d.name, d.serial, d.type_name, d.modification_name,
+                       d.last_verification_date, d.next_verification_date, d.source_updated_at,
+                       (SELECT count(*) FROM vz_node_equip_ref ne WHERE ne.device_id = d.id AND ne.active) attachment_count,
+                       (SELECT a.canonical_full_path FROM vz_node_equip_ref ne
+                         JOIN vz_node_ref n ON n.id = ne.node_id LEFT JOIN vz_address_ref a ON a.id = n.address_id
+                         WHERE ne.device_id = d.id AND ne.active ORDER BY a.canonical_full_path LIMIT 1) primary_address
+                FROM vz_device_ref d WHERE d.active AND d.id IN (
+                """ + placeholders + ") ORDER BY lower(d.name), d.id", this::mapDeviceSummary, ids.toArray());
+    }
+
     long deviceCount(String query, String type, Boolean attached, AttachmentState attachmentState) {
         var where = new StringBuilder(" WHERE d.active = true");
         var args = new ArrayList<Object>();

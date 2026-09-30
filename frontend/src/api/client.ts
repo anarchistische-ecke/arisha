@@ -46,6 +46,20 @@ export async function downloadArtifact(id: string, filename: string): Promise<vo
 
 export async function downloadDeviceList(filters: URLSearchParams): Promise<void> {
   const response = await fetch(`/api/v1/devices/export.xlsx?${filters}`, { credentials: 'same-origin' })
+  await saveDeviceWorkbook(response)
+}
+
+export async function downloadSelectedDeviceList(deviceIds: string[]): Promise<void> {
+  const csrf = cookie('XSRF-TOKEN')
+  const response = await fetch('/api/v1/devices/export.xlsx', {
+    method: 'POST', credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', ...(csrf ? { 'X-XSRF-TOKEN': decodeURIComponent(csrf) } : {}) },
+    body: JSON.stringify({ deviceIds }),
+  })
+  await saveDeviceWorkbook(response)
+}
+
+async function saveDeviceWorkbook(response: Response): Promise<void> {
   if (!response.ok) {
     const problem = await response.json().catch(() => ({ detail: 'Не удалось скачать реестр приборов.' }))
     notifyPasswordChange(problem)

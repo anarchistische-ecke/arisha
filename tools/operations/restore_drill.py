@@ -50,7 +50,22 @@ def local_port():
         return sock.getsockname()[1]
 
 
-def https_workflow(directory, name, network, username, password, xlsx_export=False):
+def workbook_rows(raw):
+    if not zipfile.is_zipfile(io.BytesIO(raw)):
+        raise RuntimeError('Restored XLSX export is not a workbook')
+    with zipfile.ZipFile(io.BytesIO(raw)) as workbook:
+        if workbook.testzip() is not None:
+            raise RuntimeError('Restored XLSX archive has a corrupt member')
+        names = set(workbook.namelist())
+        if not {'xl/workbook.xml', 'xl/worksheets/sheet1.xml'} <= names:
+            raise RuntimeError('Restored XLSX workbook is incomplete')
+        sheet = ET.fromstring(workbook.read('xl/worksheets/sheet1.xml'))
+        rows = sheet.findall('.//{http://schemas.openxmlformats.org/spreadsheetml/2006/main}row')
+        return sum(int(row.attrib.get('r', '0')) > 5 for row in rows)
+
+
+def https_workflow(directory, name, network, username, password, xlsx_export=False,
+                   selected_xlsx_export=False):
     proxy = name + '-proxy'
     volume = name + '-caddy'
     loopback_network = name + '-https'
@@ -135,20 +150,16 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
             status, raw = request('/api/v1/devices?limit=1')
             if status != 200 or not json.loads(raw).get('items'):
                 raise RuntimeError('Restored authenticated inventory failed')
+            selected_id = json.loads(raw)['items'][0]['id']
             if xlsx_export:
                 status, raw = request('/api/v1/devices/export.xlsx')
-                if status != 200 or not zipfile.is_zipfile(io.BytesIO(raw)):
+                if status != 200 or workbook_rows(raw) < 1:
                     raise RuntimeError('Restored authenticated XLSX export failed')
-                with zipfile.ZipFile(io.BytesIO(raw)) as workbook:
-                    if workbook.testzip() is not None:
-                        raise RuntimeError('Restored XLSX archive has a corrupt member')
-                    names = set(workbook.namelist())
-                    if not {'xl/workbook.xml', 'xl/worksheets/sheet1.xml'} <= names:
-                        raise RuntimeError('Restored XLSX workbook is incomplete')
-                    sheet = ET.fromstring(workbook.read('xl/worksheets/sheet1.xml'))
-                    rows = sheet.findall('.//{http://schemas.openxmlformats.org/spreadsheetml/2006/main}row')
-                    if not any(int(row.attrib.get('r', '0')) > 5 for row in rows):
-                        raise RuntimeError('Restored XLSX has no inventory rows')
+            if selected_xlsx_export:
+                status, raw = request('/api/v1/devices/export.xlsx', 'POST',
+                                      {'deviceIds': [selected_id]}, csrf)
+                if status != 200 or workbook_rows(raw) != 1:
+                    raise RuntimeError('Restored selected-device XLSX export failed')
             status, _ = request('/api/v1/session/logout', 'POST', csrf=csrf)
             if status != 204:
                 raise RuntimeError('Restored logout failed')
@@ -159,8 +170,17 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
                 status, _ = request('/api/v1/devices/export.xlsx')
                 if status != 401:
                     raise RuntimeError('Restored XLSX remained authorized after logout')
-        return ('PASS; CA-validated HTTPS, login, protected inventory, XLSX and logout'
-                if xlsx_export else 'PASS; CA-validated HTTPS, login, protected inventory and logout')
+            if selected_xlsx_export:
+                status, _ = request('/api/v1/devices/export.xlsx', 'POST',
+                                    {'deviceIds': [selected_id]}, csrf)
+                if status != 401:
+                    raise RuntimeError('Restored selected XLSX remained authorized after logout')
+        workflow = 'PASS; CA-validated HTTPS, login, protected inventory'
+        if xlsx_export:
+            workflow += ', XLSX'
+        if selected_xlsx_export:
+            workflow += ', selected XLSX'
+        return workflow + ' and logout'
     finally:
         if proxy_created:
             subprocess.run(['docker', 'rm', '-f', proxy], check=True, stdout=subprocess.DEVNULL)
@@ -179,11 +199,15 @@ def main():
                         help='Exercise restored Caddy CA, login and protected inventory over isolated HTTPS')
     parser.add_argument('--xlsx-export', action='store_true',
                         help='Also verify authenticated device XLSX export in the HTTPS workflow')
+    parser.add_argument('--selected-xlsx-export', action='store_true',
+                        help='Also verify a one-device selected XLSX through authenticated HTTPS')
     args = parser.parse_args()
     if args.https_workflow and not args.app_image:
         parser.error('--https-workflow requires --app-image')
     if args.xlsx_export and not args.https_workflow:
         parser.error('--xlsx-export requires --https-workflow')
+    if args.selected_xlsx_export and not args.xlsx_export:
+        parser.error('--selected-xlsx-export requires --xlsx-export')
     started = time.monotonic()
     started_at = datetime.now(timezone.utc)
     directory = args.backup.resolve()
@@ -316,7 +340,7 @@ def main():
             app_health = 'UP; anonymous session endpoint passed; external connections disabled'
             if args.https_workflow:
                 https_health = https_workflow(directory, name, network, test_username, test_password,
-                                             args.xlsx_export)
+                                             args.xlsx_export, args.selected_xlsx_export)
         report = {'result': 'PASS', 'tables': counts, 'verified_artifacts': verified,
                   'role_boundary_checks': 'PASS', 'application': app_health,
                   'trusted_https_workflow': https_health,

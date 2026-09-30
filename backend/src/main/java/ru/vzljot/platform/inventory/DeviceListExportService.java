@@ -5,11 +5,14 @@ import java.io.IOException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
-import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.apache.poi.ss.usermodel.FillPatternType;
 import org.apache.poi.ss.usermodel.IndexedColors;
 import org.apache.poi.xssf.streaming.SXSSFWorkbook;
@@ -22,8 +25,9 @@ import ru.vzljot.platform.common.ApiException;
 import ru.vzljot.platform.common.Sha256;
 import ru.vzljot.platform.history.HistoryWriter;
 import ru.vzljot.platform.identity.AuthenticatedUser;
+import ru.vzljot.platform.inventory.InventoryModels.DeviceSummary;
 
-/** Bounded XLSX view of the same active device snapshot and filters as the registry. */
+/** Bounded XLSX view of the active device snapshot, including exact registry selections. */
 @Service
 class DeviceListExportService {
     private static final int MAX_ROWS = 10_000;
@@ -33,11 +37,14 @@ class DeviceListExportService {
     private static final DateTimeFormatter FILENAME_TIME = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'")
             .withZone(ZoneOffset.UTC);
     private final InventoryService inventory;
+    private final InventoryRepository repository;
     private final HistoryWriter history;
     private final Clock clock;
 
-    DeviceListExportService(InventoryService inventory, HistoryWriter history, Clock clock) {
+    DeviceListExportService(InventoryService inventory, InventoryRepository repository,
+                            HistoryWriter history, Clock clock) {
         this.inventory = inventory;
+        this.repository = repository;
         this.history = history;
         this.clock = clock;
     }
@@ -53,6 +60,41 @@ class DeviceListExportService {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "DEVICE_EXPORT_TOO_LARGE",
                     "Экспорт ограничен 10 000 приборами; уточните фильтры.");
         }
+        var rows = new ArrayList<DeviceSummary>();
+        var page = first;
+        do {
+            rows.addAll(page.items());
+            if (rows.size() > MAX_ROWS) throw new IllegalStateException("Device export exceeded row limit");
+            page = page.nextCursor() == null ? null
+                    : inventory.devices(query, type, attached, attachmentState, page.nextCursor(), 100, sort, direction);
+        } while (page != null);
+        if (first.totalEstimate() != null && rows.size() != first.totalEstimate()) {
+            throw new IllegalStateException("Device export snapshot count changed");
+        }
+        return render(rows, "Локальный снимок приложения; полнота зависит от активированного охвата. Несколько привязок не означают одну выбранную.",
+                "devices-", Map.of("filterHash", Sha256.hex(String.valueOf(query) + "|" + type + "|" + attached + "|" + attachmentState + "|" + sort + "|" + direction)), actor);
+    }
+
+    @Transactional(isolation = Isolation.REPEATABLE_READ)
+    @PreAuthorize("hasAuthority('inventory.read')")
+    Export createSelected(List<UUID> ids, AuthenticatedUser actor) {
+        if (ids == null || ids.isEmpty() || ids.size() > 500 || ids.stream().anyMatch(id -> id == null)
+                || new HashSet<>(ids).size() != ids.size()) {
+            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "INVALID_DEVICE_SELECTION",
+                    "Выберите от 1 до 500 разных приборов.");
+        }
+        var rows = repository.selectedDevices(ids);
+        if (rows.size() != ids.size()) {
+            throw new ApiException(HttpStatus.CONFLICT, "DEVICE_SELECTION_STALE",
+                    "Выбор содержит прибор, которого больше нет в текущем снимке. Обновите список.");
+        }
+        var canonical = ids.stream().map(UUID::toString).sorted().toList();
+        return render(rows, "Выбранные приборы из текущего локального снимка; полнота зависит от активированного охвата. Несколько привязок не означают одну выбранную.",
+                "devices-selected-", Map.of("selectionHash", Sha256.hex(String.join("|", canonical))), actor);
+    }
+
+    private Export render(List<DeviceSummary> rows, String scopeNote, String filenamePrefix,
+                          Map<String, Object> context, AuthenticatedUser actor) {
         var generatedAt = clock.instant();
         var workbook = new SXSSFWorkbook(100);
         workbook.setCompressTempFiles(true);
@@ -71,8 +113,7 @@ class DeviceListExportService {
             header.setFillPattern(FillPatternType.SOLID_FOREGROUND);
             sheet.createRow(0).createCell(0).setCellValue("Реестр приборов Vzljot");
             sheet.getRow(0).getCell(0).setCellStyle(title);
-            sheet.createRow(1).createCell(0).setCellValue(
-                    "Локальный снимок приложения; полнота зависит от активированного охвата. Несколько привязок не означают одну выбранную.");
+            sheet.createRow(1).createCell(0).setCellValue(scopeNote);
             sheet.createRow(2).createCell(0).setCellValue("Экспорт UTC: " + generatedAt);
             var headerRow = sheet.createRow(4);
             for (int index = 0; index < HEADERS.length; index++) {
@@ -88,28 +129,20 @@ class DeviceListExportService {
             }
             sheet.createFreezePane(0, 5);
             int count = 0;
-            var page = first;
-            do {
-                for (var device : page.items()) {
-                    if (++count > MAX_ROWS) throw new IllegalStateException("Device export exceeded row limit");
-                    var row = sheet.createRow(count + 4);
-                    text(row, 0, device.id().toString());
-                    row.createCell(1).setCellValue(device.vzljotDeviceId());
-                    text(row, 2, device.name());
-                    text(row, 3, device.serial());
-                    text(row, 4, device.type());
-                    text(row, 5, device.modification());
-                    text(row, 6, device.lastVerificationDate() == null ? null : device.lastVerificationDate().toString());
-                    text(row, 7, device.nextVerificationDate() == null ? null : device.nextVerificationDate().toString());
-                    row.createCell(8).setCellValue(device.attachmentCount());
-                    text(row, 9, device.primaryAddress());
-                    text(row, 10, device.sourceUpdatedAt() == null ? null : device.sourceUpdatedAt().toString());
-                }
-                page = page.nextCursor() == null ? null
-                        : inventory.devices(query, type, attached, attachmentState, page.nextCursor(), 100, sort, direction);
-            } while (page != null);
-            if (first.totalEstimate() != null && count != first.totalEstimate()) {
-                throw new IllegalStateException("Device export snapshot count changed");
+            for (var device : rows) {
+                count++;
+                var row = sheet.createRow(count + 4);
+                text(row, 0, device.id().toString());
+                row.createCell(1).setCellValue(device.vzljotDeviceId());
+                text(row, 2, device.name());
+                text(row, 3, device.serial());
+                text(row, 4, device.type());
+                text(row, 5, device.modification());
+                text(row, 6, device.lastVerificationDate() == null ? null : device.lastVerificationDate().toString());
+                text(row, 7, device.nextVerificationDate() == null ? null : device.nextVerificationDate().toString());
+                row.createCell(8).setCellValue(device.attachmentCount());
+                text(row, 9, device.primaryAddress());
+                text(row, 10, device.sourceUpdatedAt() == null ? null : device.sourceUpdatedAt().toString());
             }
             sheet.setAutoFilter(new org.apache.poi.ss.util.CellRangeAddress(4, Math.max(5, count + 4), 0, HEADERS.length - 1));
             byte[] bytes;
@@ -118,12 +151,14 @@ class DeviceListExportService {
                 bytes = output.toByteArray();
             }
             var digest = sha256(bytes);
+            var details = new java.util.HashMap<String, Object>(context);
+            details.put("rows", count);
+            details.put("sha256", digest);
             history.record(new HistoryWriter.Change("DEVICE_LIST_EXPORT", null, "DEVICE_LIST_EXPORT_DOWNLOADED",
                     "APPLICATION", actor.userId(), generatedAt, "EXACT", null, generatedAt,
-                    null, null, Map.of("rows", count, "sha256", digest,
-                            "filterHash", Sha256.hex(String.valueOf(query) + "|" + type + "|" + attached + "|" + attachmentState + "|" + sort + "|" + direction)),
+                    null, null, details,
                     Map.of("rows", count, "sha256", digest)));
-            return new Export(bytes, "devices-" + FILENAME_TIME.format(generatedAt) + ".xlsx", digest, count);
+            return new Export(bytes, filenamePrefix + FILENAME_TIME.format(generatedAt) + ".xlsx", digest, count);
         } catch (IOException failure) {
             throw new IllegalStateException("Device workbook creation failed", failure);
         } finally {

@@ -232,6 +232,15 @@ attachment counts; it marks the snapshot scope explicitly. The download requires
 It is a bounded immediate export; the planned background compatibility/device-list
 exports remain separate work.
 
+`POST /devices/export.xlsx` accepts `{"deviceIds":[...]}` for 1–500 selected
+active devices. The registry preserves this selection across pages and sends the
+IDs with CSRF protection. The workbook contains exactly those current snapshot
+records, ordered by name; a missing or inactive ID rejects the whole request
+with 409, while an empty, duplicate or oversized selection returns 422. The
+download requires `inventory.read` and records the output and canonical
+selection hashes in the audit event. It remains an immediate local-snapshot
+export, not the planned background compatibility export.
+
 ### 3.9 Bulk verification and exports
 
 - `POST /bulk-verification-jobs` with uploaded CSV/XLSX
