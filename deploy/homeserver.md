@@ -319,3 +319,14 @@ inspector exposes the 50 newest events through an `inventory.read` endpoint.
 Events describe when a change was observed; the source actor and exact mutation
 time remain unknown. Existing devices do not receive invented initial events
 until a changed state is observed. No source write or database migration is needed.
+
+Deployed `vzljot-operations:observed-history-20260930` from commit `5b60aa7`,
+image `sha256:f1354b3aa5eea4db7f9bf9142c517fe0fc6e557df5f103614ec365836a042155`.
+The 30 September predeployment Linux backup verified successfully under the
+15 GB combined cap: five retained archives totaling 281,837 bytes. Full clean
+verification passed 103 backend tests with no skipped database suites, 68 frontend
+tests, contract and Chromium checks. Production readiness and liveness returned
+UP. The 168 pilot readings and three active artifacts remained; zero observed
+history events existed before a subsequent source change. `.env.production` now
+pins this image tag. The source archive and image archive are retained on Linux
+under `artifacts/releases/5b60aa7/`; the previous image remains for rollback.
