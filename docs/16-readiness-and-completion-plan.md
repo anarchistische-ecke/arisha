@@ -104,7 +104,7 @@ drill checks the same audit denials. The grant was applied on `homeserver-ts` on
 30 September; effective rights are SELECT/INSERT only, runtime UPDATE/DELETE
 attempts fail, and application readiness remained UP.
 
-Migration V5 and the local dispatcher add lease recovery and scheduled retries.
+Deployed migration V5 and the dispatcher add lease recovery and scheduled retries.
 The database integration tests cover rollback after a failed consumer, retry
 backoff, stale-claim recovery and idempotent redelivery. Dispatch remains disabled
 in production because no real consumer is registered; pending events are not

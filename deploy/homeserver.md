@@ -359,3 +359,25 @@ SELECT and INSERT, with UPDATE, DELETE and TRUNCATE absent. A runtime-role read
 succeeded; runtime UPDATE and DELETE attempts with false predicates were denied.
 Application readiness stayed UP. This changed only PostgreSQL grants and the
 server copy of the role script; the application image and schema were unchanged.
+
+## Shared History and outbox release — 30 September 2026
+
+Deployed commit `964cfaa` as `vzljot-operations:history-outbox-20260930`, image
+`sha256:be726b13fe0f7a9f89d35902251b7c057cd7060dd6153621130cee29c9e9b5e8`.
+The full gate passed 106 backend tests with no skipped database suites, the
+production-role boundary check, frontend lint/tests/build, contract comparison
+and Chromium. The fresh encrypted Linux backup
+`20260930T004335.363137Z.tar.gz.age` verified under the seven-copy/seven-day/
+15 GB policy. Its isolated restore drill passed table, artifact-hash, runtime
+permission and application-start checks. Source/image archives and checksums
+are retained on Linux under `artifacts/releases/964cfaa/`; the prior image is
+still available for rollback.
+
+Flyway applied V5 while the app was stopped. The migration command consumed the
+remaining shell input, so role provisioning and app startup were run separately
+immediately afterward. The new app became healthy; certificate-validated HTTPS
+readiness is UP, the pilot still has 168 readings and three active artifacts,
+and scheduled refresh reported OK. Runtime audit UPDATE/DELETE remain denied.
+`OUTBOX_DISPATCH_ENABLED=false` because no production consumer is registered.
+The shared History writer is active for new events, while pending outbox events
+remain retained for future reviewed consumers.
