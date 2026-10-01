@@ -852,3 +852,12 @@ baseline or Phase 1. The
 [current source-account recheck](discovery/application-permissions-2026-09-30.md#recheck--1-october-2026)
 still matches the narrow 25-column pilot grant; read-only investigation is
 authorized, while any application grant expansion needs the DBA rights decision.
+
+The account-management increment is deployed on `homeserver-ts` as
+`user-admin-20261001`. Its fresh Linux encrypted backup passed an isolated
+CA-validated HTTPS restore with `--users`, exercising the complete temporary
+staff lifecycle, old-cookie revocation, viewer denial and administrator audit
+pages. Search, History, jobs/SSE, metrics and all XLSX paths also passed. Production
+readiness, automatic pilot refresh and the local monitor are healthy. No staff
+test account was created in production. Schema remains V9 and source grants
+and UUTE import state are unchanged.

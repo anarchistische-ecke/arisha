@@ -389,3 +389,10 @@ pilot columns remain unchanged. Continued read-only investigation is authorized.
 The remaining access gate concerns DBA-reviewed application rights and any
 missing grants; channel/time/quality semantics and business mapping remain
 separate decisions. See the [permission record](discovery/application-permissions-2026-09-30.md#recheck--1-october-2026).
+
+Account management is deployed as `user-admin-20261001`. The fresh encrypted
+recovery point passed the isolated account lifecycle and admin audit checks
+through trusted HTTPS, alongside existing search, History, jobs/SSE, metrics and
+all XLSX workflows. Production and the local monitor are healthy. This verifies
+same-server recovery under the user's Linux-only backup policy; acceptance gaps
+listed above remain open.

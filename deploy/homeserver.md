@@ -798,3 +798,72 @@ were disabled in the disposable restored app. Its processes, containers, network
 volumes and plaintext directories were removed; the local monitor again returned
 OK. The release record is `DEPLOYED_VERIFIED`. Wider workspace/load/owner acceptance
 and source-access/mapping decisions remain open.
+
+## Administrator account-management release — 1 October 2026
+
+Deployed source commit `024ced95e385f2e81da8aeb05301d07f029a5c1a` as
+`vzljot-operations:user-admin-20261001`, image
+`sha256:6e2f62074ffbd4230a0f4dabe7a028cd4185ee37e185fcdb855bfda4e0444224`.
+**Администрирование → Пользователи и роли** now provides local staff creation,
+role/name/state changes, password reset, session revocation and an admin-only
+before/after journal. Mutations require a reason, confirmation and one-use
+current-password reauthentication. Created/reset accounts require password change;
+role/state changes, reset and revocation invalidate old sessions. Self-disable,
+self-role changes and self-reset are blocked. Competing administrator mutations
+are serialized, and audit/outbox failure rolls back account/proof changes.
+
+The full gate passed 159 backend tests without skipped database suites, 99
+frontend tests and eight Chromium scenarios, plus PostgreSQL role, discovery,
+operations, verification and generated-contract checks. UI creation and audit were
+visually checked at 1280 pixels. Implementation bytes matched the final tested
+checkout before documentation-only changes. Evidence on Mac and Linux:
+`artifacts/verification/20261001T191243Z-bigwork-verify-ed0b4330ef86`.
+
+Saved Linux release artifacts are in `artifacts/releases/024ced9/` (0700).
+Source archive SHA-256:
+`64511f29fab835b2d7aeccf9f157d882bc8dd08692126c53c8cce06e2e40cd4e`;
+image archive SHA-256:
+`5ac52b3801f06ee8c08875fb6bf823bb749fadb2f84243245859ff2e11494727`.
+The preceding global-search image and private predeployment environment are
+retained. Source extraction used `tar --no-overwrite-dir`; `deploy/certs` kept
+0711 and the non-root runtime could read its SQL trust store before/after cutover.
+V9 was validated in the maintenance container while the app was stopped, with
+no new migration; runtime grants were reapplied. Rollback to global-search remains
+schema-compatible, but the earlier UI will not expose account administration.
+
+Predeployment encrypted recovery point `20261001T190737.736331Z.tar.gz.age`
+passed prior-image isolated restoration with trusted HTTPS search, History,
+job pages/SSE, metrics and all XLSX workflows (62.88 seconds; backup age 75.81
+seconds). The new running image matched its saved identity, trusted HTTPS
+readiness returned UP/200, and anonymous `/administration/users`, `/search` and
+`/events` returned 401.
+
+The production application SQL login was independently rechecked at 18:55 UTC.
+Identity/channel collection still returns error 229 and its effective pilot
+selection remains exactly 25 columns. The discovery collector now runs with the
+operator UID/GID so it can read private query files, preserving their permissions.
+It changes no SQL Server rights. See the
+[permission recheck](../docs/discovery/application-permissions-2026-09-30.md#recheck--1-october-2026).
+
+Postdeployment recovery point `20261001T192128.742781Z.tar.gz.age` verified locally
+with seven retained copies under the seven-day/15 GB policy. Its exact saved
+image passed isolated restoration using `--users --search --history --jobs
+--events`, metrics and all XLSX paths. The CA-validated HTTPS account drill created
+a disposable staff account, rotated its password, denied viewer administration,
+changed roles, revoked sessions, reset its password and disabled it. Old cookies
+failed after each authority change; audit pages were bounded, nonoverlapping
+and omitted credentials, and admin logout revoked access. All account mutations
+were in the disposable restored database; no production staff fixture was created.
+
+Three restored artifacts verified. The encrypted exercise took 73.82 seconds;
+backup age at exercise start was 34.63 seconds. External SQL connections and
+automatic refresh were disabled in the isolated app. Its processes, containers,
+networks, volumes and decrypted directories were cleaned up.
+
+Production remains V9 with 168 current pilot readings, one active device and
+zero imported UUTE bindings. Runtime audit SELECT/INSERT remain allowed and
+UPDATE/DELETE denied. Automatic source refresh succeeded at 19:24:23 UTC,
+with no source error; the local monitor returned OK. The release is
+`DEPLOYED_VERIFIED`. Application source-read expansion, unresolved UUTE mapping,
+source-address throttling, compromised-password screening and wider Phase 1
+acceptance remain open.
