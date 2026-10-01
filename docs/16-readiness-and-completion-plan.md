@@ -34,11 +34,17 @@ inferred, and wider channel/time/report semantics still need review.
 
 The authentication baseline now includes staff administration, committed
 five-failure account locks, enforced password rotation and PostgreSQL-backed
-source limits across usernames. The source limit is deployed and recovered on
-2 October; see [login source throttling](#login-source-throttling--2-october-2026).
-Offline compromised-password screening remains the next open engineering item
-in authentication work package 1. Discovery/business decisions continue in
-parallel and still gate wider runtime ingestion.
+source limits across usernames, plus offline common/compromised-password checks
+for all new credentials. Both are deployed on 2 October; see
+[login source throttling](#login-source-throttling--2-october-2026) and the
+[offline policy record](security/password-policy-2026-10-02.md). These close the
+two remaining authentication implementation items identified after staff
+administration. Departmental/security acceptance, reviewed Argon2 deployment
+parameters and named corpus-refresh ownership remain operations work. The next
+unblocked implementation track is the broader read-only inventory/workspace
+foundation, with adapters and workflows verified against fixtures before reviewed
+production activation. Discovery/business decisions continue in parallel and
+still gate wider runtime ingestion.
 
 The separate discovery login succeeded on 29 September. The query-version-3
 bundle contains 10,304 column rows, 630 visible module definitions, 2,246 devices,
@@ -501,5 +507,47 @@ imported UUTE bindings. Runtime throttle DML works; shared History
 `change_event` UPDATE/DELETE remain denied. Trusted HTTPS readiness and the local monitor returned OK; automatic
 pilot refresh succeeded. The release is `DEPLOYED_VERIFIED`; identities are in
 the [deployment record](../deploy/homeserver.md#login-source-limit-release--2-october-2026).
-Offline compromised-password screening, departmental acceptance, the 225 pending
-UUTE content rows, reading semantics and wider ingestion/reporting remain open.
+Offline password screening was subsequently implemented on 2 October (see the
+policy record above). Departmental acceptance, the 225 pending UUTE content rows,
+reading semantics and wider ingestion/reporting remain open.
+
+## Offline password screening — 2 October 2026
+
+Work package 1's offline password-policy implementation is now deployed as
+`vzljot-operations:password-policy-20261002` on `homeserver-ts`. Bootstrap
+provisioning, administrator creation/reset and personal password change share
+one 12–1024-Unicode-code-point policy and bundled index of 999,996 distinct
+common-password hashes. Exact matches return 422 / `PASSWORD_COMPROMISED`;
+password checks make no network calls. Corpus checksum/size/order/uniqueness are
+verified at startup, with missing/corrupt resources preventing startup. Unicode,
+case and leading/trailing whitespace are preserved; malformed or all-whitespace
+values are rejected. Existing login credentials are not revalidated or changed.
+The [policy record](security/password-policy-2026-10-02.md) documents source,
+license, finite coverage, memory cost, maintenance and recovery.
+
+The full gate passed 176 backend tests without skips, 99 frontend tests and
+eight Chromium scenarios, plus roles, discovery, operations, security-builder
+and contract checks. Regressions cover corpus corruption and exact lookup,
+Unicode boundaries, bootstrap rejection, preserved account/password/session/
+forced-change state and unused administrator proofs on policy denial. Browser
+rotation rejects a known common twelve-character password before accepting a
+replacement with the original session intact until successful rotation.
+
+The new encrypted recovery point `20261001T233559.669245Z.tar.gz.age` passed
+isolated trusted-HTTPS recovery with `--password-policy --users --login-source`,
+search, History, jobs/SSE, metrics and all XLSX paths. Creation, reset and rotation
+denials preserved account/session/proof state; accepted replacements succeeded.
+External source connections were disabled in this disposable app. The encrypted
+exercise took 98.47 seconds with a 34.4-second-old backup; three artifacts verified
+and all disposable containers/networks/volumes/plaintext were removed. Seven
+encrypted Linux-only copies remain under the existing retention policy.
+
+Production remains V10 with 168 current pilot readings, one active device and
+zero imported UUTE bindings. Shared History `change_event` UPDATE/DELETE remain
+denied; automatic pilot refresh succeeded and readiness/monitor checks returned
+OK. The release is `DEPLOYED_VERIFIED`; identities and rollback evidence are in
+the [deployment record](../deploy/homeserver.md#offline-password-policy-release--2-october-2026).
+The next implementation track is broader read-only inventory/workspace support.
+Departmental/security acceptance, corpus-refresh ownership, the 225 pending UUTE
+content rows, reading semantics and wider production ingestion/reporting remain
+open.

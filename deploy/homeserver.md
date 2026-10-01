@@ -932,3 +932,64 @@ shared History `change_event` UPDATE/DELETE remain denied. Automatic pilot refre
 were independently completed earlier on 2 October; this release adds no mapping
 approval or wider ingestion. Offline compromised-password screening and wider
 business/Phase 1 acceptance remain open.
+
+## Offline password-policy release — 2 October 2026
+
+Deployed source `eb5e7f2144a41e2e257e46ddcbbeff837c35b136` as
+`vzljot-operations:password-policy-20261002`, image
+`sha256:2ac4cfc4709bcbae11fc6f32ab8e0da513b8f2b3dd0bea5bd5bf154e7d643c61`.
+All new credential-setting paths share an offline common-password policy,
+including bootstrap, administrator creation/reset and personal rotation.
+Rejected passwords leave credential/account/session/proof state unchanged.
+The 999,996-entry bundled SHA-256 index is checked at startup, with no HTTP/API
+lookup or external transmission for screening; no plaintext corpus is packaged. Argon2id remains the
+credential-storage algorithm. Existing login credentials remain usable; the
+existing forced-change policy still applies. Source/license/finite coverage and
+the approximately 32 MB per-instance index cost are in the
+[policy record](../docs/security/password-policy-2026-10-02.md).
+
+The full gate passed 176 backend tests with no skipped suites, 99 frontend tests
+and eight Chromium scenarios, plus PostgreSQL roles, discovery, operations,
+security-builder and generated-contract checks. Twelve new backend tests cover
+corpus integrity/search, Unicode/length/blank handling, redacted diagnostics,
+bootstrap behavior and rejection state in creation/reset/personal rotation.
+The browser rotation test verifies rejection without cookie replacement and a
+successful retry. Evidence on Mac and Linux:
+`artifacts/verification/20261001T232415Z-bigwork-verify-960098991637`.
+
+Saved Linux release artifacts are in `artifacts/releases/eb5e7f2/` (0700),
+including source/Git bundle, image, previous private environment, build/cutover
+logs, live aggregate state and both restore reports. Source archive SHA-256:
+`2242e323ffe63faf01a7014c4633509023639f55f92d0e7a567c2245bb661e2d`;
+image archive SHA-256:
+`d63929107b5a63aa0b03335c509039d00210909eb9e9a919c4cc79bc40dea826`.
+The preceding login-source image remains available for rollback. This release
+adds no migration; the maintenance container validated V10 while the app was
+stopped, with runtime grants reapplied. Extraction used `tar --no-overwrite-dir`;
+the certificate directory stayed 0711 and non-root trust-store readability passed.
+
+Predeployment backup `20261001T233008.508989Z.tar.gz.age` passed prior-image
+isolated recovery including source-limit restart/expiry, account lifecycle,
+search, History, jobs/SSE, metrics and all XLSX paths. The encrypted exercise took
+151.13 seconds with a 37.23-second-old backup, while the next image was building.
+These are same-server exercise measurements, not a production-scale RTO promise.
+
+Postdeployment backup `20261001T233559.669245Z.tar.gz.age` verified under the
+seven-copy/seven-day/15 GB Linux-only policy. Its exact saved image passed
+`--password-policy --users --login-source --search --history --jobs --events`,
+metrics and all XLSX recovery workflows. The new check rejected a known common
+password in creation, reset and personal rotation, verified preserved account/
+session/forced-change state and reuse of the unconsumed administrator proof, then
+accepted replacements. All credential/account fixtures were confined to the
+disposable restored PostgreSQL; no production staff fixture was created. Source
+connections and automatic refresh were disabled in the restored app. Three
+artifacts verified; the encrypted exercise took 98.47 seconds with a 34.4-second-old
+backup. Containers, networks, volumes and decrypted directories were removed.
+
+The running image matched its saved identity and trusted HTTPS readiness/monitor
+checks passed. Production is V10 with 168 current pilot readings, one active
+device and zero imported UUTE bindings. Shared History `change_event` UPDATE/
+DELETE remain denied; automatic pilot refresh succeeded at 23:36:54 UTC. The
+release is `DEPLOYED_VERIFIED`. This closes the offline-policy implementation
+item; corpus freshness/ownership and broader departmental/security acceptance
+remain operations work. It adds no UUTE mapping approval or wider source ingestion.
