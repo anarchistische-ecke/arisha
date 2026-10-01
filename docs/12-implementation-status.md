@@ -765,3 +765,22 @@ An independent pilot alert was traced to certificate-directory permissions
 changed during archive staging; traversal was restored without changing source
 access or trust-store bytes. Phase 1 acceptance remains open. See the [deployment record](../deploy/homeserver.md) and
 [current readiness plan](16-readiness-and-completion-plan.md).
+
+## Authenticated reading-export events — 1 October 2026
+
+Session-cookie SSE now supplies scoped refetch hints for committed reading-export
+job, progress and artifact changes. Reconnect starts with resync; polling remains
+available. Streams recheck current session, role, disabled-account and password
+change restrictions without extending idle sessions, and close on revocation.
+The browser refreshes its session and returns to login after another tab logs out.
+Transactional revisions suppress rolled-back hints; lifetime, reconnect backoff
+and connection limits bound resource use. Broader module events remain open.
+
+The full gate passed 142 backend tests without skips, 89 frontend tests and six
+Chromium scenarios, plus role/discovery/operations/contract checks. Commit
+`7f3f0f6` is deployed as `job-events-20261001`; V9 and trusted readiness passed.
+The new-image encrypted restore passed scoped SSE resync, committed job hints,
+authoritative refetch, logout closure and reconnect denial through CA-validated
+HTTPS, alongside History, job pages, metrics and all XLSX checks. Automatic pilot
+refresh and the local monitor are healthy. See the [deployment record](../deploy/homeserver.md)
+and [current readiness plan](16-readiness-and-completion-plan.md).

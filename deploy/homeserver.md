@@ -693,3 +693,57 @@ cutover. No certificate-verification bypass, source grant or scope change was ma
 After the directory fix, the existing automatic refresh succeeded and the local
 monitor returned OK. The rollout record is `DEPLOYED_VERIFIED`, with restore
 cleanup, certificate readability and resumed source monitoring confirmed.
+
+## Authenticated reading-export events release — 1 October 2026
+
+Deployed commit `7f3f0f689cc835bc1d61e4658741a7dd15874baf` as
+`vzljot-operations:job-events-20261001`, image
+`sha256:f80a73ba5330fa20ac42de7a746c62c35ba2b1c38daad45610b023be7ee969f5`.
+The full gate passed 142 backend tests without skips, 89 frontend tests,
+role/discovery/operations/contract checks and six Chromium scenarios. Real HTTP
+streams also delivered a committed invalidation to 25 concurrent sessions in
+about two seconds. Evidence:
+`artifacts/verification/20261001T120405Z-bigwork-verify-10b60b8ca2aa`.
+
+Saved Linux release artifacts are under `artifacts/releases/7f3f0f6/`.
+Source archive SHA-256:
+`148b6a2942e55c2738d19e660ca8afb258149a1646a23b933579bdbf86d83b6d`;
+image archive SHA-256:
+`fa07498de45a6b016d22fa0f18b3c37a6a512f753a540e71bb45fdbb4ba97859`.
+The prior image and private predeployment environment remain available.
+Staging used `tar --no-overwrite-dir`; `deploy/certs` retained mode `0711`,
+and the app's non-root user could read its public SQL trust store before and
+after cutover. Private certificate files and source grants were unchanged.
+
+The predeployment encrypted recovery point
+`20261001T120409.468276Z.tar.gz.age` passed isolated prior-image restoration,
+trusted HTTPS History/job pages/logout, metrics and all XLSX paths (59.81
+seconds; backup age 324.1 seconds). V9 ran in the maintenance container while
+production app traffic was stopped; runtime grants were reapplied before startup.
+V9 adds transactionally updated global/owner notification revisions and triggers;
+existing job rows remain compatible with the prior image. Image rollback does
+not remove the V9 notification table/triggers.
+
+The running image matched its saved identity. CA-validated production HTTPS
+readiness returned UP/200; anonymous `/events` and `/jobs` returned 401. The
+schema is V9, with 168 current pilot readings, one active device and zero imported
+UUTE bindings. Runtime audit SELECT/INSERT remain granted, UPDATE/DELETE denied.
+Automatic source refresh succeeded and the local monitor returned OK.
+
+Postdeployment recovery point `20261001T121747.722914Z.tar.gz.age` passed local
+encrypted verification with seven retained copies under the seven-day/15 GB
+policy. Its exact saved image then passed isolated restoration with
+`--history --jobs --events`, metrics and all XLSX workflows. CA-validated HTTPS
+verified owner-scoped initial SSE resync, committed job hints, authoritative
+refetch, logout stream closure and denied reconnect. Owner-only History, shared
+job keyset pages, viewer-denied/admin metrics, selected/all device XLSX and
+reading XLSX value/quality reconciliation also passed. Three artifact hashes
+verified. The encrypted exercise took 66.68 seconds; backup age was 49.71 seconds.
+External connectors and automatic refresh were disabled in the disposable
+restore. This is same-server recovery evidence under the chosen Linux-only
+policy. Wider report/import/integration/conflict events and Phase 1 acceptance
+remain open.
+
+After the exercise, no disposable restore processes, containers, networks,
+volumes or decrypted exercise directories remained. The local monitor again
+returned OK with no failures. The release record is `DEPLOYED_VERIFIED`.

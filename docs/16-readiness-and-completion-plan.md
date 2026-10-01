@@ -23,7 +23,7 @@ inferred, and wider channel/time/report semantics still need review.
 | --- | --- | --- |
 | 1 — Deployment and recovery | Separate PostgreSQL runtime/migration roles; runtime audit insert/select grant applied and checked on Linux; committed source; pinned image bases and saved Linux releases; daily encrypted Linux backups with seven-copy/seven-day/15 GB retention; isolated DB/artifact/application recovery including CA-validated HTTPS login, protected inventory and logout; export-storage readiness check; local service/backup/disk/pilot monitor with persisted transition events and journal notices | Full-host recovery and human/browser trust exercise, remote alert delivery and escalation, production-scale RTO/RPO evidence and hosted CI/branch protection. The user explicitly replaced off-server backups with Linux-only storage; off-server protection is not claimed. |
 | 2 — Current discovery and business mapping | Full current metadata/identity capture validated on Linux; no schema drift from baseline; one device serial change; refreshed 1,060-row workbook review; owner bulk approval of 183 unambiguous bindings validated against retained evidence; current app-account permission capture matches its narrow pilot grant script | Resolve the 225 pending UUTE content rows and review exclusions, supply product/build and consistency evidence, obtain DBA approval of application rights, and approve channel/time/quality semantics with scoped archive samples. |
-| 3 — Read-only foundation | Registries, saved views, selection/sorting, detail inspectors, pilot charts/table, durable CSV/XLSX reading exports with shared filtered/paginated jobs tray, bounded current-snapshot device XLSX download including exact selected-device bulk export, and observed device/attachment history on each pilot refresh; opt-in two-minute automatic refresh for the same allowlisted pilot | Measured five-minute detection under failures and automatic refresh across the reviewed wider inventory; supported device families; durable/compatibility XLSX and wider inventory exports; complete workspaces, session-scoped SSE and wider integration metrics. |
+| 3 — Read-only foundation | Registries, saved views, selection/sorting, detail inspectors, pilot charts/table, durable CSV/XLSX reading exports with shared filtered/paginated jobs tray and session-guarded SSE refetch hints, bounded current-snapshot device XLSX download including exact selected-device bulk export, and observed device/attachment history on each pilot refresh; opt-in two-minute automatic refresh for the same allowlisted pilot | Measured five-minute detection under failures and automatic refresh across the reviewed wider inventory; supported device families; durable/compatibility XLSX and wider inventory exports; complete workspaces, notifications for additional modules and wider integration metrics. |
 | 4 — Accept Phase 1 | Narrow pilot numerical/browser/restart/failure checks passed; isolated two-times-source-size device, address and node inventory/detail load passed the two-second p95 target with 25 authenticated accounts | Full scoped source reconciliation and performance for UUTE, 31-day readings and concurrent exports at representative distributions; all Phase 1 exit criteria and owner acceptance. |
 | 5 — Operational workflows | Database scaffolding; shared transactional History writer and owner-scoped reader/UI for existing pilot and personal-operation events; claim/retry outbox dispatcher and idempotent-consumer tests, disabled until a real consumer exists | Real outbox consumers and alerting, profiles/dictionaries, issue lifecycle, comments, assignments and timeline coverage for these additional modules. |
 | 6 — Google Sheets coexistence | Historical reconciliation/field-map/review tooling | Reviewed current import, identity protection, event processing/projection, conflict resolution and no-loop recovery tests. |
@@ -316,3 +316,17 @@ the next button to become enabled; all checks then reran successfully. Evidence:
 After directory traversal was restored, automatic pilot refresh succeeded and
 the local monitor returned OK. The prior jobs release's restore is now closed
 out; final release/deployment identities are recorded in the deployment runbook.
+
+The event release `7f3f0f6` is now deployed on `homeserver-ts` as
+`job-events-20261001`. V9, runtime audit grants, certificate readability and
+CA-validated production readiness passed; automatic pilot refresh succeeded.
+The database retains 168 current pilot readings, one active device and zero
+imported UUTE bindings. The monitor returned OK with no failures.
+The postdeployment encrypted recovery point
+`20261001T121747.722914Z.tar.gz.age` passed an isolated trusted-HTTPS restore,
+including scoped SSE initial resync, committed export hints, authoritative
+refetch, logout stream closure and denied reconnect. History, own/shared jobs,
+metrics, both device XLSX paths, reading XLSX reconciliation and three artifact
+hashes also passed. The exercise took 66.68 seconds; backup age was 49.71 seconds.
+This closes the reading-export SSE increment, while the wider Phase 1 criteria
+and the unresolved owner/DBA/source decisions above remain open.
