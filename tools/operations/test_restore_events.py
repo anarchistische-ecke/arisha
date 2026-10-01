@@ -21,4 +21,24 @@ class EventReaderTest(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError,'Unexpected'):read_event(process,'jobs-changed')
             with self.assertRaisesRegex(RuntimeError,'closed early'):read_event(process,'jobs-changed')
 
+    def test_logout_requires_revocation_after_queued_valid_job_hints(self):
+        read, write = os.pipe()
+        with os.fdopen(read, 'rb') as stream:
+            process = types.SimpleNamespace(stdout=stream)
+            hint = {'type': 'READING_EXPORT', 'scope': 'mine', 'revision': '2', 'resync': False}
+            os.write(write, ('event:jobs-changed\ndata:' + json.dumps(hint) + '\n\n'
+                             'event:access-revoked\ndata:{"code":"AUTHENTICATION_REQUIRED"}\n\n').encode())
+            os.close(write)
+            self.assertEqual('AUTHENTICATION_REQUIRED', read_event(process, 'access-revoked', allow_queued_job_hints=True)['code'])
+
+    def test_queued_hint_cannot_hide_extra_payload_or_missing_revocation(self):
+        for extra in ({'password': 'unexpected'}, {}):
+            read, write = os.pipe()
+            with os.fdopen(read, 'rb') as stream:
+                process = types.SimpleNamespace(stdout=stream)
+                hint = {'type': 'READING_EXPORT', 'scope': 'mine', 'revision': '2', 'resync': False, **extra}
+                os.write(write, ('event:jobs-changed\ndata:' + json.dumps(hint) + '\n\n').encode()); os.close(write)
+                with self.assertRaisesRegex(RuntimeError, 'Invalid queued' if extra else 'closed early'):
+                    read_event(process, 'access-revoked', allow_queued_job_hints=True)
+
 if __name__ == '__main__': unittest.main()

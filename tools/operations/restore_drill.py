@@ -91,10 +91,12 @@ def reading_workbook(raw):
         return rows
 
 
-def read_event(process, expected_name, timeout=10):
+def read_event(process, expected_name, timeout=10, allow_queued_job_hints=False):
     """Read fragmented/multiple SSE frames without TextIO/select buffering races."""
     deadline = time.monotonic() + timeout
     while True:
+        if time.monotonic() >= deadline:
+            raise RuntimeError('Restored event stream timed out')
         buffered = getattr(process, 'sse_buffer', b'')
         if b'\n\n' in buffered:
             frame, process.sse_buffer = buffered.split(b'\n\n', 1)
@@ -107,9 +109,19 @@ def read_event(process, expected_name, timeout=10):
                     payload.append(line[5:].lstrip())
             if not payload:
                 continue
+            parsed = json.loads('\n'.join(payload))
             if name != expected_name:
+                if allow_queued_job_hints and expected_name == 'access-revoked' and name == 'jobs-changed':
+                    if (not isinstance(parsed, dict) or set(parsed) - {'type', 'scope', 'revision', 'jobId', 'resync'}
+                            or parsed.get('type') != 'READING_EXPORT' or parsed.get('scope') != 'mine'
+                            or not isinstance(parsed.get('resync'), bool)
+                            or not str(parsed.get('revision', '')).isdigit()):
+                        raise RuntimeError('Invalid queued restored job hint')
+                    if parsed.get('jobId') is not None:
+                        uuid.UUID(parsed['jobId'])
+                    continue
                 raise RuntimeError('Unexpected restored event type')
-            return json.loads('\n'.join(payload))
+            return parsed
         remaining = deadline - time.monotonic()
         if remaining <= 0 or not select.select([process.stdout], [], [], remaining)[0]:
             raise RuntimeError('Restored event stream timed out')
@@ -357,7 +369,7 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
                 if status != 401:
                     raise RuntimeError('Restored jobs remained authorized after logout')
             if events:
-                if read_event(viewer_events, 'access-revoked').get('code') != 'AUTHENTICATION_REQUIRED':
+                if read_event(viewer_events, 'access-revoked', allow_queued_job_hints=True).get('code') != 'AUTHENTICATION_REQUIRED':
                     raise RuntimeError('Restored viewer event stream was not revoked after logout')
                 viewer_events.wait(timeout=5)
                 status, _ = request('/api/v1/events')
@@ -452,7 +464,7 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
                 if status != 401:
                     raise RuntimeError('Restored metrics remained authorized after logout')
                 if events:
-                    if read_event(admin_events, 'access-revoked').get('code') != 'AUTHENTICATION_REQUIRED':
+                    if read_event(admin_events, 'access-revoked', allow_queued_job_hints=True).get('code') != 'AUTHENTICATION_REQUIRED':
                         raise RuntimeError('Restored administrator event stream was not revoked')
                     admin_events.wait(timeout=5)
                 if reading_config:
