@@ -61,6 +61,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description New credentials are screened against the bundled offline common/compromised-password corpus, without network calls. Rejection (422 PASSWORD_COMPROMISED or a password length/encoding/blank error) leaves the password, sessions and forced-change state unchanged. Existing login credentials are not revalidated by this policy. */
         post: operations["changePassword"];
         delete?: never;
         options?: never;
@@ -895,9 +896,13 @@ export interface components {
         ChangePasswordRequest: {
             /** Format: password */
             currentPassword: string;
-            /** Format: password */
-            newPassword: string;
+            newPassword: components["schemas"]["NewPassword"];
         };
+        /**
+         * Format: password
+         * @description 12–1024 Unicode code points, preserving exact case and whitespace. Must not consist entirely of whitespace or contain malformed Unicode. The server rejects exact matches in the bundled offline common/compromised-password corpus with PASSWORD_COMPROMISED. The corpus is a finite snapshot and cannot establish that other passwords have never been breached.
+         */
+        NewPassword: string;
         ReauthenticationRequest: {
             /** Format: password */
             password: string;
@@ -1092,7 +1097,7 @@ export interface components {
         AdminUserCreate: {
             username: string;
             displayName: string;
-            temporaryPassword: string;
+            temporaryPassword: components["schemas"]["NewPassword"];
             roles: components["schemas"]["Role"][];
             reason: string;
             reauthenticationProof: string;
@@ -1107,7 +1112,7 @@ export interface components {
         };
         AdminUserReset: {
             expectedVersion: number;
-            temporaryPassword: string;
+            temporaryPassword: components["schemas"]["NewPassword"];
             reason: string;
             reauthenticationProof: string;
         };

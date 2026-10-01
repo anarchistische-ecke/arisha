@@ -42,7 +42,7 @@ export function ChangePasswordPage({ session, onChanged, onSignedOut }: { sessio
         <div className="brand account-brand"><Mark /><span>УУТЭ</span></div>
         <p className="eyebrow dark">ЗАЩИТА УЧЁТНОЙ ЗАПИСИ</p>
         <h1>Смените временный пароль</h1>
-        <p className="muted">Здравствуйте, {session.displayName}. Перед началом работы задайте пароль длиной от 12 символов.</p>
+        <p className="muted">Здравствуйте, {session.displayName}. Задайте пароль или парольную фразу от 12 до 1024 символов. Распространённые и известные скомпрометированные пароли отклоняются.</p>
         {problem && <div className="alert error" role="alert"><strong>Пароль не изменён</strong><span>{problem.detail}</span></div>}
         <form onSubmit={submit}>
           <label>Текущий пароль<input type="password" autoComplete="current-password" required value={currentPassword}
@@ -58,4 +58,3 @@ export function ChangePasswordPage({ session, onChanged, onSignedOut }: { sessio
     </main>
   )
 }
-

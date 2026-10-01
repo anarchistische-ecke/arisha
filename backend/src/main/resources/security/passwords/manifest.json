@@ -1,0 +1,14 @@
+{
+  "format": "sha256-utf8-sorted-v1",
+  "entryCount": 999996,
+  "sha256": "ff2318ec55e202878ad390b8c87f7953254ac2f7d866f34167e61436762dbac4",
+  "sourceUrl": "https://raw.githubusercontent.com/danielmiessler/SecLists/bd8f9b5501f9257e9d39c733540e793602c3da6f/Passwords/Common-Credentials/xato-net-10-million-passwords-1000000.txt",
+  "sourceVersion": "SecLists-bd8f9b5501f9257e9d39c733540e793602c3da6f",
+  "sourceSha256": "424a3e03a17df0a2bc2b3ca749d81b04e79d59cb7aeec8876a5a3f308d0caf51",
+  "sourceLineCount": 1000000,
+  "emptyLinesExcluded": 1,
+  "duplicateEntriesExcluded": 3,
+  "entriesWithinPasswordLengthPolicy": 46296,
+  "passwordTransforms": "none",
+  "runtimeNetworkAccess": false
+}

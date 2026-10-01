@@ -8,5 +8,5 @@ public record BootstrapAdminProperties(
         String username,
         String displayName,
         String password) {
+    @Override public String toString() { return "BootstrapAdminProperties[credentials redacted]"; }
 }
-

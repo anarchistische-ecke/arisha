@@ -31,6 +31,7 @@ def main():
     parser.add_argument('--events', action='store_true')
     parser.add_argument('--users', action='store_true')
     parser.add_argument('--login-source', action='store_true')
+    parser.add_argument('--password-policy', action='store_true')
     parser.add_argument('--search', action='store_true')
     args = parser.parse_args()
     os.umask(0o077)
@@ -78,6 +79,8 @@ def main():
             command.append('--users')
         if args.login_source:
             command.append('--login-source')
+        if args.password_policy:
+            command.append('--password-policy')
         if args.search:
             command.append('--search')
         if args.metrics:

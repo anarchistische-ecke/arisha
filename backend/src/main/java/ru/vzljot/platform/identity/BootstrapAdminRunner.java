@@ -17,13 +17,15 @@ class BootstrapAdminRunner implements ApplicationRunner {
     private final IdentityRepository repository;
     private final PasswordEncoder passwordEncoder;
     private final Clock clock;
+    private final PasswordPolicy passwordPolicy;
 
     BootstrapAdminRunner(BootstrapAdminProperties properties, IdentityRepository repository,
-                         PasswordEncoder passwordEncoder, Clock clock) {
+                         PasswordEncoder passwordEncoder, Clock clock, PasswordPolicy passwordPolicy) {
         this.properties = properties;
         this.repository = repository;
         this.passwordEncoder = passwordEncoder;
         this.clock = clock;
+        this.passwordPolicy = passwordPolicy;
     }
 
     @Override
@@ -32,12 +34,9 @@ class BootstrapAdminRunner implements ApplicationRunner {
         if (!properties.enabled() || repository.userExists()) {
             return;
         }
-        if (properties.password() == null || properties.password().codePointCount(0, properties.password().length()) < 12) {
-            throw new IllegalStateException("BOOTSTRAP_ADMIN_PASSWORD must contain at least 12 characters");
-        }
+        passwordPolicy.validate(properties.password());
         repository.createBootstrapAdmin(UUID.randomUUID(), properties.username(), properties.displayName(),
                 passwordEncoder.encode(properties.password()), clock.instant());
         log.warn("Created the one-time bootstrap administrator '{}'; password change is required", properties.username());
     }
 }
-

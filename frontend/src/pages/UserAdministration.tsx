@@ -90,7 +90,8 @@ function AccountForm({ action, user, self, onClose, onSaved, onRefresh }: {
           </label>)}</fieldset>
         </>}
       </>}
-      {(action === 'create' || action === 'reset') && <label>Временный пароль<input type="password" required minLength={12} maxLength={1024} autoComplete="new-password" value={temporaryPassword} onChange={event => setTemporaryPassword(event.target.value)} /></label>}
+      {(action === 'create' || action === 'reset') && <label>Временный пароль<input type="password" required minLength={12} maxLength={2048} autoComplete="new-password" value={temporaryPassword} onChange={event => setTemporaryPassword(event.target.value)} /></label>}
+      {(action === 'create' || action === 'reset') && <p className="muted">Выберите уникальный пароль или парольную фразу от 12 символов. Распространённые и известные скомпрометированные пароли отклоняются.</p>}
       {action === 'update' && <p className="safety-note">Изменение ролей или состояния отзовёт все сессии сотрудника.</p>}
       {action === 'reset' && <p className="safety-note">Все сессии будут отозваны; при следующем входе потребуется сменить временный пароль.</p>}
       {action === 'revoke' && <p className="safety-note">Сотрудник выйдет из всех сессий.{self && ' Вы также выйдете из текущей сессии.'}</p>}

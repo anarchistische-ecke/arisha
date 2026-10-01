@@ -96,9 +96,15 @@ class SessionController {
         return request.getRemoteAddr();
     }
 
-    record LoginRequest(@NotBlank @Size(max = 120) String username, @NotBlank String password) {}
-    record ChangePasswordRequest(@NotBlank String currentPassword, @NotBlank @Size(min = 12) String newPassword) {}
-    record ReauthenticationRequest(@NotBlank String password, @NotBlank @Size(max = 100) String action) {}
+    record LoginRequest(@NotBlank @Size(max = 120) String username, @NotBlank String password) {
+        @Override public String toString() { return "LoginRequest[credentials redacted]"; }
+    }
+    record ChangePasswordRequest(@NotBlank String currentPassword, @NotBlank String newPassword) {
+        @Override public String toString() { return "ChangePasswordRequest[credentials redacted]"; }
+    }
+    record ReauthenticationRequest(@NotBlank String password, @NotBlank @Size(max = 100) String action) {
+        @Override public String toString() { return "ReauthenticationRequest[credentials redacted]"; }
+    }
     record ReauthenticationResponse(String proof, String action, Instant expiresAt) {}
 
     record SessionResponse(boolean authenticated, String id, String username, String displayName,

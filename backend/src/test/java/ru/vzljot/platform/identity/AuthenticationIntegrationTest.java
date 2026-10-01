@@ -360,6 +360,30 @@ class AuthenticationIntegrationTest {
         assertThatThrownBy(() -> new LoginThrottleProperties(60, Duration.ofDays(2))).isInstanceOf(IllegalArgumentException.class);
     }
 
+    @Test void compromisedPasswordChangePreservesOldSessionPasswordAndForcedRotation() throws Exception {
+        forced();
+        try (var browser = new Browser()) {
+            assertThat(browser.login(PASSWORD).statusCode()).isEqualTo(200);
+            var token = browser.cookie("VZLJOT_SESSION");
+            var beforeHash = jdbc.queryForObject("SELECT password_hash FROM app_user WHERE id=?", String.class, userId);
+            var rejected = browser.request("POST", "/api/v1/session/change-password",
+                    Map.of("currentPassword", PASSWORD, "newPassword", "123456789012"), true);
+            assertThat(rejected.statusCode()).isEqualTo(422);
+            assertThat(code(rejected)).isEqualTo("PASSWORD_COMPROMISED");
+            assertThat(rejected.body()).doesNotContain("123456789012", PASSWORD);
+            assertThat(browser.cookie("VZLJOT_SESSION")).isEqualTo(token);
+            assertThat(identity.authenticate(token).orElseThrow().forcePasswordChange()).isTrue();
+            assertThat(jdbc.queryForObject("SELECT password_hash FROM app_user WHERE id=?", String.class, userId)).isEqualTo(beforeHash);
+            assertThat(audits("PASSWORD_CHANGED")).isZero();
+            var unicode = "Северный лес 🍃 открытая тропа 2026";
+            var changed = browser.request("POST", "/api/v1/session/change-password",
+                    Map.of("currentPassword", PASSWORD, "newPassword", unicode), true);
+            assertThat(changed.statusCode()).isEqualTo(200);
+            assertThat(identity.authenticate(token)).isEmpty();
+            assertThat(encoder.matches(unicode, jdbc.queryForObject("SELECT password_hash FROM app_user WHERE id=?", String.class, userId))).isTrue();
+        }
+    }
+
     @TestConfiguration
     static class ClockConfiguration {
         @Bean @Primary MutableClock testClock() { return new MutableClock(); }

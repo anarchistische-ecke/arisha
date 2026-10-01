@@ -28,6 +28,7 @@ public class UserAdministrationService {
     private final HistoryWriter history;
     private final Clock clock;
     private final ObjectMapper json;
+    private final PasswordPolicy passwordPolicy;
     private static final String SELECT = """
         SELECT u.id,u.username,u.display_name,u.enabled,u.force_password_change,u.version,u.locked_until,u.created_at,u.updated_at,
           coalesce((SELECT array_agg(r.role_code ORDER BY r.role_code) FROM user_role r WHERE r.user_id=u.id),'{}'::varchar[]) roles,
@@ -36,8 +37,9 @@ public class UserAdministrationService {
         FROM app_user u
         """;
     UserAdministrationService(JdbcTemplate jdbc, IdentityRepository identity, PasswordEncoder encoder,
-                              HistoryWriter history, Clock clock, ObjectMapper json) {
+                              HistoryWriter history, Clock clock, ObjectMapper json, PasswordPolicy passwordPolicy) {
         this.jdbc=jdbc;this.identity=identity;this.encoder=encoder;this.history=history;this.clock=clock;this.json=json;
+        this.passwordPolicy=passwordPolicy;
     }
     @JsonInclude(JsonInclude.Include.ALWAYS)
     public record Account(UUID id,String username,String displayName,boolean enabled,boolean forcePasswordChange,
@@ -187,7 +189,7 @@ public class UserAdministrationService {
     private void bound(int limit){if(limit<1||limit>100)throw invalid("Размер страницы от 1 до 100.");}
     private void roles(Set<RoleCode> roles){if(roles==null||roles.isEmpty()||roles.stream().anyMatch(Objects::isNull))throw invalid("Выберите хотя бы одну допустимую роль.");}
     private void text(String value,int max,boolean blank){if(value==null||(!blank&&value.isBlank())||value.length()>max||value.codePoints().anyMatch(Character::isISOControl))throw invalid("Проверьте длину и формат текстовых полей.");}
-    private void password(String value){if(value==null||value.codePointCount(0,value.length())<12||value.length()>1024)throw invalid("Временный пароль: от 12 до 1024 символов.");}
+    private void password(String value){passwordPolicy.validate(value);}
     private Timestamp ts(Instant value){return Timestamp.from(value);}
     private String encode(String...values){return Base64.getUrlEncoder().withoutPadding().encodeToString(String.join("\n",values).getBytes(StandardCharsets.UTF_8));}
     private String[] decode(String cursor,int count){try{if(cursor.length()>1500)throw invalidCursor();var f=new String(Base64.getUrlDecoder().decode(cursor),StandardCharsets.UTF_8).split("\n",-1);if(f.length!=count)throw invalidCursor();return f;}catch(IllegalArgumentException ex){throw invalidCursor();}}

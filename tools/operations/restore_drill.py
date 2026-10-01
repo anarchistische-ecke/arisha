@@ -132,7 +132,7 @@ def read_event(process, expected_name, timeout=10, allow_queued_job_hints=False)
 
 
 def https_workflow(directory, name, network, username, password, xlsx_export=False,
-                   selected_xlsx_export=False, load_accounts=None, load_dataset=None, metrics_admin=None, reading_config=None, history=False, jobs=False, events=False, search=False, users=False, login_source=False, sql=None):
+                   selected_xlsx_export=False, load_accounts=None, load_dataset=None, metrics_admin=None, reading_config=None, history=False, jobs=False, events=False, search=False, users=False, login_source=False, sql=None, password_policy=False):
     proxy = name + '-proxy'
     volume = name + '-caddy'
     loopback_network = name + '-https'
@@ -452,7 +452,7 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
                                     else Decimal(row[column]) != Decimal(str(value['value']))):
                                 raise RuntimeError('Restored reading XLSX value/quality mismatch')
                 if users:
-                    verify_users(request, csrf, password, temp)
+                    verify_users(request, csrf, password, temp, password_policy)
                 status, _ = request('/api/v1/session/logout', 'POST', csrf=csrf)
                 if status != 204:
                     raise RuntimeError('Restored metrics administrator logout failed')
@@ -497,6 +497,8 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
             workflow += ', session-scoped SSE with committed job hints, refetch and logout closure'
         if users:
             workflow += ', account creation/rotation/roles/reset/revocation/disable and bounded administrator audit'
+        if password_policy:
+            workflow += ', offline compromised-password denial in creation/reset/rotation with preserved proof/account/session state'
         if metrics_admin:
             workflow += ', administrator metrics with viewer denial'
         if reading_config:
@@ -540,6 +542,7 @@ def main():
     parser.add_argument('--jobs', action='store_true', help='Verify own/shared reading export jobs, keyset pages and authoritative completed state')
     parser.add_argument('--users', action='store_true', help='Verify administrator account lifecycle and session revocation in the disposable HTTPS restore')
     parser.add_argument('--login-source', action='store_true', help='Verify source login limits, proxy header sanitization and persistence across an isolated app restart')
+    parser.add_argument('--password-policy', action='store_true', help='Verify offline password rejection in the isolated account lifecycle')
     parser.add_argument('--search', action='store_true', help='Verify bounded grouped search and canonical local inventory details through trusted HTTPS')
     parser.add_argument('--events', action='store_true', help='Verify session-scoped SSE, committed job hints and logout closure through trusted HTTPS')
     parser.add_argument('--metrics', action='store_true', help='Verify administrator metric access and viewer denial')
@@ -558,6 +561,8 @@ def main():
         parser.error('--users requires --metrics')
     if args.login_source and not args.https_workflow:
         parser.error('--login-source requires --https-workflow')
+    if args.password_policy and not args.users:
+        parser.error('--password-policy requires --users')
     if args.metrics and not args.https_workflow:
         parser.error('--metrics requires --https-workflow')
     if args.history and not args.https_workflow:
@@ -736,7 +741,7 @@ def main():
             app_health = 'UP; anonymous session endpoint passed; external connections disabled'
             if args.https_workflow:
                 https_health, load_report = https_workflow(directory, name, network, test_username,
-                    test_password, args.xlsx_export, args.selected_xlsx_export, load_accounts, load_dataset, metrics_admin, reading_config, args.history, args.jobs, args.events, args.search, args.users, args.login_source, sql)
+                    test_password, args.xlsx_export, args.selected_xlsx_export, load_accounts, load_dataset, metrics_admin, reading_config, args.history, args.jobs, args.events, args.search, args.users, args.login_source, sql, args.password_policy)
         report = {'result': 'FAIL' if load_report and load_report['result'] != 'PASS' else 'PASS',
                   'tables': counts, 'verified_artifacts': verified,
                   'role_boundary_checks': 'PASS', 'application': app_health,

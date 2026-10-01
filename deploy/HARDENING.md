@@ -281,5 +281,27 @@ and log in successfully. Fixture accounts/counters change only in the disposable
 restored database. V10 is additive; the preceding V9 application image can run
 against this schema when rolling back, though its login path will not enforce
 source limits. Keep the new Caddy sanitization when rolling back the image.
-Offline compromised-password screening remains a separate open implementation
-item.
+Offline common/compromised-password screening was subsequently implemented on
+2 October; see [the policy and corpus record](../docs/security/password-policy-2026-10-02.md).
+
+## Offline password checks
+
+Bootstrap creation, administrator account creation/reset and personal password
+change use the same bundled policy. Known corpus matches return HTTP 422 /
+`PASSWORD_COMPROMISED`; creation/reset/rotation changes do not commit on rejection.
+No password or hash prefix is sent outside the application. Existing login
+credentials continue to work and existing forced-change requirements remain.
+The corpus is a finite SecLists common-password snapshot with 999,996 entries;
+an unlisted password is not proof against compromise. Case/whitespace/Unicode
+are preserved, with a shared 12–1024-code-point bound.
+
+The packaged manifest/index are checked at startup; missing/corrupt resources
+fail startup rather than disabling screening. The index adds approximately 32 MB
+of memory per application instance. A new image is required to refresh it; the
+source, license, build command and checksums are in the
+[policy record](../docs/security/password-policy-2026-10-02.md). The complete saved
+image/source archive includes these resources, so backup recovery stays offline.
+Add `--password-policy` alongside `--users --metrics --https-workflow` in an
+isolated encrypted restore to test denial in all API credential-setting paths
+and retained account/session/proof state. It changes only disposable fixtures.
+This release requires the existing V10 schema; no new migration is added.

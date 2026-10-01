@@ -72,6 +72,40 @@ class UserAdministrationIntegrationTest {
         try(var b=new Browser()){assertThat(b.request("GET","/api/v1/administration/users",null,true).statusCode()).isEqualTo(401);b.login(staffName,PASSWORD);assertThat(b.request("GET","/api/v1/administration/users",null,true).statusCode()).isEqualTo(403);assertThat(b.request("GET","/api/v1/administration/users/"+staffId+"/audit",null,true).statusCode()).isEqualTo(403);}
         try(var b=admin()){assertThat(b.request("POST","/api/v1/administration/users",Map.of(),false).statusCode()).isEqualTo(403);jdbc.update("UPDATE app_user SET force_password_change=true WHERE id=?",adminId);var denied=b.request("GET","/api/v1/administration/users",null,true);assertThat(code(denied)).isEqualTo("PASSWORD_CHANGE_REQUIRED");}
     }
+    @Test void compromisedCreationDoesNotCreateAccountAuditOrConsumeProof() throws Exception {
+        try (var b = admin()) {
+            var username = "blocked_create_" + UUID.randomUUID();
+            var proof = b.proof("users.manage");
+            var body = new HashMap<String,Object>(Map.of("username", username, "displayName", "Policy fixture", "roles", List.of("VIEWER"),
+                    "reason", "Password policy fixture", "reauthenticationProof", proof, "temporaryPassword", "123456789012"));
+            var response = b.request("POST", "/api/v1/administration/users", body, true);
+            assertThat(response.statusCode()).isEqualTo(422); assertThat(code(response)).isEqualTo("PASSWORD_COMPROMISED");
+            assertThat(response.body()).doesNotContain("123456789012", proof);
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM app_user WHERE username=?", Integer.class, username)).isZero();
+            body.put("temporaryPassword", TEMPORARY);
+            assertThat(b.request("POST", "/api/v1/administration/users", body, true).statusCode()).isEqualTo(201);
+        }
+    }
+
+    @Test void compromisedResetDoesNotRevokeSessionAlterAccountOrConsumeProof() throws Exception {
+        try (var b = admin(); var staff = new Browser()) {
+            assertThat(staff.login(staffName, PASSWORD).statusCode()).isEqualTo(200);
+            var before = account(b, staffId);
+            var hash = jdbc.queryForObject("SELECT password_hash FROM app_user WHERE id=?", String.class, staffId);
+            var body = common(b, staffId); body.put("temporaryPassword", "123456789012");
+            var path = "/api/v1/administration/users/" + staffId + "/reset-password";
+            var response = b.request("POST", path, body, true);
+            assertThat(response.statusCode()).isEqualTo(422); assertThat(code(response)).isEqualTo("PASSWORD_COMPROMISED");
+            assertThat(account(b, staffId)).isEqualTo(before);
+            assertThat(jdbc.queryForObject("SELECT password_hash FROM app_user WHERE id=?", String.class, staffId)).isEqualTo(hash);
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM change_event WHERE entity_type='USER' AND entity_id=?", Integer.class, staffId)).isZero();
+            assertThat(staff.request("GET", "/api/v1/devices", null, true).statusCode()).isEqualTo(200);
+            body.put("temporaryPassword", TEMPORARY);
+            assertThat(b.request("POST", path, body, true).statusCode()).isEqualTo(200);
+            assertThat(staff.request("GET", "/api/v1/devices", null, true).statusCode()).isEqualTo(401);
+        }
+    }
+
     @Test void createsNormalizedAccountRequiresRotationAndNeverReturnsCredentials()throws Exception{
         try(var b=admin();var created=new Browser()){
             var username="new_"+UUID.randomUUID();var proof=b.proof("users.manage");var body=Map.of("username",username.toUpperCase(Locale.ROOT),"displayName","New staff","roles",List.of("VIEWER"),"temporaryPassword",TEMPORARY,"reason","New fixture staff","reauthenticationProof",proof);

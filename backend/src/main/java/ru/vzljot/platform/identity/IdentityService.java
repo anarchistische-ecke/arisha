@@ -31,15 +31,17 @@ public class IdentityService {
     private final String dummyPasswordHash;
     private final TransactionTemplate loginTransactions;
     private final LoginSourceThrottle sourceThrottle;
+    private final PasswordPolicy passwordPolicy;
 
     IdentityService(IdentityRepository repository, PasswordEncoder passwordEncoder,
                     IdentityProperties properties, Clock clock, PlatformTransactionManager transactionManager,
-                    LoginSourceThrottle sourceThrottle) {
+                    LoginSourceThrottle sourceThrottle, PasswordPolicy passwordPolicy) {
         this.repository = repository;
         this.passwordEncoder = passwordEncoder;
         this.properties = properties;
         this.clock = clock;
         this.sourceThrottle = sourceThrottle;
+        this.passwordPolicy = passwordPolicy;
         this.dummyPasswordHash = passwordEncoder.encode(randomToken());
         this.loginTransactions = new TransactionTemplate(transactionManager);
         this.loginTransactions.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
@@ -143,7 +145,7 @@ public class IdentityService {
     @Transactional
     public LoginResult changePassword(AuthenticatedUser principal, String currentPassword, String newPassword,
                                       String currentToken, String ipAddress, String userAgent) {
-        validateNewPassword(newPassword);
+        passwordPolicy.validate(newPassword);
         var user = repository.findUserForUpdate(principal.userId()).orElseThrow(this::invalidCredentials);
         if (!passwordEncoder.matches(currentPassword, user.passwordHash())) {
             throw invalidCredentials();
@@ -185,13 +187,6 @@ public class IdentityService {
 
     private String normalizeUsername(String username) {
         return username == null ? "" : username.strip().toLowerCase(Locale.ROOT);
-    }
-
-    private void validateNewPassword(String password) {
-        if (password == null || password.codePointCount(0, password.length()) < 12) {
-            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "PASSWORD_TOO_SHORT",
-                    "Пароль должен содержать не менее 12 символов.");
-        }
     }
 
     private ApiException invalidCredentials() {

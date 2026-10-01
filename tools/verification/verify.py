@@ -105,6 +105,7 @@ def main():
         run('postgres-role-boundary', [sys.executable, 'tools/verification/check_postgres_roles.py', name])
         run('discovery', [sys.executable, '-m', 'unittest', 'discover', '-s', 'tools/discovery', '-p', 'test_*.py'])
         run('operations-tests', [sys.executable, '-m', 'unittest', 'discover', '-s', 'tools/operations', '-p', 'test_*.py'])
+        run('security-tools-tests', [sys.executable, '-m', 'unittest', 'discover', '-s', 'tools/security', '-p', 'test_*.py'])
         run('verification-tests', [sys.executable, '-m', 'unittest', 'discover', '-s', 'tools/verification', '-p', 'test_*.py'])
         frontend = ROOT / 'frontend'
         run('npm-ci', ['npm', 'ci'], frontend)
