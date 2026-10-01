@@ -30,13 +30,16 @@ public class IdentityService {
     private final Clock clock;
     private final String dummyPasswordHash;
     private final TransactionTemplate loginTransactions;
+    private final LoginSourceThrottle sourceThrottle;
 
     IdentityService(IdentityRepository repository, PasswordEncoder passwordEncoder,
-                    IdentityProperties properties, Clock clock, PlatformTransactionManager transactionManager) {
+                    IdentityProperties properties, Clock clock, PlatformTransactionManager transactionManager,
+                    LoginSourceThrottle sourceThrottle) {
         this.repository = repository;
         this.passwordEncoder = passwordEncoder;
         this.properties = properties;
         this.clock = clock;
+        this.sourceThrottle = sourceThrottle;
         this.dummyPasswordHash = passwordEncoder.encode(randomToken());
         this.loginTransactions = new TransactionTemplate(transactionManager);
         this.loginTransactions.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
@@ -47,8 +50,16 @@ public class IdentityService {
         if (normalized.length() > 120) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "VALIDATION_FAILED", "Логин не должен превышать 120 символов.");
         }
+        var allowed = sourceThrottle.reserve(ipAddress);
         // A rejected attempt is a committed security outcome. Throw only after commit.
-        var outcome = loginTransactions.execute(status -> loginAttempt(normalized, password, ipAddress, userAgent));
+        var outcome = loginTransactions.execute(status -> {
+            if (!allowed) {
+                repository.auditLogin(normalized, null, "FAILED_SOURCE_THROTTLED", ipAddress, userAgent);
+                return new LoginOutcome(null, new ApiException(HttpStatus.TOO_MANY_REQUESTS, "LOGIN_SOURCE_THROTTLED",
+                        "Слишком много попыток входа с этого адреса. Повторите попытку через несколько минут."));
+            }
+            return loginAttempt(normalized, password, ipAddress, userAgent);
+        });
         if (outcome.rejection() != null) throw outcome.rejection();
         return outcome.result();
     }
@@ -200,4 +211,3 @@ public class IdentityService {
     public record LoginResult(String token, AuthenticatedUser user) {}
     public record ReauthenticationResult(String proof, String action, Instant expiresAt) {}
 }
-

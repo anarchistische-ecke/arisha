@@ -40,6 +40,8 @@ class AuthenticationIntegrationTest {
     @Autowired Environment environment;
     @Autowired MutableClock clock;
     @Autowired IdentityService identity;
+    @Autowired LoginSourceThrottle sourceThrottle;
+    @Autowired LoginThrottleProperties throttleProperties;
     UUID userId;
     String username;
     String base;
@@ -56,6 +58,7 @@ class AuthenticationIntegrationTest {
     @BeforeEach
     void prepare() {
         clock.set(Instant.parse("2026-09-24T00:00:00Z"));
+        jdbc.update("DELETE FROM login_source_throttle");
         base = "http://127.0.0.1:" + environment.getProperty("local.server.port");
         userId = UUID.randomUUID(); username = "auth_" + userId;
         jdbc.update("""
@@ -251,6 +254,8 @@ class AuthenticationIntegrationTest {
         try {
             assertThatThrownBy(() -> identity.login(username,"wrong","test","test")).isInstanceOf(org.springframework.dao.DataAccessException.class);
             assertThat(failures()).isZero();
+            // Authentication rollback cannot refund a reserved source attempt.
+            assertThat(jdbc.queryForObject("SELECT attempt_count FROM login_source_throttle", Integer.class)).isEqualTo(1);
         } finally { jdbc.execute("ALTER TABLE login_audit DROP CONSTRAINT fail_this_test"); }
         try (var browser = new Browser()) {
             assertThat(browser.login(PASSWORD).statusCode()).isEqualTo(200);
@@ -264,6 +269,95 @@ class AuthenticationIntegrationTest {
                 assertThat(encoder.matches(PASSWORD,jdbc.queryForObject("SELECT password_hash FROM app_user WHERE id=?",String.class,userId))).isTrue();
             } finally { jdbc.execute("ALTER TABLE login_audit DROP CONSTRAINT fail_change_test"); }
         }
+    }
+
+    @Test void sourceBudgetIncludesUnknownDisabledAndSuccessfulAttemptsAndExpiresExactly() {
+        var address = "192.0.2.41";
+        assertThat(identity.login(username, PASSWORD, address, "test").user().userId()).isEqualTo(userId);
+        jdbc.update("UPDATE app_user SET enabled=false WHERE id=?", userId);
+        assertThatThrownBy(() -> identity.login(username, PASSWORD, address, "test"))
+                .isInstanceOfSatisfying(ru.vzljot.platform.common.ApiException.class,
+                        error -> assertThat(error.code()).isEqualTo("INVALID_CREDENTIALS"));
+        for (int i = 2; i < throttleProperties.maxAttempts(); i++) {
+            var name = "missing_source_" + i;
+            assertThatThrownBy(() -> identity.login(name, "wrong", address, "test"))
+                    .isInstanceOfSatisfying(ru.vzljot.platform.common.ApiException.class,
+                            error -> assertThat(error.code()).isEqualTo("INVALID_CREDENTIALS"));
+        }
+        var expiry = clock.instant().plus(throttleProperties.window());
+        jdbc.update("UPDATE app_user SET enabled=true WHERE id=?", userId);
+        clock.advance(Duration.ofSeconds(1));
+        for (int i = 0; i < 2; i++) {
+            assertThatThrownBy(() -> identity.login(username, PASSWORD, address, "test"))
+                    .isInstanceOfSatisfying(ru.vzljot.platform.common.ApiException.class,
+                            error -> assertThat(error.code()).isEqualTo("LOGIN_SOURCE_THROTTLED"));
+        }
+        assertThat(audits("FAILED_SOURCE_THROTTLED")).isEqualTo(2);
+        assertThat(failures()).isZero();
+        assertThat(jdbc.queryForObject("SELECT window_expires_at FROM login_source_throttle", java.sql.Timestamp.class).toInstant()).isEqualTo(expiry);
+        assertThat(identity.login(username, PASSWORD, "192.0.2.42", "test").user().userId()).isEqualTo(userId);
+        clock.set(expiry);
+        assertThat(identity.login(username, PASSWORD, address, "test").user().userId()).isEqualTo(userId);
+    }
+
+    @Test void concurrentUsernamesCannotExceedTheSharedSourceBudget() throws Exception {
+        var address = "192.0.2.43";
+        var hash = ru.vzljot.platform.common.Sha256.hex(address);
+        jdbc.update("INSERT INTO login_source_throttle VALUES (?, ?, ?)", hash,
+                java.sql.Timestamp.from(clock.instant().plus(throttleProperties.window())), throttleProperties.maxAttempts() - 2);
+        var start = new CountDownLatch(1);
+        try (var pool = Executors.newFixedThreadPool(8)) {
+            var results = new ArrayList<Future<String>>();
+            for (int i = 0; i < 8; i++) {
+                var name = "source_concurrent_" + UUID.randomUUID();
+                results.add(pool.submit(() -> {
+                    assertThat(start.await(10, TimeUnit.SECONDS)).isTrue();
+                    try { identity.login(name, "wrong", address, "test"); return "UNEXPECTED_SUCCESS"; }
+                    catch (ru.vzljot.platform.common.ApiException error) { return error.code(); }
+                }));
+            }
+            start.countDown();
+            var codes = new ArrayList<String>();
+            for (var result : results) codes.add(result.get(30, TimeUnit.SECONDS));
+            assertThat(Collections.frequency(codes, "INVALID_CREDENTIALS")).isEqualTo(2);
+            assertThat(Collections.frequency(codes, "LOGIN_SOURCE_THROTTLED")).isEqualTo(6);
+        }
+        assertThat(jdbc.queryForObject("SELECT attempt_count FROM login_source_throttle WHERE source_hash=?", Integer.class, hash)).isEqualTo(throttleProperties.maxAttempts());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM login_audit WHERE ip_address=? AND outcome='FAILED_SOURCE_THROTTLED'", Integer.class, address)).isEqualTo(6);
+    }
+
+    @Test void httpThrottleReturns429WithoutCreatingSessionOrChangingAccountCounter() throws Exception {
+        var hash = ru.vzljot.platform.common.Sha256.hex("127.0.0.1");
+        jdbc.update("INSERT INTO login_source_throttle VALUES (?, ?, ?)", hash,
+                java.sql.Timestamp.from(clock.instant().plus(throttleProperties.window())), throttleProperties.maxAttempts());
+        try (var browser = new Browser()) {
+            var response = browser.login(PASSWORD);
+            assertThat(response.statusCode()).isEqualTo(429);
+            assertThat(code(response)).isEqualTo("LOGIN_SOURCE_THROTTLED");
+            assertThat(browser.cookie("VZLJOT_SESSION")).isNull();
+            assertThat(failures()).isZero();
+            assertThat(audits("FAILED_SOURCE_THROTTLED")).isEqualTo(1);
+        }
+    }
+
+    @Test void throttleSurvivesServiceRecreationAndCleanupPreservesLiveWindows() {
+        var address = "192.0.2.44";
+        for (int i = 0; i < throttleProperties.maxAttempts(); i++) assertThat(sourceThrottle.reserve(address)).isTrue();
+        var recreated = new LoginSourceThrottle(jdbc, throttleProperties, clock);
+        assertThat(recreated.reserve(address)).isFalse();
+        clock.advance(throttleProperties.window().minusSeconds(1));
+        sourceThrottle.cleanup();
+        assertThat(recreated.reserve(address)).isFalse();
+        clock.advance(Duration.ofSeconds(1));
+        sourceThrottle.cleanup();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM login_source_throttle", Integer.class)).isZero();
+        assertThat(recreated.reserve(address)).isTrue();
+    }
+
+    @Test void invalidThrottleConfigurationCannotDisableProtection() {
+        assertThatThrownBy(() -> new LoginThrottleProperties(0, Duration.ofMinutes(5))).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new LoginThrottleProperties(60, Duration.ZERO)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new LoginThrottleProperties(60, Duration.ofDays(2))).isInstanceOf(IllegalArgumentException.class);
     }
 
     @TestConfiguration

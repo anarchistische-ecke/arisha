@@ -5,5 +5,9 @@
 
 {$APP_HOSTNAME} {
 	tls internal
-	reverse_proxy app:8080
+	reverse_proxy app:8080 {
+		# Spring prefers RFC Forwarded over X-Forwarded-For. Discard the client
+		# header and let Caddy generate X-Forwarded-For from the transport peer.
+		header_up -Forwarded
+	}
 }

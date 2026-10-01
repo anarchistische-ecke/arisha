@@ -71,6 +71,9 @@ app:
     reauthentication-timeout: 5m
     max-failed-logins: 5
     lock-duration: 15m
+    login-source:
+      max-attempts: 60
+      window: 5m
   bootstrap-admin:
     enabled: ${BOOTSTRAP_ADMIN_ENABLED:false}
     username: ${BOOTSTRAP_ADMIN_USERNAME:admin}

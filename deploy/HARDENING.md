@@ -246,3 +246,40 @@ own sessions logs you out. A stale account version requires reopening refreshed
 information. Account mutation, proof consumption, append-only audit and outbox
 publication commit together. No source SQL Server rights are changed by staff
 account administration.
+
+## Login source limits
+
+V10 adds a PostgreSQL source-address budget shared across all attempted usernames.
+The default is **60 attempts in a five-minute window**, starting at the first
+accepted attempt. Successful, unknown-user, disabled-user and wrong-password
+attempts all consume the budget. A short committed reservation precedes password
+hashing; authentication errors cannot refund it. Once exhausted, login returns
+HTTP 429 / `LOGIN_SOURCE_THROTTLED`, records `FAILED_SOURCE_THROTTLED`, and creates
+no session or account failure increment. Repeated blocked requests do not extend
+the window. The existing five-failure account lock still applies independently.
+Existing authenticated sessions continue working during a source block.
+
+Addresses behind the same NAT share this limit. Operators can tune
+`app.security.login-source.max-attempts` (1–10,000) and
+`app.security.login-source.window` (one second–24 hours); invalid values prevent
+startup. The throttle table contains address hashes and expiring counters, with
+bounded cleanup every minute. Normal login auditing retains its existing policy.
+The budget is shared between application instances and survives restarts.
+
+Production must expose only Caddy, with port 8080 private to the Compose network.
+Caddy discards the client's RFC `Forwarded` header and supplies `X-Forwarded-For`
+from its transport peer. Spring resolves that trusted proxy address once; the
+controller uses the resolved remote address. Do not expose the application
+directly or add unreviewed upstream proxies/trusted-proxy settings. For a direct
+development server without an edge proxy, set
+`server.forward-headers-strategy=none`.
+
+Add `--login-source` to the trusted-HTTPS encrypted restore drill to prove forged
+`Forwarded` and `X-Forwarded-For` values cannot evade a seeded limit, restart the
+disposable application and verify the same block, then expire the isolated window
+and log in successfully. Fixture accounts/counters change only in the disposable
+restored database. V10 is additive; the preceding V9 application image can run
+against this schema when rolling back, though its login path will not enforce
+source limits. Keep the new Caddy sanitization when rolling back the image.
+Offline compromised-password screening remains a separate open implementation
+item.

@@ -91,8 +91,9 @@ class SessionController {
     }
 
     private String clientIp(HttpServletRequest request) {
-        var forwarded = request.getHeader("X-Forwarded-For");
-        return forwarded == null ? request.getRemoteAddr() : forwarded.split(",", 2)[0].strip();
+        // ForwardedHeaderFilter resolves the address supplied by the sole trusted
+        // edge proxy. Never independently parse a client-provided header here.
+        return request.getRemoteAddr();
     }
 
     record LoginRequest(@NotBlank @Size(max = 120) String username, @NotBlank String password) {}

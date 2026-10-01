@@ -374,8 +374,9 @@ reauthentication, a reason and confirmation; stale versions and replayed proofs
 fail. Account/authority changes revoke old sessions. Self-disable/demotion/reset
 are blocked and competing administrator changes are serialized. Creation/reset
 require password rotation at next login. This closes the account-management
-UI/API item in work package 1. Source-address throttling, offline
-compromised-password policy and department-wide acceptance remain open.
+UI/API item in work package 1. Source-address throttling was subsequently
+implemented on 2 October (below); offline compromised-password policy and
+department-wide acceptance remain open.
 
 The full gate passed 159 backend tests without skipped database suites, 99
 frontend tests and eight Chromium scenarios, with real staff login/rotation,

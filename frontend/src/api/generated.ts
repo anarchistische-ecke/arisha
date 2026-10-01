@@ -1431,7 +1431,7 @@ export interface operations {
             };
             403: components["responses"]["PasswordChangeRequired"];
             422: components["responses"]["Problem"];
-            /** @description ACCOUNT_TEMPORARILY_LOCKED; requests while locked do not extend the lock. */
+            /** @description ACCOUNT_TEMPORARILY_LOCKED or LOGIN_SOURCE_THROTTLED. Account locks and source windows are not extended by blocked requests. Source limits apply across usernames and survive application restarts; the default budget is 60 login attempts per five-minute window. */
             429: {
                 headers: {
                     [name: string]: unknown;
