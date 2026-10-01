@@ -867,3 +867,68 @@ with no source error; the local monitor returned OK. The release is
 `DEPLOYED_VERIFIED`. Application source-read expansion, unresolved UUTE mapping,
 source-address throttling, compromised-password screening and wider Phase 1
 acceptance remain open.
+
+## Login source-limit release — 2 October 2026
+
+Deployed source `3c5dd5b5a859bc9eb574ce1755d3da72eccb3ff0` as
+`vzljot-operations:login-source-20261002`, image
+`sha256:25b6c4d6e12495423ef82525b3d5c100bca3e2251dbb8273e6d7f0d79219d5d1`.
+The original implementation commit is `48160db470df9566d7b25a1592b2f92d782bd24c`;
+the subsequent commit changes only recovery verification and its tests. A cached
+build of the final source confirmed the same application image identity.
+
+Login now has a persistent budget shared across usernames: 60 attempts per source
+address in a five-minute window. It commits a reservation before password hashing,
+returns HTTP 429 / `LOGIN_SOURCE_THROTTLED` when exhausted and records a rejected
+login audit without creating a session. Blocked requests do not extend the window.
+The existing account lock applies independently. Caddy strips RFC `Forwarded`
+and supplies the peer-derived `X-Forwarded-For`; the controller uses the resolved
+remote address. The application port remains private. See the
+[runbook](HARDENING.md#login-source-limits) for NAT scope and configuration.
+
+The full gate passed 164 backend tests with no skips, 99 frontend tests and eight
+Chromium scenarios, plus role, discovery, operations and contract checks.
+Evidence on Mac and Linux:
+`artifacts/verification/20261001T224814Z-bigwork-verify-48d91f92366e`.
+The prior-image restore exposed an existing SSE checker race where a queued job
+hint could precede logout revocation. The corrected checker validates these hints,
+rejects extra payloads and still requires revocation; 16 operations regressions
+passed afterward. Application/backend/frontend inputs remained unchanged.
+
+Private release artifacts are in `artifacts/releases/48160db/` (0700), including
+the final source archive/Git bundle, saved image, previous private environment,
+build/cutover logs, live aggregate state and both restore reports. Source archive
+SHA-256: `213355e3d11cd1d7222f1e03529e7335f11d75ae34551505721e5710d9ccf276`;
+image archive SHA-256:
+`742114adc8b2275b8ba35fd542a5dd9064fb491cda339be834de112d3d2e5435`.
+The preceding user-admin image remains available for rollback.
+
+Predeployment backup `20261001T225205.314909Z.tar.gz.age` passed the corrected
+prior-image HTTPS restore, including account lifecycle, search, History, jobs/SSE,
+metrics and all XLSX workflows (71.6 seconds; backup age 279.05 seconds).
+The app was stopped for the additive V10 migration, runtime grants were reapplied,
+then the tested app and recreated proxy were started. Extraction used
+`tar --no-overwrite-dir`; the SQL trust store remained readable by the non-root
+app and `deploy/certs` stayed 0711. The previous app is schema-compatible with V10;
+keep Caddy sanitization when rolling back the app image.
+
+Postdeployment backup `20261001T230024.176037Z.tar.gz.age` verified locally with
+seven retained copies under the seven-day/15 GB Linux-only policy. Its exact-image
+restore passed `--login-source --users --search --history --jobs --events`, metrics
+and all XLSX workflows. The new test used forged RFC/X-Forwarded address headers,
+proved an exhausted source could not bypass the limit, restarted the disposable
+app and confirmed the block persisted, then expired its isolated window and
+logged in successfully. Three artifacts verified. The full encrypted exercise
+took 93.83 seconds; backup age at start was 35.43 seconds. All fixtures/mutations
+were confined to the isolated database; its containers, networks, volumes and
+plaintext directories were removed. External SQL connections and automatic
+refresh were disabled in the restored app.
+
+The running image matched its saved identity, CA-validated readiness returned UP,
+and the monitor returned OK. Production is V10 with 168 current pilot readings,
+one active device and zero imported UUTE bindings. Runtime has throttle DML;
+shared History `change_event` UPDATE/DELETE remain denied. Automatic pilot refresh succeeded at
+22:59:45 UTC. The release record is `DEPLOYED_VERIFIED`. Source read permissions
+were independently completed earlier on 2 October; this release adds no mapping
+approval or wider ingestion. Offline compromised-password screening and wider
+business/Phase 1 acceptance remain open.

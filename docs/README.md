@@ -40,7 +40,7 @@ Product/domain documents remain authoritative for the new application model.
 | [Phase 0 discovery dossier](13-phase-0-discovery.md) | Evidence inventory, pinned generator differences, offline DDL verification, collection packages and unresolved live-discovery gates |
 | [Implementation assessment and gap-closure plan](14-implementation-gap-assessment.md) | Design-to-code coverage, fresh verification, reproduced authentication gaps and ordered work packages with dependencies and acceptance criteria |
 | [Phase 0 decision workspace](15-phase-0-decision-workspace.md) | DBA handoff and intake, hash-bound owner binding review, reading/report decisions and remaining acceptance evidence |
-| [Current readiness and completion plan](16-readiness-and-completion-plan.md) | 28 September deployment/pilot evidence, current blockers and ordered completion criteria |
+| [Current readiness and completion plan](16-readiness-and-completion-plan.md) | 2 October deployment/discovery evidence, persistent login source limits, current blockers and ordered completion criteria |
 
 Current discovery evidence:
 

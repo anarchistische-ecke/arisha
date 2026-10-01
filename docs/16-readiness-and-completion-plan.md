@@ -32,6 +32,14 @@ inferred, and wider channel/time/report semantics still need review.
 
 ## Current-source evidence
 
+The authentication baseline now includes staff administration, committed
+five-failure account locks, enforced password rotation and PostgreSQL-backed
+source limits across usernames. The source limit is deployed and recovered on
+2 October; see [login source throttling](#login-source-throttling--2-october-2026).
+Offline compromised-password screening remains the next open engineering item
+in authentication work package 1. Discovery/business decisions continue in
+parallel and still gate wider runtime ingestion.
+
 The separate discovery login succeeded on 29 September. The query-version-3
 bundle contains 10,304 column rows, 630 visible module definitions, 2,246 devices,
 386 nodes, 385 schemes, 85 TGK01 selections and 907 channel definitions. Integrity
@@ -449,3 +457,49 @@ Next evidence work is channel/unit/time/interval and limited-quality review,
 the unresolved UUTE rows, product/build and consistency evidence, field ownership,
 deployed generator provenance and numerical golden outputs. Phase 0 and wider
 runtime ingestion remain open; no source-write capability is enabled.
+
+## Login source throttling — 2 October 2026
+
+The source-address item in work package 1 is implemented and deployed on
+`homeserver-ts` as `vzljot-operations:login-source-20261002`. V10 stores a shared
+budget of 60 login attempts in a five-minute window. All usernames and successful,
+unknown, disabled and rejected logins consume it. Reservations commit before
+password hashing and survive application restarts and later authentication
+rollback. Exhausted sources receive HTTP 429 / `LOGIN_SOURCE_THROTTLED` with a
+committed audit outcome, no new session and no account failure increment. Blocked
+requests do not extend the window; the existing account lock remains independent.
+The expiring table stores address hashes and has bounded maintenance.
+
+Caddy discards client RFC `Forwarded` headers and supplies its own
+`X-Forwarded-For`; the controller uses Spring's resolved remote address. The
+backend remains private to Compose. Users behind one NAT share the budget;
+configuration and rollback details are in the
+[hardening runbook](../deploy/HARDENING.md#login-source-limits).
+
+The full gate passed 164 backend tests without skips, 99 frontend tests and eight
+Chromium scenarios, with role, discovery, operations and contract checks. Five new
+database regressions cover shared username budgets, concurrent reservation,
+committed rejection, exact expiry, service recreation, cleanup, HTTP/session
+behavior and invalid configuration. A recovery drill exposed queued SSE job
+hints preceding logout revocation; the checker now validates allowed queued
+hints and still requires revocation within its deadline. Sixteen operations tests
+passed after that correction, including rejection of extra hint payloads and
+missing revocation. The application inputs did not change for the drill fix.
+
+The prior release's encrypted recovery point passed isolated HTTPS restoration.
+The new release's recovery point `20261001T230024.176037Z.tar.gz.age` passed with
+`--login-source --users --search --history --jobs --events`, metrics and all XLSX
+paths. Forged address headers could not bypass a seeded limit; the same block
+survived an actual isolated application restart, then an expired window allowed
+login. The complete encrypted exercise took 93.83 seconds with a 35.43-second-old
+backup and three verified artifacts. All fixtures and mutations stayed in the
+disposable restored database, whose containers/networks/volumes/plaintext were
+removed. Seven encrypted copies remain under the existing Linux-only policy.
+
+Production is V10, with 168 current pilot readings, one active device and zero
+imported UUTE bindings. Runtime throttle DML works; shared History
+`change_event` UPDATE/DELETE remain denied. Trusted HTTPS readiness and the local monitor returned OK; automatic
+pilot refresh succeeded. The release is `DEPLOYED_VERIFIED`; identities are in
+the [deployment record](../deploy/homeserver.md#login-source-limit-release--2-october-2026).
+Offline compromised-password screening, departmental acceptance, the 225 pending
+UUTE content rows, reading semantics and wider ingestion/reporting remain open.
