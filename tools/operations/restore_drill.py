@@ -118,7 +118,7 @@ def read_event(process, expected_name, timeout=10):
 
 
 def https_workflow(directory, name, network, username, password, xlsx_export=False,
-                   selected_xlsx_export=False, load_accounts=None, load_dataset=None, metrics_admin=None, reading_config=None, history=False, jobs=False, events=False):
+                   selected_xlsx_export=False, load_accounts=None, load_dataset=None, metrics_admin=None, reading_config=None, history=False, jobs=False, events=False, search=False):
     proxy = name + '-proxy'
     volume = name + '-caddy'
     loopback_network = name + '-https'
@@ -197,6 +197,10 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
             status, _ = request('/api/v1/devices?limit=1')
             if status != 401:
                 raise RuntimeError('Restored anonymous inventory was not denied')
+            if search:
+                status, _ = request('/api/v1/search?q=413')
+                if status != 401:
+                    raise RuntimeError('Restored anonymous search was not denied')
             if history:
                 status, _ = request('/api/v1/history')
                 if status != 401:
@@ -234,7 +238,33 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
             status, raw = request('/api/v1/devices?limit=1')
             if status != 200 or not json.loads(raw).get('items'):
                 raise RuntimeError('Restored authenticated inventory failed')
-            selected_id = json.loads(raw)['items'][0]['id']
+            selected_device = json.loads(raw)['items'][0]
+            selected_id = selected_device['id']
+            if search:
+                status, raw = request('/api/v1/search?' + urlencode({'q': selected_device['vzljotDeviceId'], 'limit': 1}))
+                result = json.loads(raw)
+                if status != 200 or [g['kind'] for g in result['groups']] != ['ADDRESS', 'UUTE', 'DEVICE'] or any(len(g['items']) > 1 for g in result['groups']):
+                    raise RuntimeError('Restored bounded grouped search failed')
+                devices = result['groups'][2]['items']
+                if len(devices) != 1 or devices[0]['id'] != selected_id or devices[0]['title'] != selected_device['name'] or not devices[0]['observedAt']:
+                    raise RuntimeError('Restored search did not match authoritative device identity')
+                status, raw = request('/api/v1/devices/' + selected_id)
+                detail = json.loads(raw)
+                if status != 200 or detail['id'] != devices[0]['id']:
+                    raise RuntimeError('Restored canonical search device could not be opened')
+                attachments = detail['currentAttachments']
+                if attachments:
+                    address_id = attachments[0]['addressId']
+                    status, raw = request('/api/v1/search?' + urlencode({'q': address_id, 'limit': 1}))
+                    addresses = json.loads(raw)['groups'][0]['items']
+                    if status != 200 or len(addresses) != 1 or addresses[0]['id'] != address_id:
+                        raise RuntimeError('Restored search address identity failed')
+                    status, raw = request('/api/v1/addresses/' + address_id)
+                    if status != 200 or json.loads(raw)['fullPath'] != addresses[0]['title']:
+                        raise RuntimeError('Restored canonical address did not match search')
+                status, _ = request('/api/v1/search?q=')
+                if status != 422:
+                    raise RuntimeError('Restored search did not reject blank input')
             if events:
                 viewer_events, viewer_initial = event_stream()
                 if viewer_initial.get('jobId') is not None:
@@ -302,6 +332,10 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
             status, _ = request('/api/v1/devices?limit=1')
             if status != 401:
                 raise RuntimeError('Restored session remained authorized after logout')
+            if search:
+                status, _ = request('/api/v1/search?q=413')
+                if status != 401:
+                    raise RuntimeError('Restored search remained authorized after logout')
             if history:
                 status, _ = request('/api/v1/history')
                 if status != 401:
@@ -408,6 +442,8 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
                     if status != 401:
                         raise RuntimeError('Restored reading XLSX download remained authorized after logout')
         workflow = 'PASS; CA-validated HTTPS, login, protected inventory'
+        if search:
+            workflow += ', grouped inventory search with canonical device/address identity'
         if history:
             workflow += ', owner-scoped history with before/after and keyset pages'
         if jobs:
@@ -455,6 +491,7 @@ def main():
     parser.add_argument('--reading-xlsx', action='store_true', help='Create and reconcile a durable pilot reading workbook in the isolated restore')
     parser.add_argument('--history', action='store_true', help='Verify owner-scoped timeline and before/after pagination through trusted HTTPS')
     parser.add_argument('--jobs', action='store_true', help='Verify own/shared reading export jobs, keyset pages and authoritative completed state')
+    parser.add_argument('--search', action='store_true', help='Verify bounded grouped search and canonical local inventory details through trusted HTTPS')
     parser.add_argument('--events', action='store_true', help='Verify session-scoped SSE, committed job hints and logout closure through trusted HTTPS')
     parser.add_argument('--metrics', action='store_true', help='Verify administrator metric access and viewer denial')
     parser.add_argument('--inventory-load', action='store_true',
@@ -474,6 +511,8 @@ def main():
         parser.error('--history requires --https-workflow')
     if args.jobs and not args.reading_xlsx:
         parser.error('--jobs requires --reading-xlsx')
+    if args.search and not args.https_workflow:
+        parser.error('--search requires --https-workflow')
     if args.events and not args.jobs:
         parser.error('--events requires --jobs')
     if args.inventory_load and not args.https_workflow:
@@ -644,7 +683,7 @@ def main():
             app_health = 'UP; anonymous session endpoint passed; external connections disabled'
             if args.https_workflow:
                 https_health, load_report = https_workflow(directory, name, network, test_username,
-                    test_password, args.xlsx_export, args.selected_xlsx_export, load_accounts, load_dataset, metrics_admin, reading_config, args.history, args.jobs, args.events)
+                    test_password, args.xlsx_export, args.selected_xlsx_export, load_accounts, load_dataset, metrics_admin, reading_config, args.history, args.jobs, args.events, args.search)
         report = {'result': 'FAIL' if load_report and load_report['result'] != 'PASS' else 'PASS',
                   'tables': counts, 'verified_artifacts': verified,
                   'role_boundary_checks': 'PASS', 'application': app_health,

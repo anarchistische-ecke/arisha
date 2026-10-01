@@ -10,8 +10,8 @@ import { SavedViews } from './SavedViews'
 import { useInventorySelection } from './useInventorySelection'
 import { PageSelection, RecordSelection, SelectionReview } from './InventorySelection'
 
-export function UuteRegistry() {
-  const interacted = useRef(false)
+export function UuteRegistry({ initialDetailId }: { initialDetailId?: string } = {}) {
+  const interacted = useRef(!!initialDetailId)
   const [layout, setLayout] = useState(defaultInventoryLayout)
   const [direction, setDirection] = useState<'asc' | 'desc'>('asc')
   const columns = visibleColumns('UUTES', layout)
@@ -26,7 +26,7 @@ export function UuteRegistry() {
   const page = useInventoryPage<UutePage>(`/uutes?${params}`)
   const { data, loading } = page
   const selection = useInventorySelection(selectionScope)
-  const detail = useInventoryDetail<Uute>('/uutes')
+  const detail = useInventoryDetail<Uute>('/uutes', initialDetailId)
   const selected = detail.data
 
   function search(event: FormEvent) {
@@ -91,8 +91,8 @@ export function UuteRegistry() {
   )
 }
 
-export function DeviceRegistry({ session }: { session: Session }) {
-  const interacted = useRef(false)
+export function DeviceRegistry({ session, initialDetailId }: { session: Session; initialDetailId?: string }) {
+  const interacted = useRef(!!initialDetailId)
   const [layout, setLayout] = useState(defaultInventoryLayout)
   const [direction, setDirection] = useState<'asc' | 'desc'>('asc')
   const columns = visibleColumns('DEVICES', layout)
@@ -111,7 +111,7 @@ export function DeviceRegistry({ session }: { session: Session }) {
   const page = useInventoryPage<DevicePage>(`/devices?${params}`)
   const { data, loading } = page
   const selection = useInventorySelection(selectionScope)
-  const detail = useInventoryDetail<Device>('/devices')
+  const detail = useInventoryDetail<Device>('/devices', initialDetailId)
   const selected = detail.data
 
   function search(event: FormEvent) {

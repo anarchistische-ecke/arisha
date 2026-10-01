@@ -223,6 +223,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Bounded local-snapshot search, grouped by active address, reviewed UUTE and device. Literal case-insensitive substrings or exact source/UUID identity. Each group returns at most limit matches in stable title/UUID order; hasMore asks the user to refine the query. Does not contact external sources or search unimplemented issues. */
+        get: operations["searchInventory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/addresses": {
         parameters: {
             query?: never;
@@ -949,6 +966,25 @@ export interface components {
         };
         /** @enum {string} */
         ReviewState: "REVIEWED" | "AMBIGUOUS";
+        InventorySearchResults: {
+            query: string;
+            groups: components["schemas"]["InventorySearchGroup"][];
+        };
+        InventorySearchGroup: {
+            /** @enum {string} */
+            kind: "ADDRESS" | "UUTE" | "DEVICE";
+            hasMore: boolean;
+            items: components["schemas"]["InventorySearchMatch"][];
+        };
+        InventorySearchMatch: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            subtitle: string;
+            /** Format: date-time */
+            observedAt: string;
+            synthetic: boolean;
+        };
         AddressSummary: {
             /** Format: uuid */
             id: string;
@@ -1570,6 +1606,32 @@ export interface operations {
                 };
             };
             403: components["responses"]["Problem"];
+        };
+    };
+    searchInventory: {
+        parameters: {
+            query: {
+                q: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Grouped inventory snapshot matches */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventorySearchResults"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["PasswordChangeRequired"];
+            422: components["responses"]["Problem"];
         };
     };
     listAddresses: {

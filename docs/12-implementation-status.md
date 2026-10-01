@@ -784,3 +784,21 @@ authoritative refetch, logout closure and reconnect denial through CA-validated
 HTTPS, alongside History, job pages, metrics and all XLSX checks. Automatic pilot
 refresh and the local monitor are healthy. See the [deployment record](../deploy/homeserver.md)
 and [current readiness plan](16-readiness-and-completion-plan.md).
+
+## Grouped inventory search — 1 October 2026
+
+The header searches active saved addresses, reviewed UUTEs and active devices,
+with grouped bounded results, stable identity navigation and observation/synthetic
+labels. Search uses local PostgreSQL only, read-only repeatable snapshot queries,
+three-second query limits and `inventory.read`. Literal wildcard characters,
+inactive references and ambiguous bindings are handled explicitly. Ctrl/Command+K,
+Tab/Enter, Escape, retry and superseded-request cancellation are available.
+Address details include bounded node pages without inventing business UUTEs.
+Device/UUTE cards can be reopened after closing the same result.
+
+The full gate passed 149 backend tests without skips, 94 frontend tests and seven
+Chromium scenarios, plus role/discovery/operations/contract checks. Browser tests
+now seed the synthetic inventory only in their disposable database. A search
+option in the HTTPS restore drill verifies canonical device/address identities,
+query bounds, input validation and logout denial. Wider inventory grants, binding
+imports, issue search, representative load and Phase 1 acceptance remain open.

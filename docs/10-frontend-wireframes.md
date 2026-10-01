@@ -42,8 +42,9 @@ issues, audit history, permissions, and synchronization safety.
 
 Shell behavior:
 
-- Global search returns grouped matches for addresses, reviewed UUTEs, devices,
-  and issues; selecting a result opens its canonical detail page.
+- Global search returns grouped matches for addresses, reviewed UUTEs and devices
+  from the saved read model; selecting a result opens its canonical details.
+  Issue matches join this search when the issue module is implemented.
 - The integration indicator distinguishes healthy, stale, degraded, and
   unavailable sources with text and icon as well as color.
 - The jobs control opens a non-modal tray containing report, import, export,

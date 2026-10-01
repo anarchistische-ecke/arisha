@@ -23,7 +23,7 @@ inferred, and wider channel/time/report semantics still need review.
 | --- | --- | --- |
 | 1 — Deployment and recovery | Separate PostgreSQL runtime/migration roles; runtime audit insert/select grant applied and checked on Linux; committed source; pinned image bases and saved Linux releases; daily encrypted Linux backups with seven-copy/seven-day/15 GB retention; isolated DB/artifact/application recovery including CA-validated HTTPS login, protected inventory and logout; export-storage readiness check; local service/backup/disk/pilot monitor with persisted transition events and journal notices | Full-host recovery and human/browser trust exercise, remote alert delivery and escalation, production-scale RTO/RPO evidence and hosted CI/branch protection. The user explicitly replaced off-server backups with Linux-only storage; off-server protection is not claimed. |
 | 2 — Current discovery and business mapping | Full current metadata/identity capture validated on Linux; no schema drift from baseline; one device serial change; refreshed 1,060-row workbook review; owner bulk approval of 183 unambiguous bindings validated against retained evidence; current app-account permission capture matches its narrow pilot grant script | Resolve the 225 pending UUTE content rows and review exclusions, supply product/build and consistency evidence, obtain DBA approval of application rights, and approve channel/time/quality semantics with scoped archive samples. |
-| 3 — Read-only foundation | Registries, saved views, selection/sorting, detail inspectors, pilot charts/table, durable CSV/XLSX reading exports with shared filtered/paginated jobs tray and session-guarded SSE refetch hints, bounded current-snapshot device XLSX download including exact selected-device bulk export, and observed device/attachment history on each pilot refresh; opt-in two-minute automatic refresh for the same allowlisted pilot | Measured five-minute detection under failures and automatic refresh across the reviewed wider inventory; supported device families; durable/compatibility XLSX and wider inventory exports; complete workspaces, notifications for additional modules and wider integration metrics. |
+| 3 — Read-only foundation | Registries, saved views, selection/sorting, grouped global search with address/device/UUTE detail navigation, pilot charts/table, durable CSV/XLSX reading exports with shared filtered/paginated jobs tray and session-guarded SSE refetch hints, bounded current-snapshot device XLSX download including exact selected-device bulk export, and observed device/attachment history on each pilot refresh; opt-in two-minute automatic refresh for the same allowlisted pilot | Measured five-minute detection under failures and automatic refresh across the reviewed wider inventory; supported device families; durable/compatibility XLSX and wider inventory exports; complete workspaces, notifications for additional modules and wider integration metrics. |
 | 4 — Accept Phase 1 | Narrow pilot numerical/browser/restart/failure checks passed; isolated two-times-source-size device, address and node inventory/detail load passed the two-second p95 target with 25 authenticated accounts | Full scoped source reconciliation and performance for UUTE, 31-day readings and concurrent exports at representative distributions; all Phase 1 exit criteria and owner acceptance. |
 | 5 — Operational workflows | Database scaffolding; shared transactional History writer and owner-scoped reader/UI for existing pilot and personal-operation events; claim/retry outbox dispatcher and idempotent-consumer tests, disabled until a real consumer exists | Real outbox consumers and alerting, profiles/dictionaries, issue lifecycle, comments, assignments and timeline coverage for these additional modules. |
 | 6 — Google Sheets coexistence | Historical reconciliation/field-map/review tooling | Reviewed current import, identity protection, event processing/projection, conflict resolution and no-loop recovery tests. |
@@ -330,3 +330,25 @@ metrics, both device XLSX paths, reading XLSX reconciliation and three artifact
 hashes also passed. The exercise took 66.68 seconds; backup age was 49.71 seconds.
 This closes the reading-export SSE increment, while the wider Phase 1 criteria
 and the unresolved owner/DBA/source decisions above remain open.
+
+## Grouped inventory search — 1 October 2026
+
+This package 6 workspace increment replaces the disabled header search with a
+bounded grouped search of saved addresses, reviewed UUTE bindings and devices.
+Stable UUIDs open the authoritative address page or existing device/UUTE card;
+address nodes remain distinct from business bindings. Results expose stored
+observation time and synthetic provenance, literal wildcard handling and an
+explicit truncation/refinement message. The read-only repeatable snapshot,
+query timeouts, permissions and central forced-password gate bound API access.
+Keyboard shortcuts, late-response cancellation, retry/empty states and reopening
+the same card are implemented. Issue matches await the issue module.
+
+The full gate passed 149 backend tests without skipped database suites, 94
+frontend tests and seven Chromium scenarios, plus role/discovery/operations/
+contract checks. The result panel was visually checked at 1280 pixels. Evidence:
+`artifacts/verification/20261001T134324Z-bigwork-verify-ae12baed4c51`.
+The gate now installs the synthetic inventory only into its disposable browser
+verification database. Earlier attempts exposed a security-test context ordering
+problem and an empty browser fixture; both were corrected before the full rerun.
+This provides implementation/fixture evidence; broader workspace completeness,
+representative search/readings/export load and Phase 1 owner acceptance remain open.

@@ -38,8 +38,8 @@ export function useInventoryPage<T extends { nextCursor?: string | null }>(path:
   }
 }
 
-export function useInventoryDetail<T>(resource: string) {
-  const [id, setId] = useState<string | null>(null)
+export function useInventoryDetail<T>(resource: string, initialId?: string) {
+  const [id, setId] = useState<string | null>(initialId ?? null)
   const [revision, setRevision] = useState(0)
   const [result, setResult] = useState<{ key: string; data?: T; error?: string } | null>(null)
   const key = `${resource}/${id}#${revision}`

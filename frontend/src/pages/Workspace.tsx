@@ -5,6 +5,8 @@ import { DeviceRegistry, UuteRegistry } from './InventoryPages'
 import { IntegrationBanner, IntegrationStatusPage } from './IntegrationStatus'
 import { healthTime, statusLabel, useIntegrationStatus, type HealthView } from './integrationHealthModel'
 import { JobsTray } from './JobsTray'
+import { AddressPage } from './AddressPage'
+import { GlobalSearch, type SearchTarget } from './GlobalSearch'
 import { HistoryPage } from './HistoryPage'
 
 type PageKey = 'overview' | 'uutes' | 'devices' | 'issues' | 'reports' | 'history' | 'admin' | 'integrations'
@@ -21,6 +23,7 @@ const pages: { key: PageKey; label: string; glyph: string }[] = [
 
 export function Workspace({ session, onSignedOut }: { session: Session; onSignedOut: () => void }) {
   const [page, setPage] = useState<PageKey>('overview')
+  const [searchTarget, setSearchTarget] = useState<(SearchTarget & { revision: number }) | null>(null)
   const [jobsOpen, setJobsOpen] = useState(false)
   const jobsButton = useRef<HTMLButtonElement>(null)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -37,12 +40,9 @@ export function Workspace({ session, onSignedOut }: { session: Session; onSigned
     <div className="workspace">
       <header className="topbar">
         <div className="brand top-brand"><Mark /><span>УУТЭ</span><small>Operations</small></div>
-        <label className="global-search">
-          <span aria-hidden="true">⌕</span>
-          <span className="sr-only">Глобальный поиск</span>
-          <input placeholder="Поиск по адресу, УУТЭ, прибору…" disabled title="Поиск станет доступен после подключения снимка Vzljot" />
-          <kbd>⌘ K</kbd>
-        </label>
+        {session.permissions.includes('inventory.read') && <GlobalSearch onOpen={target => {
+          setSearchTarget(current => ({ ...target, revision: (current?.revision ?? 0) + 1 })); setPage(target.kind === 'DEVICE' ? 'devices' : 'uutes')
+        }} />}
         <div className="top-actions">
           {session.permissions.includes('readings.read') && <button ref={jobsButton} className="icon-button" aria-label="Фоновые задания" title="Фоновые задания"
             aria-expanded={jobsOpen} aria-controls="jobs-tray" onClick={() => setJobsOpen(value => !value)}>◷</button>}
@@ -61,7 +61,7 @@ export function Workspace({ session, onSignedOut }: { session: Session; onSigned
       <aside className="sidebar">
         <nav aria-label="Основная навигация">
           {visiblePages.map((item) => (
-            <button key={item.key} className={page === item.key ? 'active' : ''} onClick={() => setPage(item.key)}>
+            <button key={item.key} className={page === item.key ? 'active' : ''} onClick={() => { setSearchTarget(null); setPage(item.key) }}>
               <span className="nav-glyph" aria-hidden="true">{item.glyph}</span>{item.label}
             </button>
           ))}
@@ -76,8 +76,10 @@ export function Workspace({ session, onSignedOut }: { session: Session; onSigned
         {(page === 'uutes' || page === 'devices') && <IntegrationBanner view={integrationStatus} onOpen={() => setPage('integrations')} />}
         {page === 'overview' && <Overview view={integrationStatus} onHealth={() => setPage('integrations')} onHistory={() => setPage('history')} />}
         {page === 'integrations' && <IntegrationStatusPage view={integrationStatus} canManage={session.permissions.includes('integrations.manage')} />}
-        {page === 'uutes' && <UuteRegistry />}
-        {page === 'devices' && <DeviceRegistry session={session} />}
+        {page === 'uutes' && (searchTarget?.kind === 'ADDRESS'
+          ? <AddressPage key={`${searchTarget.id}:${searchTarget.revision}`} id={searchTarget.id} onBack={() => setSearchTarget(null)} />
+          : <UuteRegistry key={searchTarget ? `${searchTarget.id}:${searchTarget.revision}` : 'registry'} initialDetailId={searchTarget?.kind === 'UUTE' ? searchTarget.id : undefined} />)}
+        {page === 'devices' && <DeviceRegistry key={searchTarget ? `${searchTarget.id}:${searchTarget.revision}` : 'registry'} session={session} initialDetailId={searchTarget?.kind === 'DEVICE' ? searchTarget.id : undefined} />}
         {page === 'history' && <HistoryPage />}
         {(page === 'issues' || page === 'reports') && <ModulePage page={page} />}
         {page === 'admin' && <AdminPage />}

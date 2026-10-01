@@ -10,6 +10,10 @@ function notifyPasswordChange(problem: { code?: string }) {
   if (problem.code === 'PASSWORD_CHANGE_REQUIRED') window.dispatchEvent(new Event(passwordChangeRequiredEvent))
 }
 
+export type InventorySearchResults = components['schemas']['InventorySearchResults']
+export type Address = components['schemas']['Address']
+export type NodePage = components['schemas']['NodePage']
+
 export type Session = components['schemas']['Session']
 export type Problem = components['schemas']['Problem']
 export type IntegrationHealth = components['schemas']['IntegrationHealth']

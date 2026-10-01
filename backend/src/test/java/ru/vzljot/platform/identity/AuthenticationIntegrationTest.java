@@ -152,7 +152,7 @@ class AuthenticationIntegrationTest {
             var login = browser.login(PASSWORD);
             assertThat(login.statusCode()).isEqualTo(200);
             assertThat(json.readTree(login.body()).path("forcePasswordChange").asBoolean()).isTrue();
-            for (var path : List.of("/api/v1/devices", "/api/v1/administration/integration-health", "/api/v1/saved-views?resourceType=DEVICES", "/actuator/metrics", "/actuator/metrics/vzljot.pilot.refresh.snapshot.age")) {
+            for (var path : List.of("/api/v1/search?q=1102", "/api/v1/devices", "/api/v1/administration/integration-health", "/api/v1/saved-views?resourceType=DEVICES", "/actuator/metrics", "/actuator/metrics/vzljot.pilot.refresh.snapshot.age")) {
                 var response = browser.request("GET",path,null,false);
                 assertThat(response.statusCode()).isEqualTo(403); assertThat(code(response)).isEqualTo("PASSWORD_CHANGE_REQUIRED");
             }

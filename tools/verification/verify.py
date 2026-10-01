@@ -17,7 +17,7 @@ import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
 REQUIRED_DATABASE_SUITES = {'AuthenticationIntegrationTest', 'ReadingExportIntegrationTest',
-                            'IntegrationHealthIntegrationTest', 'AttachmentFilterIntegrationTest', 'SavedViewIntegrationTest', 'PilotIntegrationTest', 'PilotExportIntegrationTest', 'ArtifactReadinessIntegrationTest', 'HistoryIntegrationTest', 'JobEventsIntegrationTest'}
+                            'IntegrationHealthIntegrationTest', 'AttachmentFilterIntegrationTest', 'SavedViewIntegrationTest', 'PilotIntegrationTest', 'PilotExportIntegrationTest', 'ArtifactReadinessIntegrationTest', 'HistoryIntegrationTest', 'JobEventsIntegrationTest', 'InventorySearchIntegrationTest'}
 
 
 def check_database_suites(source, reports):
@@ -127,7 +127,8 @@ def main():
         if len(jars) != 1: raise RuntimeError('Expected exactly one freshly built application jar')
         app_log = (directory / 'application.log').open('w')
         app = subprocess.Popen(['java', '-jar', str(jars[0]), '--server.address=127.0.0.1', f'--server.port={app_port}',
-                                '--app.exports.worker-enabled=false', '--spring.web.resources.static-locations=' + (frontend / 'dist').as_uri() + '/'],
+                                '--app.exports.worker-enabled=false', '--spring.flyway.locations=classpath:db/migration,classpath:db/devmigration',
+                                '--spring.web.resources.static-locations=' + (frontend / 'dist').as_uri() + '/'],
                                cwd=ROOT, env=env, stdout=app_log, stderr=subprocess.STDOUT, start_new_session=True)
         deadline = time.monotonic() + 60
         while True:

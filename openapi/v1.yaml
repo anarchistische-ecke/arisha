@@ -250,6 +250,27 @@ paths:
                 $ref: '#/components/schemas/IntegrationHealth'
         '403':
           $ref: '#/components/responses/Problem'
+  /search:
+    get:
+      operationId: searchInventory
+      description: Bounded local-snapshot search, grouped by active address, reviewed UUTE and device. Literal case-insensitive substrings or exact source/UUID identity. Each group returns at most limit matches in stable title/UUID order; hasMore asks the user to refine the query. Does not contact external sources or search unimplemented issues.
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 120 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 10, default: 5 }
+      responses:
+        '200':
+          description: Grouped inventory snapshot matches
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InventorySearchResults' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/PasswordChangeRequired' }
+        '422': { $ref: '#/components/responses/Problem' }
   /addresses:
     get:
       operationId: listAddresses
@@ -1174,6 +1195,32 @@ components:
     ReviewState:
       type: string
       enum: [REVIEWED, AMBIGUOUS]
+    InventorySearchResults:
+      type: object
+      required: [query, groups]
+      properties:
+        query: { type: string }
+        groups:
+          type: array
+          items: { $ref: '#/components/schemas/InventorySearchGroup' }
+    InventorySearchGroup:
+      type: object
+      required: [kind, items, hasMore]
+      properties:
+        kind: { type: string, enum: [ADDRESS, UUTE, DEVICE] }
+        hasMore: { type: boolean }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/InventorySearchMatch' }
+    InventorySearchMatch:
+      type: object
+      required: [id, title, subtitle, observedAt, synthetic]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        subtitle: { type: string }
+        observedAt: { type: string, format: date-time }
+        synthetic: { type: boolean }
     AddressSummary:
       type: object
       required: [id, vzljotAddressId, name, fullPath, childCount, nodeCount]

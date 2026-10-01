@@ -337,3 +337,17 @@ select { min-height: 38px; padding: 8px 30px 8px 10px; color: var(--ink); border
 .jobs-filters label { display: grid; gap: 6px; font-size: 13px; }
 .jobs-filters select { padding: 9px; border: 1px solid var(--line); border-radius: 6px; background: white; }
 .jobs-pagination { display: flex; align-items: center; gap: 12px; margin-top: 18px; }
+
+/* Global results stay attached to their header search at the office viewport. */
+.global-search-container { position: relative; width: min(470px, 42vw); margin-left: 30px; }
+.global-search-container .global-search { width: 100%; margin-left: 0; }
+.global-search-results { position: absolute; top: calc(100% + 10px); left: 0; width: min(600px, calc(100vw - 32px)); max-height: calc(100vh - 110px); overflow: auto; z-index: 60; padding: 18px; box-shadow: 0 12px 40px #172d2529; }
+.global-search-results h2 { font-size: 15px; margin: 18px 0 6px; }
+.global-search-results ul { margin: 0; padding: 0; list-style: none; }
+.global-search-match { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 10px; border: 0; background: transparent; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.global-search-match:hover, .global-search-match:focus-visible { background: #eff4ef; }
+.global-search-match small { color: var(--muted); }
+@media (max-width: 800px) {
+  .global-search-container { width: 100%; margin-left: 0; }
+  .global-search-results { width: 100%; }
+}

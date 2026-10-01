@@ -77,6 +77,7 @@ a short-lived proof bound to the session and permitted bulk command.
 
 ### 3.2 Inventory
 
+- `GET /search?q=...&limit=5`
 - `GET /addresses`
 - `GET /addresses/{id}`
 - `GET /addresses/{id}/nodes`
@@ -535,3 +536,23 @@ only a reason code, closes the stream and refreshes the SPA's session. Polling a
 bounded reconnect backoff handle missed events/outages. Reports, imports,
 integration and conflict events are still pending. No source write or broader
 read capability is enabled.
+
+### Implemented grouped inventory search
+
+The workspace header searches the local read model under `inventory.read`.
+`GET /search` accepts 1–120 non-control characters and at most ten results per
+group (default five). It returns active addresses, active reviewed UUTE bindings
+whose source node/address/scheme are active, and active devices. Names, address
+paths, serials/contracts and exact UUID/source IDs are searchable within their
+corresponding groups. SQL wildcard characters are literal text; results have
+stable title/UUID order, explicit per-group `hasMore`, observation timestamps
+and synthetic provenance. The three bounded queries share a read-only repeatable
+snapshot and have individual three-second query timeouts. No external connector
+is called. Unimported approvals and unimplemented issues create no search results.
+
+The Russian result panel debounces input, aborts superseded/closed requests,
+ignores late responses and provides retry/empty/truncated feedback. Ctrl/Command+K
+focuses search; Tab/Enter activate results and Escape closes the panel and returns
+focus. Device/UUTE results open existing authoritative cards by UUID, including
+reopening the same card. Address results open an address detail page with paged
+active nodes, clearly distinguishing nodes from reviewed business UUTEs.

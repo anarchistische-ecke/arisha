@@ -10,7 +10,10 @@ PostgreSQL/Flyway safety schema, database-backed local sessions, and the React
 application shell. It also includes read-only address/UUTE and device
 registries, cursor-paginated inventory APIs, and detail inspectors that keep
 Vzljot `Address`, `Node`, `MeasureScheme`, `Equip`, and `NodeEquip` identities
-explicit. External Vzljot and Google integrations remain disabled by default
+explicit. The header's **Глобальный поиск** searches saved addresses, reviewed
+UUTEs and devices, with stable-ID navigation, observation/provenance labels,
+keyboard shortcuts and retry feedback. Issue search awaits the issue module.
+External Vzljot and Google integrations remain disabled by default
 pending the Phase 0 discovery and sign-off described in the delivery plan. No
 live-system changes are performed.
 
@@ -28,8 +31,8 @@ reconnect always resyncs and polling remains a fallback. Streams recheck current
 session/role state without extending idle expiry. Imports, reports, commands,
 integration and conflict events remain pending.
 The `dev` profile serves explicitly labelled synthetic readings for the two
-fixture heat calculators. Production readings remain unavailable until live
-schema/channel discovery is approved. See the
+fixture heat calculators. Production supports the documented allowlisted historical SPT940 pilot; broader
+schema/channel discovery and approval remain open. See the
 [implementation status and verification record](docs/12-implementation-status.md)
 for delivered behavior and remaining work.
 
@@ -38,7 +41,7 @@ sidebar. It shows effective connector gates, snapshot age, and explicit
 synthetic/mixed data labels. Configuration flags never imply a working live
 connection. Administrative evidence and schema fingerprints remain restricted
 to administrators. A separate administrator-only SQL connection probe is available;
-live data adapters and operational integration metrics remain pending.
+wider live data adapters and integration metrics remain pending.
 
 The supplied `VzljotSp` SQL Server DDL has now been reconciled with the design.
 The documentation distinguishes Vzljot addresses, nodes, metering schemes,
@@ -155,7 +158,8 @@ This is the release/CI gate. It creates its own PostgreSQL 18.6 container and
 loopback application, runs every backend/database suite, discovery tests,
 verification-gate tests, frontend lint/tests/build, an OpenAPI generated-type
 comparison and Chromium authentication tests. Missing or skipped database suites
-fail the gate. It installs locked npm dependencies and the Playwright Chromium
+fail the gate. Browser scenarios use the repository synthetic inventory only
+in the disposable verification database. It installs locked npm dependencies and the Playwright Chromium
 runtime (including OS dependencies on Linux), so first execution needs network
 access and may need the host's normal package-install privileges.
 
