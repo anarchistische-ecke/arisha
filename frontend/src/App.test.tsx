@@ -37,3 +37,13 @@ it('removes workspace access if forced-change session refresh fails', async () =
   await act(async () => { window.dispatchEvent(new Event(passwordChangeRequiredEvent)) })
   expect(await screen.findByRole('heading', { name: 'Вход в систему' })).toBeVisible()
 })
+
+it('refreshes a revoked session after an authenticated API denial and returns to login', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(response(session))
+    .mockResolvedValueOnce(response({ code: 'AUTHENTICATION_REQUIRED' }, false))
+    .mockResolvedValueOnce(response({ ...session, authenticated: false })).mockResolvedValue(response({})))
+  render(<App />)
+  await screen.findByRole('heading', { name: 'Test workspace' })
+  await act(async () => { await expect(api('/jobs')).rejects.toMatchObject({ code: 'AUTHENTICATION_REQUIRED' }) })
+  expect(await screen.findByRole('heading', { name: 'Вход в систему' })).toBeVisible()
+})

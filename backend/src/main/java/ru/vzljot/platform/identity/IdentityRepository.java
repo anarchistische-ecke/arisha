@@ -104,6 +104,19 @@ class IdentityRepository {
         return rows.stream().findFirst();
     }
 
+    Optional<SessionRow> findActiveSession(UUID sessionId, Instant now) {
+        return jdbc.query("""
+                SELECT s.id AS session_id, s.user_id, s.absolute_expires_at,
+                       u.username, u.display_name, u.force_password_change
+                FROM application_session s JOIN app_user u ON u.id=s.user_id
+                WHERE s.id=? AND s.revoked_at IS NULL AND s.idle_expires_at>?
+                  AND s.absolute_expires_at>? AND u.enabled
+                """, (rs, row) -> new SessionRow(rs.getObject("session_id", UUID.class),
+                rs.getObject("user_id", UUID.class), rs.getTimestamp("absolute_expires_at").toInstant(),
+                rs.getString("username"), rs.getString("display_name"), rs.getBoolean("force_password_change")),
+                sessionId, timestamp(now), timestamp(now)).stream().findFirst();
+    }
+
     void touchSession(UUID sessionId, Instant idleExpiresAt) {
         jdbc.update("UPDATE application_session SET last_seen_at = now(), idle_expires_at = ? WHERE id = ?",
                 timestamp(idleExpiresAt), sessionId);

@@ -486,6 +486,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Session-cookie authenticated reading-export invalidations. Requires readings.read. Scope mine (default) or all matches shared job metadata. Named jobs-changed frames contain a collection revision and optional last changed job ID; they are refetch hints, never a replay log. Every connection begins with resync=true, including reconnects with Last-Event-ID. Current session expiry, revocation, disabled account, password-change state and roles are checked before frames and at two-second intervals, without extending idle expiry. access-revoked contains only a reason code and closes the stream. Ten-second comment heartbeats and a sixty-second lifetime bound dormant connections. Maximum four connections per session and 128 per app process. Clients retain polling and reconnect with bounded backoff. Reports, imports, integration and conflict events remain unimplemented. */
+        get: operations["jobEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/jobs": {
         parameters: {
             query?: never;
@@ -493,7 +510,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Persisted reading export jobs, newest first by queuedAt and id. Requires readings.read. All employees may inspect operational metadata; mine is the default scope. Device names are current reference labels. Cursor binds the authenticated user and filters. activeCount covers queued/running jobs in the scope, regardless of the state filter. Clients must refetch authoritative state; no event stream is implemented. */
+        /** @description Persisted reading export jobs, newest first by queuedAt and id. Requires readings.read. All employees may inspect operational metadata; mine is the default scope. Device names are current reference labels. Cursor binds the authenticated user and filters. activeCount covers queued/running jobs in the scope, regardless of the state filter. Clients refetch authoritative state after /events hints or polling. */
         get: operations["listJobs"];
         put?: never;
         post?: never;
@@ -655,6 +672,16 @@ export interface components {
             /** Format: date-time */
             retainUntil: string;
             expired: boolean;
+        };
+        JobEventHint: {
+            /** @enum {string} */
+            type: "READING_EXPORT";
+            /** @enum {string} */
+            scope: "mine" | "all";
+            revision: string;
+            /** Format: uuid */
+            jobId?: string | null;
+            resync: boolean;
         };
         JobListItem: {
             job: components["schemas"]["ReadingExportJob"];
@@ -2052,6 +2079,32 @@ export interface operations {
             409: components["responses"]["Problem"];
             422: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
+        };
+    };
+    jobEvents: {
+        parameters: {
+            query?: {
+                scope?: "mine" | "all";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Named jobs-changed and access-revoked SSE frames plus heartbeat comments. Cache-Control no-store; no credentials or full resource payloads. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
         };
     };
     listJobs: {

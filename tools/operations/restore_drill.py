@@ -14,6 +14,7 @@ from inventory_load import CONCURRENT_USERS, run_load, seed_inventory
 import json
 from pathlib import Path
 import secrets
+import select
 import socket
 import subprocess
 import tempfile
@@ -88,8 +89,36 @@ def reading_workbook(raw):
         return rows
 
 
+def read_event(process, expected_name, timeout=10):
+    """Read fragmented/multiple SSE frames without TextIO/select buffering races."""
+    deadline = time.monotonic() + timeout
+    while True:
+        buffered = getattr(process, 'sse_buffer', b'')
+        if b'\n\n' in buffered:
+            frame, process.sse_buffer = buffered.split(b'\n\n', 1)
+            name = None
+            payload = []
+            for line in frame.decode('utf-8').splitlines():
+                if line.startswith('event:'):
+                    name = line[6:].strip()
+                elif line.startswith('data:'):
+                    payload.append(line[5:].lstrip())
+            if not payload:
+                continue
+            if name != expected_name:
+                raise RuntimeError('Unexpected restored event type')
+            return json.loads('\n'.join(payload))
+        remaining = deadline - time.monotonic()
+        if remaining <= 0 or not select.select([process.stdout], [], [], remaining)[0]:
+            raise RuntimeError('Restored event stream timed out')
+        chunk = os.read(process.stdout.fileno(), 4096)
+        if not chunk:
+            raise RuntimeError('Restored event stream closed early')
+        process.sse_buffer = buffered + chunk
+
+
 def https_workflow(directory, name, network, username, password, xlsx_export=False,
-                   selected_xlsx_export=False, load_accounts=None, load_dataset=None, metrics_admin=None, reading_config=None, history=False, jobs=False):
+                   selected_xlsx_export=False, load_accounts=None, load_dataset=None, metrics_admin=None, reading_config=None, history=False, jobs=False, events=False):
     proxy = name + '-proxy'
     volume = name + '-caddy'
     loopback_network = name + '-https'
@@ -99,6 +128,7 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
         raise RuntimeError('Backup is missing its Caddy root CA')
     port = local_port()
     volume_created = proxy_created = loopback_network_created = False
+    event_processes = []
     try:
         # Docker does not publish host ports from an --internal bridge. Keep the
         # restored app/DB on that bridge and attach only this proxy to a second
@@ -140,6 +170,18 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
                     raise RuntimeError('Trusted HTTPS restore request failed: ' + result.stderr.strip()[:200])
                 return int(result.stdout), body.read_bytes()
 
+            def event_stream():
+                process = subprocess.Popen(['curl', '--silent', '--show-error', '--no-buffer',
+                    '--noproxy', '*', '--max-time', '75', '--cacert', str(ca),
+                    '--connect-to', f'{hostname}:{port}:127.0.0.1:{port}',
+                    '--cookie', str(cookies), f'https://{hostname}:{port}/api/v1/events?scope=mine'],
+                    stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+                event_processes.append(process)
+                hint = read_event(process, 'jobs-changed')
+                if hint.get('type') != 'READING_EXPORT' or hint.get('scope') != 'mine' or hint.get('resync') is not True:
+                    raise RuntimeError('Restored initial session event did not request authoritative resync')
+                return process, hint
+
             last_failure = 'no response'
             for _ in range(30):
                 try:
@@ -163,6 +205,10 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
                 status, _ = request('/api/v1/jobs')
                 if status != 401:
                     raise RuntimeError('Restored anonymous jobs were not denied')
+            if events:
+                status, _ = request('/api/v1/events')
+                if status != 401:
+                    raise RuntimeError('Restored anonymous events were not denied')
             if metrics_admin:
                 status, _ = request('/actuator/metrics')
                 if status != 401:
@@ -189,6 +235,10 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
             if status != 200 or not json.loads(raw).get('items'):
                 raise RuntimeError('Restored authenticated inventory failed')
             selected_id = json.loads(raw)['items'][0]['id']
+            if events:
+                viewer_events, viewer_initial = event_stream()
+                if viewer_initial.get('jobId') is not None:
+                    raise RuntimeError('Restored own events exposed another user job')
             if jobs:
                 status, raw = request('/api/v1/jobs?scope=mine')
                 own = json.loads(raw)
@@ -260,6 +310,13 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
                 status, _ = request('/api/v1/jobs')
                 if status != 401:
                     raise RuntimeError('Restored jobs remained authorized after logout')
+            if events:
+                if read_event(viewer_events, 'access-revoked').get('code') != 'AUTHENTICATION_REQUIRED':
+                    raise RuntimeError('Restored viewer event stream was not revoked after logout')
+                viewer_events.wait(timeout=5)
+                status, _ = request('/api/v1/events')
+                if status != 401:
+                    raise RuntimeError('Restored event reconnect remained authorized after logout')
             if xlsx_export:
                 status, _ = request('/api/v1/devices/export.xlsx')
                 if status != 401:
@@ -280,6 +337,8 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
                 status, raw = request('/actuator/metrics/vzljot.pilot.refresh.snapshot.age')
                 if status != 200 or json.loads(raw).get('name') != 'vzljot.pilot.refresh.snapshot.age':
                     raise RuntimeError('Restored pilot metric read failed')
+                if events:
+                    admin_events, admin_initial = event_stream()
                 if reading_config:
                     device_id = reading_config['deviceId']
                     status, raw = request('/api/v1/devices/' + device_id + '/reading-channels')
@@ -310,6 +369,12 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
                         own = json.loads(raw)
                         if status != 200 or len(own['items']) != 1 or own['items'][0]['job']['id'] != job['id'] or own['items'][0]['job']['artifact']['sha256'] != job['artifact']['sha256'] or own['activeCount'] != 0:
                             raise RuntimeError('Restored completed reading job list did not match authoritative state')
+                    if events:
+                        hint = read_event(admin_events, 'jobs-changed')
+                        if hint.get('jobId') != job['id'] or hint.get('resync') is not False or int(hint['revision']) <= int(admin_initial['revision']):
+                            raise RuntimeError('Restored committed job event did not match authoritative exported job')
+                        if set(hint) - {'type', 'scope', 'revision', 'jobId', 'resync'}:
+                            raise RuntimeError('Restored event included unreviewed resource payloads')
                     status, raw = request('/api/v1/artifacts/' + job['artifact']['id'] + '/download')
                     if status != 200 or hashlib.sha256(raw).hexdigest() != job['artifact']['sha256']:
                         raise RuntimeError('Restored reading XLSX download hash failed')
@@ -334,6 +399,10 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
                 status, _ = request('/actuator/metrics')
                 if status != 401:
                     raise RuntimeError('Restored metrics remained authorized after logout')
+                if events:
+                    if read_event(admin_events, 'access-revoked').get('code') != 'AUTHENTICATION_REQUIRED':
+                        raise RuntimeError('Restored administrator event stream was not revoked')
+                    admin_events.wait(timeout=5)
                 if reading_config:
                     status, _ = request('/api/v1/artifacts/' + job['artifact']['id'] + '/download')
                     if status != 401:
@@ -343,6 +412,8 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
             workflow += ', owner-scoped history with before/after and keyset pages'
         if jobs:
             workflow += ', own/shared export jobs with keyset pages and logout denial'
+        if events:
+            workflow += ', session-scoped SSE with committed job hints, refetch and logout closure'
         if metrics_admin:
             workflow += ', administrator metrics with viewer denial'
         if reading_config:
@@ -353,6 +424,15 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
             workflow += ', selected XLSX'
         return workflow + ' and logout', load_report
     finally:
+        for process in event_processes:
+            if process.poll() is None:
+                process.terminate()
+                try:
+                    process.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    process.kill(); process.wait(timeout=5)
+            if process.stdout:
+                process.stdout.close()
         if proxy_created:
             subprocess.run(['docker', 'rm', '-f', proxy], check=True, stdout=subprocess.DEVNULL)
         if volume_created:
@@ -375,6 +455,7 @@ def main():
     parser.add_argument('--reading-xlsx', action='store_true', help='Create and reconcile a durable pilot reading workbook in the isolated restore')
     parser.add_argument('--history', action='store_true', help='Verify owner-scoped timeline and before/after pagination through trusted HTTPS')
     parser.add_argument('--jobs', action='store_true', help='Verify own/shared reading export jobs, keyset pages and authoritative completed state')
+    parser.add_argument('--events', action='store_true', help='Verify session-scoped SSE, committed job hints and logout closure through trusted HTTPS')
     parser.add_argument('--metrics', action='store_true', help='Verify administrator metric access and viewer denial')
     parser.add_argument('--inventory-load', action='store_true',
                         help='Seed 4,492 devices in the disposable restore and measure 25 users')
@@ -393,6 +474,8 @@ def main():
         parser.error('--history requires --https-workflow')
     if args.jobs and not args.reading_xlsx:
         parser.error('--jobs requires --reading-xlsx')
+    if args.events and not args.jobs:
+        parser.error('--events requires --jobs')
     if args.inventory_load and not args.https_workflow:
         parser.error('--inventory-load requires --https-workflow')
     started = time.monotonic()
@@ -561,7 +644,7 @@ def main():
             app_health = 'UP; anonymous session endpoint passed; external connections disabled'
             if args.https_workflow:
                 https_health, load_report = https_workflow(directory, name, network, test_username,
-                    test_password, args.xlsx_export, args.selected_xlsx_export, load_accounts, load_dataset, metrics_admin, reading_config, args.history, args.jobs)
+                    test_password, args.xlsx_export, args.selected_xlsx_export, load_accounts, load_dataset, metrics_admin, reading_config, args.history, args.jobs, args.events)
         report = {'result': 'FAIL' if load_report and load_report['result'] != 'PASS' else 'PASS',
                   'tables': counts, 'verified_artifacts': verified,
                   'role_boundary_checks': 'PASS', 'application': app_health,

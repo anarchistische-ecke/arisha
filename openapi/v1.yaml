@@ -609,10 +609,28 @@ paths:
                 items: { $ref: '#/components/schemas/ReadingExportJob' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
+  /events:
+    get:
+      operationId: jobEvents
+      description: Session-cookie authenticated reading-export invalidations. Requires readings.read. Scope mine (default) or all matches shared job metadata. Named jobs-changed frames contain a collection revision and optional last changed job ID; they are refetch hints, never a replay log. Every connection begins with resync=true, including reconnects with Last-Event-ID. Current session expiry, revocation, disabled account, password-change state and roles are checked before frames and at two-second intervals, without extending idle expiry. access-revoked contains only a reason code and closes the stream. Ten-second comment heartbeats and a sixty-second lifetime bound dormant connections. Maximum four connections per session and 128 per app process. Clients retain polling and reconnect with bounded backoff. Reports, imports, integration and conflict events remain unimplemented.
+      parameters:
+        - name: scope
+          in: query
+          schema: { type: string, enum: [mine, all], default: mine }
+      responses:
+        '200':
+          description: Named jobs-changed and access-revoked SSE frames plus heartbeat comments. Cache-Control no-store; no credentials or full resource payloads.
+          content:
+            text/event-stream:
+              schema: { type: string }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
   /jobs:
     get:
       operationId: listJobs
-      description: Persisted reading export jobs, newest first by queuedAt and id. Requires readings.read. All employees may inspect operational metadata; mine is the default scope. Device names are current reference labels. Cursor binds the authenticated user and filters. activeCount covers queued/running jobs in the scope, regardless of the state filter. Clients must refetch authoritative state; no event stream is implemented.
+      description: Persisted reading export jobs, newest first by queuedAt and id. Requires readings.read. All employees may inspect operational metadata; mine is the default scope. Device names are current reference labels. Cursor binds the authenticated user and filters. activeCount covers queued/running jobs in the scope, regardless of the state filter. Clients refetch authoritative state after /events hints or polling.
       parameters:
         - name: scope
           in: query
@@ -836,6 +854,15 @@ components:
         sha256: { type: string }
         retainUntil: { type: string, format: date-time }
         expired: { type: boolean }
+    JobEventHint:
+      type: object
+      required: [type, scope, revision, resync]
+      properties:
+        type: { type: string, enum: [READING_EXPORT] }
+        scope: { type: string, enum: [mine, all] }
+        revision: { type: string, pattern: '^[0-9]+$' }
+        jobId: { type: [string, 'null'], format: uuid }
+        resync: { type: boolean }
     JobListItem:
       type: object
       required: [job, deviceName]

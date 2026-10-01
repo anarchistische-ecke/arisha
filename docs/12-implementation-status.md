@@ -758,8 +758,10 @@ import/report/command job adapters are included.
 The full gate passed 129 backend tests without skips, 84 frontend tests and five
 Chromium scenarios, plus role/discovery/operations/contract checks. The release
 is deployed on the homeserver and V8/readiness/unchanged pilot/audit boundaries
-were checked. The postdeployment encrypted backup verified, but subsequent
-Tailscale/LAN loss prevents confirmation of the final new-image restore result,
-cleanup and monitor. This is pending operational verification, not completed
-production acceptance. See the [deployment record](../deploy/homeserver.md) and
+were checked. After connectivity returned, the saved new-image encrypted restore
+report was confirmed PASS with job pages/logout checks and all existing HTTPS,
+History, metrics and XLSX paths; its disposable resources/plaintext were removed.
+An independent pilot alert was traced to certificate-directory permissions
+changed during archive staging; traversal was restored without changing source
+access or trust-store bytes. Phase 1 acceptance remains open. See the [deployment record](../deploy/homeserver.md) and
 [current readiness plan](16-readiness-and-completion-plan.md).

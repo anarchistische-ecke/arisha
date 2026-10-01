@@ -1,8 +1,12 @@
 import type { components } from './generated'
 
+export const sessionChangedEvent = 'vzljot:session-changed'
+export type JobEventHint = components['schemas']['JobEventHint']
+
 export const passwordChangeRequiredEvent = 'vzljot:password-change-required'
 
 function notifyPasswordChange(problem: { code?: string }) {
+  if (problem.code === 'AUTHENTICATION_REQUIRED') window.dispatchEvent(new Event(sessionChangedEvent))
   if (problem.code === 'PASSWORD_CHANGE_REQUIRED') window.dispatchEvent(new Event(passwordChangeRequiredEvent))
 }
 

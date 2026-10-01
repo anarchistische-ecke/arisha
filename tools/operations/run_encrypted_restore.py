@@ -28,6 +28,7 @@ def main():
     parser.add_argument('--reading-xlsx', action='store_true')
     parser.add_argument('--history', action='store_true')
     parser.add_argument('--jobs', action='store_true')
+    parser.add_argument('--events', action='store_true')
     args = parser.parse_args()
     os.umask(0o077)
     started = time.monotonic()
@@ -68,6 +69,8 @@ def main():
             command.append('--history')
         if args.jobs:
             command.append('--jobs')
+        if args.events:
+            command.append('--events')
         if args.metrics:
             command.append('--metrics')
         if args.inventory_load:

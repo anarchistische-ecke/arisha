@@ -279,11 +279,40 @@ The first gate reached passing backend/frontend tests but caught a test-only
 TypeScript option mismatch during build; it was fixed and the full gate reran.
 
 The tray release is deployed on `homeserver-ts` as `export-jobs-20261001`.
-V8, the expected image, production readiness and narrow pilot/audit boundaries
-were verified before a subsequent connectivity interruption. Its fresh Linux
-encrypted backup verified and restarted the app to healthy. The final new-image
-restore result and postdeployment monitor remain unconfirmed: Tailscale reports
-the server offline and both Tailscale/LAN SSH timed out. Confirm restore outcome,
-cleanup and health when access returns; see the [deployment record](../deploy/homeserver.md).
-This does not complete Phase 1; authenticated SSE and wider reviewed source access
-remain open.
+After connectivity returned, its saved new-image restore report was confirmed:
+PASS, including own/shared job keyset pages and logout denial, trusted HTTPS,
+History, metrics and all XLSX paths (63.03 seconds; backup age 67.53 seconds).
+No disposable restore process/container/network/volume/plaintext directory remained.
+The active image and production readiness still matched the release. A separate
+pilot refresh alert identified a rollout permission mistake: archive staging
+changed `deploy/certs` to `0700`, blocking the non-root app's public trust store.
+Directory traversal was restored to `0711` without changing certificate bytes,
+source grants or private file modes. Staging must preserve existing directory
+permissions; see the [deployment record](../deploy/homeserver.md).
+
+## Authenticated reading-export events — 1 October 2026
+
+This package 5 increment adds session-cookie `/events` to the
+existing reading-export tray/panel. Transactional collection revisions coalesce
+committed job/progress/artifact changes into scoped ID-only refetch hints;
+rollback publishes no revision. Every connection/reconnect starts with resync,
+without claiming replay. The frontend retains periodic reads, bounded retry
+backoff and explicit session refresh after revocation. Session expiry, current
+roles, disabled accounts and forced password change are rechecked without keeping
+idle sessions alive. Streams are bounded by lifetime and per-session/process
+connection limits. Wider report/import/integration/conflict events and broader
+reviewed source access remain open.
+
+The full gate passed 142 backend tests without skipped database suites, 89
+frontend tests and six Chromium scenarios, plus role/discovery/operations/contract
+checks. Real HTTP streams covered owner/shared hints, reconnect resync, revoked/
+expired/disabled/forced-change sessions, role loss, connection limits and 25
+concurrent sessions (about two seconds to deliver one committed invalidation).
+Rollback and artifact-retention signaling passed. Browser access returned to login
+after another tab logged out. A pagination unit test was stabilized to wait for
+the next button to become enabled; all checks then reran successfully. Evidence:
+`artifacts/verification/20261001T120405Z-bigwork-verify-10b60b8ca2aa`.
+
+After directory traversal was restored, automatic pilot refresh succeeded and
+the local monitor returned OK. The prior jobs release's restore is now closed
+out; final release/deployment identities are recorded in the deployment runbook.

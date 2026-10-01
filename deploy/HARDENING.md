@@ -172,7 +172,25 @@ job/artifact metadata in the temporary administrator's own scope. Anonymous
 and completed-logout requests are denied. The tray itself is exercised against
 the real verification backend by Chromium; this restore check covers its API.
 
+For reading-export event releases, add `--events` to the `--jobs` exercise.
+A temporary viewer receives only its own initial resync; logout closes that
+stream. The temporary administrator receives a committed XLSX job hint and
+refetches authoritative job/artifact state; logout revokes that stream too.
+Events carry collection revisions and optional job IDs, never credentials or
+reading/source payloads. These checks run through the restored CA-validated proxy.
+
 ## Release recovery
+
+When staging a source archive over an existing Linux checkout, use GNU tar's
+`--no-overwrite-dir` (for example, `tar --no-overwrite-dir -xf source.tar`).
+Preserve existing directory modes/owners, especially ignored `deploy/certs` and
+private operational data. A restrictive staging umask can otherwise replace a
+runtime-readable directory with `0700`. Before cutover, verify the non-root app
+can traverse its certificate directory and read the configured public trust
+store with `docker compose ... exec -T app sh -c 'test -r "$VZLJOT_SQL_TRUST_STORE"'`.
+On this deployment, `deploy/certs` is `0711` and the public trust store is `0644`;
+other private files keep their existing restricted modes. Avoid recursive
+permission changes and preserve strict certificate verification.
 
 Source archives/Git bundles and the saved application image remain on Linux under
 `artifacts/releases/`. They are not generated every night. Verify the recorded

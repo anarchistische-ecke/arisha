@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api, passwordChangeRequiredEvent, type Problem, type Session } from './api/client'
+import { api, passwordChangeRequiredEvent, sessionChangedEvent, type Problem, type Session } from './api/client'
 import { LoginPage } from './pages/LoginPage'
 import { ChangePasswordPage } from './pages/ChangePasswordPage'
 import { Workspace } from './pages/Workspace'
@@ -32,7 +32,8 @@ export default function App() {
         .finally(() => { pending = false; if (active) setLoading(false) })
     }
     window.addEventListener(passwordChangeRequiredEvent, refresh)
-    return () => { active = false; window.removeEventListener(passwordChangeRequiredEvent, refresh) }
+    window.addEventListener(sessionChangedEvent, refresh)
+    return () => { active = false; window.removeEventListener(passwordChangeRequiredEvent, refresh); window.removeEventListener(sessionChangedEvent, refresh) }
   }, [])
 
   if (loading) {

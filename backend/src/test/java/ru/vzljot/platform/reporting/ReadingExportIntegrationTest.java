@@ -164,6 +164,28 @@ class ReadingExportIntegrationTest {
     }
 
     @Test
+    void signalsOnlyCommittedChangesAndIncludesArtifactRetention() {
+        var actor = actor();
+        long before = signal("ALL");
+        transactions.execute(status -> { status.setRollbackOnly(); service.create(DEVICE, request(1), "rolled-back", actor); return null; });
+        assertThat(signal("ALL")).isEqualTo(before);
+        var job = service.create(DEVICE, request(1), "signal", actor);
+        assertThat(signal("ALL")).isEqualTo(before + 1);
+        long own = signal(USER.toString());
+        assertThat(signal(UUID.randomUUID().toString())).isZero();
+        worker.runOnce();
+        assertThat(signal(USER.toString())).isGreaterThan(own);
+        long done = signal(USER.toString());
+        jdbc.update("UPDATE artifact SET retain_until=now()-interval '1 day' WHERE job_id=?", job.id());
+        assertThat(signal(USER.toString())).isEqualTo(done + 1);
+        assertThat(jdbc.queryForObject("SELECT job_id FROM reading_export_signal WHERE scope_key=?", UUID.class, USER.toString())).isEqualTo(job.id());
+    }
+
+    private long signal(String scope) {
+        return jdbc.query("SELECT revision FROM reading_export_signal WHERE scope_key=?", (rs, row) -> rs.getLong(1), scope).stream().findFirst().orElse(0L);
+    }
+
+    @Test
     void exportsFortyDaysAndAuditsTheVerifiedDownload() throws Exception {
         var job = service.create(DEVICE, request(40), "long-export", actor());
         assertThat(job.state()).isEqualTo("QUEUED");

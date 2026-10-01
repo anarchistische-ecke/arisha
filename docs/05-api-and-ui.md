@@ -515,6 +515,23 @@ device-list workbook compatibility or approve new channel/period semantics.
 shared per-device operational job metadata. State filters, user/filter-bound
 keyset pages and scope-wide active counts read persisted state. The workspace
 header opens a nonmodal tray with CSV/XLSX progress, queued author/admin
-cancellation and separately authorized artifact downloads. It polls while open;
-the session-scoped SSE contract above remains future work. No import/report/
+cancellation and separately authorized artifact downloads. It refreshes authoritative reads after event hints while open;
+the session-scoped reading-export SSE slice is implemented, with polling retained for recovery. Other event types in the broader contract remain future work. No import/report/
 command job adapters are claimed by this increment.
+
+### Implemented session-scoped reading-export events
+
+`GET /events?scope=mine|all` uses the existing secure session cookie and
+`readings.read`. Transactional collection revisions become visible only after
+job/artifact mutations commit. `jobs-changed` contains type, scope, decimal-string
+revision, optional last changed job ID and resync flag. Coalescing means the ID
+is a hint, not a list of every changed job. The SPA refetches the API after each
+hint and on every reconnect; `Last-Event-ID` is not a replay cursor. Streams send
+heartbeat comments, expire after sixty seconds and admit at most four connections
+per session / 128 per app process. Current roles, disabled account, forced password
+change, idle/absolute expiry and logout are rechecked before frames and at two-second
+intervals. Guard reads do not extend idle expiry. Terminal `access-revoked` contains
+only a reason code, closes the stream and refreshes the SPA's session. Polling and
+bounded reconnect backoff handle missed events/outages. Reports, imports,
+integration and conflict events are still pending. No source write or broader
+read capability is enabled.

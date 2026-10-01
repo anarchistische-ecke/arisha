@@ -48,6 +48,10 @@ class SecurityConfig {
                 .httpBasic(basic -> basic.disable())
                 .addFilterBefore(sessionFilter, AnonymousAuthenticationFilter.class)
                 .authorizeHttpRequests(rules -> rules
+                        // Only completion/error redispatch of an already-admitted stream.
+                        // Initial access and every emitted frame retain session/role guards.
+                        .requestMatchers(request -> request.getDispatcherType() == jakarta.servlet.DispatcherType.ASYNC
+                                && "/api/v1/events".equals(request.getServletPath())).permitAll()
                         .requestMatchers("/api/**").access((authentication, context) -> {
                             var request = context.getRequest();
                             var auth = authentication.get();

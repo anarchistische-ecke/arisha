@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, downloadArtifact, type Problem, type ReadingExportJob, type ReadingExportRequest, type ReadingQuery, type Session } from '../api/client'
+import { useJobEvents } from './useJobEvents'
 import { ExportJobCard } from './ExportJobCard'
 import { formatReadingTime } from './readingsModel'
 
@@ -14,6 +15,9 @@ export function ReadingExports({ query, deviceId, session }: { query: ReadingQue
   const attempt = useRef<{ signature: string; key: string } | null>(null)
   const canExport = session.permissions.includes('readings.export')
 
+  const invalidate = useCallback(() => setRefresh(value => value + 1), [])
+  const connected = useJobEvents('all', invalidate)
+
   useEffect(() => {
     const controller = new AbortController()
     let timer: ReturnType<typeof setTimeout>
@@ -22,14 +26,14 @@ export function ReadingExports({ query, deviceId, session }: { query: ReadingQue
         const next = await api<ReadingExportJob[]>(`/devices/${deviceId}/reading-exports`, { signal: controller.signal })
         if (controller.signal.aborted) return
         setJobs(next); setListProblem(null)
-        timer = setTimeout(update, next.some((job) => ['QUEUED', 'RUNNING'].includes(job.state)) ? 3000 : 15000)
+        timer = setTimeout(update, connected ? 30000 : next.some((job) => ['QUEUED', 'RUNNING'].includes(job.state)) ? 3000 : 15000)
       } catch (error) {
-        if (!controller.signal.aborted) setListProblem(error as Problem)
+        if (!controller.signal.aborted) { setListProblem(error as Problem); timer = setTimeout(update, 15000) }
       }
     }
     void update()
     return () => { controller.abort(); clearTimeout(timer) }
-  }, [deviceId, refresh])
+  }, [deviceId, refresh, connected])
 
   async function create() {
     if (!query) return

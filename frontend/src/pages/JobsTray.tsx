@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, downloadArtifact, type JobPage, type Problem, type ReadingExportJob, type Session } from '../api/client'
 import { ExportJobCard } from './ExportJobCard'
+import { useJobEvents } from './useJobEvents'
 import { useInventoryPage } from './useInventoryPage'
 
 export function JobsTray({ session, onClose }: { session: Session; onClose: () => void }) {
@@ -10,6 +11,7 @@ export function JobsTray({ session, onClose }: { session: Session; onClose: () =
   const [problem, setProblem] = useState<Problem | null>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
   const page = useInventoryPage<JobPage>(`/jobs?scope=${scope}${state ? `&state=${state}` : ''}&limit=25`)
+  const connected = useJobEvents(scope, page.retry)
   useEffect(() => { closeButton.current?.focus() }, [])
   useEffect(() => {
     const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose() }
@@ -18,9 +20,9 @@ export function JobsTray({ session, onClose }: { session: Session; onClose: () =
   }, [onClose])
   useEffect(() => {
     if (page.loading) return
-    const timer = setTimeout(page.retry, page.data?.activeCount ? 3000 : 15000)
+    const timer = setTimeout(page.retry, connected ? 30000 : page.data?.activeCount ? 3000 : 15000)
     return () => clearTimeout(timer)
-  }, [page.loading, page.data, page.error, page.retry])
+  }, [page.loading, page.data, page.error, page.retry, connected])
 
   async function cancel(job: ReadingExportJob) {
     setBusy(true); setProblem(null)
@@ -38,7 +40,7 @@ export function JobsTray({ session, onClose }: { session: Session; onClose: () =
   return <aside id="jobs-tray" className="jobs-tray panel" role="region" aria-label="Фоновые задания">
     <div className="export-heading"><div><h2>Фоновые задания</h2><p>Экспорты показаний CSV / XLSX</p></div>
       <button ref={closeButton} className="secondary" onClick={onClose} aria-label="Закрыть задания">Закрыть</button></div>
-    <p className="muted">Состояние обновляется автоматически. Можно продолжать работу на открытой странице.</p>
+    <p className="muted">{connected ? 'События подключены. Состояние обновляется автоматически.' : 'Состояние обновляется запросами. События подключаются при доступности.'} Можно продолжать работу на открытой странице.</p>
     <div className="jobs-filters"><label>Чьи задания<select value={scope} onChange={event => setScope(event.target.value)}>
       <option value="mine">Мои</option><option value="all">Все сотрудники</option></select></label>
       <label>Состояние задания<select value={state} onChange={event => setState(event.target.value)}>

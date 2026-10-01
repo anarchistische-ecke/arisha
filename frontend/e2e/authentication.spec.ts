@@ -110,4 +110,19 @@ test.describe.serial('real backend authentication', () => {
     expect((await page.request.get('/api/v1/jobs')).status()).toBe(401)
   })
 
+  test('connects scoped job events and closes workspace access after another tab logs out', async ({ page, context }) => {
+    await login(page, password + '-changed')
+    await expect(page.getByRole('heading', { name: 'Обзор', exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Фоновые задания', exact: true }).click()
+    const tray = page.getByRole('region', { name: 'Фоновые задания', exact: true })
+    await expect(tray.getByText(/События подключены/)).toBeVisible()
+    await expect(tray.getByText('Активных заданий: 0', { exact: true })).toBeVisible()
+    await tray.getByRole('combobox', { name: 'Чьи задания', exact: true }).selectOption('all')
+    await expect(tray.getByText(/События подключены/)).toBeVisible()
+    const csrf = (await context.cookies()).find(c => c.name === 'XSRF-TOKEN')!.value
+    expect((await page.request.post('/api/v1/session/logout', { headers: { 'X-XSRF-TOKEN': decodeURIComponent(csrf) } })).status()).toBe(204)
+    await expect(page.getByRole('heading', { name: 'Вход в систему' })).toBeVisible({ timeout: 8000 })
+    expect((await page.request.get('/api/v1/events')).status()).toBe(401)
+  })
+
 })

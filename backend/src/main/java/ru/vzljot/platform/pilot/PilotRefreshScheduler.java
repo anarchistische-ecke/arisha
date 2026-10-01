@@ -20,7 +20,14 @@ class PilotRefreshScheduler {
             pilot.refresh();
         } catch (RuntimeException failure) {
             // PilotService retains the last good snapshot and publishes a sanitized failure status.
-            log.warn("Automatic pilot refresh failed; last successful snapshot retained");
+            var reason = failure instanceof ru.vzljot.platform.common.ApiException api ? api.code()
+                    : failure instanceof org.springframework.dao.DataAccessException ? "SNAPSHOT_PUBLICATION_FAILED" : "PILOT_REFRESH_FAILED";
+            String sqlState = "UNKNOWN";
+            for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+                if (cause instanceof java.sql.SQLException sql && sql.getSQLState() != null
+                        && sql.getSQLState().matches("[A-Z0-9]{5}")) { sqlState = sql.getSQLState(); break; }
+            }
+            log.warn("Automatic pilot refresh failed; last successful snapshot retained; reason={} sqlState={}", reason, sqlState);
         }
     }
 }

@@ -23,7 +23,10 @@ exports or all employees' exports without reopening device cards. The nonmodal
 tray filters state, paginates and refreshes persisted progress automatically.
 Queued cancellation requires author/admin export rights; downloads retain their
 separate permission and file integrity/retention checks. The tray currently lists
-reading exports only; imports, reports, commands and SSE remain pending.
+reading exports only. Authenticated events invalidate the tray/panel's API reads;
+reconnect always resyncs and polling remains a fallback. Streams recheck current
+session/role state without extending idle expiry. Imports, reports, commands,
+integration and conflict events remain pending.
 The `dev` profile serves explicitly labelled synthetic readings for the two
 fixture heat calculators. Production readings remain unavailable until live
 schema/channel discovery is approved. See the

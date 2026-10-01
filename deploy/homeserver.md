@@ -671,17 +671,25 @@ The postdeployment encrypted recovery point
 `20260930T210718.109149Z.tar.gz.age` verified under the Linux-only seven-copy/
 seven-day/15 GB policy. Its capture restarted the app to healthy before returning.
 The new-image restore was dispatched with `--history --jobs` alongside metrics
-and all XLSX checks, but its completion report has not been received. Tailscale
-subsequently reported the homeserver offline (last seen 21:10 UTC on September
-30); fresh Tailscale SSH and direct LAN SSH timed out. The final restore result,
-postdeployment monitor and current reachability are therefore **unconfirmed**.
-This is a transport interruption, not evidence of a failed restore or an identified
-application fault. Disposable restore cleanup must also be confirmed after access
-returns. The Linux rollout record remains `DEPLOYED_PENDING_RESTORE`.
+and all XLSX checks. After Tailscale connectivity returned on October 1, its
+saved result was confirmed PASS for this exact recovery point, including
+own/shared jobs with keyset pages/logout denial, trusted HTTPS, owner-only
+History, administrator metrics and all XLSX paths. The encrypted exercise took
+63.03 seconds; backup age was 67.53 seconds. No restore processes, disposable
+containers/networks/volumes or decrypted exercise directories remained. The
+active production image still matched and trusted readiness returned UP.
 
-Recovery follow-up: restore server/network reachability; read the encrypted
-`restore-verification.json` and confirm its recovery point/image before accepting
-its result; inspect only this exercise's disposable resources if cleanup is not
-confirmed; rerun the new-image encrypted exercise if needed, run the local monitor
-with backup hash validation, and update the rollout/documentation record. Do not
-start a second exercise until the earlier process/resource state is known.
+The resumed monitor reported `PILOT_REFRESH_FAILED`. Bounded diagnostics using
+the existing application SQL account verified the strict TLS connection, all
+168 configured archive rows and the actual gateway; PostgreSQL publication also
+passed in a rollback-only diagnostic transaction. The diagnostic ran as root,
+while the application runs as UID 10001/GID 101. The app could not read its
+public trust store: staging the archive under a restrictive umask had changed
+`deploy/certs` to `0700` owned by UID/GID 1000. Restored directory traversal with
+`0711`; the public store remains `0644` and other private file modes/certificate
+bytes are unchanged. Runtime readability passed. Future source staging uses
+`tar --no-overwrite-dir` and checks runtime trust-store readability before
+cutover. No certificate-verification bypass, source grant or scope change was made.
+After the directory fix, the existing automatic refresh succeeded and the local
+monitor returned OK. The rollout record is `DEPLOYED_VERIFIED`, with restore
+cleanup, certificate readability and resumed source monitoring confirmed.

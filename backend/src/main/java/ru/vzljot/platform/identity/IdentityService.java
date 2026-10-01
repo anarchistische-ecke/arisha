@@ -112,6 +112,16 @@ public class IdentityService {
         });
     }
 
+    /** Streaming guards recheck the current session/roles without extending idle expiry. */
+    @Transactional(readOnly = true)
+    public Optional<AuthenticatedUser> currentSession(UUID sessionId) {
+        return repository.findActiveSession(sessionId, clock.instant()).map(session -> {
+            var roles = repository.roles(session.userId());
+            return new AuthenticatedUser(session.userId(), session.sessionId(), session.username(),
+                    session.displayName(), roles, permissions(roles), session.forcePasswordChange());
+        });
+    }
+
     @Transactional
     public void logout(String token) {
         if (token != null && !token.isBlank()) {
