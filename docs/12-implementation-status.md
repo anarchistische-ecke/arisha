@@ -802,3 +802,12 @@ now seed the synthetic inventory only in their disposable database. A search
 option in the HTTPS restore drill verifies canonical device/address identities,
 query bounds, input validation and logout denial. Wider inventory grants, binding
 imports, issue search, representative load and Phase 1 acceptance remain open.
+
+Search commit `f0468e2` is deployed on the homeserver as
+`global-search-20261001`. Production readiness, V9, unchanged pilot counts,
+certificate readability and runtime audit grants passed; automatic refresh and
+monitoring are healthy. Its new-image encrypted restore passed trusted-HTTPS
+search and canonical device/address reconciliation, input validation and logout
+denial, together with all prior History/job/SSE/metric/XLSX workflows and artifact
+hashes. Temporary restore resources/plaintext were removed. See the
+[deployment record](../deploy/homeserver.md).

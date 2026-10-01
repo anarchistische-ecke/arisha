@@ -747,3 +747,54 @@ remain open.
 After the exercise, no disposable restore processes, containers, networks,
 volumes or decrypted exercise directories remained. The local monitor again
 returned OK with no failures. The release record is `DEPLOYED_VERIFIED`.
+
+## Grouped inventory search release — 1 October 2026
+
+Deployed commit `f0468e290047151e989dae92b268b2668cb424de` as
+`vzljot-operations:global-search-20261001`, image
+`sha256:37aa8f642bce0f714b589255feaf69fcd3087574b301a21085bc1abbff5ecc10`.
+The header now searches saved addresses, reviewed UUTEs and devices and opens
+UUID-based authoritative details. UUTE approvals that have not been imported
+produce no search entries; issue matches await the issue module.
+The full gate passed 149 backend tests without skips, 94 frontend tests and
+seven Chromium scenarios, plus role/discovery/operations/contract checks.
+The grouped result panel was visually checked at 1280 pixels. Implementation
+bytes matched the tested temporary checkout before documentation-only updates.
+Evidence: `artifacts/verification/20261001T134324Z-bigwork-verify-ae12baed4c51`.
+
+Saved Linux release artifacts are under `artifacts/releases/f0468e2/` (0700).
+Source archive SHA-256:
+`ac638077d8a865f69878dd6d1887d3dce4c53b5a056ce79d93bb0a10e6fb618e`;
+image archive SHA-256:
+`99dc579528a83323a71067c746014060eb2a07f2f85fa6e12517f069d82b3d13`.
+The prior image and private predeployment environment remain available.
+Source extraction preserved existing directories with `tar --no-overwrite-dir`;
+`deploy/certs` remains 0711 and runtime trust-store readability passed.
+No new schema migration is required; the maintenance container validated V9
+while the app was stopped, and runtime grants were reapplied before startup.
+Switching back to the preceding job-events image remains schema-compatible.
+
+Predeployment recovery point `20261001T133828.076156Z.tar.gz.age` passed isolated
+prior-image restoration through trusted HTTPS, including History, job pages,
+scoped SSE, metrics and all XLSX paths (62.09 seconds; backup age 135.41 seconds).
+Production then matched the saved new image. CA-validated readiness returned
+UP/200 and anonymous `/search?q=413` and `/events` returned 401. The schema remains
+V9, with 168 current pilot readings, one active device and zero imported UUTE
+bindings. Runtime audit SELECT/INSERT remain allowed, UPDATE/DELETE denied.
+Automatic pilot refresh succeeded and the local monitor returned OK.
+
+Postdeployment recovery point `20261001T135044.713069Z.tar.gz.age` verified under
+the Linux-only seven-copy/seven-day/15 GB policy. The exact new image passed
+isolated restoration with `--search --history --jobs --events`, metrics and all
+XLSX paths. A temporary viewer's grouped search reconciled the source device ID,
+UUID detail and attached address/path, respected group bounds, rejected blank
+input and denied anonymous/post-logout access through CA-validated HTTPS. This
+verifies the current saved pilot; reviewed UUTE navigation remains synthetic
+browser/database evidence because no business bindings are imported in production.
+Three backed-up artifacts, History, job pages, SSE logout closure, metrics and
+reading/device XLSX reconciliation passed. The encrypted exercise took 66.87
+seconds; backup age was 58.5 seconds. External connections and automatic refresh
+were disabled in the disposable restored app. Its processes, containers, networks,
+volumes and plaintext directories were removed; the local monitor again returned
+OK. The release record is `DEPLOYED_VERIFIED`. Wider workspace/load/owner acceptance
+and source-access/mapping decisions remain open.

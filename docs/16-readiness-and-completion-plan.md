@@ -352,3 +352,13 @@ verification database. Earlier attempts exposed a security-test context ordering
 problem and an empty browser fixture; both were corrected before the full rerun.
 This provides implementation/fixture evidence; broader workspace completeness,
 representative search/readings/export load and Phase 1 owner acceptance remain open.
+
+The search release `f0468e2` is deployed on `homeserver-ts` as
+`global-search-20261001`. Trusted readiness, V9 validation, certificate access,
+unchanged pilot counts/audit grants and automatic refresh passed; the monitor
+is OK. Recovery point `20261001T135044.713069Z.tar.gz.age` passed an isolated
+trusted-HTTPS restore with bounded grouped search, canonical device/address
+identity, blank-input rejection and anonymous/logout denial, alongside all
+existing History/jobs/SSE/metrics/XLSX checks. Three artifact hashes verified;
+the exercise took 66.87 seconds with a 58.5-second-old backup. Disposable resources
+and plaintext were removed. See the [deployment record](../deploy/homeserver.md).

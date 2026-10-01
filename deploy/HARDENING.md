@@ -179,6 +179,14 @@ refetches authoritative job/artifact state; logout revokes that stream too.
 Events carry collection revisions and optional job IDs, never credentials or
 reading/source payloads. These checks run through the restored CA-validated proxy.
 
+For grouped inventory search releases, add `--search` to the HTTPS exercise.
+The temporary viewer searches by the restored device's exact source ID and opens
+its UUID detail; an attached address is searched/opened by UUID and reconciled
+against its stored path. Group bounds, blank-input rejection, anonymous denial
+and denial after logout are checked. Reviewed UUTE search/navigation is covered
+by synthetic PostgreSQL/browser tests; the production pilot has no imported UUTE
+bindings. All exercise accounts and data stay in the isolated restored database.
+
 ## Release recovery
 
 When staging a source archive over an existing Linux checkout, use GNU tar's
