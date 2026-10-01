@@ -1,9 +1,11 @@
 ﻿-- Run the WHOLE file in SSMS on the VZLJOT SQL instance as the DBA.
+-- Revision: 2026-10-02 diagram-helper permission correction.
 -- Existing logins only; passwords and source business records are unchanged.
 -- Scope: 14 operational/catalog tables and 89 telemetry tables.
 -- Explicit columns only: no database-wide reader/admin role, vendor EXECUTE or writes.
 -- Equip.Password, connection settings, SystemDataEvent.Properties and vendor user tables are excluded.
 -- VIEW DEFINITION allows schema/module inspection; retain captures privately on Linux.
+-- Deny existing SSMS diagram-helper EXECUTE only to the two service users; public is unchanged.
 -- Column-name contract SHA-256: 8c22d0870af0cd3844d3bb3ef9c6866aad76c6f1c48b4ad565717a143f785d56
 -- Regenerate/review after schema changes. Read access does not approve archive semantics/import.
 USE [VzljotSp];
@@ -936,7 +938,17 @@ INSERT INTO @Scope VALUES
         + N'],[ВОС_Тв1_НС],[НС_Тв1_НС],[TНС_Тв1_НС],[t1_Тв2_НС],[t2_Тв2_НС],[t3_Тв2_НС],[V1_Тв2_НС],[V2_Тв2_НС],[V3_Тв2_НС],[M1_Тв2_НС],[M2_Тв2_НС],[M3_Тв2_НС],[P1_Тв2_НС],[P2_Тв2_НС],[Mг_Тв2_НС],[Qо_Тв2_НС],[Qг_Тв2_НС],[dt_Тв2_НС],[ВНР_Тв2_НС],[ВОС_Тв2_НС],[НС_Тв2_НС],[TНС_Тв2_НС],[tх_НС],[tа_НС],[P3_НС],[DI_E_НС],[DI_M_НС],[DI_V_НС],[V1_Тв1_итог_НС],[V2_Тв1_итог_НС],[V3_Тв1_итог_НС],[M1_Тв1_итог_НС],[M2_Тв1'
         + N'_итог_НС],[M3_Тв1_итог_НС],[Mг_Тв1_итог_НС],[Qо_Тв1_итог_НС],[Qг_Тв1_итог_НС],[ВНР_Тв1_итог_НС],[ВОС_Тв1_итог_НС],[TНС_Тв1_итог_НС],[V1_Тв2_итог_НС],[V2_Тв2_итог_НС],[V3_Тв2_итог_НС],[M1_Тв2_итог_НС],[M2_Тв2_итог_НС],[M3_Тв2_итог_НС],[Mг_Тв2_итог_НС],[Qо_Тв2_итог_НС],[Qг_Тв2_итог_НС],[ВНР_Тв2_итог_НС],[ВОС_Тв2_итог_НС],[TНС_Тв2_итог_НС],[DI_E_итог_НС],[DI_M_итог_НС],[DI_V_итог_НС],[НС1],[НС2]');
 DECLARE @Table sysname, @Allowed nvarchar(max), @Expected nvarchar(max), @Actual nvarchar(max), @Sql nvarchar(max);
-DECLARE @Impersonated bit = 0;
+DECLARE @Impersonated bit = 0, @Failure nvarchar(2048);
+DECLARE @DiagramHelpers TABLE (ObjectName sysname PRIMARY KEY, ObjectType char(2));
+INSERT INTO @DiagramHelpers VALUES
+    (N'fn_diagramobjects', 'FN'),
+    (N'sp_alterdiagram', 'P'),
+    (N'sp_creatediagram', 'P'),
+    (N'sp_dropdiagram', 'P'),
+    (N'sp_helpdiagramdefinition', 'P'),
+    (N'sp_helpdiagrams', 'P'),
+    (N'sp_renamediagram', 'P'),
+    (N'sp_upgraddiagrams', 'P');
 BEGIN TRY
     BEGIN TRANSACTION;
     -- Check the complete captured column layout of every scoped table before granting anything.
@@ -956,6 +968,26 @@ BEGIN TRY
     END;
     CLOSE CheckScope;
     DEALLOCATE CheckScope;
+    -- SSMS diagram setup grants these helpers to public. Remove that inherited
+    -- capability only for our service users, without changing public or executing a helper.
+    IF EXISTS (SELECT 1 FROM @DiagramHelpers h JOIN sys.objects o
+        ON o.name=h.ObjectName AND o.schema_id=SCHEMA_ID(N'dbo')
+        WHERE o.type COLLATE Latin1_General_100_BIN2 <> h.ObjectType COLLATE Latin1_General_100_BIN2)
+        THROW 50010, 'A diagram-helper name has an unexpected object type; nothing committed.', 1;
+    DECLARE DiagramScope CURSOR LOCAL FAST_FORWARD FOR
+        SELECT h.ObjectName FROM @DiagramHelpers h JOIN sys.objects o
+        ON o.name=h.ObjectName AND o.schema_id=SCHEMA_ID(N'dbo') ORDER BY h.ObjectName;
+    OPEN DiagramScope;
+    FETCH NEXT FROM DiagramScope INTO @Table;
+    WHILE @@FETCH_STATUS = 0
+    BEGIN
+        SET @Sql = N'DENY EXECUTE ON OBJECT::dbo.' + QUOTENAME(@Table)
+            + N' TO [vzljot_operations_read], [vzljot_operations_discovery];';
+        EXEC sys.sp_executesql @Sql;
+        FETCH NEXT FROM DiagramScope INTO @Table;
+    END;
+    CLOSE DiagramScope;
+    DEALLOCATE DiagramScope;
     GRANT CONNECT TO [vzljot_operations_read], [vzljot_operations_discovery];
     GRANT VIEW DEFINITION TO [vzljot_operations_read], [vzljot_operations_discovery];
     DECLARE GrantScope CURSOR LOCAL FAST_FORWARD FOR SELECT TableName, AllowedColumns FROM @Scope ORDER BY TableName;
@@ -983,12 +1015,15 @@ BEGIN TRY
         AND (p.TableName IS NULL OR CHARINDEX(N','+QUOTENAME(c.name)+N',',N','+p.AllowedColumns+N',')=0)
         AND HAS_PERMS_BY_NAME(N'dbo.'+QUOTENAME(t.name),'OBJECT','SELECT',c.name,'COLUMN')=1)
         THROW 50006, 'Unexpected data-read rights exist outside the scope; DBA review required.', 1;
-    IF EXISTS (SELECT 1 FROM sys.objects o WHERE o.schema_id=SCHEMA_ID(N'dbo') AND
-        (HAS_PERMS_BY_NAME(N'dbo.'+QUOTENAME(o.name),'OBJECT','INSERT')=1
-         OR HAS_PERMS_BY_NAME(N'dbo.'+QUOTENAME(o.name),'OBJECT','UPDATE')=1
-         OR HAS_PERMS_BY_NAME(N'dbo.'+QUOTENAME(o.name),'OBJECT','DELETE')=1
-         OR (o.type IN ('P','PC','X') AND HAS_PERMS_BY_NAME(N'dbo.'+QUOTENAME(o.name),'OBJECT','EXECUTE')=1)))
-        THROW 50007, 'Existing vendor write/procedure permissions require DBA review.', 1;
+    SET @Failure = NULL;
+    SELECT TOP(1) @Failure = N'Existing non-read permission: ' + USER_NAME()
+        + N' / dbo.' + QUOTENAME(o.name) + N' / ' + v.PermissionName + N'; grants rolled back.'
+    FROM sys.objects o CROSS JOIN (VALUES ('INSERT'),('UPDATE'),('DELETE'),('EXECUTE')) v(PermissionName)
+    WHERE o.schema_id=SCHEMA_ID(N'dbo')
+        AND (v.PermissionName<>'EXECUTE' OR o.type IN ('P','PC','X','FN','FS'))
+        AND HAS_PERMS_BY_NAME(N'dbo.'+QUOTENAME(o.name),'OBJECT',v.PermissionName)=1
+    ORDER BY o.name,v.PermissionName;
+    IF @Failure IS NOT NULL THROW 50007, @Failure, 1;
     IF EXISTS (SELECT 1 FROM sys.tables t JOIN sys.columns c ON c.object_id=t.object_id
         WHERE t.schema_id=SCHEMA_ID(N'dbo')
         AND HAS_PERMS_BY_NAME(N'dbo.'+QUOTENAME(t.name),'OBJECT','UPDATE',c.name,'COLUMN')=1)
@@ -1014,12 +1049,15 @@ BEGIN TRY
         AND (p.TableName IS NULL OR CHARINDEX(N','+QUOTENAME(c.name)+N',',N','+p.AllowedColumns+N',')=0)
         AND HAS_PERMS_BY_NAME(N'dbo.'+QUOTENAME(t.name),'OBJECT','SELECT',c.name,'COLUMN')=1)
         THROW 50006, 'Unexpected data-read rights exist outside the scope; DBA review required.', 1;
-    IF EXISTS (SELECT 1 FROM sys.objects o WHERE o.schema_id=SCHEMA_ID(N'dbo') AND
-        (HAS_PERMS_BY_NAME(N'dbo.'+QUOTENAME(o.name),'OBJECT','INSERT')=1
-         OR HAS_PERMS_BY_NAME(N'dbo.'+QUOTENAME(o.name),'OBJECT','UPDATE')=1
-         OR HAS_PERMS_BY_NAME(N'dbo.'+QUOTENAME(o.name),'OBJECT','DELETE')=1
-         OR (o.type IN ('P','PC','X') AND HAS_PERMS_BY_NAME(N'dbo.'+QUOTENAME(o.name),'OBJECT','EXECUTE')=1)))
-        THROW 50007, 'Existing vendor write/procedure permissions require DBA review.', 1;
+    SET @Failure = NULL;
+    SELECT TOP(1) @Failure = N'Existing non-read permission: ' + USER_NAME()
+        + N' / dbo.' + QUOTENAME(o.name) + N' / ' + v.PermissionName + N'; grants rolled back.'
+    FROM sys.objects o CROSS JOIN (VALUES ('INSERT'),('UPDATE'),('DELETE'),('EXECUTE')) v(PermissionName)
+    WHERE o.schema_id=SCHEMA_ID(N'dbo')
+        AND (v.PermissionName<>'EXECUTE' OR o.type IN ('P','PC','X','FN','FS'))
+        AND HAS_PERMS_BY_NAME(N'dbo.'+QUOTENAME(o.name),'OBJECT',v.PermissionName)=1
+    ORDER BY o.name,v.PermissionName;
+    IF @Failure IS NOT NULL THROW 50007, @Failure, 1;
     IF EXISTS (SELECT 1 FROM sys.tables t JOIN sys.columns c ON c.object_id=t.object_id
         WHERE t.schema_id=SCHEMA_ID(N'dbo')
         AND HAS_PERMS_BY_NAME(N'dbo.'+QUOTENAME(t.name),'OBJECT','UPDATE',c.name,'COLUMN')=1)

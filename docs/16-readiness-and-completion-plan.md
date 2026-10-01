@@ -405,3 +405,8 @@ existing source users, with schema/effective-right checks and rollback. It passe
 107 discovery tests and a separate synthetic SQL Server permission exercise.
 Production execution and fresh actual-login verification remain pending; the
 previous narrow source-access assessment is still current.
+The first SSMS attempt on 2 October rolled back with error 50007. Both source
+users inherit EXECUTE on SSMS diagram helpers from `public`; the corrected
+handoff denies those named helpers only to the service users and retains
+vendor/write rejection. Successful corrected execution and live recapture are
+still required.

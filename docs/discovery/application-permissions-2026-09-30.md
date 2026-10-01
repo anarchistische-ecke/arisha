@@ -86,3 +86,7 @@ subsequently prepared at the owner's request. It is tested against a disposable
 SQL Server and covers operational/catalog data and known telemetry tables for
 both existing source users. Production execution and fresh live verification
 remain pending; this preparation does not change the rechecked 25-column result.
+The owner's first SSMS execution on 2 October failed with error 50007 and rolled
+back. Metadata-only diagnosis found SSMS diagram helpers granted to `public`,
+inherited by both users. The handoff now restricts those helpers for the two
+users and preserves its vendor/write checks; the corrected execution is pending.
