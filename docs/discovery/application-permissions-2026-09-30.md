@@ -79,3 +79,10 @@ read. Credentials currently available do not establish unrestricted access to
 the whole database. Archive time/channel/quality meanings and business UUTE
 mapping are separate acceptance decisions; permission to SELECT does not decide
 those meanings.
+
+
+An [expanded read-grant handoff](source-read-access-handoff-2026-10-01.md) was
+subsequently prepared at the owner's request. It is tested against a disposable
+SQL Server and covers operational/catalog data and known telemetry tables for
+both existing source users. Production execution and fresh live verification
+remain pending; this preparation does not change the rechecked 25-column result.

@@ -43,6 +43,8 @@ Product/domain documents remain authoritative for the new application model.
 | [Current readiness and completion plan](16-readiness-and-completion-plan.md) | 28 September deployment/pilot evidence, current blockers and ordered completion criteria |
 
 Current discovery evidence:
+
+- [Expanded source read-access SSMS handoff](discovery/source-read-access-handoff-2026-10-01.md) — prepared and tested; production execution pending
 - [Isolated backup restore](discovery/backup-restore-2026-09-22.md)
 - [Channel/time mapping, sanitized fixture and workbook reconciliation](discovery/mapping-and-reconciliation-2026-09-22.md)
 

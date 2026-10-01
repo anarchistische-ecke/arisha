@@ -201,3 +201,14 @@ business/time approvals open. Nonzero intake status can indicate those known
 gaps; inspect the report rather than claiming acceptance. Keep this evidence on
 Linux. Server capture and diagnostic commands must not copy credentials or raw
 source data to the Mac.
+
+## Expanded operational read handoff — 1 October 2026
+
+For the owner's requested wider project read access, use the tested
+[SSMS handoff](../../../docs/discovery/source-read-access-handoff-2026-10-01.md)
+and [grant file](../../../deploy/sql/source-read-grants-20261001.sql).
+It targets both existing source users with explicit operational/catalog and
+telemetry columns, checks captured layouts and effective permissions, and commits
+only if the checks pass. It creates no accounts and changes no passwords.
+Production application flags, source records and other users' grants are unchanged.
+This is a prepared DBA action; it has not yet been run against production.

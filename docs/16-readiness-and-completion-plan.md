@@ -396,3 +396,12 @@ through trusted HTTPS, alongside existing search, History, jobs/SSE, metrics and
 all XLSX workflows. Production and the local monitor are healthy. This verifies
 same-server recovery under the user's Linux-only backup policy; acceptance gaps
 listed above remain open.
+
+
+The owner's request for broader project read access now has a concrete
+[SSMS grant handoff](discovery/source-read-access-handoff-2026-10-01.md).
+It covers explicit operational/catalog and known telemetry columns for both
+existing source users, with schema/effective-right checks and rollback. It passed
+107 discovery tests and a separate synthetic SQL Server permission exercise.
+Production execution and fresh actual-login verification remain pending; the
+previous narrow source-access assessment is still current.
