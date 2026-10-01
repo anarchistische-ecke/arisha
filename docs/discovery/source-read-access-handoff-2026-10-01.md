@@ -1,9 +1,9 @@
 # Operational source read-access handoff — 1 October 2026
 
-Status: **2 October correction prepared; successful production execution pending**. The owner requested
+Status: **applied and live-verified on 2 October**. The owner requested
 instructions for supplying all read permissions needed for the planned project
-work. This handoff prepares the DBA action; production logins still have their
-previous grants until the corrected file succeeds on Windows. The first attempt
+work. The owner supplied the successful SSMS result, followed by
+[actual-login verification](source-read-verification-2026-10-02.md). The first attempt
 at 00:02 Moscow time on 2 October failed with error 50007 and rolled back.
 
 ## Correction after the first execution
@@ -118,12 +118,13 @@ creates public diagram grants, verifies their denial for both service users,
 preserves an unrelated user's inherited access, and tests detailed errors and
 full rollback for vendor procedure rights on each service user and table UPDATE.
 The container is removed after
-success or failure. The handoff uses SQL Server 2012-compatible syntax; this is
-not a claim that it was executed on the production SQL Server 2012 instance.
+success or failure. The handoff uses SQL Server 2012-compatible syntax.
+Synthetic testing alone does not establish production execution. The subsequent
+owner result and actual-login checks establish the applied state separately.
 
-After the DBA reports success, recapture both actual logins' permissions on Linux,
-compare their effective SELECT scope with this handoff and run bounded archive
-samples and identity/channel checks. Keep old pilot permission comparisons as
+Both actual logins' permissions were recaptured on Linux and match the handoff.
+Identity/channel checks and bounded SPT940 pilot samples pass; other archive
+family samples remain open. Keep old pilot permission comparisons as
 historical evidence; additional rights intentionally invalidate an exact match
 to the old 25-column grant script. Do not interpret that expected difference as
 an unexplained permission drift.

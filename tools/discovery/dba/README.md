@@ -211,8 +211,10 @@ It targets both existing source users with explicit operational/catalog and
 telemetry columns, checks captured layouts and effective permissions, and commits
 only if the checks pass. It creates no accounts and changes no passwords.
 Production application flags, source records and other users' grants are unchanged.
-This is a prepared DBA action; it has not yet succeeded against production.
+This DBA action has now succeeded and been verified against production.
 The first attempt on 2 October rolled back with error 50007 caused by inherited
 `public` EXECUTE on SSMS diagram helpers. Use the corrected revision of the same
 file: it denies those helpers only to the two service users before verifying
-the read grants. Successful production execution remains pending.
+the read grants. The owner subsequently supplied `READ_GRANTS_VERIFIED`; both
+real JDBC logins passed [live verification](../../../docs/discovery/source-read-verification-2026-10-02.md).
+Wider sampling, semantics and product/business acceptance remain separate.

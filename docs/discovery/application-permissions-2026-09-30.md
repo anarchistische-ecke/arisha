@@ -90,3 +90,13 @@ The owner's first SSMS execution on 2 October failed with error 50007 and rolled
 back. Metadata-only diagnosis found SSMS diagram helpers granted to `public`,
 inherited by both users. The handoff now restricts those helpers for the two
 users and preserves its vendor/write checks; the corrected execution is pending.
+
+## Applied expansion — 2 October 2026
+
+The owner subsequently supplied `READ_GRANTS_VERIFIED`, `ScopedTables = 103`.
+[Actual-login verification](source-read-verification-2026-10-02.md) passed for
+both accounts: exactly 9,445 readable columns on 103 tables, no extra table
+reads, no effective source DML or vendor execution, and eight diagram EXECUTE
+denials. Full identity and channel captures now succeed. The preceding
+25-column assessment is historical. Bounded SPT940 samples return identical
+72-row results through both accounts. Wider mappings and acceptance remain open.

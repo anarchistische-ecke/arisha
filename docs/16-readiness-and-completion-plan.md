@@ -1,6 +1,6 @@
 # Project readiness and completion plan
 
-Current assessment: 1 October 2026. Historical assessments and implementation
+Current assessment: 2 October 2026. Historical assessments and implementation
 records remain in Git and the [deployment record](../deploy/homeserver.md).
 The [delivery plan](07-delivery-and-verification.md) defines acceptance; this
 summary does not substitute for owner or technical approval.
@@ -22,7 +22,7 @@ inferred, and wider channel/time/report semantics still need review.
 | Priority | Current evidence | Remaining completion criteria |
 | --- | --- | --- |
 | 1 — Deployment and recovery | Separate PostgreSQL runtime/migration roles; runtime audit insert/select grant applied and checked on Linux; committed source; pinned image bases and saved Linux releases; daily encrypted Linux backups with seven-copy/seven-day/15 GB retention; isolated DB/artifact/application recovery including CA-validated HTTPS login, protected inventory and logout; export-storage readiness check; local service/backup/disk/pilot monitor with persisted transition events and journal notices | Full-host recovery and human/browser trust exercise, remote alert delivery and escalation, production-scale RTO/RPO evidence and hosted CI/branch protection. The user explicitly replaced off-server backups with Linux-only storage; off-server protection is not claimed. |
-| 2 — Current discovery and business mapping | Full current metadata/identity capture validated on Linux; no schema drift from baseline; one device serial change; refreshed 1,060-row workbook review; owner bulk approval of 183 unambiguous bindings validated against retained evidence; current app-account permission capture matches its narrow pilot grant script | Resolve the 225 pending UUTE content rows and review exclusions, supply product/build and consistency evidence, obtain DBA approval of application rights, and approve channel/time/quality semantics with scoped archive samples. |
+| 2 — Current discovery and business mapping | Both real source logins verified for exactly 9,445 read columns on 103 tables; complete 2 October metadata/identity captures agree; no schema drift and one added device; bounded SPT940 samples agree; 183 unambiguous bindings approved against the retained review packet | Revalidate bindings against new inventory, resolve the retained packet's 225 pending content rows and review exclusions, supply product/build and consistency evidence, select samples for the other ten hourly families, and approve channel/time/quality semantics. |
 | 3 — Read-only foundation | Registries, saved views, selection/sorting, grouped global search with address/device/UUTE detail navigation, pilot charts/table, durable CSV/XLSX reading exports with shared filtered/paginated jobs tray and session-guarded SSE refetch hints, bounded current-snapshot device XLSX download including exact selected-device bulk export, and observed device/attachment history on each pilot refresh; opt-in two-minute automatic refresh for the same allowlisted pilot | Measured five-minute detection under failures and automatic refresh across the reviewed wider inventory; supported device families; durable/compatibility XLSX and wider inventory exports; complete workspaces, notifications for additional modules and wider integration metrics. |
 | 4 — Accept Phase 1 | Narrow pilot numerical/browser/restart/failure checks passed; isolated two-times-source-size device, address and node inventory/detail load passed the two-second p95 target with 25 authenticated accounts | Full scoped source reconciliation and performance for UUTE, 31-day readings and concurrent exports at representative distributions; all Phase 1 exit criteria and owner acceptance. |
 | 5 — Operational workflows | Database scaffolding; shared transactional History writer and owner-scoped reader/UI for existing pilot and personal-operation events; claim/retry outbox dispatcher and idempotent-consumer tests, disabled until a real consumer exists | Real outbox consumers and alerting, profiles/dictionaries, issue lifecycle, comments, assignments and timeline coverage for these additional modules. |
@@ -39,12 +39,13 @@ and identity relationships pass; schema comparison finds no changes against the
 retained baseline. One device serial number differs. TGK01 had no baseline.
 See the [capture and review record](discovery/current-source-2026-09-29.md).
 
-Current evidence and the regenerated binding review stay on Linux. The application
-account is unchanged. Metadata collection does not establish archive sample
+Current evidence and the regenerated binding review stay on Linux. At the
+29 September capture, the application account was unchanged. Metadata collection does not establish archive sample
 coverage, transactional consistency, application-account review or business approval.
 The [30 September application-account comparison](discovery/application-permissions-2026-09-30.md)
-shows exact pilot-grant coverage within its visible tables; DBA review and any
-wider read grant remain open.
+shows historical pilot-grant coverage within its visible tables. The subsequent
+[2 October access verification](discovery/source-read-verification-2026-10-02.md)
+closes the expanded operational read-grant step for both actual accounts.
 
 After initially deferring the current UUTE binding review on 30 September, the
 project owner explicitly authorized approval of the unambiguous matches.
@@ -403,10 +404,27 @@ The owner's request for broader project read access now has a concrete
 It covers explicit operational/catalog and known telemetry columns for both
 existing source users, with schema/effective-right checks and rollback. It passed
 107 discovery tests and a separate synthetic SQL Server permission exercise.
-Production execution and fresh actual-login verification remain pending; the
-previous narrow source-access assessment is still current.
+The first prepared revision awaited production execution; the old narrow
+source-access assessment was current at that point.
 The first SSMS attempt on 2 October rolled back with error 50007. Both source
 users inherit EXECUTE on SSMS diagram helpers from `public`; the corrected
 handoff denies those named helpers only to the service users and retains
-vendor/write rejection. Successful corrected execution and live recapture are
-still required.
+vendor/write rejection. The owner subsequently supplied `READ_GRANTS_VERIFIED`
+with 103 tables. Both actual JDBC logins now pass complete live scope checks.
+
+## Applied source read grants and fresh evidence — 2 October 2026
+
+Each account can read exactly 9,445 explicit columns across 103 tables, with no
+extra table reads, source DML, vendor execution or administrative rights. All
+103 empty SELECTs succeed and all eight diagram helpers have EXECUTE denied.
+Full identity/channel captures succeed and agree between accounts. There are
+2,247 devices, one more than 29 September, with no schema changes or changes
+to existing inventory rows. Both accounts return identical 72-row bounded
+SPT940 samples for the existing pilot. The production monitor is OK.
+
+The [verification record](discovery/source-read-verification-2026-10-02.md)
+retains private Linux paths, hashes and remaining evidence. Source access is
+complete for the handed-off operational scope. Other family samples, product
+and consistency evidence, current binding revalidation, channel/time/quality
+approval and wider ingestion remain open. No runtime ingestion flags or mapping
+approvals changed; the application still publishes its narrow pilot.
