@@ -362,3 +362,30 @@ identity, blank-input rejection and anonymous/logout denial, alongside all
 existing History/jobs/SSE/metrics/XLSX checks. Three artifact hashes verified;
 the exercise took 66.87 seconds with a 58.5-second-old backup. Disposable resources
 and plaintext were removed. See the [deployment record](../deploy/homeserver.md).
+
+
+## Administrator accounts — 1 October 2026
+
+The administration screen now creates staff, assigns the existing roles, changes
+names/state, resets temporary passwords and revokes sessions. It includes an
+admin-only before/after journal. All changes require current-password
+reauthentication, a reason and confirmation; stale versions and replayed proofs
+fail. Account/authority changes revoke old sessions. Self-disable/demotion/reset
+are blocked and competing administrator changes are serialized. Creation/reset
+require password rotation at next login. This closes the account-management
+UI/API item in work package 1. Source-address throttling, offline
+compromised-password policy and department-wide acceptance remain open.
+
+The full gate passed 159 backend tests without skipped database suites, 99
+frontend tests and eight Chromium scenarios, with real staff login/rotation,
+role/state changes, reset, revocation and audit. Evidence:
+`artifacts/verification/20261001T191243Z-bigwork-verify-ed0b4330ef86`.
+Deployment and encrypted recovery evidence are retained in the
+[deployment record](../deploy/homeserver.md).
+
+The application's source account was rechecked on 1 October. Full identity and
+channel queries still return SQL Server permission error 229; its 25 readable
+pilot columns remain unchanged. Continued read-only investigation is authorized.
+The remaining access gate concerns DBA-reviewed application rights and any
+missing grants; channel/time/quality semantics and business mapping remain
+separate decisions. See the [permission record](discovery/application-permissions-2026-09-30.md#recheck--1-october-2026).

@@ -45,3 +45,37 @@ Evidence hashes:
 | Application `permissions.json` | `93cdafd6a4b1ab36bce31cb639dfe99ccbbd1aaa9faee963eee4346843eb3693` |
 | Discovery `permissions.json` | `7e1e6b7415331a00dcfb871501e3d32cc2ed565d2e5349487e039537b9a8d5c0` |
 | Pilot grant script | `580b8647d27b8f55bb90f1458c1e0e6c5520c28b9f6d5b3d51e5e01f4c1b01cc` |
+
+## Recheck — 1 October 2026
+
+At 18:55:06 UTC the production application login was captured again with the
+same fixed query bundle. Identity and channel collection still returned SQL
+Server error 229. Environment, restricted schema and permissions collection
+succeeded. The permission result is byte-identical to 30 September: 96 visible
+rows, eight visible tables and exactly the 25 selected pilot columns, with no
+reported object UPDATE/DELETE rights in this fixed scope. Comparison against the
+retained separate discovery login again passed the pilot-grant match.
+
+Private evidence remains only on `homeserver-ts`:
+
+| Private/server artifact | SHA-256 |
+| --- | --- |
+| `artifacts/discovery/app-account-20261001-read-scope/capture-status.json` | `1f0e95f8a755c0af92de3aef08fded9db730df836538725860e82a83e42d08ce` |
+| `artifacts/discovery/app-account-20261001-read-scope/permissions.json` | `93cdafd6a4b1ab36bce31cb639dfe99ccbbd1aaa9faee963eee4346843eb3693` |
+| `artifacts/discovery/permission-scope-20261001.json` | `7fa40d6bb5417d06775713e5007fbeddd1ac1d6c9b8569273dc1f6c7c1771e82` |
+
+The first collector attempt failed before querying SQL because its container
+user could not read the operator's private query directory. The diagnostic
+container now runs as the invoking operator's UID/GID, preserving private file
+modes. The subsequent successful capture confirms the separate SQL permission
+restriction. This changes no production application identity, source grant or
+source record.
+
+The owner has authorized continued project implementation and read-only source
+investigation. The remaining access decision is a DBA-reviewed expansion of the
+application's least-privilege SQL read scope, together with any missing grants.
+It is not a requirement to ask the owner again before each already-authorized
+read. Credentials currently available do not establish unrestricted access to
+the whole database. Archive time/channel/quality meanings and business UUTE
+mapping are separate acceptance decisions; permission to SELECT does not decide
+those meanings.

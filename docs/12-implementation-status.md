@@ -1,6 +1,6 @@
 # Implementation status
 
-Latest evidence: 28 September 2026 (live pilot; individual increments retain their
+Latest evidence: 1 October 2026 (live pilot; individual increments retain their
 verification dates). See the [current readiness assessment](16-readiness-and-completion-plan.md).
 This records implementation evidence, not
 business acceptance or approval of any production integration.
@@ -53,8 +53,9 @@ concurrent failures, unexpected audit-write rollback, forced viewer/administrato
 access, CSRF/roles, session rotation/revocation, idle/absolute expiry, disabled
 accounts and the browser password-change/login/logout journey. These tests use
 real PostgreSQL/session cookies, a controllable clock and concurrency latches.
-Source-address throttling, compromised-password screening and account-management
-UI/API remain separate work.
+Source-address throttling and compromised-password screening remain separate
+work. Account-management UI/API were subsequently implemented; see the
+1 October increment below.
 
 ## Phase 0 decision preparation
 
@@ -811,3 +812,43 @@ search and canonical device/address reconciliation, input validation and logout
 denial, together with all prior History/job/SSE/metric/XLSX workflows and artifact
 hashes. Temporary restore resources/plaintext were removed. See the
 [deployment record](../deploy/homeserver.md).
+
+
+## Administrator account management — 1 October 2026
+
+Local staff accounts now have an administrator UI and API for creation,
+display-name/role changes, enabling/disabling, temporary-password reset and
+revoking all sessions. Lists and per-account audit use bounded keyset pages;
+usernames remain immutable. `users.manage` is enforced at controller and service,
+and mutation authority is rechecked against the current session/account under
+transactional locks. Account administration is serialized to prevent mutual
+administrator disable/demotion races. Self-disable, self-role changes and
+self-reset are rejected; self-session revocation is allowed and ends the session.
+
+Every mutation requires an explicit reason and a fresh five-minute,
+session/action-bound `users.manage` reauthentication proof. Proof consumption,
+account/version changes, session revocation, append-only History and outbox
+publication commit together; a publication failure rolls all of them back.
+Role/state changes revoke old sessions, as do reset and explicit revocation.
+Creation/reset force password change before ordinary API access. Reset also
+clears account lockout counters. Stale versions require refreshed information.
+Responses, audit and request debug strings exclude passwords/proofs/session tokens.
+The admin-only journal is separate from the shared operational History reader.
+
+No migration beyond V9 or SQL Server access expansion is needed. The full gate
+passed 159 backend tests without skips, 99 frontend tests and eight Chromium
+scenarios, plus PostgreSQL role, discovery, operations, verification and contract
+checks. Browser coverage performs the staff lifecycle with real cookies in a
+separate context, confirms viewer denial and verifies audit/credential omission.
+Evidence: `artifacts/verification/20261001T191243Z-bigwork-verify-ed0b4330ef86`.
+The isolated encrypted restore now supports `--users` for the same lifecycle
+through CA-validated HTTPS; deployment/recovery results are recorded in the
+[deployment record](../deploy/homeserver.md).
+
+Source-address authentication throttling, offline compromised-password rejection
+and their remaining acceptance evidence are still open. This increment completes
+the account-administration portion of work package 1, not the whole authentication
+baseline or Phase 1. The
+[current source-account recheck](discovery/application-permissions-2026-09-30.md#recheck--1-october-2026)
+still matches the narrow 25-column pilot grant; read-only investigation is
+authorized, while any application grant expansion needs the DBA rights decision.

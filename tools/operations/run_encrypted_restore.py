@@ -29,6 +29,7 @@ def main():
     parser.add_argument('--history', action='store_true')
     parser.add_argument('--jobs', action='store_true')
     parser.add_argument('--events', action='store_true')
+    parser.add_argument('--users', action='store_true')
     parser.add_argument('--search', action='store_true')
     args = parser.parse_args()
     os.umask(0o077)
@@ -72,6 +73,8 @@ def main():
             command.append('--jobs')
         if args.events:
             command.append('--events')
+        if args.users:
+            command.append('--users')
         if args.search:
             command.append('--search')
         if args.metrics:

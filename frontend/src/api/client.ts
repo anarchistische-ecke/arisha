@@ -14,6 +14,10 @@ export type InventorySearchResults = components['schemas']['InventorySearchResul
 export type Address = components['schemas']['Address']
 export type NodePage = components['schemas']['NodePage']
 
+export type AdminUser = components['schemas']['AdminUser']
+export type AdminUserPage = components['schemas']['AdminUserPage']
+export type AdminUserAuditPage = components['schemas']['AdminUserAuditPage']
+
 export type Session = components['schemas']['Session']
 export type Problem = components['schemas']['Problem']
 export type IntegrationHealth = components['schemas']['IntegrationHealth']

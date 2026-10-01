@@ -17,7 +17,7 @@ import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
 REQUIRED_DATABASE_SUITES = {'AuthenticationIntegrationTest', 'ReadingExportIntegrationTest',
-                            'IntegrationHealthIntegrationTest', 'AttachmentFilterIntegrationTest', 'SavedViewIntegrationTest', 'PilotIntegrationTest', 'PilotExportIntegrationTest', 'ArtifactReadinessIntegrationTest', 'HistoryIntegrationTest', 'JobEventsIntegrationTest', 'InventorySearchIntegrationTest'}
+                            'IntegrationHealthIntegrationTest', 'AttachmentFilterIntegrationTest', 'SavedViewIntegrationTest', 'PilotIntegrationTest', 'PilotExportIntegrationTest', 'ArtifactReadinessIntegrationTest', 'HistoryIntegrationTest', 'JobEventsIntegrationTest', 'InventorySearchIntegrationTest', 'UserAdministrationIntegrationTest'}
 
 
 def check_database_suites(source, reports):

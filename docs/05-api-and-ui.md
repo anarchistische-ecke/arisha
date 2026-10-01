@@ -556,3 +556,32 @@ focuses search; Tab/Enter activate results and Escape closes the panel and retur
 focus. Device/UUTE results open existing authoritative cards by UUID, including
 reopening the same card. Address results open an address detail page with paged
 active nodes, clearly distinguishing nodes from reviewed business UUTEs.
+
+
+## Local account administration
+
+`users.manage` protects `/administration/users` and all account/audit children.
+`GET` lists filter by login/name with `q` up to 120 characters; user and audit
+pages default to 25 and allow 1–100 rows. Their keyset cursors bind the filter
+or target account respectively. The account projection excludes credentials
+and contains roles, enabled/forced-change/lock state, version and active-session
+count. Only administrator account events are exposed in its journal.
+
+`POST /administration/users` creates an enabled staff account with an
+administrator-supplied temporary password and one or more existing roles.
+`PUT /administration/users/{id}` changes display name, roles and enabled state;
+usernames are immutable. `POST` children `reset-password` and `revoke-sessions`
+reset a temporary password or revoke all sessions. Existing-account mutations
+require `expectedVersion`; all mutations require `reason` and a one-use,
+session-bound reauthentication proof issued for action `users.manage`.
+Conflicts return 409 and invalid fields/cursors return 422. Missing/expired,
+wrong-session/action or consumed proofs return 403. CSRF and current authority
+are checked independently.
+
+Creation/reset enforce password rotation. Role/state changes, reset and explicit
+revocation invalidate old cookies. An administrator cannot disable/demote/reset
+their own account; self-session revocation is allowed. All account changes and
+audit/outbox writes are transactional. The UI presents affected roles/state,
+requires confirmation and clears password fields after every submission. A
+version conflict requires reopening refreshed information. The separate account
+journal displays before/after state and reasons only to administrators.

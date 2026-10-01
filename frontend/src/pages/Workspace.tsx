@@ -7,6 +7,7 @@ import { healthTime, statusLabel, useIntegrationStatus, type HealthView } from '
 import { JobsTray } from './JobsTray'
 import { AddressPage } from './AddressPage'
 import { GlobalSearch, type SearchTarget } from './GlobalSearch'
+import { UserAdministration } from './UserAdministration'
 import { HistoryPage } from './HistoryPage'
 
 type PageKey = 'overview' | 'uutes' | 'devices' | 'issues' | 'reports' | 'history' | 'admin' | 'integrations'
@@ -29,7 +30,7 @@ export function Workspace({ session, onSignedOut }: { session: Session; onSigned
   const [menuOpen, setMenuOpen] = useState(false)
   const integrationStatus = useIntegrationStatus()
   const visiblePages = useMemo(() => pages.filter((item) =>
-    item.key !== 'admin' || session.permissions.includes('integrations.manage')), [session.permissions])
+    item.key !== 'admin' || session.permissions.includes('integrations.manage') || session.permissions.includes('users.manage')), [session.permissions])
 
   async function logout() {
     await api<void>('/session/logout', { method: 'POST' })
@@ -82,7 +83,7 @@ export function Workspace({ session, onSignedOut }: { session: Session; onSigned
         {page === 'devices' && <DeviceRegistry key={searchTarget ? `${searchTarget.id}:${searchTarget.revision}` : 'registry'} session={session} initialDetailId={searchTarget?.kind === 'DEVICE' ? searchTarget.id : undefined} />}
         {page === 'history' && <HistoryPage />}
         {(page === 'issues' || page === 'reports') && <ModulePage page={page} />}
-        {page === 'admin' && <AdminPage />}
+        {page === 'admin' && <AdminPage session={session} />}
       </main>
     </div>
   )
@@ -141,19 +142,21 @@ function ModulePage({ page }: { page: 'issues' | 'reports' }) {
   return <><div className="page-heading"><div><p className="breadcrumbs">Главная / {copy.title}</p><h1>{copy.title}</h1><p>{copy.description}</p></div><span className="phase-pill">{copy.phase}</span></div><section className="panel module-empty"><div className="module-symbol">◇</div><h2>Модуль подготовлен</h2><p>Пустое состояние показано намеренно: реальные внешние данные не используются до завершения проверки и сопоставления.</p></section></>
 }
 
-function AdminPage() {
+function AdminPage({ session }: { session: Session }) {
   const [health, setHealth] = useState<IntegrationHealth | null>(null)
   const [problem, setProblem] = useState<Problem | null>(null)
   useEffect(() => {
+    if (!session.permissions.includes('integrations.manage')) return
     const controller = new AbortController()
     api<IntegrationHealth>('/administration/integration-health', { signal: controller.signal })
       .then(value => { if (!controller.signal.aborted) setHealth(value) })
       .catch(error => { if (!controller.signal.aborted) setProblem(error) })
     return () => controller.abort()
-  }, [])
-  return <><div className="page-heading"><div><p className="breadcrumbs">Главная / Администрирование</p><h1>Администрирование</h1><p>Состояние защитных переключателей и внешних возможностей.</p></div></div>
+  }, [session.permissions])
+  return <><div className="page-heading"><div><p className="breadcrumbs">Главная / Администрирование</p><h1>Администрирование</h1><p>Учётные записи, роли и состояние интеграций.</p></div></div>
+    {session.permissions.includes('users.manage') && <UserAdministration session={session} />}
     {problem && <div className="alert error" role="alert">{problem.detail}</div>}
-    <section className="panel admin-panel"><div className="panel-heading"><div><p className="eyebrow dark">БЕЗОПАСНОСТЬ</p><h2>Интеграции</h2></div></div>
+    {session.permissions.includes('integrations.manage') && <section className="panel admin-panel"><div className="panel-heading"><div><p className="eyebrow dark">БЕЗОПАСНОСТЬ</p><h2>Интеграции</h2></div></div>
       {!health ? <p className="muted">{problem ? 'Сведения недоступны.' : 'Загружаем состояние…'}</p> : <div className="capability-list">
         <p className="muted">Переключатели конфигурации не подтверждают работоспособность подключения.</p>
         <IntegrationRow name="Vzljot / MSSQL · чтение" enabled={health.vzljotReadEnabled} />
@@ -161,7 +164,7 @@ function AdminPage() {
         <IntegrationRow name="Google Sheet · синхронизация" enabled={health.googleSheetsEnabled} />
       </div>}
       <div className="safety-note"><strong>Запись во Vzljot заблокирована кодом конфигурации.</strong><p>Её нельзя включить переменной окружения до реализации и проверки отдельного capability-gate.</p></div>
-    </section>
+    </section>}
     {health && <section className="panel health-panel"><h2>Сохранённая диагностика</h2>
       <p className="muted">Исторические результаты discovery не являются текущей проверкой соединения.</p>
       {health.installations.length === 0 && <p>Инсталляции пока не зарегистрированы.</p>}

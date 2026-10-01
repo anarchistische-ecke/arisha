@@ -11,6 +11,7 @@ import os
 import tarfile
 from backup import file_sha256
 from inventory_load import CONCURRENT_USERS, run_load, seed_inventory
+from user_administration_restore import verify_users
 import json
 from pathlib import Path
 import secrets
@@ -118,7 +119,7 @@ def read_event(process, expected_name, timeout=10):
 
 
 def https_workflow(directory, name, network, username, password, xlsx_export=False,
-                   selected_xlsx_export=False, load_accounts=None, load_dataset=None, metrics_admin=None, reading_config=None, history=False, jobs=False, events=False, search=False):
+                   selected_xlsx_export=False, load_accounts=None, load_dataset=None, metrics_admin=None, reading_config=None, history=False, jobs=False, events=False, search=False, users=False):
     proxy = name + '-proxy'
     volume = name + '-caddy'
     loopback_network = name + '-https'
@@ -151,10 +152,10 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
             body = Path(temp) / 'body'
             os.chmod(temp, 0o700)
 
-            def request(path, method='GET', payload=None, csrf=None, idempotency_key=None):
+            def request(path, method='GET', payload=None, csrf=None, idempotency_key=None, cookie_file=None):
                 args = ['curl', '--silent', '--show-error', '--noproxy', '*', '--max-time', '20',
                         '--cacert', str(ca), '--connect-to', f'{hostname}:{port}:127.0.0.1:{port}',
-                        '--cookie', str(cookies), '--cookie-jar', str(cookies),
+                        '--cookie', str(cookie_file or cookies), '--cookie-jar', str(cookie_file or cookies),
                         '--output', str(body), '--write-out', '%{http_code}',
                         '--request', method]
                 if csrf:
@@ -197,6 +198,10 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
             status, _ = request('/api/v1/devices?limit=1')
             if status != 401:
                 raise RuntimeError('Restored anonymous inventory was not denied')
+            if users:
+                status, _ = request('/api/v1/administration/users')
+                if status != 401:
+                    raise RuntimeError('Restored anonymous account administration was not denied')
             if search:
                 status, _ = request('/api/v1/search?q=413')
                 if status != 401:
@@ -311,6 +316,10 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
                 page = json.loads(raw)
                 if status != 200 or len(page['items']) != 1 or page.get('nextCursor') is not None or page['items'][0]['eventType'] != 'SAVED_VIEW_CREATED' or page['items'][0]['afterValues']['name'] != view['name']:
                     raise RuntimeError('Restored history second page failed')
+            if users:
+                status, _ = request('/api/v1/administration/users')
+                if status != 403:
+                    raise RuntimeError('Restored viewer account administration was not denied')
             if metrics_admin:
                 status, _ = request('/actuator/metrics')
                 if status != 403:
@@ -427,9 +436,15 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
                             if row[quality] != value['quality'] or (row.get(column, '') != '' if value.get('value') is None
                                     else Decimal(row[column]) != Decimal(str(value['value']))):
                                 raise RuntimeError('Restored reading XLSX value/quality mismatch')
+                if users:
+                    verify_users(request, csrf, password, temp)
                 status, _ = request('/api/v1/session/logout', 'POST', csrf=csrf)
                 if status != 204:
                     raise RuntimeError('Restored metrics administrator logout failed')
+                if users:
+                    status, _ = request('/api/v1/administration/users')
+                    if status != 401:
+                        raise RuntimeError('Restored account administration remained authorized after logout')
                 status, _ = request('/actuator/metrics')
                 if status != 401:
                     raise RuntimeError('Restored metrics remained authorized after logout')
@@ -450,6 +465,8 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
             workflow += ', own/shared export jobs with keyset pages and logout denial'
         if events:
             workflow += ', session-scoped SSE with committed job hints, refetch and logout closure'
+        if users:
+            workflow += ', account creation/rotation/roles/reset/revocation/disable and bounded administrator audit'
         if metrics_admin:
             workflow += ', administrator metrics with viewer denial'
         if reading_config:
@@ -491,6 +508,7 @@ def main():
     parser.add_argument('--reading-xlsx', action='store_true', help='Create and reconcile a durable pilot reading workbook in the isolated restore')
     parser.add_argument('--history', action='store_true', help='Verify owner-scoped timeline and before/after pagination through trusted HTTPS')
     parser.add_argument('--jobs', action='store_true', help='Verify own/shared reading export jobs, keyset pages and authoritative completed state')
+    parser.add_argument('--users', action='store_true', help='Verify administrator account lifecycle and session revocation in the disposable HTTPS restore')
     parser.add_argument('--search', action='store_true', help='Verify bounded grouped search and canonical local inventory details through trusted HTTPS')
     parser.add_argument('--events', action='store_true', help='Verify session-scoped SSE, committed job hints and logout closure through trusted HTTPS')
     parser.add_argument('--metrics', action='store_true', help='Verify administrator metric access and viewer denial')
@@ -505,6 +523,8 @@ def main():
         parser.error('--selected-xlsx-export requires --xlsx-export')
     if args.reading_xlsx and not args.metrics:
         parser.error('--reading-xlsx requires --metrics')
+    if args.users and not args.metrics:
+        parser.error('--users requires --metrics')
     if args.metrics and not args.https_workflow:
         parser.error('--metrics requires --https-workflow')
     if args.history and not args.https_workflow:
@@ -683,7 +703,7 @@ def main():
             app_health = 'UP; anonymous session endpoint passed; external connections disabled'
             if args.https_workflow:
                 https_health, load_report = https_workflow(directory, name, network, test_username,
-                    test_password, args.xlsx_export, args.selected_xlsx_export, load_accounts, load_dataset, metrics_admin, reading_config, args.history, args.jobs, args.events, args.search)
+                    test_password, args.xlsx_export, args.selected_xlsx_export, load_accounts, load_dataset, metrics_admin, reading_config, args.history, args.jobs, args.events, args.search, args.users)
         report = {'result': 'FAIL' if load_report and load_report['result'] != 'PASS' else 'PASS',
                   'tables': counts, 'verified_artifacts': verified,
                   'role_boundary_checks': 'PASS', 'application': app_health,

@@ -77,7 +77,8 @@ def main():
         private = Path(stream.name)
         stream.write('\n'.join(env) + '\n')
     try:
-        command = ['docker', 'run', '--rm', '--env-file', str(private.resolve()),
+        # The private host evidence/queries are owned by the operator, not the app UID.
+        command = ['docker', 'run', '--rm', '--user', f'{os.getuid()}:{os.getgid()}', '--env-file', str(private.resolve()),
                    '--network', 'vzljot-operations_default',
                    '-v', str(root / 'deploy/certs') + ':/app/certs:ro',
                    '-v', str(root / 'artifacts/sql-probe') + ':/probe:ro',

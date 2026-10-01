@@ -218,3 +218,31 @@ atomic move, I/O error or less than 64 MiB usable space makes readiness DOWN/HTT
 503; liveness remains independent so a storage outage does not imply a dead JVM.
 Anonymous health responses do not expose filesystem paths or exception details.
 `app.exports.minimum-free-bytes` controls the threshold (default 67108864).
+
+## Account administration recovery check
+
+Add `--users` to `tools/operations/run_encrypted_restore.py` alongside
+`--metrics --https-workflow` to exercise local account management in the
+network-isolated restored application. The drill creates a disposable staff
+account through the administrator API, changes its temporary password, verifies
+viewer denial, changes roles, revokes sessions, resets its password and disables
+it. Old cookies must fail after each authority change. Account audit pages must
+be bounded, nonoverlapping and exclude credentials; logout must revoke admin
+access. These mutations occur only in the disposable restored PostgreSQL.
+
+The administration UI is under **Администрирование → Пользователи и роли**.
+Creation, profile/role/state changes, password reset and session revocation each
+require the acting administrator's current password, a reason and confirmation.
+New/reset accounts must change the temporary password on login. Display names
+and reasons are retained in the admin-only journal; do not put passwords in
+those fields. Temporary passwords are provided by the administrator and are
+never returned in account/audit responses. Deliver them through an approved
+private channel; the application does not send account emails.
+
+An administrator cannot disable themselves, change their own roles or reset
+their own password through this screen. Use the existing personal password-change
+flow. Another enabled administrator can manage their roles/state. Revoking your
+own sessions logs you out. A stale account version requires reopening refreshed
+information. Account mutation, proof consumption, append-only audit and outbox
+publication commit together. No source SQL Server rights are changed by staff
+account administration.
