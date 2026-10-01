@@ -123,8 +123,10 @@ Synthetic testing alone does not establish production execution. The subsequent
 owner result and actual-login checks establish the applied state separately.
 
 Both actual logins' permissions were recaptured on Linux and match the handoff.
-Identity/channel checks and bounded SPT940 pilot samples pass; other archive
-family samples remain open. Keep old pilot permission comparisons as
+Identity/channel checks and bounded SPT940 pilot samples pass. The
+[subsequent increment](current-samples-and-binding-continuity-2026-10-02.md)
+also collected all eleven hourly families and revalidated original UUTE approvals.
+Keep old pilot permission comparisons as
 historical evidence; additional rights intentionally invalidate an exact match
 to the old 25-column grant script. Do not interpret that expected difference as
 an unexplained permission drift.

@@ -1,0 +1,158 @@
+{
+  "summaryVersion": 1,
+  "updatedAtUtc": "2026-10-01T22:11:58.622899+00:00",
+  "captureDate": "2026-10-02",
+  "captureTimeZone": "Europe/Moscow",
+  "captureStartedAtUtc": "2026-10-01T22:07:49.227545+00:00",
+  "captureFinishedAtUtc": "2026-10-01T22:09:18.299844+00:00",
+  "evidenceLocation": "homeserver-ts only; raw captures and workbook are not public",
+  "capabilityApproved": false,
+  "phase0Accepted": false,
+  "bundleValid": true,
+  "bundleErrors": [],
+  "legacyIntakeUnknowns": [
+    "APPLICATION_READ_PERMISSIONS_REVIEW_REQUIRED",
+    "CROSS_QUERY_CONSISTENCY_NOT_ESTABLISHED",
+    "VZLJOT_PRODUCT_VERSION_REQUIRED"
+  ],
+  "applicationReadAccess": "TECHNICALLY_VERIFIED_SEPARATELY",
+  "schemaChanges": 0,
+  "schemaEvidenceFingerprint": "497933aa6b39280ae46b9fc0b5b29b92aed249204865c39c783e7a7dd0af5b9b",
+  "samples": [
+    {
+      "archive": "Table_SPT940_Present_Hour",
+      "status": "COLLECTED",
+      "rows": 72,
+      "selectedDevices": 1
+    },
+    {
+      "archive": "Table_SPT941_11_Present_Hour",
+      "status": "COLLECTED",
+      "rows": 72,
+      "selectedDevices": 1
+    },
+    {
+      "archive": "Table_SPT941_20_Present_Hour",
+      "status": "COLLECTED",
+      "rows": 72,
+      "selectedDevices": 1
+    },
+    {
+      "archive": "Table_SPT943_Full_Present_Hour",
+      "status": "COLLECTED",
+      "rows": 72,
+      "selectedDevices": 1
+    },
+    {
+      "archive": "Table_SPT944_Present_Hour",
+      "status": "COLLECTED",
+      "rows": 72,
+      "selectedDevices": 1
+    },
+    {
+      "archive": "Table_VKT_7_Present_Hour",
+      "status": "COLLECTED",
+      "rows": 72,
+      "selectedDevices": 1
+    },
+    {
+      "archive": "Table_TV7_Present_Hour",
+      "status": "COLLECTED",
+      "rows": 72,
+      "selectedDevices": 1
+    },
+    {
+      "archive": "Table_TV7M_Present_Hour",
+      "status": "COLLECTED",
+      "rows": 72,
+      "selectedDevices": 1
+    },
+    {
+      "archive": "Table_TSRV_024M_Present_Hour",
+      "status": "COLLECTED",
+      "rows": 72,
+      "selectedDevices": 1
+    },
+    {
+      "archive": "Table_TSRV_026M_Present_Hour",
+      "status": "COLLECTED",
+      "rows": 72,
+      "selectedDevices": 1
+    },
+    {
+      "archive": "Table_TSRV_043_Present_Hour",
+      "status": "COLLECTED",
+      "rows": 72,
+      "selectedDevices": 1
+    }
+  ],
+  "totalSampleRows": 792,
+  "bindingContinuity": {
+    "UNCHANGED_UNAMBIGUOUS": 183
+  },
+  "changedReconciliationRows": 0,
+  "reviewCategories": {
+    "ADDRESS_ALIAS_REVIEW": 119,
+    "UNMATCHED": 54,
+    "PROVISIONAL_MATCH": 183,
+    "DUPLICATE": 8,
+    "TYPE_HYPHEN_ONLY": 32,
+    "AMBIGUOUS": 2,
+    "TYPE_SPECIFICITY_REVIEW": 10,
+    "EXCLUDED": 652
+  },
+  "newOwnerDecisionsRecorded": false,
+  "automaticImportAllowed": false,
+  "sourceWritesPerformed": false,
+  "discoveryTests": 126,
+  "evidence": [
+    {
+      "path": "artifacts/discovery/current-20261002-with-hourly-samples/manifest.json",
+      "sha256": "16930d9bcac671ccd6ea795474fbafdf3dcf05d504a5fe302bbb780c4f0fe2b5"
+    },
+    {
+      "path": "artifacts/discovery/current-20261002-with-hourly-samples/readings.json",
+      "sha256": "b84cb3698fa7d56df456a3301fe1fd089d796f19c0f30848ba42edfb13a1a239"
+    },
+    {
+      "path": "artifacts/discovery/current-20261002-with-hourly-samples-intake.json",
+      "sha256": "53416fd7f24cd152df9d527924e87e7c9826a7882418e197b8eb81a6be1fe8ab"
+    },
+    {
+      "path": "artifacts/discovery/archive-selection-20261002/selection.json",
+      "sha256": "bb54efb0d45046f1b5559a56589fd33de75855e64a981acc02f559ec71dcd6f2"
+    },
+    {
+      "path": "artifacts/discovery/archive-selection-20261002/selection-evidence.json",
+      "sha256": "ee4496ff1e013912bc77b89378485c55645e5ecde692fc5cf312176c8785ae2d"
+    },
+    {
+      "path": "artifacts/discovery/review-20261002-revalidation/revalidation.json",
+      "sha256": "75f24cdf0b2f5da0e825c520cb95128c87c776f9634e8137f1da1d4dd26aa65c"
+    },
+    {
+      "path": "artifacts/discovery/review-20261002-revalidation/reconciliation.json",
+      "sha256": "fac413d58336c1da0e2377f60eaa691367cd376ddd1297828aacb66680349c6d"
+    },
+    {
+      "path": "artifacts/discovery/review-20261002-revalidation/bindings/packet.json",
+      "sha256": "e930776f2dad7e5bbc749ee49deb54d2e440447bbb4b8cee756742dfa597e250"
+    },
+    {
+      "path": "artifacts/discovery/review-20261002-revalidation/bindings/review.html",
+      "sha256": "c2102cd7ff75b0f1563901146df9340d7b0f853af057e25ad6a41ca5d8a92cdb"
+    },
+    {
+      "path": "artifacts/discovery/live-read-verification-20261002-v2/verification-summary.json",
+      "sha256": "6468e50e09caf63751099236b357dc61d06f1e9e197ad09f3c40af1664a89111"
+    }
+  ],
+  "remaining": [
+    "Product/build and deployed API evidence",
+    "Cross-query consistency evidence",
+    "Channel/unit/timestamp/interval and limited-quality review",
+    "225 unresolved UUTE content rows and 652 evidence-row exclusions",
+    "Field ownership/wireframe acceptance",
+    "Deployed generator provenance and numerical golden outputs"
+  ]
+}

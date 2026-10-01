@@ -1,5 +1,12 @@
 # Current UUTE binding review handoff — 30 September 2026
 
+Follow-up, 2 October: all 183 original decisions were revalidated unchanged
+against fresh inventory. Use the current private page at
+`artifacts/discovery/review-20261002-revalidation/bindings/review.html` for
+remaining decisions. The [continuity record](current-samples-and-binding-continuity-2026-10-02.md)
+pins the refreshed packet. Original approval files and the historical commands
+below remain intact; new decisions require the current packet/input hashes.
+
 The project owner bulk-approved the 183 unambiguous current-source UUTE matches
 on 30 September. The 225 unresolved content rows and reading semantics remain
 pending. The private review stays on

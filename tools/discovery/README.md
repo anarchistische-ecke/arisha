@@ -1,5 +1,12 @@
 # Read-only discovery tools
 
+The [2 October evidence increment](../../docs/discovery/current-samples-and-binding-continuity-2026-10-02.md)
+adds bounded JDBC production samples and `revalidate_bindings.py` for continuity
+of original owner decisions under fresh identities. The revalidator checks
+original hashes and reproduces old candidate evidence from retained workbook
+cells, then flags changed/ambiguous current matches. It creates no new approvals
+and performs no import. Production data and review pages remain private on Linux.
+
 For a **fresh DBA export**, use the separate [DBA collection package](dba/README.md).
 Its offline intake is `discovery_bundle.py`; owner review preparation/validation
 is `binding_review.py`; `prepare_phase0.py` pins the selected local report reference

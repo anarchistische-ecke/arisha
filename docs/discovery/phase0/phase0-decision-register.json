@@ -11,7 +11,7 @@
   ],
   "businessBindingReviewer": "Project owner (this task)",
   "technicalApprover": null,
-  "currentProductionEvidence": "NOT_RECEIVED",
+  "currentProductionEvidence": "EVIDENCE_COLLECTED",
   "evidence": [
     {
       "path": "artifacts/discovery/backup-20260922/evidence-manifest.json",
@@ -100,6 +100,86 @@
       "captureDate": null,
       "scope": "RETAINED_HISTORICAL_EVIDENCE",
       "verification": "Current file hash; not a fresh source capture"
+    },
+    {
+      "path": "artifacts/discovery/current-20261002-with-hourly-samples/manifest.json",
+      "sha256": "16930d9bcac671ccd6ea795474fbafdf3dcf05d504a5fe302bbb780c4f0fe2b5",
+      "verifiedAtUtc": "2026-10-01T22:11:58.622899+00:00",
+      "captureDate": "2026-10-02",
+      "scope": "CURRENT_PRODUCTION_READ_ONLY_EVIDENCE",
+      "verification": "Private Linux capture/intake or approval continuity; not a runtime or phase approval"
+    },
+    {
+      "path": "artifacts/discovery/current-20261002-with-hourly-samples/readings.json",
+      "sha256": "b84cb3698fa7d56df456a3301fe1fd089d796f19c0f30848ba42edfb13a1a239",
+      "verifiedAtUtc": "2026-10-01T22:11:58.622899+00:00",
+      "captureDate": "2026-10-02",
+      "scope": "CURRENT_PRODUCTION_READ_ONLY_EVIDENCE",
+      "verification": "Private Linux capture/intake or approval continuity; not a runtime or phase approval"
+    },
+    {
+      "path": "artifacts/discovery/current-20261002-with-hourly-samples-intake.json",
+      "sha256": "53416fd7f24cd152df9d527924e87e7c9826a7882418e197b8eb81a6be1fe8ab",
+      "verifiedAtUtc": "2026-10-01T22:11:58.622899+00:00",
+      "captureDate": "2026-10-02",
+      "scope": "CURRENT_PRODUCTION_READ_ONLY_EVIDENCE",
+      "verification": "Private Linux capture/intake or approval continuity; not a runtime or phase approval"
+    },
+    {
+      "path": "artifacts/discovery/archive-selection-20261002/selection.json",
+      "sha256": "bb54efb0d45046f1b5559a56589fd33de75855e64a981acc02f559ec71dcd6f2",
+      "verifiedAtUtc": "2026-10-01T22:11:58.622899+00:00",
+      "captureDate": "2026-10-02",
+      "scope": "CURRENT_PRODUCTION_READ_ONLY_EVIDENCE",
+      "verification": "Private Linux capture/intake or approval continuity; not a runtime or phase approval"
+    },
+    {
+      "path": "artifacts/discovery/archive-selection-20261002/selection-evidence.json",
+      "sha256": "ee4496ff1e013912bc77b89378485c55645e5ecde692fc5cf312176c8785ae2d",
+      "verifiedAtUtc": "2026-10-01T22:11:58.622899+00:00",
+      "captureDate": "2026-10-02",
+      "scope": "CURRENT_PRODUCTION_READ_ONLY_EVIDENCE",
+      "verification": "Private Linux capture/intake or approval continuity; not a runtime or phase approval"
+    },
+    {
+      "path": "artifacts/discovery/review-20261002-revalidation/revalidation.json",
+      "sha256": "75f24cdf0b2f5da0e825c520cb95128c87c776f9634e8137f1da1d4dd26aa65c",
+      "verifiedAtUtc": "2026-10-01T22:11:58.622899+00:00",
+      "captureDate": "2026-10-02",
+      "scope": "CURRENT_PRODUCTION_READ_ONLY_EVIDENCE",
+      "verification": "Private Linux capture/intake or approval continuity; not a runtime or phase approval"
+    },
+    {
+      "path": "artifacts/discovery/review-20261002-revalidation/reconciliation.json",
+      "sha256": "fac413d58336c1da0e2377f60eaa691367cd376ddd1297828aacb66680349c6d",
+      "verifiedAtUtc": "2026-10-01T22:11:58.622899+00:00",
+      "captureDate": "2026-10-02",
+      "scope": "CURRENT_PRODUCTION_READ_ONLY_EVIDENCE",
+      "verification": "Private Linux capture/intake or approval continuity; not a runtime or phase approval"
+    },
+    {
+      "path": "artifacts/discovery/review-20261002-revalidation/bindings/packet.json",
+      "sha256": "e930776f2dad7e5bbc749ee49deb54d2e440447bbb4b8cee756742dfa597e250",
+      "verifiedAtUtc": "2026-10-01T22:11:58.622899+00:00",
+      "captureDate": "2026-10-02",
+      "scope": "CURRENT_PRODUCTION_READ_ONLY_EVIDENCE",
+      "verification": "Private Linux capture/intake or approval continuity; not a runtime or phase approval"
+    },
+    {
+      "path": "artifacts/discovery/review-20261002-revalidation/bindings/review.html",
+      "sha256": "c2102cd7ff75b0f1563901146df9340d7b0f853af057e25ad6a41ca5d8a92cdb",
+      "verifiedAtUtc": "2026-10-01T22:11:58.622899+00:00",
+      "captureDate": "2026-10-02",
+      "scope": "CURRENT_PRODUCTION_READ_ONLY_EVIDENCE",
+      "verification": "Private Linux capture/intake or approval continuity; not a runtime or phase approval"
+    },
+    {
+      "path": "artifacts/discovery/live-read-verification-20261002-v2/verification-summary.json",
+      "sha256": "6468e50e09caf63751099236b357dc61d06f1e9e197ad09f3c40af1664a89111",
+      "verifiedAtUtc": "2026-10-01T22:11:58.622899+00:00",
+      "captureDate": "2026-10-02",
+      "scope": "CURRENT_PRODUCTION_READ_ONLY_EVIDENCE",
+      "verification": "Private Linux capture/intake or approval continuity; not a runtime or phase approval"
     }
   ],
   "workbookSummary": {
@@ -110,9 +190,9 @@
     "formulaCells": 81,
     "helperCellsExcluded": 183,
     "dispositions": {
+      "matched": 183,
       "ambiguous": 163,
-      "unmatched": 55,
-      "matched": 182,
+      "unmatched": 54,
       "duplicate": 8,
       "excluded": 652
     }
@@ -122,12 +202,16 @@
       "id": "D01",
       "requirement": "Current installation, schema, API and writable-field capability matrix",
       "ownerRole": "DBA / technical owner",
-      "status": "AWAITING_EVIDENCE",
-      "evidence": [],
+      "status": "EVIDENCE_COLLECTED",
+      "evidence": [
+        "artifacts/discovery/current-20261002-with-hourly-samples/manifest.json",
+        "artifacts/discovery/current-20261002-with-hourly-samples-intake.json"
+      ],
       "outstanding": [
-        "Current DBA bundle",
-        "Vzljot build/API documentation",
-        "Original DDL bytes or explicit unavailable disposition"
+        "Vzljot product/build and API/licensed capability documentation",
+        "Cross-query consistency evidence",
+        "Original DDL bytes or explicit unavailable disposition",
+        "Supported scope technical acceptance"
       ],
       "acceptedBy": null,
       "acceptedAtUtc": null
@@ -142,13 +226,26 @@
         "artifacts/discovery/mapping-20260923/identity.json",
         "artifacts/discovery/workbook-20260922/source.xlsx",
         "artifacts/discovery/workbook-20260923/reconciliation.json",
-        "artifacts/discovery/workbook-20260923/manifest.json"
+        "artifacts/discovery/workbook-20260923/manifest.json",
+        "artifacts/discovery/review-20261002-revalidation/revalidation.json",
+        "artifacts/discovery/review-20261002-revalidation/reconciliation.json",
+        "artifacts/discovery/review-20261002-revalidation/bindings/packet.json",
+        "artifacts/discovery/review-20261002-revalidation/bindings/review.html"
       ],
       "outstanding": [
-        "Review provisional and unresolved rows against current identities"
+        "Resolve 225 current unresolved content rows",
+        "Review 652 evidence-row exclusions",
+        "Confirm global UUTE identity and import acceptance; retain original approval provenance"
       ],
       "acceptedBy": null,
-      "acceptedAtUtc": null
+      "acceptedAtUtc": null,
+      "currentEvidence": {
+        "originalOwnerApprovedRows": 183,
+        "unchangedUnambiguousRows": 183,
+        "unresolvedContentRows": 225,
+        "pendingEvidenceExclusions": 652,
+        "newOwnerDecisionsRecorded": false
+      }
     },
     {
       "id": "D03",
@@ -159,12 +256,15 @@
         "artifacts/discovery/mapping-20260923/evidence-manifest.json",
         "artifacts/discovery/mapping-20260923/identity.json",
         "artifacts/discovery/coverage-20260923/manifest.json",
-        "artifacts/discovery/values-20260923/manifest.json"
+        "artifacts/discovery/values-20260923/manifest.json",
+        "artifacts/discovery/current-20261002-with-hourly-samples/readings.json",
+        "artifacts/discovery/archive-selection-20261002/selection.json",
+        "artifacts/discovery/archive-selection-20261002/selection-evidence.json"
       ],
       "outstanding": [
-        "Current bounded samples",
-        "Desktop/vendor examples",
-        "Explicit limited-quality acceptance while decoding deferred"
+        "Approve channel applicability, units and time/interval semantics against current bounded samples and desktop/vendor examples",
+        "Explicit limited-quality acceptance while decoding is deferred",
+        "Representative reporting periods and boundary/gap cases beyond the bounded samples"
       ],
       "acceptedBy": null,
       "acceptedAtUtc": null
@@ -219,14 +319,25 @@
       "id": "D07",
       "requirement": "Least-privilege account design",
       "ownerRole": "DBA / security owner",
-      "status": "AWAITING_EVIDENCE",
-      "evidence": [],
+      "status": "TECHNICALLY_VERIFIED",
+      "evidence": [
+        "artifacts/discovery/live-read-verification-20261002-v2/verification-summary.json"
+      ],
       "outstanding": [
-        "Intended read-account effective column rights",
-        "Future write allowlist and no broad delete rights"
+        "Future write allowlist and proof against restored source before any write capability",
+        "Named technical/security acceptance of overall account design"
       ],
       "acceptedBy": null,
-      "acceptedAtUtc": null
+      "acceptedAtUtc": null,
+      "currentEvidence": {
+        "readAccounts": 2,
+        "scopedTablesPerAccount": 103,
+        "readableColumnsPerAccount": 9445,
+        "unexpectedTableReads": 0,
+        "effectiveSourceWrites": 0,
+        "vendorProcedureExecution": 0,
+        "phaseOrFutureWriteAcceptance": false
+      }
     },
     {
       "id": "D08",
@@ -274,5 +385,36 @@
       "acceptedBy": null,
       "acceptedAtUtc": null
     }
-  ]
+  ],
+  "updatedAtUtc": "2026-10-01T22:11:58.622899+00:00",
+  "currentEvidenceSummary": "docs/discovery/current-evidence-summary-2026-10-02.json",
+  "currentScope": {
+    "capturedOn": "2026-10-02",
+    "timeZone": "Europe/Moscow",
+    "sourceAccountReadScope": "TECHNICALLY_VERIFIED",
+    "archiveFamiliesSampled": 11,
+    "boundedSampleRows": 792,
+    "unchangedOriginalApprovals": 183,
+    "pendingContentRows": 225,
+    "pendingExclusionRows": 652,
+    "changedReconciliationRows": 0,
+    "runtimeCapabilityApproved": false,
+    "rawEvidenceLocation": "homeserver-ts only"
+  },
+  "historicalWorkbookSummary": {
+    "rowsExamined": 1060,
+    "primaryContentRows": 408,
+    "populatedPrimaryCells": 7828,
+    "unmappedPrimaryCells": 0,
+    "formulaCells": 81,
+    "helperCellsExcluded": 183,
+    "dispositions": {
+      "ambiguous": 163,
+      "unmatched": 55,
+      "matched": 182,
+      "duplicate": 8,
+      "excluded": 652
+    }
+  },
+  "workbookSummaryEvidence": "artifacts/discovery/review-20261002-revalidation/reconciliation.json"
 }

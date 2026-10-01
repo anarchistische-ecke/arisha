@@ -22,7 +22,7 @@ inferred, and wider channel/time/report semantics still need review.
 | Priority | Current evidence | Remaining completion criteria |
 | --- | --- | --- |
 | 1 — Deployment and recovery | Separate PostgreSQL runtime/migration roles; runtime audit insert/select grant applied and checked on Linux; committed source; pinned image bases and saved Linux releases; daily encrypted Linux backups with seven-copy/seven-day/15 GB retention; isolated DB/artifact/application recovery including CA-validated HTTPS login, protected inventory and logout; export-storage readiness check; local service/backup/disk/pilot monitor with persisted transition events and journal notices | Full-host recovery and human/browser trust exercise, remote alert delivery and escalation, production-scale RTO/RPO evidence and hosted CI/branch protection. The user explicitly replaced off-server backups with Linux-only storage; off-server protection is not claimed. |
-| 2 — Current discovery and business mapping | Both real source logins verified for exactly 9,445 read columns on 103 tables; complete 2 October metadata/identity captures agree; no schema drift and one added device; bounded SPT940 samples agree; 183 unambiguous bindings approved against the retained review packet | Revalidate bindings against new inventory, resolve the retained packet's 225 pending content rows and review exclusions, supply product/build and consistency evidence, select samples for the other ten hourly families, and approve channel/time/quality semantics. |
+| 2 — Current discovery and business mapping | Both source logins verified for exactly 9,445 read columns on 103 tables; fresh metadata and 792 bounded rows across eleven hourly families pass intake; no schema drift and one added device; all 183 original approvals revalidated unchanged | Resolve 225 pending UUTE content rows and review exclusions, supply product/build and consistency evidence, approve channel/unit/time/quality semantics using current samples and desktop examples, and obtain trusted generator/golden evidence. |
 | 3 — Read-only foundation | Registries, saved views, selection/sorting, grouped global search with address/device/UUTE detail navigation, pilot charts/table, durable CSV/XLSX reading exports with shared filtered/paginated jobs tray and session-guarded SSE refetch hints, bounded current-snapshot device XLSX download including exact selected-device bulk export, and observed device/attachment history on each pilot refresh; opt-in two-minute automatic refresh for the same allowlisted pilot | Measured five-minute detection under failures and automatic refresh across the reviewed wider inventory; supported device families; durable/compatibility XLSX and wider inventory exports; complete workspaces, notifications for additional modules and wider integration metrics. |
 | 4 — Accept Phase 1 | Narrow pilot numerical/browser/restart/failure checks passed; isolated two-times-source-size device, address and node inventory/detail load passed the two-second p95 target with 25 authenticated accounts | Full scoped source reconciliation and performance for UUTE, 31-day readings and concurrent exports at representative distributions; all Phase 1 exit criteria and owner acceptance. |
 | 5 — Operational workflows | Database scaffolding; shared transactional History writer and owner-scoped reader/UI for existing pilot and personal-operation events; claim/retry outbox dispatcher and idempotent-consumer tests, disabled until a real consumer exists | Real outbox consumers and alerting, profiles/dictionaries, issue lifecycle, comments, assignments and timeline coverage for these additional modules. |
@@ -424,7 +424,27 @@ SPT940 samples for the existing pilot. The production monitor is OK.
 
 The [verification record](discovery/source-read-verification-2026-10-02.md)
 retains private Linux paths, hashes and remaining evidence. Source access is
-complete for the handed-off operational scope. Other family samples, product
-and consistency evidence, current binding revalidation, channel/time/quality
-approval and wider ingestion remain open. No runtime ingestion flags or mapping
+complete for the handed-off operational scope. At the initial verification,
+other family samples and binding revalidation were pending. Product/consistency
+evidence, channel/time/quality approval and wider ingestion remain open. No runtime ingestion flags or mapping
 approvals changed; the application still publishes its narrow pilot.
+
+## Current samples and approval continuity — 2 October 2026
+
+The [next discovery increment](discovery/current-samples-and-binding-continuity-2026-10-02.md)
+collected 72 stored rows for one corroborated device in each of eleven hourly
+families: 792 total. The complete new bundle passes integrity and relationship
+checks with no schema drift. Sampling is bounded and requires an enabled owner/key
+index; raw values remain private on Linux and semantic mappings remain unapproved.
+
+The new approval continuity tool validates original hashes, reconstructs the
+retained workbook reconciliation and checks current candidate/context evidence.
+All 183 original approvals remain unchanged and unambiguous; no reconciliation
+row changed. It creates no new owner decisions or import. Current private review
+HTML/templates are refreshed; 225 content rows and 652 exclusions remain pending.
+126 discovery tests pass on both Mac and Linux, including the new regressions.
+
+Next evidence work is channel/unit/time/interval and limited-quality review,
+the unresolved UUTE rows, product/build and consistency evidence, field ownership,
+deployed generator provenance and numerical golden outputs. Phase 0 and wider
+runtime ingestion remain open; no source-write capability is enabled.

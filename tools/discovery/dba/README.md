@@ -218,3 +218,24 @@ file: it denies those helpers only to the two service users before verifying
 the read grants. The owner subsequently supplied `READ_GRANTS_VERIFIED`; both
 real JDBC logins passed [live verification](../../../docs/discovery/source-read-verification-2026-10-02.md).
 Wider sampling, semantics and product/business acceptance remain separate.
+
+## JDBC archive sampling — 2 October 2026
+
+The JDBC collector now accepts a private mode-0600 selection file mapping fixed
+hourly archive names to one to three actual integer IDs each. Corroborate these
+IDs against current inventory and archive evidence, then run on Linux:
+
+```sh
+python3 tools/discovery/capture_jdbc_evidence.py artifacts/discovery/current-NEW-with-samples \
+  --container vzljot-operations-app-1 \
+  --credentials-file .discovery-credentials.json \
+  --source-id VzljotSp-DESKTOP-MRKCO91 \
+  --samples-file /private/explicit-selection.json
+```
+
+Metadata is recaptured first. Unknown owners, unsafe columns or missing enabled
+owner/key indexes prevent unsupported sampling. Each owner contributes at most
+72 rows. Raw timestamps/nulls/zeros and query/selection hashes are retained.
+The collector does not choose equipment or approve semantic mappings.
+See [current samples and continuity](../../../docs/discovery/current-samples-and-binding-continuity-2026-10-02.md)
+for the production run across all eleven families.

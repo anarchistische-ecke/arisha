@@ -64,15 +64,17 @@ The production monitor returned OK with no failures after these checks.
 
 ## Remaining evidence
 
-The operational read-grant step is complete. Samples for the other ten fixed
-hourly families still need device selection corroborated by current identities
-and archive evidence. Product/build evidence, cross-query consistency,
-channel/time/quality decisions, binding revalidation, wider import and report
+The operational read-grant step is complete. At this initial verification,
+other family samples and binding revalidation were pending; the
+[subsequent increment](current-samples-and-binding-continuity-2026-10-02.md)
+collected all eleven families and revalidated all 183 approvals unchanged.
+Product/build evidence, cross-query consistency,
+channel/time/quality decisions, wider import and report
 parity remain open. Runtime ingestion remains the existing narrow pilot.
 
 The immutable metadata bundle still records NOT_SELECTED samples and its
 conservative account-review flag; this separate report records the completed
 access review without rewriting capture or manifest flags. The old 183 approved
-UUTE matches remain bound to their original packet and must be revalidated
-before importing from new evidence. That packet's 225 unresolved rows remain
+UUTE matches remain bound to their original packet; the subsequent continuity
+report revalidated them without importing. That packet's 225 unresolved rows remain
 pending; the new device does not automatically change or approve its decisions.

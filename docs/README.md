@@ -44,6 +44,8 @@ Product/domain documents remain authoritative for the new application model.
 
 Current discovery evidence:
 
+- [Current samples and approval continuity](discovery/current-samples-and-binding-continuity-2026-10-02.md) — 792 bounded rows across eleven families; all 183 original approvals revalidated unchanged
+
 - [Production source read verification](discovery/source-read-verification-2026-10-02.md) — applied grants and real-login checks; fresh inventory and bounded pilot samples
 - [Expanded source read-access SSMS handoff](discovery/source-read-access-handoff-2026-10-01.md) — applied and verified on 2 October
 - [Isolated backup restore](discovery/backup-restore-2026-09-22.md)
