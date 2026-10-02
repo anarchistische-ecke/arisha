@@ -1097,3 +1097,37 @@ Pilot refresh succeeded at 00:27:21 Moscow. History UPDATE/DELETE remain denied.
 All temporary native adapter/driver/credential directories were removed. The
 new diagnostic source is committed as `e70c035`; its tested scripts and evidence
 are retained on Linux. This is source-evidence publication, not an app deployment.
+
+
+## Ownership-aware local inventory monitoring — 3 October 2026
+
+The [monitoring contract](workspace/inventory-monitoring-2026-10-03.md) adds a
+read-only aggregate check of every FULL owner and wider snapshot state, including
+missing/wrong ownership, obsolete epochs, failed/never-published snapshots, invalid
+capture evidence and staleness despite newer attempts. Pilot and wider snapshot
+operations warnings now use a 180-second success-age threshold to leave room for
+the one-minute cadence and bounded probes inside the five-minute target. Deferred
+backup/database checks retain existing alerts; they cannot claim recovery. Probe
+collection and durable transition writes share one monitor lock. Source rows and
+free-form errors are not selected.
+
+The full gate passed 224 backend tests with zero skips, 130 discovery, 22 operations,
+110 frontend and 12 Chromium checks plus every supporting stage. Evidence:
+`artifacts/verification/20261002T214830Z-bigwork-verify-4edac0fffeec`. The Linux-only
+drill exercises the exact query with actual V1–V12 migrations and synthetic state,
+including a disposable PostgreSQL outage. This tools-only change enables no wider
+source ingestion and changes no app image/schema. Next are governed runtime
+scheduling/retries/attempt metrics, scope/date/rollback review and measured live
+source outage/recovery and reconciliation. Phase 1 remains unaccepted.
+
+The Linux real-time synthetic drill detected stale publication in 239.667 seconds
+and recovery in 60.221 seconds at one-minute cadence, both below five minutes;
+new attempts did not conceal the old success. This does not prove a live vendor
+outage or full production ingestion recovery. Source `a532d87` is installed on
+`homeserver-ts`; MONITOR_DEPLOYED_VERIFIED at 00:57:17 Moscow. Scheduled monitor
+checks, live backup hash and trusted HTTPS readiness passed. The app was not
+restarted and remains V12/PILOT epoch zero with 168 readings, one active device,
+zero wider states/UUTE bindings and denied History UPDATE/DELETE. Private Linux
+release/drill evidence is under `artifacts/operations/inventory-monitor-20261003/`.
+Both disposable drill containers/volumes and the temporary Linux checkout were
+removed. Existing encrypted image/schema recovery evidence remains applicable.

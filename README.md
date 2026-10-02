@@ -54,7 +54,10 @@ projection/consistency/local-conversion checks now have [native SQL Server
 evidence](docs/discovery/native-inventory-mapping-2026-10-03.md). Mapping/scope review
 and governed production ownership handoff/rollback remain required before activation. The [shared writer boundary and independent pilot
 reading pointer](docs/workspace/inventory-ownership-2026-10-02.md) are implemented;
-explicit handoff and wider inventory health remain fixture-only.
+explicit handoff remains fixture-only. The [local operations monitor](docs/workspace/inventory-monitoring-2026-10-03.md)
+now checks wider ownership/epoch and publication health, preserves alerts during
+deferred checks, and passed a synthetic timed failure/recovery drill. Production
+refresh scheduling/retries and reviewed wider activation remain pending.
 
 The supplied `VzljotSp` SQL Server DDL has now been reconciled with the design.
 The documentation distinguishes Vzljot addresses, nodes, metering schemes,

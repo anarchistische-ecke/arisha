@@ -1348,3 +1348,51 @@ health/metrics/retries with explicit mapping/scope/date and rollback-policy revi
 The source access step is complete and no additional permissions/settings were
 needed for these native reads. Wider ingestion remains disabled and Phase 1 is
 unaccepted.
+
+
+## Inventory ownership and refresh monitor — 3 October 2026
+
+Published source `a532d874bfbc953cd1ad964d89927f9321b06c9a` as a tools-only overlay;
+no app restart, image change, migration or new production/source permission. The
+[monitoring contract](../docs/workspace/inventory-monitoring-2026-10-03.md) describes
+the read-only aggregate query, 180-second success-age warning, ownership/epoch
+checks and durable alerts retained during deferred backup/database checks. Probe
+collection and transition writes share one monitor lock. The existing one-minute
+cron entry consumes the new script. Raw rows, names and error messages are not
+selected or exported. Wider publication/activation remains disabled.
+
+Full verification: 224 backend tests with zero skips, 130 discovery, 22 operations,
+110 frontend and 12 Chromium checks, plus all role/security/contract stages. Gate
+evidence: `artifacts/verification/20261002T214830Z-bigwork-verify-4edac0fffeec`.
+The Linux drill used actual V1–V12 migrations in isolated pinned PostgreSQL
+containers with no network/ports and synthetic state. Fast ownership/epoch/failure/
+clock/missing-evidence/backup-deferral tests and a disposable database stop/start
+outage passed. Real-time stalled-success detection took 239.667 seconds despite
+new attempt timestamps; recovery took 60.221 seconds, both below five minutes.
+This is local monitoring evidence; native vendor outage, wider ingestion recovery,
+representative load and remote escalation remain unproved.
+
+Private Linux release: `artifacts/operations/inventory-monitor-20261003/`. It retains
+previous monitor/test files, source overlay/bundle, gate archive, both drill
+reports and `deployment-verification.json`. Source overlay SHA-256:
+`9ed72c9e295ee66ebaefbdfaed1234bf0f66d3a265c925342ec16b88dbaee179`;
+gate archive SHA-256:
+`9da933e0bf9e04df4ce09835eb0ded44f2aab1184d7c7edccc1011cb0fa4f1ca`.
+The health query SHA-256 is
+`18c0ba9476332235b3ab83f05eab2d6de3e0b05950b2cc2b87ecfd050864a264`.
+Three installed source files were checked against the tested hashes and replaced
+atomically while holding the monitor lock. For a tools rollback, restore the saved
+previous monitor/test files under that same lock; remove only the new drill file
+if desired. This does not transfer inventory ownership or roll back application
+images. Older pilot-only images remain forbidden after any future FULL handoff.
+
+MONITOR_DEPLOYED_VERIFIED at 00:57:17 Moscow: scheduled monitor at 00:57:01 is OK,
+no deferred/failing checks; live backup-hash check and trusted HTTPS readiness
+(200) passed. Running image remains
+`sha256:386dceb8176385f5b985e14de056fd76aaae7330751e7816deed3ac7e3c01cbd`,
+V12/PILOT epoch zero, 168 readings, one active device, zero wider states and UUTE
+bindings. Pilot success at 00:55:24 has no error; History UPDATE/DELETE are denied.
+Both drill containers/volumes and the temporary Linux source checkout were
+removed. Saved release archives remain private. Existing exact-image encrypted
+recovery evidence still applies. Next are governed scheduling/retries/attempt
+metrics and reviewed scope/date/rollback activation. Phase 1 remains unaccepted.

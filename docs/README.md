@@ -120,3 +120,5 @@ Current discovery evidence:
 Current registry filters: [reference and next-verification filters](workspace/registry-filters-2026-10-02.md).
 
 Current registry columns: [Sheet-style identity and reference groups](workspace/registry-columns-2026-10-02.md).
+
+Current local inventory health: [ownership, epochs and measured detection/recovery](workspace/inventory-monitoring-2026-10-03.md).
