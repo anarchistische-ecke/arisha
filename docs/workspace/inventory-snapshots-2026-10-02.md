@@ -99,21 +99,22 @@ satisfies that index.
 Publisher, attempt-state and coordinator beans exist only under
 `verification & !production`. The coordinator requires `integrations.manage`,
 a pre-existing installation labelled `SYNTHETIC_FIXTURE`, and no ambient
-PostgreSQL transaction. It rejects the pilot installation and unknown/real source
-installations before invoking capture. There is no new HTTP route, scheduler or
+PostgreSQL transaction. It rejects unknown/real source installations before invoking capture. The
+reserved pilot identity may be used only in a labelled disposable fixture after
+explicit ownership handoff; see the [ownership contract](inventory-ownership-2026-10-02.md). There is no new HTTP route, scheduler or
 production activation flag. The SQL adapter is not a Spring bean and is not wired
 to any automatic caller. Enabling the existing read/pilot flags cannot enable this
 pipeline; production plus verification profiles also cannot create its beans.
 
 Next, in order:
 
-1. Complete the remaining reference/date filters and reviewed Sheet-compatible
-   registry column groups against fixtures.
+1. Reference/date filters and available Sheet-compatible registry groups are
+   implemented; operational groups still require their respective modules.
 2. Obtain native SQL Server 2012 projection/type/isolation evidence and review the
    full topology mapping, timestamp/date semantics and exact capture scope.
-3. Resolve writer ownership with the pilot: its narrow refresh currently replaces
-   inventory within the pilot installation. Introduce a reviewed shared publication
-   boundary before letting a broader writer target that installation.
+3. The shared writer boundary and independent reading pointer are implemented
+   and tested against fixtures. Review production handoff/rollback governance and
+   audit before letting a broader writer target the live pilot installation.
 4. Wire the approved source capture to durable production health/status, metrics,
    scheduled retries and permission-checked refresh. Measure five-minute detection
    through outages, failures and recovery; validate representative source scale.

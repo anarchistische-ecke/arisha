@@ -1,6 +1,7 @@
 package ru.vzljot.platform.inventory;
 
 import java.util.UUID;
+import java.time.Instant;
 import java.util.function.Supplier;
 import org.springframework.context.annotation.Profile;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -17,6 +18,10 @@ public class InventoryRefreshService {
     InventoryRefreshService(InventoryRefreshState state, InventorySnapshotPublisher publisher) {
         this.state=state; this.publisher=publisher;
     }
+    public record Status(String state,String owner,long ownerEpoch,long generation,
+            Instant lastAttemptAt,Instant lastSuccessAt,String reasonCode,long staleAfterSeconds) {}
+    @PreAuthorize("hasAuthority('integrations.manage')")
+    public Status statusFixture(UUID installation) { return state.status(installation); }
     @PreAuthorize("hasAuthority('integrations.manage')")
     public InventorySnapshotPublisher.Result refreshFixture(UUID installation,Supplier<InventorySnapshot> source) {
         // Capture must never hold a caller's PostgreSQL transaction or connection locks.

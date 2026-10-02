@@ -24,9 +24,10 @@ public class InventorySnapshotPublisher {
     private final HistoryWriter history;
     private final InventoryRefreshState state;
     private final Clock clock;
+    private final InventoryPublicationOwnership ownership;
     InventorySnapshotPublisher(JdbcTemplate jdbc,ObjectMapper json,HistoryWriter history,
-            InventoryRefreshState state,Clock clock) {
-        this.jdbc=jdbc; this.json=json; this.history=history; this.state=state; this.clock=clock;
+            InventoryRefreshState state,Clock clock,InventoryPublicationOwnership ownership) {
+        this.jdbc=jdbc; this.json=json; this.history=history; this.state=state; this.clock=clock; this.ownership=ownership;
     }
     public record Result(long generation,String contentHash,Instant observedAt) {}
     private record Entity(String type,UUID id) {}
@@ -43,8 +44,11 @@ public class InventorySnapshotPublisher {
     @Transactional
     public Result publish(InventoryRefreshState.Attempt attempt,InventorySnapshot snapshot) {
         var installation=attempt.installation(); state.guard(installation);
+        var lease=ownership.lock(installation,InventoryPublicationOwnership.Owner.FULL);
+        if(lease.owner()!=InventoryPublicationOwnership.Owner.FULL || lease.epoch()!=attempt.ownerEpoch())
+            throw InventorySnapshot.failure("INVENTORY_PUBLICATION_OWNER_CONFLICT");
         var pointer=jdbc.queryForMap("SELECT * FROM inventory_snapshot_state WHERE installation_id=? FOR UPDATE",installation);
-        if (!attempt.token().equals(pointer.get("attempt_id")) || attempt.generation()!=((Number)pointer.get("generation")).longValue())
+        if (attempt.ownerEpoch()!=((Number)pointer.get("owner_epoch")).longValue() || !attempt.token().equals(pointer.get("attempt_id")) || attempt.generation()!=((Number)pointer.get("generation")).longValue())
             throw InventorySnapshot.failure("INVENTORY_REFRESH_SUPERSEDED");
         var observed=snapshot.captureCompletedAt();
         var previousSuccess=(Timestamp)pointer.get("last_success_at");
@@ -119,6 +123,10 @@ public class InventorySnapshotPublisher {
             UPDATE inventory_snapshot_state SET generation=generation+1,last_success_at=?,last_error=null,
                 content_hash=?,schema_fingerprint=?,capture_started_at=?,capture_completed_at=? WHERE installation_id=?
             """,stamp,contentHash,snapshot.schemaFingerprint(),Timestamp.from(snapshot.captureStartedAt()),stamp,installation);
+        jdbc.update("""
+            UPDATE vzljot_installation SET schema_fingerprint=?,recognized_mapping_version=?,
+                last_successful_connection_at=?,updated_at=? WHERE id=?
+            """,snapshot.schemaFingerprint(),InventorySnapshot.MAPPING,stamp,stamp,installation);
         return new Result(attempt.generation()+1,contentHash,observed);
     }
     private Map<Entity,Observation> capture(UUID installation) {

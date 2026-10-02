@@ -11,7 +11,7 @@ import ru.vzljot.platform.common.ApiException;
 class InventoryRefreshServiceTest {
     @Test void secondaryStatusFailureKeepsOriginalSanitizedFailure() {
         var state=mock(InventoryRefreshState.class);var publisher=mock(InventorySnapshotPublisher.class);
-        var installation=UUID.randomUUID();var attempt=new InventoryRefreshState.Attempt(installation,UUID.randomUUID(),0,InventorySnapshotTest.NOW);
+        var installation=UUID.randomUUID();var attempt=new InventoryRefreshState.Attempt(installation,UUID.randomUUID(),0,InventorySnapshotTest.NOW,0);
         when(state.begin(installation)).thenReturn(attempt);
         doThrow(new IllegalStateException("private database detail")).when(state).failed(any(),any());
         var service=new InventoryRefreshService(state,publisher);
