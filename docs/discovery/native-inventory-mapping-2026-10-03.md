@@ -154,3 +154,13 @@ A hash-checked temporary source checkout avoided the Mac build-directory clean
 stall. The final collector/probe bytes match the native v2 evidence hashes.
 Backend/frontend/OpenAPI and the production image were unchanged; no application
 migration or new image deployment is needed for this diagnostic increment.
+
+
+Operational verification at 00:27:39 Moscow on 3 October passed trusted-HTTPS
+readiness (200) and monitor/backup-hash checks. Production remains the unchanged
+inventory-ownership image on V12, PILOT epoch zero, 168 readings and one active
+device, with no pilot error, zero UUTE imports and zero broader snapshot states.
+Pilot refresh succeeded at 00:27:21 Moscow. History UPDATE/DELETE remain denied.
+All temporary native adapter/driver/credential directories were removed. The
+new diagnostic source is committed as `e70c035`; its tested scripts and evidence
+are retained on Linux. This is source-evidence publication, not an app deployment.

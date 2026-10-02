@@ -1306,3 +1306,45 @@ directories were removed; seven Linux-only encrypted copies remain under the
 seven-day/15 GB policy. Native source evidence/mapping review, governed production
 activation/monitoring and the remaining operational/work modules are still open.
 Phase 1 remains unaccepted.
+
+
+## Native inventory evidence — 3 October 2026
+
+The standalone diagnostic source `e70c035` verified the exact running image's
+inventory-topology-v1 projections against SQL Server 2012 and Microsoft JDBC 13.4.
+Existing SNAPSHOT isolation is ON, all five JDBC type contracts match and a bounded
+read-only transaction validated 40 addresses, 386 nodes, 2,247 devices, 2,269
+attachments and 385 schemes. An independent bounded SNAPSHOT transaction verified
+all non-null checking/scheme local dates against native SQL ISO text with zero
+mismatches. No source setting, permission or vendor data changed; no wider
+PostgreSQL snapshot was published or installation handed off.
+
+The [review record](../docs/discovery/native-inventory-mapping-2026-10-03.md)
+contains scope, candidate fingerprint, date/profile aggregates, hashes and limits.
+Original rows stay private on Linux under
+`artifacts/discovery/native-inventory-20261003-capture-v2/` (0700); snapshot,
+evidence and logs are 0600. Temporary adapter/driver/credential directories were
+removed. Probe stdout allows only technical metadata, counts, hashes and sanitized
+statuses. Its flags retain mappingReviewed=false/capabilityApproved=false/published=false;
+a capture does not approve or activate the production mapping.
+
+The full gate passed 224 backend tests with zero skips, 130 discovery tests, 110
+frontend tests and 12 Chromium scenarios plus PostgreSQL roles, operations,
+security-builder, verification and generated-contract checks. Evidence:
+`artifacts/verification/20261002T212141Z-bigwork-verify-826b7d0551b9`.
+Native collector/probe hashes match the tested source. Backend/frontend/OpenAPI
+and the running app image were unchanged, so no migration/image cutover or new
+recovery exercise was needed. Existing exact-image/V12 recovery evidence remains
+in the ownership release record.
+
+At 00:27:39 Moscow the app remained healthy on
+`vzljot-operations:inventory-ownership-20261002`, image
+`sha256:386dceb8176385f5b985e14de056fd76aaae7330751e7816deed3ac7e3c01cbd`.
+Trusted HTTPS readiness is 200; monitor/backup-hash checks are OK. Production is
+V12, PILOT epoch zero, 168 readings, one device, zero UUTE bindings and zero broader
+snapshot states. Pilot refresh succeeded at 00:27:21 with no error; shared History
+UPDATE/DELETE remain denied. Next is governed production activation/handoff and
+health/metrics/retries with explicit mapping/scope/date and rollback-policy review.
+The source access step is complete and no additional permissions/settings were
+needed for these native reads. Wider ingestion remains disabled and Phase 1 is
+unaccepted.
