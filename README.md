@@ -42,6 +42,10 @@ synthetic/mixed data labels. Configuration flags never imply a working live
 connection. Administrative evidence and schema fingerprints remain restricted
 to administrators. A separate administrator-only SQL connection probe is available;
 wider live data adapters and integration metrics remain pending.
+A [broader inventory snapshot foundation](docs/workspace/inventory-snapshots-2026-10-02.md)
+is verified against fixtures, with atomic publication and retained attachment
+history. Its coordinator/publisher are absent in production; native source
+consistency/mapping evidence and shared pilot ownership are required before activation.
 
 The supplied `VzljotSp` SQL Server DDL has now been reconciled with the design.
 The documentation distinguishes Vzljot addresses, nodes, metering schemes,

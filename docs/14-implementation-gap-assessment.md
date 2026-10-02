@@ -385,3 +385,20 @@ Track each package by design reference, owner, dependencies, implementation stat
 test evidence, source reconciliation and acceptance decision. Reassess estimates
 after packages 1–2; do not announce a v1 completion date before the external
 dependencies and reporting-cycle dates are known.
+
+
+## Follow-up — 2 October 2026: inventory snapshot foundation
+
+The dated assessment above is retained. The broader topology adapter and atomic
+snapshot publisher are now implemented and fixture-tested, including source
+History/outbox, failure preservation, superseded attempts and recreated attachment
+intervals. V11 supports retained attachment identities and exact mapped payloads.
+The [snapshot record](workspace/inventory-snapshots-2026-10-02.md) distinguishes this
+engineering foundation from native SQL Server/semantic acceptance: publication is
+verification-only, cannot target the pilot installation, and has no live route or
+scheduler. Broader activation/health, pilot writer coexistence, remaining registry
+filters/compatibility groups and wider Phase 1 exit evidence remain open.
+
+The foundation is deployed as `inventory-foundation-20261002` with V11 and healthy
+pilot/HTTPS/monitor checks. Exact-image encrypted recovery passed; the broader
+publisher remains absent from production and no wider inventory was ingested.

@@ -41,9 +41,10 @@ for all new credentials. Both are deployed on 2 October; see
 two remaining authentication implementation items identified after staff
 administration. Departmental/security acceptance, reviewed Argon2 deployment
 parameters and named corpus-refresh ownership remain operations work. The next
-unblocked implementation track is broader read-only inventory snapshot ingestion
-and the remaining workspace filters/compatibility layout, verified against
-fixtures before reviewed production activation. Registry navigation and retained
+unblocked implementation track is the remaining workspace filters/compatibility
+layout. Broader inventory snapshots are implemented against fixtures; native
+source consistency/mapping evidence and shared pilot ownership still gate
+reviewed production activation. Registry navigation and retained
 workspace context are deployed; see the
 [workspace interaction record](workspace/registry-navigation-2026-10-02.md).
 Discovery/business decisions continue in parallel and still gate wider runtime
@@ -603,3 +604,44 @@ refresh against fixtures, then complete reference/date filters and the reviewed
 Sheet-compatible frozen identity/column groups. Business/source-semantic review
 still gates activation of wider production ingestion; this increment does not
 accept Phase 1.
+
+
+## Broader inventory snapshot foundation — 2 October 2026
+
+The [snapshot contract](workspace/inventory-snapshots-2026-10-02.md) now has an
+immutable bounded projection, a fixed allowlisted SQL Server adapter and an atomic
+PostgreSQL publisher for addresses, nodes, devices, attachments and metering
+schemes. Publication preserves inactive identities and recreated attachment
+history, uses stable UUIDs and canonical content hashes, and commits source
+observations/outbox/attachment intervals with the snapshot pointer. Failed or
+superseded captures retain the last good snapshot. Raw local timestamps and
+unknown actors/edit times remain explicit.
+
+The SQL adapter requires existing database SNAPSHOT isolation and a reviewed
+projection fingerprint; native SQL Server 2012 evidence and production semantic
+approval are still pending. Publisher/coordinator/state beans exist only with
+`verification & !production`, require a synthetic installation, reject the pilot
+scope and expose no HTTP route or scheduler. Existing read flags cannot activate
+this engine. V11 adds payloads and independent snapshot state and changes pair
+uniqueness to current attachments so retired IDs can remain in history.
+
+Verification passed the full gate with 201 backend tests, 104 frontend tests and
+10 Chromium scenarios, then a final backend-only hardening check with 204 tests,
+zero skips and the PostgreSQL role boundary again. Frontend/OpenAPI sources were
+unchanged. Evidence: `artifacts/verification/20261002T012029Z-bigwork-verify-5f509ac6c253`
+and `artifacts/verification/20261002T012407Z-inventory-final-backend`.
+
+Next: remaining reference/date filters and reviewed Sheet-compatible column
+groups, then native source mapping/consistency evidence and shared writer ownership
+with the pilot before production health/scheduling and broader ingestion. UUTE
+content review/import, wider reading semantics, measured detection/performance and
+Phase 1 acceptance remain open.
+
+Deployed `inventory-foundation-20261002` from source `097ad89` on `homeserver-ts`.
+Production is V11, healthy with the same 168-reading/one-device pilot, zero UUTE
+bindings and zero broader snapshot publications. Audit UPDATE/DELETE remain
+denied. Predeployment recovery passed against the preceding image; a new encrypted
+point passed exact-image trusted-HTTPS recovery of accounts/password/source limits,
+exports, search, History, jobs/SSE and metrics. Temporary restore resources and
+plaintext were removed; seven encrypted Linux-only backups remain. The release is
+`DEPLOYED_VERIFIED`; see the [deployment and recovery record](../deploy/homeserver.md#inventory-snapshot-foundation-release--2-october-2026).

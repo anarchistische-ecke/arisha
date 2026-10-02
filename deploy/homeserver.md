@@ -1052,3 +1052,69 @@ imported UUTE bindings; shared History UPDATE/DELETE remain denied. Automatic
 pilot refresh succeeded at 00:43:43 UTC. No source mapping or wider ingestion was
 activated. Broader inventory snapshots and remaining workspace/Phase 1 evidence
 are next in the current plan.
+
+
+## Inventory snapshot foundation release — 2 October 2026
+
+Source `097ad892bf1f9603600e64632cc314a7374ffaf8` built on Linux as
+`vzljot-operations:inventory-foundation-20261002`, image
+`sha256:8ee1e6bdf103b3a5b27feabf7291082d5b0219921b72818d3d864e10ed21bcc2`.
+The complete topology adapter/publisher is implemented against synthetic fixtures;
+its coordinator/state/publisher beans are absent in production, including when
+verification is also requested. No live route or scheduler was added. The
+[contract and activation boundary](../docs/workspace/inventory-snapshots-2026-10-02.md)
+records native SQL Server 2012 mapping/isolation evidence, source-local date/time
+semantics and shared ownership with the pilot as remaining prerequisites.
+
+V11 adds exact source payloads, independent snapshot health/generation state and
+active-pair attachment uniqueness so retired/recreated source IDs can be retained.
+Maintenance applied V11 with the app stopped, the role script reapplied runtime
+permissions, and the new production app started successfully. The cutover held
+the backup lock and used `tar --no-overwrite-dir`; certificate-directory mode
+remained 0711 and non-root truststore readability passed before/after. The prior
+registry-navigation image remains available in `artifacts/releases/1b111d9/`.
+Production Flyway stays disabled during app runtime; the prior pilot's
+transactional deactivate/upsert remains compatible with the new active-pair index.
+
+The full gate passed 201 backend tests with no skips, 104 frontend tests and
+10 Chromium scenarios, plus role, discovery, operations, security-builder,
+verification and contract checks. Final backend hardening passed 204 tests with
+no skips and the PostgreSQL role boundary again. Frontend/OpenAPI were unchanged.
+Evidence on Mac and Linux:
+`artifacts/verification/20261002T012029Z-bigwork-verify-5f509ac6c253` and
+`artifacts/verification/20261002T012407Z-inventory-final-backend`. All three
+new-image frontend hashes match the browser-tested build byte for byte.
+
+Private saved artifacts are in `artifacts/releases/097ad89/` (0700): source,
+Git bundle, saved image, build/cutover logs, previous environment/Caddyfile,
+verification evidence, static hashes, live aggregates and recovery reports.
+Source archive SHA-256:
+`68c2bac2aea32ebe0d8ac67b5da4467d29c2924cbc63fd65c7431978c222c647`;
+image archive SHA-256:
+`7de8a1fc31ce28da843180937bc8a7198cf7c8b6fa5568d9c3100bd73230c636`.
+
+Predeployment backup `20261002T012606.734226Z.tar.gz.age` passed prior-image
+isolated trusted-HTTPS recovery of staff/account/password/source-limit behavior,
+exports, History, jobs/SSE, search and metrics. The encrypted exercise took
+94.91 seconds with a 34.62-second-old backup; three artifacts verified. These
+are measured same-server drills, not a production-scale RTO promise.
+
+Postdeployment recovery point `20261002T013247.698961Z.tar.gz.age` passed
+exact saved-image recovery with `--https-workflow --password-policy --users
+--login-source --search --history --jobs --events`, metrics and all XLSX paths.
+The encrypted exercise took 95.98 seconds with a 34.92-second-old backup; three
+artifacts verified. All credentials/account fixtures and mutations stayed in the
+disposable restored PostgreSQL with external sources and automatic refresh
+disabled. Restore containers, networks, volumes and decrypted directories were
+removed. Seven encrypted Linux-only copies remain under the existing
+seven-day/15 GB policy.
+
+The release is `DEPLOYED_VERIFIED` at 01:35:55 UTC. The running saved image is
+healthy; CA-validated homepage/readiness return 200 and anonymous administration/
+search return 401. The monitor is OK and pilot refresh succeeded at 01:35:42 UTC
+without errors. Production is V11 with 168 current pilot readings, one active
+device, zero imported UUTE bindings and **zero broader snapshot state rows**.
+Shared History UPDATE/DELETE remain denied. This deploys the schema/software
+foundation; broader source ingestion and its mapping/consistency approval remain
+pending. Next work is the remaining registry filters and reviewed compatibility
+column groups, followed by the native source/shared-writer activation gates.

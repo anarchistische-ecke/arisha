@@ -44,6 +44,8 @@ Product/domain documents remain authoritative for the new application model.
 
 Current workspace interaction: [registry navigation and context return](workspace/registry-navigation-2026-10-02.md).
 
+Current ingestion foundation: [fixture-gated atomic inventory snapshots](workspace/inventory-snapshots-2026-10-02.md).
+
 Current authentication policy: [offline password screening and corpus provenance](security/password-policy-2026-10-02.md).
 
 Current discovery evidence:

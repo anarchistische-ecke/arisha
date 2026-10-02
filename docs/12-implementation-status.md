@@ -888,3 +888,44 @@ mentioned as open in earlier dated entries have since been completed; the
 acceptance and source-semantic gates. Full compatibility groups/reference/date
 filters and broader atomic inventory ingestion remain open; Phase 1 is not
 accepted by this workspace increment.
+
+
+## Broader inventory snapshot foundation — 2 October 2026
+
+The [snapshot contract](workspace/inventory-snapshots-2026-10-02.md) now has an
+immutable bounded projection, a fixed allowlisted SQL Server adapter and an atomic
+PostgreSQL publisher for addresses, nodes, devices, attachments and metering
+schemes. Publication preserves inactive identities and recreated attachment
+history, uses stable UUIDs and canonical content hashes, and commits source
+observations/outbox/attachment intervals with the snapshot pointer. Failed or
+superseded captures retain the last good snapshot. Raw local timestamps and
+unknown actors/edit times remain explicit.
+
+The SQL adapter requires existing database SNAPSHOT isolation and a reviewed
+projection fingerprint; native SQL Server 2012 evidence and production semantic
+approval are still pending. Publisher/coordinator/state beans exist only with
+`verification & !production`, require a synthetic installation, reject the pilot
+scope and expose no HTTP route or scheduler. Existing read flags cannot activate
+this engine. V11 adds payloads and independent snapshot state and changes pair
+uniqueness to current attachments so retired IDs can remain in history.
+
+Verification passed the full gate with 201 backend tests, 104 frontend tests and
+10 Chromium scenarios, then a final backend-only hardening check with 204 tests,
+zero skips and the PostgreSQL role boundary again. Frontend/OpenAPI sources were
+unchanged. Evidence: `artifacts/verification/20261002T012029Z-bigwork-verify-5f509ac6c253`
+and `artifacts/verification/20261002T012407Z-inventory-final-backend`.
+
+Next: remaining reference/date filters and reviewed Sheet-compatible column
+groups, then native source mapping/consistency evidence and shared writer ownership
+with the pilot before production health/scheduling and broader ingestion. UUTE
+content review/import, wider reading semantics, measured detection/performance and
+Phase 1 acceptance remain open.
+
+Deployed `inventory-foundation-20261002` from source `097ad89` on `homeserver-ts`.
+Production is V11, healthy with the same 168-reading/one-device pilot, zero UUTE
+bindings and zero broader snapshot publications. Audit UPDATE/DELETE remain
+denied. Predeployment recovery passed against the preceding image; a new encrypted
+point passed exact-image trusted-HTTPS recovery of accounts/password/source limits,
+exports, search, History, jobs/SSE and metrics. Temporary restore resources and
+plaintext were removed; seven encrypted Linux-only backups remain. The release is
+`DEPLOYED_VERIFIED`; see the [deployment and recovery record](../deploy/homeserver.md#inventory-snapshot-foundation-release--2-october-2026).
