@@ -430,3 +430,23 @@ See the [column contract](workspace/registry-columns-2026-10-02.md) and current 
 
 The reference-column release is deployed and recovery-verified on `homeserver-ts`;
 see the [deployment record](../deploy/homeserver.md#sheet-style-registry-column-release--2-october-2026).
+
+
+## Follow-up — 2 October 2026: writer ownership
+
+The shared installation writer lock/owner/epoch and independent pilot reading
+pointer are implemented. FULL-owned fixtures retain all topology/native payloads/
+History/intervals during reading refresh. V12 upgrade, concurrency, rollback,
+authorization, stale-epoch and separate freshness tests passed within the full gate:
+224 backend tests with zero skips, 110 frontend tests and 12 Chromium scenarios.
+Fixture handoff requires explicit expected ownership and labelled synthetic data;
+real/unknown sources and production profiles remain rejected. See the
+[ownership contract](workspace/inventory-ownership-2026-10-02.md).
+Native SQL Server mapping/isolation/date-time evidence, production activation and
+handoff/rollback governance, monitoring/retries and measured outage detection remain
+open. Wider production ingestion and Phase 1 acceptance are not introduced.
+
+The ownership release is deployed and recovery-verified on `homeserver-ts` with
+V12, PILOT ownership, healthy refresh and unchanged 168-reading/one-device scope.
+Both exact new-image recovery and separately labelled previous-image compatibility
+passed. See the [deployment record](../deploy/homeserver.md#inventory-writer-ownership-release--2-october-2026).

@@ -1012,3 +1012,43 @@ and plaintext were removed. Seven Linux-only encrypted backups remain. The monit
 is OK, pilot refresh continues without errors and broader ingestion remains disabled.
 The release is `DEPLOYED_VERIFIED` at 13:48:27 UTC; see the
 [deployment/recovery record](../deploy/homeserver.md#sheet-style-registry-column-release--2-october-2026).
+
+
+## Inventory writer ownership and pilot reading pointer — 2 October 2026
+
+The [ownership contract](workspace/inventory-ownership-2026-10-02.md) implements
+one durable inventory owner/epoch per installation, shared transaction locking,
+obsolete-capture fencing and a pilot reading pointer independent of full inventory
+metadata. With FULL ownership, pilot refresh validates current device identities
+and publishes readings without rewriting topology/native payloads/History/intervals.
+Explicit one-way handoff and health/staleness inspection exist only for labelled
+disposable fixtures with integrations.manage; production plus verification cannot
+activate them. V12 preserves the exact legacy reading selection and refuses an
+unexpected mixed legacy writer state. Production keeps PILOT ownership.
+
+The next source work is native SQL Server 2012 projection/type/isolation evidence
+and date/time/capture-scope review, followed by governed production handoff/rollback,
+health/metrics/scheduling/retries and measured five-minute outage detection.
+Operational/work modules, remaining registry groups, compatibility XLSX and reviewed
+UUTE import remain open. This increment does not activate wider ingestion or accept
+Phase 1. The full gate passed 224 backend tests with zero skips, 110 frontend tests and
+12 Chromium scenarios, plus PostgreSQL role, discovery, operations, security-builder,
+verification and generated-contract checks. Evidence:
+`artifacts/verification/20261002T204503Z-bigwork-verify-457a694d5964`.
+A hash-checked temporary checkout avoided the Mac build-directory clean stall.
+The first backend run exposed unchanged installation mapping metadata in full
+publication; its correction is included in the final successful gate.
+Source `c5d1e6f` is deployed as `vzljot-operations:inventory-ownership-20261002`.
+The release is DEPLOYED_VERIFIED at 21:03:51 UTC (3 October, 00:03 Moscow).
+Fresh predeployment and exact-image postdeployment encrypted recovery passed;
+a separately labelled previous-image compatibility exercise passed against V12
+without changing the original backup/database. Three artifacts verified per drill.
+The saved image is healthy, frontend hashes match the tested build, trusted HTTPS
+and monitor/backup-hash checks pass, and temporary restore resources/plaintext are
+removed. Seven encrypted Linux-only backups remain. Production retains PILOT
+ownership at epoch zero, 168 readings, one active device, zero UUTE bindings and
+zero broader snapshots; pilot refresh succeeded after cutover with no error.
+History UPDATE/DELETE remain denied. See the
+[deployment/recovery record](../deploy/homeserver.md#inventory-writer-ownership-release--2-october-2026).
+Previous-image compatibility is limited to the present PILOT-owned deployment;
+older pilot-only versions must not run after any future FULL ownership transfer.

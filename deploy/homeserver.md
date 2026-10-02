@@ -1228,3 +1228,81 @@ projection; operational/work groups and full compatibility XLSX still await thei
 modules and reviewed data. Next is pilot/wider-inventory writer coexistence and
 activation/health gates against fixtures, then native source consistency/mapping
 review before broader activation. Phase 1 remains unaccepted.
+
+
+## Inventory writer ownership release — 2 October 2026
+
+Source `c5d1e6f2c01a8675e57c0521615b6a577d977637` built on Linux as
+`vzljot-operations:inventory-ownership-20261002`, image
+`sha256:386dceb8176385f5b985e14de056fd76aaae7330751e7816deed3ac7e3c01cbd`.
+V12 adds durable installation ownership/epochs and an independent pilot reading
+pointer. Shared transaction locks and epoch fencing protect the fixture wider
+publisher from narrow pilot topology replacement; FULL-owned fixtures publish
+pilot readings without rewriting native topology/history. Full installation mapping
+metadata now commits atomically with inventory state. One-way handoff and wider
+health/status remain verification-only, permission-checked and restricted to
+labelled synthetic fixtures. Real/unknown sources and production profiles remain
+blocked. See the [ownership contract](../docs/workspace/inventory-ownership-2026-10-02.md).
+
+The full gate passed 224 backend tests with zero skips, 110 frontend tests and
+12 Chromium scenarios, plus PostgreSQL role, discovery, operations, security-builder,
+verification and generated-contract checks. Disposable PostgreSQL tests cover
+V11-to-V12 selected-pointer backfill and conflicting-state refusal, concurrent
+writers, independent reading lookup, native payload/history preservation, scope/
+identity refusal, rollback, epoch fencing and separate inventory health/recovery.
+Evidence is retained on Mac and Linux:
+`artifacts/verification/20261002T204503Z-bigwork-verify-457a694d5964`.
+The source was hash-checked against the temporary checkout used to avoid the Mac
+build-directory clean stall. Frontend source and API contracts were unchanged.
+
+Private Linux release evidence in `artifacts/releases/c5d1e6f/` (0700) includes
+source, Git bundle, saved image, prior private environment/Caddyfile, build/migration/
+cutover logs and encrypted backup/recovery reports. Source archive SHA-256:
+`5a9859317f137121b6aa959e01c387cf81ac6f8a41584b7d748bdd0ff439da0a`;
+image archive SHA-256:
+`d61ac5776b309e5307873b1113231f81c41aaa53e224b3a829e7af76fb33f099`.
+The app was stopped while the shared backup lock was held, V12 was migrated using
+the maintenance role, runtime grants were reapplied and the new non-root image
+was started. Extraction used `tar --no-overwrite-dir`; certificate-directory mode
+stayed 0711 and truststore readability passed before and after startup.
+
+Predeployment point `20261002T205240.458125Z.tar.gz.age` passed prior-image
+isolated trusted-HTTPS recovery in 95.23 seconds with a 35.08-second-old backup.
+Postdeployment point `20261002T205623.397004Z.tar.gz.age` passed exact saved-image
+recovery in 97.56 seconds with a 34.65-second-old backup. Three artifacts verified
+per drill, with account/staff/password/source limits, search, History, jobs/SSE,
+metrics and reading/filtered/selected XLSX workflows. These are same-server
+exercise measurements; production was not modified by recovery. All recovery
+fixtures/mutations stayed in disposable restored PostgreSQL with external sources
+and automatic refresh disabled. No original production rows or secrets were
+transferred to Mac. The standard restore tool requires the immutable backup image identity; a
+previous-image request against the V12 recovery point is correctly refused.
+A separately labelled compatibility exercise selects the prior image only in a
+disposable, hash-verified copy. Its original encrypted backup and database dump
+remain unchanged, and its report does not claim exact-image recovery. Final
+compatibility and live verification are recorded below.
+
+
+The separately labelled prior-image/V12 compatibility exercise passed in 93.10
+seconds using the same postdeployment point, 304.20 seconds old at its start,
+and verified three artifacts. Original encrypted bytes, database dump and all
+backup member hashes were unchanged. The old registry-column image and
+`artifacts/releases/1156611/image.tar` remain available for rollback while the
+live installation is PILOT-owned. This does not prove rollback after a future
+FULL ownership transfer: previous pilot-only versions lack the shared writer
+boundary and must not run against a handed-over installation.
+
+The release is `DEPLOYED_VERIFIED` at 21:03:51 UTC (3 October, 00:03 Moscow).
+Its saved image is running healthy, production profile only; all three deployed
+frontend hashes match the tested build. CA-validated homepage/readiness return
+200 and anonymous administration/UUTE access returns 401. Monitor and backup-hash
+checks are OK. Pilot refresh succeeded after cutover at 21:03:19 UTC with no error.
+Production is V12 with 168 current pilot readings, one active device, zero imported
+UUTE bindings and zero broader snapshot states. Inventory owner is PILOT, epoch
+zero, and the new reading pointer matches the existing pilot selection. Shared
+History UPDATE/DELETE remain denied. Certificate mode and non-root truststore
+readability remain correct. All restore containers/networks/volumes and decrypted
+directories were removed; seven Linux-only encrypted copies remain under the
+seven-day/15 GB policy. Native source evidence/mapping review, governed production
+activation/monitoring and the remaining operational/work modules are still open.
+Phase 1 remains unaccepted.

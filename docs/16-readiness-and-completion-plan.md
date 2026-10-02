@@ -40,15 +40,19 @@ for all new credentials. Both are deployed on 2 October; see
 [offline policy record](security/password-policy-2026-10-02.md). These close the
 two remaining authentication implementation items identified after staff
 administration. Departmental/security acceptance, reviewed Argon2 deployment
-parameters and named corpus-refresh ownership remain operations work. The next
-unblocked implementation track is pilot/wider-inventory writer coexistence and
-activation/health gates against fixtures. The full frozen identity block and available
+parameters and named corpus-refresh ownership remain operations work. The shared
+pilot/wider-inventory writer boundary, independent reading pointer
+and fixture handoff/health gates are implemented; see the
+[ownership contract](workspace/inventory-ownership-2026-10-02.md). The next source
+step is native SQL Server projection/isolation/date-time evidence and mapping review,
+followed by governed production activation and monitoring. The full frozen identity
+block and available
 reference groups are implemented; see the [column contract](workspace/registry-columns-2026-10-02.md).
 Reference/next-verification filters now cover
 registries, saved views and filtered XLSX; see the
 [filter contract](workspace/registry-filters-2026-10-02.md). Broader inventory snapshots are implemented against fixtures; native
-source consistency/mapping evidence and shared pilot ownership still gate
-reviewed production activation. Registry navigation and retained
+source consistency/mapping evidence and production ownership handoff/rollback
+governance still gate reviewed activation. Registry navigation and retained
 workspace context are deployed; see the
 [workspace interaction record](workspace/registry-navigation-2026-10-02.md).
 Discovery/business decisions continue in parallel and still gate wider runtime
@@ -758,4 +762,17 @@ verification and generated-contract checks. Evidence:
 A hash-checked temporary checkout avoided the Mac build-directory clean stall.
 The first backend run exposed unchanged installation mapping metadata in full
 publication; its correction is included in the final successful gate.
-Deployment/recovery evidence follows after the release completes.
+Source `c5d1e6f` is deployed as `vzljot-operations:inventory-ownership-20261002`.
+The release is DEPLOYED_VERIFIED at 21:03:51 UTC (3 October, 00:03 Moscow).
+Fresh predeployment and exact-image postdeployment encrypted recovery passed;
+a separately labelled previous-image compatibility exercise passed against V12
+without changing the original backup/database. Three artifacts verified per drill.
+The saved image is healthy, frontend hashes match the tested build, trusted HTTPS
+and monitor/backup-hash checks pass, and temporary restore resources/plaintext are
+removed. Seven encrypted Linux-only backups remain. Production retains PILOT
+ownership at epoch zero, 168 readings, one active device, zero UUTE bindings and
+zero broader snapshots; pilot refresh succeeded after cutover with no error.
+History UPDATE/DELETE remain denied. See the
+[deployment/recovery record](../deploy/homeserver.md#inventory-writer-ownership-release--2-october-2026).
+Previous-image compatibility is limited to the present PILOT-owned deployment;
+older pilot-only versions must not run after any future FULL ownership transfer.
