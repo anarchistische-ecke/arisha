@@ -233,6 +233,13 @@ attachment counts; it marks the snapshot scope explicitly. The download requires
 It is a bounded immediate export; the planned background compatibility/device-list
 exports remain separate work.
 
+Device verification filters: `verificationFrom` / `verificationTo` are inclusive
+next-verification local dates. `verificationState=DATED|MISSING` selects known or
+unknown dates; MISSING cannot combine with bounds. Invalid dates/ranges/states
+return 422 / `INVALID_VERIFICATION_FILTER` on both list and filtered XLSX endpoints.
+Reference UI exposes exact case-insensitive ЖЭС/РСО and device type, and personal
+views retain all these applied filters. See the [filter contract](workspace/registry-filters-2026-10-02.md).
+
 `POST /devices/export.xlsx` accepts `{"deviceIds":[...]}` for 1–500 selected
 active devices. The registry preserves this selection across pages and sends the
 IDs with CSRF protection. The workbook contains exactly those current snapshot

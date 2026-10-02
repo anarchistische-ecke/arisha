@@ -383,3 +383,8 @@ select { min-height: 38px; padding: 8px 30px 8px 10px; color: var(--ink); border
 dialog.inspector-backdrop { width: 100vw; max-width: none; height: 100vh; max-height: none; margin: 0; padding: 0; border: 0; background: transparent; backdrop-filter: none; }
 dialog.inspector-backdrop:not([open]) { display: none; }
 dialog.inspector-backdrop::backdrop { background: rgba(15,28,23,.28); backdrop-filter: blur(1px); }
+
+.registry-reference-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--border, #dce2e8); }
+.registry-reference-filters label { display: grid; gap: 5px; font-size: 12px; }
+.registry-reference-filters input, .registry-reference-filters select { min-height: 36px; max-width: 210px; padding: 6px 8px; border: 1px solid #cbd5df; border-radius: 5px; background: white; color: inherit; }
+.registry-reference-filters small, .registry-reference-filters p { flex-basis: 100%; margin: 0; }

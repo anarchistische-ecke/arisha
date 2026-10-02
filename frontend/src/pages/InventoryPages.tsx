@@ -11,6 +11,8 @@ import { useInventorySelection } from './useInventorySelection'
 import { PageSelection, RecordSelection, SelectionReview } from './InventorySelection'
 import { RegistryTable, type RegistryTableHandle } from './RegistryTable'
 import { InventoryInspector } from './InventoryInspector'
+import { UuteFilters, DeviceFilters } from './RegistryFilters'
+import { emptyUuteFilters, emptyDeviceFilters, activeReferenceFilters, type DeviceReferenceFilters } from './registryFilterModel'
 
 export function UuteRegistry({ initialDetailId }: { initialDetailId?: string } = {}) {
   const interacted = useRef(!!initialDetailId)
@@ -20,9 +22,12 @@ export function UuteRegistry({ initialDetailId }: { initialDetailId?: string } =
   const [query, setQuery] = useState('')
   const [submittedQuery, setSubmittedQuery] = useState('')
   const [reviewState, setReviewState] = useState('')
+  const [references, setReferences] = useState(emptyUuteFilters)
+  const [draftReferences, setDraftReferences] = useState(emptyUuteFilters)
   const params = new URLSearchParams({ limit: '50' })
   if (submittedQuery) params.set('q', submittedQuery)
   if (reviewState) params.set('reviewState', reviewState)
+  Object.entries(activeReferenceFilters(references)).forEach(([key, value]) => params.set(key, value))
   const selectionScope = params.toString()
   if (direction === 'desc') params.set('direction', direction)
   const page = useInventoryPage<UutePage>(`/uutes?${params}`)
@@ -49,8 +54,8 @@ export function UuteRegistry({ initialDetailId }: { initialDetailId?: string } =
       </div>
       {data?.warnings.map((warning) => <SourceWarning key={warning.code} message={warning.message} />)}
       <InventoryDetailStatus {...detail} close={closeDetail} />
-      <SavedViews canApplyDefault={() => !interacted.current} resourceType="UUTES" configuration={{ ...layout, ...(direction === 'desc' ? { direction } : {}), q: submittedQuery, ...(reviewState ? { reviewState: reviewState as 'REVIEWED' | 'AMBIGUOUS' } : {}) }} onApply={settings => {
-        setLayout(layoutFromSettings(settings)); setDirection(settings.direction ?? 'asc'); detail.close(); selection.clear(); page.reset(); setQuery(settings.q ?? ''); setSubmittedQuery(settings.q ?? ''); setReviewState(settings.reviewState ?? '')
+      <SavedViews canApplyDefault={() => !interacted.current} resourceType="UUTES" configuration={{ ...layout, ...(direction === 'desc' ? { direction } : {}), q: submittedQuery, ...activeReferenceFilters(references), ...(reviewState ? { reviewState: reviewState as 'REVIEWED' | 'AMBIGUOUS' } : {}) }} onApply={settings => {
+        setLayout(layoutFromSettings(settings)); setDirection(settings.direction ?? 'asc'); detail.close(); selection.clear(); page.reset(); setQuery(settings.q ?? ''); setSubmittedQuery(settings.q ?? ''); setReviewState(settings.reviewState ?? ''); const next = { zhes: settings.zhes ?? '', rso: settings.rso ?? '' }; setReferences(next); setDraftReferences(next)
       }} />
       <section className="panel registry-panel">
         <div className="registry-toolbar">
@@ -66,6 +71,7 @@ export function UuteRegistry({ initialDetailId }: { initialDetailId?: string } =
           <label className="compact-label">Порядок адресов<select value={direction} onChange={event => { detail.close(); setDirection(event.target.value as 'asc' | 'desc') }}><option value="asc">По возрастанию</option><option value="desc">По убыванию</option></select></label>
           <span className="registry-count">Записей: {data?.totalEstimate ?? '—'}</span>
         </div>
+        <UuteFilters value={draftReferences} onChange={setDraftReferences} onApply={() => { detail.close(); setReferences({ zhes: draftReferences.zhes.trim(), rso: draftReferences.rso.trim() }) }} onReset={() => { detail.close(); selection.clear(); page.reset(); setQuery(''); setSubmittedQuery(''); setReviewState(''); setReferences(emptyUuteFilters); setDraftReferences(emptyUuteFilters) }} />
         <InventoryLayoutControls resource="UUTES" value={layout} onChange={setLayout} />
         <SelectionReview selection={selection} visibleIds={data?.items.map(item => item.id) ?? []} onOpen={openDetail} />
         <RegistryTable ref={table} label="Реестр УУТЭ" density={layout.density} style={{ width: tableWidth('UUTES', layout) }} onOpen={openDetail} onToggle={id => { const item = data?.items.find(item => item.id === id); if (item) selection.toggle(uuteChoice(item)) }}><InventoryColumnWidths resource="UUTES" layout={layout} />
@@ -99,12 +105,15 @@ export function DeviceRegistry({ session, initialDetailId }: { session: Session;
   const [query, setQuery] = useState('')
   const [submittedQuery, setSubmittedQuery] = useState('')
   const [attachmentFilter, setAttachmentFilter] = useState('')
+  const [references, setReferences] = useState(emptyDeviceFilters)
+  const [draftReferences, setDraftReferences] = useState(emptyDeviceFilters)
   const [exportBusy, setExportBusy] = useState(false)
   const [exportError, setExportError] = useState('')
   const params = new URLSearchParams({ limit: '50' })
   if (submittedQuery) params.set('q', submittedQuery)
   if (attachmentFilter === 'true' || attachmentFilter === 'false') params.set('attached', attachmentFilter)
   else if (attachmentFilter) params.set('attachmentState', attachmentFilter)
+  Object.entries(activeReferenceFilters(references)).forEach(([key, value]) => params.set(key, value))
   const selectionScope = params.toString()
   if (direction === 'desc') params.set('direction', direction)
   const page = useInventoryPage<DevicePage>(`/devices?${params}`)
@@ -149,8 +158,8 @@ export function DeviceRegistry({ session, initialDetailId }: { session: Session;
       <div className="page-heading registry-heading"><div><p className="breadcrumbs">Главная / Приборы</p><h1>Приборы</h1><p>Оборудование и все текущие привязки NodeEquip.</p></div><span className="phase-pill">Только чтение</span></div>
       {data?.warnings.map((warning) => <SourceWarning key={warning.code} message={warning.message} />)}
       <InventoryDetailStatus {...detail} close={closeDetail} />
-      <SavedViews canApplyDefault={() => !interacted.current} resourceType="DEVICES" configuration={{ ...layout, ...(direction === 'desc' ? { direction } : {}), q: submittedQuery, ...attachmentSettings(attachmentFilter) }} onApply={settings => {
-        setLayout(layoutFromSettings(settings)); setDirection(settings.direction ?? 'asc'); detail.close(); selection.clear(); page.reset(); setQuery(settings.q ?? ''); setSubmittedQuery(settings.q ?? ''); setAttachmentFilter(settings.attachmentState === 'UNATTACHED' ? 'false' : settings.attachmentState ?? (settings.attached == null ? '' : String(settings.attached)))
+      <SavedViews canApplyDefault={() => !interacted.current} resourceType="DEVICES" configuration={{ ...layout, ...(direction === 'desc' ? { direction } : {}), q: submittedQuery, ...activeReferenceFilters(references), ...attachmentSettings(attachmentFilter) }} onApply={settings => {
+        setLayout(layoutFromSettings(settings)); setDirection(settings.direction ?? 'asc'); detail.close(); selection.clear(); page.reset(); setQuery(settings.q ?? ''); setSubmittedQuery(settings.q ?? ''); setAttachmentFilter(settings.attachmentState === 'UNATTACHED' ? 'false' : settings.attachmentState ?? (settings.attached == null ? '' : String(settings.attached))); const next: DeviceReferenceFilters = { type: settings.type ?? '', verificationFrom: settings.verificationFrom ?? '', verificationTo: settings.verificationTo ?? '', verificationState: settings.verificationState ?? '' }; setReferences(next); setDraftReferences(next)
       }} />
       <section className="panel registry-panel">
         <div className="registry-toolbar">
@@ -165,6 +174,7 @@ export function DeviceRegistry({ session, initialDetailId }: { session: Session;
           <span className="registry-count">Приборов: {data?.totalEstimate ?? '—'}</span>
         </div>
         {exportError && <p role="alert">{exportError}</p>}
+        <DeviceFilters value={draftReferences} onChange={setDraftReferences} onApply={() => { detail.close(); setReferences({ ...draftReferences, type: draftReferences.type.trim() }) }} onReset={() => { detail.close(); selection.clear(); page.reset(); setQuery(''); setSubmittedQuery(''); setAttachmentFilter(''); setReferences(emptyDeviceFilters); setDraftReferences(emptyDeviceFilters) }} />
         <InventoryLayoutControls resource="DEVICES" value={layout} onChange={setLayout} />
         <SelectionReview selection={selection} visibleIds={data?.items.map(item => item.id) ?? []} onOpen={openDetail} />
         <RegistryTable ref={table} label="Реестр приборов" className="device-table" density={layout.density} style={{ width: tableWidth('DEVICES', layout) }} onOpen={openDetail} onToggle={id => { const item = data?.items.find(item => item.id === id); if (item) selection.toggle(deviceChoice(item)) }}><InventoryColumnWidths resource="DEVICES" layout={layout} /><thead><tr><th className="selection-column"><PageSelection selection={selection} records={data?.items.map(deviceChoice) ?? []} loading={loading} /></th><th className="identity-column">Прибор</th>{columns.map(([id, label]) => <th key={id}>{label}</th>)}</tr></thead><tbody>

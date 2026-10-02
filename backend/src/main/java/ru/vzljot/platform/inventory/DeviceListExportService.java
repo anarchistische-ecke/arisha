@@ -55,7 +55,15 @@ class DeviceListExportService {
     @PreAuthorize("hasAuthority('inventory.read')")
     Export create(String query, String type, Boolean attached, String attachmentState,
                   String sort, String direction, AuthenticatedUser actor) {
-        var first = inventory.devices(query, type, attached, attachmentState, null, 100, sort, direction);
+        return create(query,type,attached,attachmentState,sort,direction,actor,null,null,null);
+    }
+
+    @Transactional(isolation = Isolation.REPEATABLE_READ)
+    @PreAuthorize("hasAuthority('inventory.read')")
+    Export create(String query,String type,Boolean attached,String attachmentState,String sort,String direction,
+            AuthenticatedUser actor,String verificationFrom,String verificationTo,String verificationState) {
+        var verification=VerificationFilter.parse(verificationFrom,verificationTo,verificationState);
+        var first = inventory.devices(query, type, attached, attachmentState, null, 100, sort, direction,verificationFrom,verificationTo,verificationState);
         if (first.totalEstimate() != null && first.totalEstimate() > MAX_ROWS) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "DEVICE_EXPORT_TOO_LARGE",
                     "Экспорт ограничен 10 000 приборами; уточните фильтры.");
@@ -66,13 +74,13 @@ class DeviceListExportService {
             rows.addAll(page.items());
             if (rows.size() > MAX_ROWS) throw new IllegalStateException("Device export exceeded row limit");
             page = page.nextCursor() == null ? null
-                    : inventory.devices(query, type, attached, attachmentState, page.nextCursor(), 100, sort, direction);
+                    : inventory.devices(query, type, attached, attachmentState, page.nextCursor(), 100, sort, direction,verificationFrom,verificationTo,verificationState);
         } while (page != null);
         if (first.totalEstimate() != null && rows.size() != first.totalEstimate()) {
             throw new IllegalStateException("Device export snapshot count changed");
         }
         return render(rows, "Локальный снимок приложения; полнота зависит от активированного охвата. Несколько привязок не означают одну выбранную.",
-                "devices-", Map.of("filterHash", Sha256.hex(String.valueOf(query) + "|" + type + "|" + attached + "|" + attachmentState + "|" + sort + "|" + direction)), actor);
+                "devices-", Map.of("filterHash", Sha256.hex(String.valueOf(query) + "|" + type + "|" + attached + "|" + attachmentState + "|" + sort + "|" + direction + "|" + verification)), actor);
     }
 
     @Transactional(isolation = Isolation.REPEATABLE_READ)

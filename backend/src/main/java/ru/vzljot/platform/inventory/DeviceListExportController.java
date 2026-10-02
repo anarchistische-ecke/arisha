@@ -33,8 +33,11 @@ class DeviceListExportController {
                                   @RequestParam(required = false) String attachmentState,
                                   @RequestParam(required = false) String sort,
                                   @RequestParam(required = false) String direction,
+                                  @RequestParam(required = false) String verificationFrom,
+                                  @RequestParam(required = false) String verificationTo,
+                                  @RequestParam(required = false) String verificationState,
                                   @AuthenticationPrincipal AuthenticatedUser actor) {
-        return response(service.create(q, type, attached, attachmentState, sort, direction, actor));
+        return response(service.create(q, type, attached, attachmentState, sort, direction, actor,verificationFrom,verificationTo,verificationState));
     }
 
     record SelectedRequest(List<UUID> deviceIds) {}

@@ -926,8 +926,29 @@ export interface components {
         };
         /** @enum {string} */
         Role: "VIEWER" | "OPERATOR" | "DEVICE_MANAGER" | "REPORT_MANAGER" | "ADMINISTRATOR";
-        /** @description Search uses q and reviewState for UUTES, q and either attached or attachmentState for DEVICES. Layout supports density (default COMPACT) and hiddenColumns (default empty). UUTES may hide ordinal, zhes, rso, deviceCount, reviewState; DEVICES may hide serial, type, address, verification, attachmentCount. Identity and selection columns cannot be hidden. Null fields are omitted. Cursors, ownership, and permissions are not stored. */
+        /** @description Search uses q, zhes, rso and reviewState for UUTES; q, type, verificationFrom/To/State and either attached or attachmentState for DEVICES. Layout supports density (default COMPACT) and hiddenColumns (default empty). UUTES may hide ordinal, zhes, rso, deviceCount, reviewState; DEVICES may hide serial, type, address, verification, attachmentCount. Identity and selection columns cannot be hidden. Null fields are omitted. Cursors, ownership, and permissions are not stored. */
         SavedViewSettings: {
+            /** @description UUTES only; exact case-insensitive reference value. */
+            zhes?: string | null;
+            /** @description UUTES only; exact case-insensitive reference value. */
+            rso?: string | null;
+            /** @description DEVICES only; exact case-insensitive type name. */
+            type?: string | null;
+            /**
+             * Format: date
+             * @description DEVICES only; inclusive next-verification lower bound.
+             */
+            verificationFrom?: string | null;
+            /**
+             * Format: date
+             * @description DEVICES only; inclusive next-verification upper bound.
+             */
+            verificationTo?: string | null;
+            /**
+             * @description DEVICES only; MISSING cannot be combined with date bounds.
+             * @enum {string|null}
+             */
+            verificationState?: "DATED" | "MISSING" | null;
             q?: string | null;
             /** @enum {string|null} */
             reviewState?: "REVIEWED" | "AMBIGUOUS" | null;
@@ -1367,6 +1388,12 @@ export interface components {
         };
     };
     parameters: {
+        /** @description Inclusive next-verification local-date lower bound, years 0001–9999. Unknown dates are excluded. Cannot combine with MISSING. */
+        VerificationFrom: string;
+        /** @description Inclusive next-verification local-date upper bound, years 0001–9999; must not precede verificationFrom. Unknown dates are excluded. */
+        VerificationTo: string;
+        /** @description DATED requires a known next-verification date; MISSING requires an unknown date and cannot be combined with bounds. Omitted includes both. */
+        VerificationState: "DATED" | "MISSING";
         Id: string;
         Query: string;
         Cursor: string;
@@ -2208,6 +2235,12 @@ export interface operations {
             query?: {
                 q?: components["parameters"]["Query"];
                 type?: string;
+                /** @description Inclusive next-verification local-date lower bound, years 0001–9999. Unknown dates are excluded. Cannot combine with MISSING. */
+                verificationFrom?: components["parameters"]["VerificationFrom"];
+                /** @description Inclusive next-verification local-date upper bound, years 0001–9999; must not precede verificationFrom. Unknown dates are excluded. */
+                verificationTo?: components["parameters"]["VerificationTo"];
+                /** @description DATED requires a known next-verification date; MISSING requires an unknown date and cannot be combined with bounds. Omitted includes both. */
+                verificationState?: components["parameters"]["VerificationState"];
                 /** @description Legacy any/no active attachment filter. Cannot be combined with attachmentState. */
                 attached?: boolean;
                 /** @description Count of active NodeEquip links; MULTIPLE identifies placement conflicts. Cannot be combined with attached. */
@@ -2242,6 +2275,12 @@ export interface operations {
             query?: {
                 q?: components["parameters"]["Query"];
                 type?: string;
+                /** @description Inclusive next-verification local-date lower bound, years 0001–9999. Unknown dates are excluded. Cannot combine with MISSING. */
+                verificationFrom?: components["parameters"]["VerificationFrom"];
+                /** @description Inclusive next-verification local-date upper bound, years 0001–9999; must not precede verificationFrom. Unknown dates are excluded. */
+                verificationTo?: components["parameters"]["VerificationTo"];
+                /** @description DATED requires a known next-verification date; MISSING requires an unknown date and cannot be combined with bounds. Omitted includes both. */
+                verificationState?: components["parameters"]["VerificationState"];
                 attached?: boolean;
                 attachmentState?: "UNATTACHED" | "SINGLE" | "MULTIPLE";
                 /** @description Endpoint-specific allowlisted sort field. */

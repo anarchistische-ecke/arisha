@@ -237,7 +237,7 @@ class InventoryRepository {
                 """, this::mapDeviceSummary, uuteId);
     }
 
-    Slice<DeviceSummary> devices(String query, String type, Boolean attached, AttachmentState attachmentState, PageCursor cursor, int limit, RegistryOrder order) {
+    Slice<DeviceSummary> devices(String query, String type, Boolean attached, AttachmentState attachmentState, PageCursor cursor, int limit, RegistryOrder order, VerificationFilter verification) {
         var where = new StringBuilder(" WHERE d.active = true");
         var args = new ArrayList<Object>();
         if (!query.isBlank()) {
@@ -247,6 +247,7 @@ class InventoryRepository {
         }
         addCaseInsensitiveFilter(where, args, "d.type_name", type);
         attachmentFilter(where, attached, attachmentState);
+        verificationFilter(where,args,verification);
         if (cursor != null) {
             where.append(" AND (lower(d.name), d.id)" + order.comparison() + "(?, ?)"); args.add(cursor.key()); args.add(cursor.id());
         }
@@ -276,7 +277,7 @@ class InventoryRepository {
                 """ + placeholders + ") ORDER BY lower(d.name), d.id", this::mapDeviceSummary, ids.toArray());
     }
 
-    long deviceCount(String query, String type, Boolean attached, AttachmentState attachmentState) {
+    long deviceCount(String query, String type, Boolean attached, AttachmentState attachmentState, VerificationFilter verification) {
         var where = new StringBuilder(" WHERE d.active = true");
         var args = new ArrayList<Object>();
         if (!query.isBlank()) {
@@ -286,7 +287,15 @@ class InventoryRepository {
         }
         addCaseInsensitiveFilter(where, args, "d.type_name", type);
         attachmentFilter(where, attached, attachmentState);
+        verificationFilter(where,args,verification);
         return jdbc.queryForObject("SELECT count(*) FROM vz_device_ref d" + where, Long.class, args.toArray());
+    }
+
+    private void verificationFilter(StringBuilder where,List<Object> args,VerificationFilter filter) {
+        if("MISSING".equals(filter.state())) where.append(" AND d.next_verification_date IS NULL");
+        if("DATED".equals(filter.state())) where.append(" AND d.next_verification_date IS NOT NULL");
+        if(filter.from()!=null) { where.append(" AND d.next_verification_date >= ?");args.add(filter.from()); }
+        if(filter.to()!=null) { where.append(" AND d.next_verification_date <= ?");args.add(filter.to()); }
     }
 
     private void attachmentFilter(StringBuilder where, Boolean attached, AttachmentState state) {

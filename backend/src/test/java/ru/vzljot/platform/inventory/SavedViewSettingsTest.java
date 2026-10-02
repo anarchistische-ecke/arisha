@@ -59,6 +59,17 @@ class SavedViewSettingsTest {
             assertThatThrownBy(() -> SavedViewService.settings("DEVICES", invalid)).isInstanceOf(ApiException.class);
         assertThatThrownBy(() -> SavedViewService.settings("UUTES", Map.of("attachmentState", "MULTIPLE"))).isInstanceOf(ApiException.class);
     }
+    @Test void validatesAndRetainsReferenceAndDateFiltersWithoutChangingOlderViews() {
+        assertThat(SavedViewService.settings("UUTES",Map.of("zhes","  ЖЭС №2  ","rso","ГУП ТЭК")))
+            .containsExactlyInAnyOrderEntriesOf(Map.of("zhes","ЖЭС №2","rso","ГУП ТЭК"));
+        assertThat(SavedViewService.settings("DEVICES",Map.of("type","  Type  ","verificationFrom","2026-10-01","verificationTo","2026-10-02","verificationState","DATED")))
+            .containsEntry("type","Type").containsEntry("verificationFrom","2026-10-01");
+        for(var settings:java.util.List.of(Map.<String,Object>of("verificationFrom","2026-02-30"),Map.<String,Object>of("verificationState","MISSING","verificationFrom","2026-10-01"),
+                Map.<String,Object>of("type",true),Map.<String,Object>of("verificationTo",123),Map.<String,Object>of("zhes","Other")))
+            assertThatThrownBy(()->SavedViewService.settings("DEVICES",settings)).isInstanceOf(ApiException.class);
+        assertThatThrownBy(()->SavedViewService.settings("UUTES",Map.of("verificationFrom","2026-10-01"))).isInstanceOf(ApiException.class);
+        assertThat(SavedViewService.settings("DEVICES",Map.of())).isEmpty();
+    }
     @Test void persistsOnlyRecognizedSortDirectionsForBothRegistries() {
         for (var registry : java.util.List.of("DEVICES", "UUTES")) {
             assertThat(SavedViewService.settings(registry, Map.of("direction", "desc"))).containsEntry("direction", "desc");

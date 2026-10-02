@@ -106,6 +106,18 @@ class DeviceListExportIntegrationTest {
         }
     }
 
+    @Test void workbookUsesTheSameInclusiveVerificationRangeAndUnknownDatePredicate() throws Exception {
+        var target=jdbc.queryForObject("SELECT next_verification_date::text FROM vz_device_ref WHERE next_verification_date IS NOT NULL ORDER BY next_verification_date LIMIT 1",String.class);
+        var result=service.create(null,null,null,null,null,null,actor(),target,target,null);
+        long count=jdbc.queryForObject("SELECT count(*) FROM vz_device_ref WHERE active AND next_verification_date=?::date",Long.class,target);
+        assertThat(result.rows()).isEqualTo(count);
+        try(var book=new XSSFWorkbook(new ByteArrayInputStream(result.content()))) {
+            for(int i=5;i<5+result.rows();i++) assertThat(book.getSheet("Приборы").getRow(i).getCell(7).getStringCellValue()).isEqualTo(target);
+        }
+        var missing=service.create(null,null,null,null,null,null,actor(),null,null,"MISSING");
+        assertThat(missing.rows()).isEqualTo(jdbc.queryForObject("SELECT count(*) FROM vz_device_ref WHERE active AND next_verification_date IS NULL",Integer.class));
+    }
+
     @Test void emptyFilterStillProducesAReadableScopedWorkbook() throws Exception {
         var result = service.create("no-device-can-match-this-query", null, null, null, null, null, actor());
         assertThat(result.rows()).isZero();

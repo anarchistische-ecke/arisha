@@ -85,8 +85,11 @@ class InventoryController {
             @RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = "50") int limit,
             @RequestParam(required = false) String sort,
-            @RequestParam(required = false) String direction) {
-        return service.devices(q, type, attached, attachmentState, cursor, limit, sort, direction);
+            @RequestParam(required = false) String direction,
+            @RequestParam(required = false) String verificationFrom,
+            @RequestParam(required = false) String verificationTo,
+            @RequestParam(required = false) String verificationState) {
+        return service.devices(q, type, attached, attachmentState, cursor, limit, sort, direction, verificationFrom, verificationTo, verificationState);
     }
 
     @GetMapping("/devices/{id}")

@@ -9,6 +9,7 @@ vi.mock('../api/client', () => ({ api: vi.fn() }))
 vi.mock('./SavedViews', () => ({ SavedViews: ({ configuration, onApply }: { configuration: SavedViewSettings; onApply: (settings: SavedViewSettings) => void }) => <>
   <output data-testid="saved-settings">{JSON.stringify(configuration)}</output>
   <button onClick={() => onApply({ density: 'COMFORTABLE', hiddenColumns: ['serial'], columnOrder: ['attachmentCount', 'serial', 'type', 'address', 'verification'], columnWidths: { attachmentCount: 231 } })}>Загрузить вид</button>
+  <button onClick={() => onApply({ type: 'Тепловычислитель', verificationFrom: '2026-10-01', verificationState: 'DATED' })}>Загрузить фильтры</button>
   <button onClick={() => onApply({})}>Загрузить старый вид</button>
 </> }))
 const mockApi = vi.mocked(api)
@@ -84,4 +85,19 @@ it.each(['DEVICES', 'UUTES'] as const)('reorders and sizes %s columns with match
   fireEvent.click(screen.getByRole('button', { name: 'Сбросить вид таблицы' }))
   expect(screen.getAllByRole('columnheader')[offset]).toHaveTextContent(first)
   expect(JSON.parse(screen.getByTestId('saved-settings').textContent!).columnWidths).toEqual({})
+})
+
+
+it('restores reference/date filters in controls, requests and saved settings; old views clear them', async () => {
+  mockApi.mockResolvedValue({ items: [], nextCursor: null, totalEstimate: 0, warnings: [] })
+  render(<DeviceRegistry session={session} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Загрузить фильтры' }))
+  await waitFor(() => expect(mockApi.mock.calls.at(-1)![0]).toContain('verificationState=DATED'))
+  expect(screen.getByLabelText('Тип прибора')).toHaveValue('Тепловычислитель')
+  expect(screen.getByLabelText('Поверка от')).toHaveValue('2026-10-01')
+  expect(JSON.parse(screen.getByTestId('saved-settings').textContent!)).toMatchObject({ type: 'Тепловычислитель', verificationFrom: '2026-10-01', verificationState: 'DATED' })
+  fireEvent.click(screen.getByRole('button', { name: 'Загрузить старый вид' }))
+  await waitFor(() => expect(mockApi.mock.calls.at(-1)![0]).toBe('/devices?limit=50'))
+  expect(screen.getByLabelText('Тип прибора')).toHaveValue('')
+  expect(screen.getByLabelText('Поверка от')).toHaveValue('')
 })

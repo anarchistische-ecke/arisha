@@ -536,6 +536,9 @@ paths:
       parameters:
         - $ref: '#/components/parameters/Query'
         - { name: type, in: query, schema: { type: string } }
+        - $ref: '#/components/parameters/VerificationFrom'
+        - $ref: '#/components/parameters/VerificationTo'
+        - $ref: '#/components/parameters/VerificationState'
         - { name: attached, in: query, description: Legacy any/no active attachment filter. Cannot be combined with attachmentState., schema: { type: boolean } }
         - name: attachmentState
           in: query
@@ -559,6 +562,9 @@ paths:
       parameters:
         - $ref: '#/components/parameters/Query'
         - { name: type, in: query, schema: { type: string } }
+        - $ref: '#/components/parameters/VerificationFrom'
+        - $ref: '#/components/parameters/VerificationTo'
+        - $ref: '#/components/parameters/VerificationState'
         - { name: attached, in: query, schema: { type: boolean } }
         - { name: attachmentState, in: query, schema: { type: string, enum: [UNATTACHED, SINGLE, MULTIPLE] } }
         - $ref: '#/components/parameters/Sort'
@@ -876,6 +882,21 @@ paths:
         '503': { $ref: '#/components/responses/Problem' }
 components:
   parameters:
+    VerificationFrom:
+      name: verificationFrom
+      in: query
+      description: Inclusive next-verification local-date lower bound, years 0001–9999. Unknown dates are excluded. Cannot combine with MISSING.
+      schema: { type: string, format: date }
+    VerificationTo:
+      name: verificationTo
+      in: query
+      description: Inclusive next-verification local-date upper bound, years 0001–9999; must not precede verificationFrom. Unknown dates are excluded.
+      schema: { type: string, format: date }
+    VerificationState:
+      name: verificationState
+      in: query
+      description: DATED requires a known next-verification date; MISSING requires an unknown date and cannot be combined with bounds. Omitted includes both.
+      schema: { type: string, enum: [DATED, MISSING] }
     Id:
       name: id
       in: path
@@ -1199,8 +1220,14 @@ components:
     SavedViewSettings:
       type: object
       additionalProperties: false
-      description: Search uses q and reviewState for UUTES, q and either attached or attachmentState for DEVICES. Layout supports density (default COMPACT) and hiddenColumns (default empty). UUTES may hide ordinal, zhes, rso, deviceCount, reviewState; DEVICES may hide serial, type, address, verification, attachmentCount. Identity and selection columns cannot be hidden. Null fields are omitted. Cursors, ownership, and permissions are not stored.
+      description: Search uses q, zhes, rso and reviewState for UUTES; q, type, verificationFrom/To/State and either attached or attachmentState for DEVICES. Layout supports density (default COMPACT) and hiddenColumns (default empty). UUTES may hide ordinal, zhes, rso, deviceCount, reviewState; DEVICES may hide serial, type, address, verification, attachmentCount. Identity and selection columns cannot be hidden. Null fields are omitted. Cursors, ownership, and permissions are not stored.
       properties:
+        zhes: { type: [string, 'null'], maxLength: 300, description: UUTES only; exact case-insensitive reference value. }
+        rso: { type: [string, 'null'], maxLength: 300, description: UUTES only; exact case-insensitive reference value. }
+        type: { type: [string, 'null'], maxLength: 300, description: DEVICES only; exact case-insensitive type name. }
+        verificationFrom: { type: [string, 'null'], format: date, description: DEVICES only; inclusive next-verification lower bound. }
+        verificationTo: { type: [string, 'null'], format: date, description: DEVICES only; inclusive next-verification upper bound. }
+        verificationState: { type: [string, 'null'], enum: [DATED, MISSING, null], description: DEVICES only; MISSING cannot be combined with date bounds. }
         q: { type: [string, 'null'], maxLength: 300 }
         reviewState: { type: [string, 'null'], enum: [REVIEWED, AMBIGUOUS, null] }
         direction: { type: [string, 'null'], enum: [asc, desc, null] }

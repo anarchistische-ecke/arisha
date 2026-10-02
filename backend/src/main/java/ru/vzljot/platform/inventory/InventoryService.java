@@ -81,14 +81,20 @@ class InventoryService {
 
     ApiPage<DeviceSummary> devices(String query, String type, Boolean attached, String attachmentState, String cursor,
                                    int limit, String sort, String direction) {
+        return devices(query,type,attached,attachmentState,cursor,limit,sort,direction,null,null,null);
+    }
+
+    ApiPage<DeviceSummary> devices(String query,String type,Boolean attached,String attachmentState,
+            String cursor,int limit,String sort,String direction,String verificationFrom,String verificationTo,String verificationState) {
+        var verification=VerificationFilter.parse(verificationFrom,verificationTo,verificationState);
         validatePaging(limit);
         validateSort(sort, direction, "name", true);
         var order = RegistryOrder.from(direction);
         var normalized = normalize(query);
         var state = AttachmentState.parse(attachmentState, attached);
-        var slice = repository.devices(normalized, blankToNull(type), attached, state, PageCursor.decode(cursor, order.scope("devices")), limit, order);
+        var slice = repository.devices(normalized, blankToNull(type), attached, state, PageCursor.decode(cursor, order.scope("devices")), limit, order, verification);
         var updatedAt = latest(slice.items().stream().map(DeviceSummary::sourceUpdatedAt).toList());
-        return new ApiPage<>(slice.items(), slice.nextCursor(), repository.deviceCount(normalized, blankToNull(type), attached, state),
+        return new ApiPage<>(slice.items(), slice.nextCursor(), repository.deviceCount(normalized, blankToNull(type), attached, state, verification),
                 updatedAt, warnings.forSnapshot(updatedAt));
     }
 

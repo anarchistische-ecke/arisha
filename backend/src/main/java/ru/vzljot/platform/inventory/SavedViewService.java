@@ -115,13 +115,21 @@ public class SavedViewService {
 
     static Map<String, Object> settings(String resource, Map<String, Object> source) {
         if (source == null) throw invalid("Укажите настройки представления.");
-        var allowed = "UUTES".equals(resource) ? Set.of("q", "reviewState", "direction", "density", "hiddenColumns", "columnOrder", "columnWidths") : Set.of("q", "attached", "attachmentState", "direction", "density", "hiddenColumns", "columnOrder", "columnWidths");
+        var allowed = "UUTES".equals(resource) ? Set.of("q", "zhes", "rso", "reviewState", "direction", "density", "hiddenColumns", "columnOrder", "columnWidths") : Set.of("q", "type", "verificationFrom", "verificationTo", "verificationState", "attached", "attachmentState", "direction", "density", "hiddenColumns", "columnOrder", "columnWidths");
         if (!allowed.containsAll(source.keySet())) throw invalid("Настройки содержат неподдерживаемые поля.");
         var result = new LinkedHashMap<String, Object>();
         if (source.get("q") != null) {
             if (!(source.get("q") instanceof String q) || q.length() > 300) throw invalid("Поисковая строка должна содержать не более 300 символов.");
             if (!q.strip().isEmpty()) result.put("q", q.strip());
         }
+        for(var key:List.of("zhes","rso","type","verificationFrom","verificationTo","verificationState")) {
+            if(source.get(key)!=null) {
+                if(!(source.get(key) instanceof String value) || value.length()>300) throw invalid("Неверный справочный фильтр.");
+                if(!value.strip().isEmpty()) result.put(key,value.strip());
+            }
+        }
+        if("DEVICES".equals(resource)) VerificationFilter.parse((String)result.get("verificationFrom"),
+                (String)result.get("verificationTo"),(String)result.get("verificationState"));
         if (source.get("reviewState") != null) {
             var state = source.get("reviewState");
             if (!"REVIEWED".equals(state) && !"AMBIGUOUS".equals(state)) throw invalid("Неверное состояние сопоставления.");
