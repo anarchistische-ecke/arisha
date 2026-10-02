@@ -1118,3 +1118,54 @@ Shared History UPDATE/DELETE remain denied. This deploys the schema/software
 foundation; broader source ingestion and its mapping/consistency approval remain
 pending. Next work is the remaining registry filters and reviewed compatibility
 column groups, followed by the native source/shared-writer activation gates.
+
+
+## Registry filter release — 2 October 2026
+
+Source `23389ca0a31614435de87a375e3737c75d6b503a` built on Linux as
+`vzljot-operations:registry-filters-20261002`, image
+`sha256:52aa687720d41908b295e1c247a577d30743f94a50bbe13e1ed4356e1e887f04`.
+Exact ЖЭС/РСО/type and inclusive next-verification date/known/unknown filters
+are deployed with draft application, reset, saved-view restoration and matching
+filtered XLSX. See the [filter contract](../docs/workspace/registry-filters-2026-10-02.md).
+No migration or broader source ingestion was introduced; maintenance validated
+V11 with the app stopped and runtime roles were reapplied. The cutover held the
+backup lock and used `tar --no-overwrite-dir`; certificate-directory mode stayed
+0711 and non-root truststore readability passed before and after.
+
+The final full gate passed 210 backend tests with zero skips, 108 frontend tests
+and 11 Chromium scenarios, plus PostgreSQL role, discovery, operations,
+security-builder, verification and generated-contract checks. Evidence is retained
+on Mac and Linux in
+`artifacts/verification/20261002T101310Z-bigwork-verify-1d626c8244ee`.
+All three frontend files in the deployed image match the browser-tested build.
+
+Private Linux evidence in `artifacts/releases/23389ca/` (0700) includes source,
+Git bundle, saved image, prior private environment/Caddyfile, build/cutover logs,
+static-file verification and pre/post backup/recovery reports. Source archive
+SHA-256: `a61444a2cf5ebb31a14601790a678aa350a373c825a424a402c138c529bd9cb8`;
+image archive SHA-256:
+`56db94a03a08282324f890ce255cad694e79109649caa7ec1b4b88dd0385dc42`.
+The prior inventory-foundation image and `artifacts/releases/097ad89/image.tar`
+remain available for rollback.
+
+Predeployment point `20261002T102057.967168Z.tar.gz.age` passed prior-image
+isolated trusted-HTTPS recovery in 100.39 seconds with a 35.02-second-old backup.
+Postdeployment point `20261002T102407.655432Z.tar.gz.age` passed exact saved-image
+recovery in 99.50 seconds with a 34.49-second-old backup. Each verified three
+artifacts and exercised staff/accounts/password/source limits, search, History,
+jobs/SSE, metrics, reading XLSX and filtered/selected device XLSX. These are
+same-server exercise measurements. Production was not modified by the recovery
+workflows; all recovery fixtures/mutations stayed in disposable PostgreSQL with
+external sources and automatic refresh disabled. Temporary containers, networks,
+volumes and decrypted restore directories were removed. Seven encrypted Linux-only
+copies remain under the existing seven-day/15 GB policy.
+
+The release is `DEPLOYED_VERIFIED` at 10:26:26 UTC. Its running image is healthy;
+CA-validated homepage/readiness return 200, and anonymous administration and the
+new device-filter endpoint return 401. The monitor is OK; pilot refresh succeeded
+at 10:25:02 UTC without errors. Production remains V11 with 168 current pilot
+readings, one active device, zero imported UUTE bindings and zero broader snapshot
+state rows. Shared History UPDATE/DELETE remain denied. Full Sheet-compatible
+frozen identity/column groups are next; native source mapping/consistency and
+shared pilot ownership still gate broader activation. Phase 1 remains unaccepted.

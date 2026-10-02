@@ -1,6 +1,6 @@
 # Implementation status
 
-Latest evidence: 1 October 2026 (live pilot; individual increments retain their
+Latest evidence: 2 October 2026 (live pilot; individual increments retain their
 verification dates). See the [current readiness assessment](16-readiness-and-completion-plan.md).
 This records implementation evidence, not
 business acceptance or approval of any production integration.
@@ -929,3 +929,39 @@ point passed exact-image trusted-HTTPS recovery of accounts/password/source limi
 exports, search, History, jobs/SSE and metrics. Temporary restore resources and
 plaintext were removed; seven encrypted Linux-only backups remain. The release is
 `DEPLOYED_VERIFIED`; see the [deployment and recovery record](../deploy/homeserver.md#inventory-snapshot-foundation-release--2-october-2026).
+
+
+## Registry reference and verification filters — 2 October 2026
+
+The [filter contract](workspace/registry-filters-2026-10-02.md) exposes exact
+case-insensitive ЖЭС/РСО and device type, inclusive next-verification date bounds,
+and known/unknown dates. Draft reference/date changes apply together; changed
+filters reset cursor paging/selection. Reset clears filters and selection and
+returns to page one while preserving layout/sort. Saved views retain applied
+filters, restore controls/requests together and clear new fields for older views.
+Filtered XLSX uses the same date/reference/placement predicates as list/count/pages.
+Invalid dates/ranges/states and unknown dates mixed with bounds return 422.
+
+The final full gate passed 210 backend tests with zero skips, 108 frontend tests
+and 11 Chromium scenarios, plus roles, discovery, operations, security-builder,
+verification and generated-contract checks. Evidence:
+`artifacts/verification/20261002T101310Z-bigwork-verify-1d626c8244ee`.
+Browser coverage includes a real date-filtered saved-view restore/download and
+ЖЭС/РСО filtering; visual review corrected filter-row alignment. No schema change,
+source read expansion or new UUTE mapping approval is part of this increment.
+
+Next: extend the list's reviewed reference projection and implement the full
+Sheet-compatible frozen identity block/collapsible groups. Operational groups
+remain tied to their modules. Native source consistency/mapping evidence and
+shared pilot writer ownership still gate broader live ingestion; Phase 1 remains
+unaccepted.
+
+
+Source `23389ca` is deployed as `vzljot-operations:registry-filters-20261002`.
+The running image is healthy and its frontend hashes match the browser-tested
+build. Fresh predeployment and exact-image postdeployment encrypted recovery
+both passed trusted-HTTPS account/password/source-limit, exports, search,
+History, jobs/SSE and metrics workflows; three artifacts verified in each drill.
+The monitor is OK, temporary restore resources/plaintext were removed and seven
+Linux-only encrypted backups remain. The release is `DEPLOYED_VERIFIED` at
+10:26:26 UTC; see the [deployment and recovery record](../deploy/homeserver.md#registry-filter-release--2-october-2026).

@@ -10,7 +10,9 @@ PostgreSQL/Flyway safety schema, database-backed local sessions, and the React
 application shell. It also includes read-only address/UUTE and device
 registries, cursor-paginated inventory APIs, and detail inspectors that keep
 Vzljot `Address`, `Node`, `MeasureScheme`, `Equip`, and `NodeEquip` identities
-explicit. The header's **Глобальный поиск** searches saved addresses, reviewed
+explicit. The registry exposes exact ЖЭС/РСО/type and inclusive next-verification filters,
+with known/unknown dates, saved-view restoration and matching filtered XLSX.
+The header's **Глобальный поиск** searches saved addresses, reviewed
 UUTEs and devices, with stable-ID navigation, observation/provenance labels,
 keyboard shortcuts and retry feedback. Issue search awaits the issue module.
 External Vzljot and Google integrations remain disabled by default

@@ -116,3 +116,5 @@ Current discovery evidence:
   data discovery and workbook matching.
 - V1 does not create, rename, merge, move, or delete the Vzljot address or node
   hierarchy.
+
+Current registry filters: [reference and next-verification filters](workspace/registry-filters-2026-10-02.md).

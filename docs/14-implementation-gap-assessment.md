@@ -16,8 +16,9 @@ Follow-up, 2 October 2026: staff administration, persistent source login limits
 and offline password screening are deployed. Registry cell navigation and
 context-preserving detail/readings return are implemented in work package 6; see
 the [interaction record](workspace/registry-navigation-2026-10-02.md). Full frozen
-Sheet identity/column groups, reference/date filters and broader snapshot
-ingestion remain open. This dated follow-up does not change the original coverage
+Sheet identity/column groups and broader snapshot ingestion remain open.
+Reference/next-verification filters are implemented with saved views and matching
+XLSX; see the [filter contract](workspace/registry-filters-2026-10-02.md). This dated follow-up does not change the original coverage
 assessment or accept a phase.
 
 **The project is a tested, partly implemented read-only foundation with substantial
@@ -402,3 +403,15 @@ filters/compatibility groups and wider Phase 1 exit evidence remain open.
 The foundation is deployed as `inventory-foundation-20261002` with V11 and healthy
 pilot/HTTPS/monitor checks. Exact-image encrypted recovery passed; the broader
 publisher remains absent from production and no wider inventory was ingested.
+
+
+## Follow-up — 2 October 2026: registry filters
+
+Reference and next-verification range/known/unknown-date filters are implemented
+in the registry, saved views and filtered XLSX. The full gate passed 210 backend
+tests, 108 frontend tests and 11 browser scenarios. Full Sheet-compatible frozen
+identity/groups and wider production inventory remain open. See the
+[filter contract](workspace/registry-filters-2026-10-02.md) and current plan.
+
+The filter release is deployed and recovery-verified on `homeserver-ts`; see the
+[deployment record](../deploy/homeserver.md#registry-filter-release--2-october-2026).
