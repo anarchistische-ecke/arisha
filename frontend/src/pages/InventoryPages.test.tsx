@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { api, downloadDeviceList, downloadSelectedDeviceList, type Device, type DevicePage, type UutePage } from '../api/client'
 import { DeviceRegistry, UuteRegistry } from './InventoryPages'
+import { installDialogTestDouble } from './dialogTestDouble'
 
 vi.mock('../api/client', () => ({ api: vi.fn(), downloadDeviceList: vi.fn(), downloadSelectedDeviceList: vi.fn() }))
 vi.mock('./ReadingsPage', () => ({ ReadingsPage: () => null }))
@@ -18,7 +19,7 @@ const devicePage: DevicePage = { items: [device], warnings: [], totalEstimate: 5
 const uutePage: UutePage = { items: [{ id: 'uute-1', address: 'Адрес 1', nodeName: 'Узел', vzljotNodeId: 1,
   reviewState: 'REVIEWED', deviceCount: 0, version: 0 }], warnings: [], totalEstimate: 51, nextCursor: 'cursor+/=' }
 
-beforeEach(() => { mockApi.mockReset(); mockDownloadDeviceList.mockReset(); mockDownloadSelectedDeviceList.mockReset() })
+beforeEach(() => { installDialogTestDouble(); mockApi.mockReset(); mockDownloadDeviceList.mockReset(); mockDownloadSelectedDeviceList.mockReset() })
 afterEach(() => { cleanup(); vi.useRealTimers() })
 
 it.each(['devices', 'uutes'])('navigates %s with an encoded cursor and disables next on the last page', async resource => {

@@ -372,3 +372,14 @@ select { min-height: 38px; padding: 8px 30px 8px 10px; color: var(--ink); border
 .user-administration .registry-table th:nth-child(3) { width: 21%; }
 .user-administration .registry-table th:nth-child(4) { width: 9%; }
 .user-administration .registry-table th:nth-child(5) { width: 30%; }
+
+/* Bounded registry viewport supports sticky headers and keyboard page movement. */
+.registry-viewport { max-height: min(60vh, 650px); scroll-padding-top: 42px; }
+.registry-table td:focus-visible { outline: 2px solid var(--forest); outline-offset: -3px; background: #f7faf6; }
+.registry-viewport .selection-column { position: sticky; left: 0; z-index: 1; background: #fff; }
+.registry-viewport .identity-column { left: 44px; }
+.registry-viewport th.selection-column { z-index: 3; background: #f4f6f1; }
+.registry-viewport tr[data-selected=true] td.selection-column { background: #e8f1e7; }
+dialog.inspector-backdrop { width: 100vw; max-width: none; height: 100vh; max-height: none; margin: 0; padding: 0; border: 0; background: transparent; backdrop-filter: none; }
+dialog.inspector-backdrop:not([open]) { display: none; }
+dialog.inspector-backdrop::backdrop { background: rgba(15,28,23,.28); backdrop-filter: blur(1px); }

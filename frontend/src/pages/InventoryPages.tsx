@@ -9,6 +9,8 @@ import { defaultInventoryLayout, layoutFromSettings, visibleColumns, tableWidth 
 import { SavedViews } from './SavedViews'
 import { useInventorySelection } from './useInventorySelection'
 import { PageSelection, RecordSelection, SelectionReview } from './InventorySelection'
+import { RegistryTable, type RegistryTableHandle } from './RegistryTable'
+import { InventoryInspector } from './InventoryInspector'
 
 export function UuteRegistry({ initialDetailId }: { initialDetailId?: string } = {}) {
   const interacted = useRef(!!initialDetailId)
@@ -28,6 +30,9 @@ export function UuteRegistry({ initialDetailId }: { initialDetailId?: string } =
   const selection = useInventorySelection(selectionScope)
   const detail = useInventoryDetail<Uute>('/uutes', initialDetailId)
   const selected = detail.data
+  const table = useRef<RegistryTableHandle>(null)
+  function openDetail(id: string) { table.current?.capture(); detail.select(id) }
+  function closeDetail() { table.current?.restore(); detail.close() }
 
   function search(event: FormEvent) {
     event.preventDefault()
@@ -43,7 +48,7 @@ export function UuteRegistry({ initialDetailId }: { initialDetailId?: string } =
         <span className="phase-pill">Только чтение</span>
       </div>
       {data?.warnings.map((warning) => <SourceWarning key={warning.code} message={warning.message} />)}
-      <InventoryDetailStatus {...detail} />
+      <InventoryDetailStatus {...detail} close={closeDetail} />
       <SavedViews canApplyDefault={() => !interacted.current} resourceType="UUTES" configuration={{ ...layout, ...(direction === 'desc' ? { direction } : {}), q: submittedQuery, ...(reviewState ? { reviewState: reviewState as 'REVIEWED' | 'AMBIGUOUS' } : {}) }} onApply={settings => {
         setLayout(layoutFromSettings(settings)); setDirection(settings.direction ?? 'asc'); detail.close(); selection.clear(); page.reset(); setQuery(settings.q ?? ''); setSubmittedQuery(settings.q ?? ''); setReviewState(settings.reviewState ?? '')
       }} />
@@ -62,31 +67,25 @@ export function UuteRegistry({ initialDetailId }: { initialDetailId?: string } =
           <span className="registry-count">Записей: {data?.totalEstimate ?? '—'}</span>
         </div>
         <InventoryLayoutControls resource="UUTES" value={layout} onChange={setLayout} />
-        <SelectionReview selection={selection} visibleIds={data?.items.map(item => item.id) ?? []} onOpen={detail.select} />
-        <div className="table-scroll">
-          <table className="registry-table" data-density={layout.density} style={{ width: tableWidth('UUTES', layout) }}><InventoryColumnWidths resource="UUTES" layout={layout} />
+        <SelectionReview selection={selection} visibleIds={data?.items.map(item => item.id) ?? []} onOpen={openDetail} />
+        <RegistryTable ref={table} label="Реестр УУТЭ" density={layout.density} style={{ width: tableWidth('UUTES', layout) }} onOpen={openDetail} onToggle={id => { const item = data?.items.find(item => item.id === id); if (item) selection.toggle(uuteChoice(item)) }}><InventoryColumnWidths resource="UUTES" layout={layout} />
             <thead><tr><th className="selection-column"><PageSelection selection={selection} records={data?.items.map(uuteChoice) ?? []} loading={loading} /></th><th className="identity-column">Адрес</th><th>Узел Vzljot</th><th>Схема измерения</th>{columns.map(([id, label]) => <th key={id}>{label}</th>)}</tr></thead>
             <tbody>
               {loading && <LoadingRows columns={4 + columns.length} />}
               {!loading && data?.items.length === 0 && <tr><td colSpan={4 + columns.length}><EmptyTable text="По заданным условиям УУТЭ не найдены." /></td></tr>}
               {!loading && data?.items.map((uute) => (
-                <tr key={uute.id} tabIndex={0} onClick={() => detail.select(uute.id)} data-selected={selection.items.has(uute.id)} onKeyDown={event => {
-                  if (event.target !== event.currentTarget) return
-                  if (event.key === 'Enter') detail.select(uute.id)
-                  if (event.key === ' ') { event.preventDefault(); if (!event.repeat) selection.toggle(uuteChoice(uute)) }
-                }} aria-label={`Открыть ${uute.address}`}>
-                  <td className="selection-column"><RecordSelection selection={selection} record={uuteChoice(uute)} /></td><td className="identity-column"><button className="registry-open" onClick={(event) => { event.stopPropagation(); detail.select(uute.id) }} aria-label={`Открыть карточку УУТЭ: ${uute.address}`}>{trimCity(uute.address)}</button><small title={uute.id}>ID УУТЭ · {shortId(uute.id)}</small></td>
-                  <td><strong>{uute.nodeName}</strong><small>Node {uute.vzljotNodeId}</small></td>
-                  <td>{uute.schemeName ? <><strong>{uute.schemeName}</strong><small>MeasureScheme {uute.vzljotMeasureSchemeId}</small></> : '—'}</td>
-                  {columns.map(([id]) => <Fragment key={id}>{{ordinal: (<td>{uute.legacyOrdinal ?? '—'}</td>),zhes: (<td>{uute.zhes ?? '—'}</td>),rso: (<td>{uute.rso ?? '—'}</td>),deviceCount: (<td><span className="number-chip">{uute.deviceCount}</span></td>),reviewState: (<td><ReviewBadge value={uute.reviewState} /></td>)}[id]}</Fragment>)}
+                <tr key={uute.id} data-record-id={uute.id} onClick={() => openDetail(uute.id)} data-selected={selection.items.has(uute.id)}>
+                  <td data-column="selection" className="selection-column"><RecordSelection selection={selection} record={uuteChoice(uute)} /></td><td data-column="identity" className="identity-column"><button className="registry-open" onClick={(event) => { event.stopPropagation(); openDetail(uute.id) }} aria-label={`Открыть карточку УУТЭ: ${uute.address}`}>{trimCity(uute.address)}</button><small title={uute.id}>ID УУТЭ · {shortId(uute.id)}</small></td>
+                  <td data-column="node"><strong>{uute.nodeName}</strong><small>Node {uute.vzljotNodeId}</small></td>
+                  <td data-column="scheme">{uute.schemeName ? <><strong>{uute.schemeName}</strong><small>MeasureScheme {uute.vzljotMeasureSchemeId}</small></> : '—'}</td>
+                  {columns.map(([id]) => <Fragment key={id}>{{ordinal: (<td data-column="ordinal">{uute.legacyOrdinal ?? '—'}</td>),zhes: (<td data-column="zhes">{uute.zhes ?? '—'}</td>),rso: (<td data-column="rso">{uute.rso ?? '—'}</td>),deviceCount: (<td data-column="deviceCount"><span className="number-chip">{uute.deviceCount}</span></td>),reviewState: (<td data-column="reviewState"><ReviewBadge value={uute.reviewState} /></td>)}[id]}</Fragment>)}
                 </tr>
               ))}
             </tbody>
-          </table>
-        </div>
+        </RegistryTable>
         <InventoryNavigation {...page} hasNext={!!data?.nextCursor} next={() => { detail.close(); page.next() }} previous={() => { detail.close(); page.previous() }} />
       </section>
-      {selected && <UuteInspector value={selected} onClose={detail.close} />}
+      {selected && <UuteInspector value={selected} onClose={closeDetail} />}
     </div>
   )
 }
@@ -113,6 +112,9 @@ export function DeviceRegistry({ session, initialDetailId }: { session: Session;
   const selection = useInventorySelection(selectionScope)
   const detail = useInventoryDetail<Device>('/devices', initialDetailId)
   const selected = detail.data
+  const table = useRef<RegistryTableHandle>(null)
+  function openDetail(id: string) { table.current?.capture(); detail.select(id) }
+  function closeDetail() { table.current?.restore(); detail.close() }
 
   function search(event: FormEvent) {
     event.preventDefault()
@@ -140,13 +142,13 @@ export function DeviceRegistry({ session, initialDetailId }: { session: Session;
     finally { setExportBusy(false) }
   }
 
-  if (readingDevice) return <ReadingsPage key={readingDevice.id} device={readingDevice} session={session} onBack={() => setReadingDevice(null)} />
-
   return (
-    <div onClickCapture={() => { interacted.current = true }} onKeyDownCapture={() => { interacted.current = true }} onChangeCapture={() => { interacted.current = true }}>
+    <>
+    {readingDevice && <ReadingsPage key={readingDevice.id} device={readingDevice} session={session} onBack={() => { table.current?.restore(); setReadingDevice(null) }} />}
+    <div hidden={!!readingDevice} onClickCapture={() => { interacted.current = true }} onKeyDownCapture={() => { interacted.current = true }} onChangeCapture={() => { interacted.current = true }}>
       <div className="page-heading registry-heading"><div><p className="breadcrumbs">Главная / Приборы</p><h1>Приборы</h1><p>Оборудование и все текущие привязки NodeEquip.</p></div><span className="phase-pill">Только чтение</span></div>
       {data?.warnings.map((warning) => <SourceWarning key={warning.code} message={warning.message} />)}
-      <InventoryDetailStatus {...detail} />
+      <InventoryDetailStatus {...detail} close={closeDetail} />
       <SavedViews canApplyDefault={() => !interacted.current} resourceType="DEVICES" configuration={{ ...layout, ...(direction === 'desc' ? { direction } : {}), q: submittedQuery, ...attachmentSettings(attachmentFilter) }} onApply={settings => {
         setLayout(layoutFromSettings(settings)); setDirection(settings.direction ?? 'asc'); detail.close(); selection.clear(); page.reset(); setQuery(settings.q ?? ''); setSubmittedQuery(settings.q ?? ''); setAttachmentFilter(settings.attachmentState === 'UNATTACHED' ? 'false' : settings.attachmentState ?? (settings.attached == null ? '' : String(settings.attached)))
       }} />
@@ -164,20 +166,17 @@ export function DeviceRegistry({ session, initialDetailId }: { session: Session;
         </div>
         {exportError && <p role="alert">{exportError}</p>}
         <InventoryLayoutControls resource="DEVICES" value={layout} onChange={setLayout} />
-        <SelectionReview selection={selection} visibleIds={data?.items.map(item => item.id) ?? []} onOpen={detail.select} />
-        <div className="table-scroll"><table className="registry-table device-table" data-density={layout.density} style={{ width: tableWidth('DEVICES', layout) }}><InventoryColumnWidths resource="DEVICES" layout={layout} /><thead><tr><th className="selection-column"><PageSelection selection={selection} records={data?.items.map(deviceChoice) ?? []} loading={loading} /></th><th className="identity-column">Прибор</th>{columns.map(([id, label]) => <th key={id}>{label}</th>)}</tr></thead><tbody>
+        <SelectionReview selection={selection} visibleIds={data?.items.map(item => item.id) ?? []} onOpen={openDetail} />
+        <RegistryTable ref={table} label="Реестр приборов" className="device-table" density={layout.density} style={{ width: tableWidth('DEVICES', layout) }} onOpen={openDetail} onToggle={id => { const item = data?.items.find(item => item.id === id); if (item) selection.toggle(deviceChoice(item)) }}><InventoryColumnWidths resource="DEVICES" layout={layout} /><thead><tr><th className="selection-column"><PageSelection selection={selection} records={data?.items.map(deviceChoice) ?? []} loading={loading} /></th><th className="identity-column">Прибор</th>{columns.map(([id, label]) => <th key={id}>{label}</th>)}</tr></thead><tbody>
           {loading && <LoadingRows columns={2 + columns.length} />}
           {!loading && data?.items.length === 0 && <tr><td colSpan={2 + columns.length}><EmptyTable text="Приборы не найдены." /></td></tr>}
-          {!loading && data?.items.map((device) => <tr key={device.id} tabIndex={0} onClick={() => detail.select(device.id)} data-selected={selection.items.has(device.id)} onKeyDown={event => {
-            if (event.target !== event.currentTarget) return
-            if (event.key === 'Enter') detail.select(device.id)
-            if (event.key === ' ') { event.preventDefault(); if (!event.repeat) selection.toggle(deviceChoice(device)) }
-          }}><td className="selection-column"><RecordSelection selection={selection} record={deviceChoice(device)} /></td><td className="identity-column"><button className="registry-open" onClick={(event) => { event.stopPropagation(); detail.select(device.id) }} aria-label={`Открыть карточку прибора: ${device.name}`}>{device.name}</button><small>Equip {device.vzljotDeviceId}</small></td>{columns.map(([id]) => <Fragment key={id}>{{serial: (<td>{device.serial ?? '—'}</td>),type: (<td><strong>{device.type ?? '—'}</strong><small>{device.modification}</small></td>),address: (<td>{device.attachmentCount > 1 ? <span className="review-badge ambiguous">Конфликт размещения · {device.attachmentCount} привязки</span> : device.primaryAddress ? trimCity(device.primaryAddress) : <span className="muted">Не привязан</span>}</td>),verification: (<td>{formatDate(device.nextVerificationDate)}</td>),attachmentCount: (<td><span className={`number-chip ${device.attachmentCount > 1 ? 'warning' : ''}`}>{device.attachmentCount}</span></td>)}[id]}</Fragment>)}</tr>)}
-        </tbody></table></div>
+          {!loading && data?.items.map((device) => <tr key={device.id} data-record-id={device.id} onClick={() => openDetail(device.id)} data-selected={selection.items.has(device.id)}><td data-column="selection" className="selection-column"><RecordSelection selection={selection} record={deviceChoice(device)} /></td><td data-column="identity" className="identity-column"><button className="registry-open" onClick={(event) => { event.stopPropagation(); openDetail(device.id) }} aria-label={`Открыть карточку прибора: ${device.name}`}>{device.name}</button><small>Equip {device.vzljotDeviceId}</small></td>{columns.map(([id]) => <Fragment key={id}>{{serial: (<td data-column="serial">{device.serial ?? '—'}</td>),type: (<td data-column="type"><strong>{device.type ?? '—'}</strong><small>{device.modification}</small></td>),address: (<td data-column="address">{device.attachmentCount > 1 ? <span className="review-badge ambiguous">Конфликт размещения · {device.attachmentCount} привязки</span> : device.primaryAddress ? trimCity(device.primaryAddress) : <span className="muted">Не привязан</span>}</td>),verification: (<td data-column="verification">{formatDate(device.nextVerificationDate)}</td>),attachmentCount: (<td data-column="attachmentCount"><span className={`number-chip ${device.attachmentCount > 1 ? 'warning' : ''}`}>{device.attachmentCount}</span></td>)}[id]}</Fragment>)}</tr>)}
+        </tbody></RegistryTable>
         <InventoryNavigation {...page} hasNext={!!data?.nextCursor} next={() => { detail.close(); page.next() }} previous={() => { detail.close(); page.previous() }} />
       </section>
-      {selected && <DeviceInspector value={selected} onClose={detail.close} onReadings={() => setReadingDevice(selected)} />}
+      {selected && !readingDevice && <DeviceInspector value={selected} onClose={closeDetail} onReadings={() => { detail.close(); setReadingDevice(selected) }} />}
     </div>
+    </>
   )
 }
 
@@ -190,22 +189,22 @@ function ReviewBadge({ value }: { value: string }) {
 }
 
 function UuteInspector({ value, onClose }: { value: Uute; onClose: () => void }) {
-  return <div className="inspector-backdrop" onMouseDown={onClose}><aside className="inspector" aria-label="Карточка УУТЭ" onMouseDown={(event) => event.stopPropagation()}><div className="inspector-header"><div><p className="eyebrow dark">КАРТОЧКА УУТЭ</p><h2>{trimCity(value.node.addressPath)}</h2></div><button className="close-button" onClick={onClose} aria-label="Закрыть">×</button></div><div className="inspector-body">
+  return <InventoryInspector label="Карточка УУТЭ" onClose={onClose}><div className="inspector-header"><div><p className="eyebrow dark">КАРТОЧКА УУТЭ</p><h2>{trimCity(value.node.addressPath)}</h2></div><button data-inspector-close className="close-button" onClick={onClose} aria-label="Закрыть">×</button></div><div className="inspector-body">
     <ReviewBadge value={value.reviewState} />
     <section><h3>Защищённая идентичность</h3><dl><div><dt>Узел Vzljot</dt><dd>{value.node.name} · Node {value.node.vzljotNodeId}</dd></div><div><dt>Схема измерения</dt><dd>{value.meteringScheme ? `${value.meteringScheme.name} · MeasureScheme ${value.meteringScheme.vzljotMeasureSchemeId}` : 'Не указана'}</dd></div><div><dt>Адрес Vzljot</dt><dd>Address {value.node.vzljotAddressId}</dd></div></dl></section>
     <section><h3>Данные реестра</h3><dl><div><dt>Договор</dt><dd>{value.reference.contractNumber ?? '—'}</dd></div><div><dt>ЖЭС / РСО</dt><dd>{value.reference.zhes ?? '—'} / {value.reference.rso ?? '—'}</dd></div><div><dt>Исходная строка</dt><dd>{value.reference.sourceSheetName} · {value.reference.sourceRowNumber ?? '—'}</dd></div></dl></section>
     <section><h3>Текущие приборы · {value.devices.length}</h3>{value.devices.map((device) => <div className="device-line" key={device.id}><div><strong>{device.name}</strong><small>{device.serial ?? 'Без серийного номера'}</small></div><span>Equip {device.vzljotDeviceId}</span></div>)}</section>
-  </div></aside></div>
+  </div></InventoryInspector>
 }
 
 function DeviceInspector({ value, onClose, onReadings }: { value: Device; onClose: () => void; onReadings: () => void }) {
-  return <div className="inspector-backdrop" onMouseDown={onClose}><aside className="inspector" aria-label="Карточка прибора" onMouseDown={(event) => event.stopPropagation()}><div className="inspector-header"><div><p className="eyebrow dark">КАРТОЧКА ПРИБОРА</p><h2>{value.name}</h2><small>Equip {value.vzljotDeviceId}</small></div><button className="close-button" onClick={onClose} aria-label="Закрыть">×</button></div><div className="inspector-body">
+  return <InventoryInspector label="Карточка прибора" onClose={onClose}><div className="inspector-header"><div><p className="eyebrow dark">КАРТОЧКА ПРИБОРА</p><h2>{value.name}</h2><small>Equip {value.vzljotDeviceId}</small></div><button data-inspector-close className="close-button" onClick={onClose} aria-label="Закрыть">×</button></div><div className="inspector-body">
     <DeviceHistory key={value.id} deviceId={value.id} />
     <button className="secondary readings-open" onClick={onReadings}>Показания · график и таблица →</button>
     {value.currentAttachments.length > 1 && <div className="multi-warning"><strong>Несколько текущих привязок</strong><p>Обнаружены лишние привязки: у прибора должно быть одно текущее размещение. Требуется выбрать правильное размещение и проверить безопасное удаление прежних связей. Автоматическое исправление не выполняется.</p></div>}
     <section><h3>Паспортные данные</h3><dl><div><dt>Серийный номер</dt><dd>{value.serial ?? '—'}</dd></div><div><dt>Тип</dt><dd>{value.type ?? '—'} {value.vzljotTypeId ? `· ${value.vzljotTypeId}` : ''}</dd></div><div><dt>Модификация</dt><dd>{value.modification ?? '—'}</dd></div><div><dt>Следующая поверка</dt><dd>{formatDate(value.nextVerificationDate)}</dd></div></dl></section>
     <section><h3>Текущие привязки · {value.currentAttachments.length}</h3>{value.currentAttachments.length === 0 && <p className="muted">Прибор не привязан.</p>}{value.currentAttachments.map((location) => <div className="location-card" key={location.nodeEquipId}><strong>{location.addressPath ? trimCity(location.addressPath) : 'Адрес не указан'}</strong><span>{location.nodeName} · Node {location.vzljotNodeId}</span><small>NodeEquip {location.vzljotNodeEquipId}</small></div>)}</section>
-  </div></aside></div>
+  </div></InventoryInspector>
 }
 
 function LoadingRows({ columns }: { columns: number }) { return <>{[0, 1, 2].map((row) => <tr className="loading-row" key={row}>{Array.from({ length: columns }, (_, column) => <td key={column}><span /></td>)}</tr>)}</> }

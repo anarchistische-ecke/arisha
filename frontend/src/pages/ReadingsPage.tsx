@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { api, type Device, type Problem, type ReadingChannels, type ReadingPage as Page,
   type ReadingQuery, type ReadingChannel, type ReadingRow, type Session } from '../api/client'
 import { ReadingExports } from './ReadingExports'
@@ -8,6 +8,8 @@ export function ReadingsPage({ device, session, onBack }: { device: Device; sess
   const [metadata, setMetadata] = useState<ReadingChannels | null>(null)
   const [problem, setProblem] = useState<Problem | null>(null)
   const [attempt, setAttempt] = useState(0)
+  const back = useRef<HTMLButtonElement>(null)
+  useLayoutEffect(() => { back.current?.focus() }, [])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -18,7 +20,7 @@ export function ReadingsPage({ device, session, onBack }: { device: Device; sess
   }, [device.id, attempt])
 
   return <>
-    <button className="text-button readings-back" onClick={onBack}>← К прибору</button>
+    <button ref={back} className="text-button readings-back" onClick={onBack}>← К реестру приборов</button>
     <div className="page-heading registry-heading">
       <div><p className="breadcrumbs">Главная / Приборы / Показания</p><h1>Показания</h1>
         <p>{device.name} · № {device.serial ?? 'не указан'} · Equip {device.vzljotDeviceId}</p></div>

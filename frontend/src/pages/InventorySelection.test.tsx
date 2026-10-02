@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { api, type Device } from '../api/client'
 import { DeviceRegistry, UuteRegistry } from './InventoryPages'
 import { useInventorySelection } from './useInventorySelection'
+import { installDialogTestDouble } from './dialogTestDouble'
 
 vi.mock('../api/client', () => ({ api: vi.fn() }))
 vi.mock('./ReadingsPage', () => ({ ReadingsPage: ({ onBack }: { onBack: () => void }) => <button onClick={onBack}>Назад из показаний</button> }))
@@ -17,7 +18,7 @@ const devices = [device, { ...device, id: 'two', name: 'Прибор 2', vzljotD
 const uutes = [1, 2].map(id => ({ id: String(id), address: `Адрес ${id}`, nodeName: 'Узел', vzljotNodeId: id, reviewState: 'REVIEWED', deviceCount: 0, version: 0 }))
 const page = (items: object[], nextCursor: string | null = null) => ({ items, nextCursor, totalEstimate: 3, warnings: [] })
 const rowChoices = () => screen.getAllByRole('checkbox', { name: /^Выбрать:/ })
-beforeEach(() => { mockApi.mockReset() })
+beforeEach(() => { installDialogTestDouble(); mockApi.mockReset() })
 afterEach(cleanup)
 
 it.each(['devices', 'uutes'])('supports individual, mixed, and page-only selection in %s without opening details', async resource => {
@@ -60,20 +61,46 @@ it('retains selection through detail and readings, supports Space, and can remov
   mockApi.mockImplementation(async path => path === '/devices/one' ? device : page(devices))
   render(<DeviceRegistry session={session} />)
   const opener = await screen.findByRole('button', { name: 'Открыть карточку прибора: Прибор 1' })
-  fireEvent.keyDown(opener.closest('tr')!, { key: ' ' })
+  fireEvent.keyDown(opener.closest('td')!, { key: ' ' })
   expect(rowChoices()[0]).toBeChecked()
-  fireEvent.keyDown(opener.closest('tr')!, { key: ' ', repeat: true })
+  fireEvent.keyDown(opener.closest('td')!, { key: ' ', repeat: true })
   expect(rowChoices()[0]).toBeChecked()
   fireEvent.click(screen.getByText('Просмотреть выбранные записи (1)'))
   fireEvent.click(screen.getByRole('button', { name: 'Открыть выбранную запись: Прибор 1 · Equip 1' }))
   await screen.findByLabelText('Карточка прибора')
   fireEvent.click(screen.getByRole('button', { name: 'Показания · график и таблица →' }))
   fireEvent.click(screen.getByRole('button', { name: 'Назад из показаний' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Закрыть' }))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(rowChoices()[0]).toBeChecked()
   fireEvent.click(screen.getByText('Просмотреть выбранные записи (1)'))
   fireEvent.click(screen.getByRole('button', { name: 'Снять выбор: Прибор 1 · Equip 1' }))
   expect(rowChoices()[0]).not.toBeChecked()
+})
+
+it('returns from readings to the focused cell and scroll position without refetching or losing filters and selection', async () => {
+  mockApi.mockImplementation(async path => path === '/devices/one' ? device : page(devices))
+  render(<DeviceRegistry session={session} />)
+  await screen.findByRole('button', { name: 'Открыть карточку прибора: Прибор 1' })
+  fireEvent.change(screen.getByLabelText('Размещение', { selector: 'select' }), { target: { value: 'false' } })
+  await waitFor(() => expect(mockApi.mock.calls.at(-1)![0]).toBe('/devices?limit=50&attached=false'))
+  const cell = screen.getByRole('button', { name: 'Открыть карточку прибора: Прибор 1' }).closest('tr')!.querySelectorAll('td')[3]
+  const viewport = screen.getByRole('table').parentElement!
+  cell.focus()
+  fireEvent.keyDown(cell, { key: ' ' })
+  viewport.scrollLeft = 123; viewport.scrollTop = 44
+  fireEvent.keyDown(cell, { key: 'Enter' })
+  await screen.findByRole('dialog', { name: 'Карточка прибора' })
+  fireEvent.click(screen.getByRole('button', { name: 'Показания · график и таблица →' }))
+  expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  viewport.scrollLeft = 0; viewport.scrollTop = 0
+  const calls = mockApi.mock.calls.length
+  fireEvent.click(screen.getByRole('button', { name: 'Назад из показаний' }))
+  expect(cell).toHaveFocus()
+  expect(viewport.scrollLeft).toBe(123)
+  expect(viewport.scrollTop).toBe(44)
+  expect(rowChoices()[0]).toBeChecked()
+  expect(screen.getByLabelText('Размещение', { selector: 'select' })).toHaveValue('false')
+  expect(mockApi).toHaveBeenCalledTimes(calls)
 })
 
 it('clears selection on changed filters and explicit view application, but keeps it while editing draft search', async () => {
