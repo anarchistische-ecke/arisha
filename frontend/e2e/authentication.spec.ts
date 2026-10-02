@@ -243,6 +243,7 @@ test.describe.serial('real backend authentication', () => {
     await expect(table).not.toBeVisible()
     await back.click()
     await expect(cell).toBeFocused()
+    await expect(cell).toHaveCSS('outline-width', '2px')
     await expect(table.locator(`tr[data-record-id="${real.id}"]`).getByRole('checkbox')).toBeChecked()
     expect(await viewport.evaluate(element => ({ left: element.scrollLeft, top: element.scrollTop }))).toEqual(scroll)
     await expect(page.getByRole('combobox', { name: 'Размещение', exact: true })).toHaveValue('true')

@@ -375,7 +375,7 @@ select { min-height: 38px; padding: 8px 30px 8px 10px; color: var(--ink); border
 
 /* Bounded registry viewport supports sticky headers and keyboard page movement. */
 .registry-viewport { max-height: min(60vh, 650px); scroll-padding-top: 42px; }
-.registry-table td:focus-visible { outline: 2px solid var(--forest); outline-offset: -3px; background: #f7faf6; }
+.registry-viewport td:focus { outline: 2px solid var(--forest); outline-offset: -3px; background: #f7faf6; }
 .registry-viewport .selection-column { position: sticky; left: 0; z-index: 1; background: #fff; }
 .registry-viewport .identity-column { left: 44px; }
 .registry-viewport th.selection-column { z-index: 3; background: #f4f6f1; }
