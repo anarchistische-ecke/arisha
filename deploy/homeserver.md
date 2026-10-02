@@ -1169,3 +1169,62 @@ readings, one active device, zero imported UUTE bindings and zero broader snapsh
 state rows. Shared History UPDATE/DELETE remain denied. Full Sheet-compatible
 frozen identity/column groups are next; native source mapping/consistency and
 shared pilot ownership still gate broader activation. Phase 1 remains unaccepted.
+
+
+## Sheet-style registry column release — 2 October 2026
+
+Source `1156611267cbc2c978f838089eb43ba68ea823fb` built on Linux as
+`vzljot-operations:registry-columns-20261002`, image
+`sha256:49037a5015e66e214624e93be731b638aba7a86c5b7deaf8102bbfcc1ea72cc3`.
+The mandatory selection/№/ЖЭС/РСО/canonical address/UUTE block and available
+calculator/reference/node/scheme/provenance groups are deployed. Group state
+persists in saved views; older identity preferences normalize safely. Desktop
+identity is horizontally frozen, headers stay vertically sticky, and narrow panes
+keep all fields reachable. The toolbar wraps at narrow widths. See the
+[column contract](../docs/workspace/registry-columns-2026-10-02.md) for exact
+scope, raw-reference ownership and responsive behavior.
+
+The final full gate passed 212 backend tests with zero skips, 110 frontend tests
+and 12 Chromium scenarios, plus PostgreSQL role, discovery, operations,
+security-builder, verification and generated-contract checks. A hash-checked
+identical temporary source checkout avoided a Mac build-directory clean stall.
+Final evidence is retained on Mac and Linux:
+`artifacts/verification/20261002T133628Z-bigwork-verify-2a0236791766`.
+Visual inspection covered default, fully expanded/scrolled and narrow-pane grids.
+All three deployed frontend files match the browser-tested build byte for byte.
+
+Private Linux evidence is in `artifacts/releases/1156611/` (0700): source,
+Git bundle, saved image, prior private environment/Caddyfile, build/cutover logs,
+static-file verification, live aggregates and pre/post backup/recovery reports.
+Source archive SHA-256:
+`b5c137e4a2eecf8780470b73e3a123620e23bcb419d37d6103f8f8c1be472f49`;
+image archive SHA-256:
+`fd4573d1696b9ad94b3744cdeb9fa90b37b59ebc12895579798d3a07fcae7522`.
+The prior registry-filter release and `artifacts/releases/23389ca/image.tar`
+remain available for rollback. No new migration was required; maintenance
+validated V11 with the app stopped, and runtime roles were reapplied. Cutover
+held the backup lock. Extraction used `tar --no-overwrite-dir`; certificate mode
+stayed 0711 and non-root truststore readability passed before and after.
+
+Predeployment point `20261002T134300.829247Z.tar.gz.age` passed previous-image
+isolated trusted-HTTPS recovery in 96.94 seconds with a 34.81-second-old backup.
+Postdeployment point `20261002T134607.110456Z.tar.gz.age` passed exact saved-image
+recovery in 99.67 seconds with a 34.58-second-old backup. Each verified three
+artifacts and exercised account/staff/password/source limits, search, History,
+jobs/SSE, metrics and reading/filtered/selected XLSX workflows. These are
+same-server exercise measurements. Production was not modified by recovery;
+fixtures/mutations stayed in disposable restored PostgreSQL with external sources
+and automatic refresh disabled. Temporary restore containers, networks, volumes
+and decrypted directories were removed. Seven encrypted Linux-only copies remain
+under the existing seven-day/15 GB policy.
+
+The release is `DEPLOYED_VERIFIED` at 13:48:27 UTC. Its saved image is running
+healthy; CA-validated homepage/readiness return 200, anonymous administration/UUTE
+list return 401 and the monitor is OK. Pilot refresh succeeded at 13:47:03 UTC
+without errors. Production remains V11 with 168 current pilot readings, one active
+device, zero imported UUTE bindings and zero broader snapshot state rows. Shared
+History UPDATE/DELETE remain denied. This releases the layout and reference
+projection; operational/work groups and full compatibility XLSX still await their
+modules and reviewed data. Next is pilot/wider-inventory writer coexistence and
+activation/health gates against fixtures, then native source consistency/mapping
+review before broader activation. Phase 1 remains unaccepted.

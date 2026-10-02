@@ -965,3 +965,50 @@ History, jobs/SSE and metrics workflows; three artifacts verified in each drill.
 The monitor is OK, temporary restore resources/plaintext were removed and seven
 Linux-only encrypted backups remain. The release is `DEPLOYED_VERIFIED` at
 10:26:26 UTC; see the [deployment and recovery record](../deploy/homeserver.md#registry-filter-release--2-october-2026).
+
+
+## Sheet-style registry reference columns — 2 October 2026
+
+The [column contract](workspace/registry-columns-2026-10-02.md) completes the
+mandatory selection/№/ЖЭС/РСО/canonical address/UUTE block and available
+read-only calculator, reference, node/scheme and provenance groups. Group controls
+retain selection, filter/sort/cursor and the underlying page without a request.
+Saved views retain groups and optional-column order/width/visibility; legacy
+ordinal/ЖЭС/РСО layout settings normalize to the mandatory identity block.
+Desktop identity stays visible during horizontal scrolling; headers remain
+sticky during vertical scrolling.
+Narrow panes retain every identity field but unfreeze all except selection so
+right-hand fields remain reachable; the toolbar wraps rather than clipping.
+
+The list projects the retained reference profile and review evidence in its
+existing bounded query, without per-row detail or live source requests. Canonical
+addresses remain separate from aliases; missing addresses show «Адрес не указан».
+Leading zeroes and ambiguous calculator strings remain raw; no device match or
+metering principle is inferred. No migration, source grant or UUTE import changed.
+Operational/communication/access/work groups and compatibility XLSX remain open.
+
+Source `1156611` passed the full gate: 212 backend tests with zero skips, 110
+frontend tests and 12 Chromium scenarios, plus PostgreSQL role, discovery,
+operations, security-builder, verification and generated-contract checks.
+Evidence: `artifacts/verification/20261002T133628Z-bigwork-verify-2a0236791766`.
+An identical hash-checked temporary checkout avoided the Mac build-directory
+clean stall. Browser checks cover real group/saved-view persistence, a synthetic
+50-row full frozen boundary, keyboard scrolling/selection/detail return and a
+640-pixel window with reachable fields and toolbar dropdowns. Desktop and narrow
+screenshots were inspected; the final gate includes the toolbar correction.
+
+Next: harden pilot/wider-inventory writer coexistence and activation/health gates
+against fixtures, then review native SQL Server isolation/projection/date/time
+semantics before enabling broader inventory refresh. Operational profiles/issues
+supply the remaining column groups; Phase 1 remains unaccepted.
+
+
+The source is deployed as `vzljot-operations:registry-columns-20261002`; its
+running image is healthy and all frontend hashes match the tested build.
+Fresh predeployment and exact-image postdeployment encrypted recovery passed
+trusted-HTTPS account/password/source-limit, search, History, jobs/SSE, metrics
+and XLSX workflows. Three artifacts verified per drill; temporary restore resources
+and plaintext were removed. Seven Linux-only encrypted backups remain. The monitor
+is OK, pilot refresh continues without errors and broader ingestion remains disabled.
+The release is `DEPLOYED_VERIFIED` at 13:48:27 UTC; see the
+[deployment/recovery record](../deploy/homeserver.md#sheet-style-registry-column-release--2-october-2026).

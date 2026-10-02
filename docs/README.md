@@ -118,3 +118,5 @@ Current discovery evidence:
   hierarchy.
 
 Current registry filters: [reference and next-verification filters](workspace/registry-filters-2026-10-02.md).
+
+Current registry columns: [Sheet-style identity and reference groups](workspace/registry-columns-2026-10-02.md).

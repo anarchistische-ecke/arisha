@@ -12,6 +12,9 @@ registries, cursor-paginated inventory APIs, and detail inspectors that keep
 Vzljot `Address`, `Node`, `MeasureScheme`, `Equip`, and `NodeEquip` identities
 explicit. The registry exposes exact ЖЭС/РСО/type and inclusive next-verification filters,
 with known/unknown dates, saved-view restoration and matching filtered XLSX.
+The UUTE reference workspace has a mandatory frozen identity block and saved
+collapsible calculator/reference/node/scheme/provenance groups; operational
+groups still depend on their modules.
 The header's **Глобальный поиск** searches saved addresses, reviewed
 UUTEs and devices, with stable-ID navigation, observation/provenance labels,
 keyboard shortcuts and retry feedback. Issue search awaits the issue module.

@@ -592,3 +592,10 @@ audit/outbox writes are transactional. The UI presents affected roles/state,
 requires confirmation and clears password fields after every submission. A
 version conflict requires reopening refreshed information. The separate account
 journal displays before/after state and reasons only to administrators.
+
+
+Registry column implementation: the [Sheet-style reference layout](workspace/registry-columns-2026-10-02.md)
+fixes №/ЖЭС/РСО/address/UUTE identities, exposes retained ReferenceProfile/review
+evidence in GET /uutes and persists UUTE-only collapsedGroups. Legacy identity
+layout preferences normalize safely; operational/work groups and compatibility
+XLSX await their modules and reviewed data.

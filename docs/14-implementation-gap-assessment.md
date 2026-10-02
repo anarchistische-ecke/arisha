@@ -15,8 +15,10 @@ open. The original assessment below is retained as the review baseline.
 Follow-up, 2 October 2026: staff administration, persistent source login limits
 and offline password screening are deployed. Registry cell navigation and
 context-preserving detail/readings return are implemented in work package 6; see
-the [interaction record](workspace/registry-navigation-2026-10-02.md). Full frozen
-Sheet identity/column groups and broader snapshot ingestion remain open.
+the [interaction record](workspace/registry-navigation-2026-10-02.md). The full frozen
+identity block and available reference groups are now implemented; see the
+[column contract](workspace/registry-columns-2026-10-02.md). Operational/work groups
+and broader snapshot ingestion remain open.
 Reference/next-verification filters are implemented with saved views and matching
 XLSX; see the [filter contract](workspace/registry-filters-2026-10-02.md). This dated follow-up does not change the original coverage
 assessment or accept a phase.
@@ -415,3 +417,16 @@ identity/groups and wider production inventory remain open. See the
 
 The filter release is deployed and recovery-verified on `homeserver-ts`; see the
 [deployment record](../deploy/homeserver.md#registry-filter-release--2-october-2026).
+
+
+## Follow-up — 2 October 2026: Sheet-style reference groups
+
+The full mandatory identity block and available calculator/reference/node/scheme/
+provenance groups are implemented with saved-view backward compatibility and
+narrow-pane keyboard access. The full gate passed 212 backend tests with no skips,
+110 frontend tests and 12 browser scenarios. This is the available reference
+workspace, not the operational/issue modules or a compatibility workbook export.
+See the [column contract](workspace/registry-columns-2026-10-02.md) and current plan.
+
+The reference-column release is deployed and recovery-verified on `homeserver-ts`;
+see the [deployment record](../deploy/homeserver.md#sheet-style-registry-column-release--2-october-2026).
