@@ -1396,3 +1396,79 @@ Both drill containers/volumes and the temporary Linux source checkout were
 removed. Saved release archives remain private. Existing exact-image encrypted
 recovery evidence still applies. Next are governed scheduling/retries/attempt
 metrics and reviewed scope/date/rollback activation. Phase 1 remains unaccepted.
+
+## Production inventory diagnostics release — 3 October 2026
+
+Source `a8c96d3dff2a92cb81661158fdacf6d57c304b3c` is deployed on `homeserver-ts`
+as `vzljot-operations:inventory-diagnostics-20261003`, saved image
+`sha256:1d4e7f8bae5faf6b857d6d784550222a8b26c21d31b655f7edbcbf877b77f09d`.
+V13 adds constant-size durable attempt storage for the fixture coordinator's
+leases, retry deadlines and counters. Production registers read-only Micrometer
+aggregates independently of that coordinator: FULL ownership/publication health,
+success age, lease/evidence conditions and durable attempt counters. Only fixed
+state/outcome tags and aggregate values are selected. Collection failure makes
+domain values unknown and availability zero. Administration requires the existing
+live-session `integrations.manage` boundary. No production writer, capture caller,
+ownership transfer, source grant or UUTE import was introduced.
+
+The full gate passed 240 backend tests with zero skips, 110 frontend tests and
+12 Chromium scenarios, plus PostgreSQL roles, 130 discovery, 25 operations,
+security-builder, verification and generated-contract checks. Local/Linux evidence:
+`artifacts/verification/20261002T224353Z-bigwork-verify-cafc73e6b20c`.
+The fixture retry increment's earlier complete gate is retained alongside it.
+Implementation bytes were hash-checked against the disposable Mac checkout;
+frontend/OpenAPI source is unchanged. New tests cover durable retry/lease behavior,
+actual read-only aggregates, stale publication despite new attempts, scope/epoch/
+clock/evidence refusal, cache failure/recovery and metric permission/logout denial.
+
+Private Linux release evidence in `artifacts/releases/a8c96d3/` (0700) includes
+source/Git bundle, both verification runs, saved image, prior deployment files,
+build/cutover logs, aggregate live checks and encrypted backup/recovery reports.
+Source archive SHA-256:
+`c6030b1ae2667d5adad19dc1b114e117ed694fb8817fd5428c29962c7f7806aa`;
+image archive SHA-256:
+`4e6f695d7970be4611a18dcec20206308d36ed70d597be6de4ba39fc4fa3cab7`.
+Cutover held the shared backup lock, stopped the app, extracted source with
+`tar --no-overwrite-dir`, migrated as the maintenance role, reapplied runtime
+grants and started the non-root saved image. Certificate-directory mode remains
+0711 and SQL truststore readability passed before/after startup.
+
+Predeployment recovery point `20261002T224957.330608Z.tar.gz.age` passed prior-image
+trusted-HTTPS recovery in 101.64 seconds, 34.47 seconds old at exercise start.
+Postdeployment point `20261002T225348.682986Z.tar.gz.age` passed exact-image
+recovery in 137.79 seconds, 37.10 seconds old at start. Three original artifacts
+verified per drill, alongside account/password/source-limit, search, History,
+jobs/SSE, metrics and reading/filtered/selected XLSX workflows. The postdeployment
+`--inventory-metrics` drill seeds only disposable FULL state and reconciles stale/
+failed publication and durable counters across a real restored-app restart.
+External connectors and automatic refresh remain disabled in all restored apps.
+
+The separately labelled previous-image/V13 compatibility exercise passed in
+95.72 seconds, using the same postdeployment point 205.03 seconds old at start.
+Original encrypted bytes, database dump and member hashes were unchanged. This
+is schema compatibility, not exact-image recovery. The preceding ownership image
+and `artifacts/releases/c5d1e6f/image.tar` remain available for rollback only while
+the installation retains its present PILOT-owned scope. Compatibility after a
+future FULL handoff is not established by these exercises.
+
+The release is DEPLOYED_VERIFIED at 22:59:48 UTC (3 October, 01:59:48 Moscow).
+Its running image matches the saved digest and production-only profile; all
+three frontend file hashes match the tested build. CA-validated homepage/readiness
+return 200; anonymous administration/UUTE/inventory metrics return 401. Monitor
+and backup-hash checks pass. The exact diagnostic aggregate executed as the real
+runtime role in a read-only rollback transaction returns zero monitored FULL
+scope/counters and unknown success age, without fabricating a publication.
+
+Production is V13 with PILOT epoch zero, 168 selected readings, one active device,
+zero UUTE bindings, zero wider snapshot states and zero runtime attempt rows.
+The independent reading pointer matches the existing pilot selection; pilot
+refresh succeeded at 22:58:46 UTC with no error. History UPDATE/DELETE remain denied.
+All restore containers/networks/volumes, decrypted directories and temporary Linux
+build source are removed. Seven Linux-only encrypted backups remain under the
+seven-day/15 GB policy. No production rows, recovery keys or saved images were
+transferred to Mac. These remain same-server drills, not full-host recovery.
+
+Next: governed production driver and handoff/rollback audit with mapping/scope/date
+review, metrics collection/remote escalation, representative source reconciliation/
+performance and measured live outage/recovery. Wider ingestion remains disabled;
+Phase 1 remains unaccepted. See the [diagnostic contract](../docs/workspace/inventory-diagnostics-2026-10-03.md).

@@ -892,8 +892,9 @@ fencing, clock reversal and authorization/source activation gates. Existing
 coexistence recovery tests now honor the persisted retry deadline. The first run
 found one remaining immediate-retry expectation; the final full run passed.
 Tested implementation file hashes match this workspace and are retained with the
-evidence. This source increment has not been deployed; the latest recorded
-production image remains V12/PILOT-owned with wider ingestion disabled.
+evidence. At this initial source-verification point the increment was not deployed;
+the production diagnostics release below subsequently includes V13 while retaining
+PILOT ownership and disabled wider ingestion.
 
 ## Production inventory diagnostics — 3 October 2026
 
@@ -915,8 +916,25 @@ cache failure/recovery and authenticated metric/logout behavior are covered.
 The optional encrypted recovery drill now reconciles inventory aggregates against
 disposable FULL state and counters across a real restored-application restart.
 
-Source verification is complete. Linux build, predeployment recovery, V13 cutover
-and postdeployment exact-image/previous-image recovery are being recorded below.
+Source `a8c96d3` is deployed on `homeserver-ts` as
+`vzljot-operations:inventory-diagnostics-20261003`. V13 migrated with the app
+stopped under the backup lock; runtime grants were reapplied. Fresh predeployment
+and exact-image postdeployment encrypted recovery passed trusted-HTTPS account,
+password/source-limit, search, History, jobs/SSE, metrics and XLSX workflows.
+The new aggregate/counter checks passed across a real restored-app restart.
+Three artifacts verified per drill. A separately labelled prior-image/V13
+compatibility exercise also passed without changing original encrypted bytes or
+the database dump. Compatibility remains limited to the present PILOT-owned scope.
+
+The release is DEPLOYED_VERIFIED at 01:59:48 Moscow on 3 October. The saved image
+is healthy; all three frontend hashes match the full-gate build. Trusted HTTPS,
+monitor/backup integrity and the exact aggregate under the real runtime role pass.
+Production retains PILOT epoch zero, 168 readings, one active device, zero wider
+snapshots/runtime rows and zero imported UUTE bindings. History UPDATE/DELETE
+remain denied. Temporary recovery resources/plaintext and the Linux build checkout
+are removed. Seven Linux-only encrypted backups remain. See the
+[deployment/recovery record](../deploy/homeserver.md#production-inventory-diagnostics-release--3-october-2026).
+
 Mapping/scope/date projection, governed production scheduling/handoff/rollback,
 a metrics collector, live source outage/recovery and representative reconciliation/
 load remain open. Wider ingestion is disabled and Phase 1 remains unaccepted.

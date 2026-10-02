@@ -79,6 +79,8 @@ Full verification evidence is recorded in the readiness plan.
 Next implement the governed production driver, reviewed configuration/handoff and
 rollback audit, production diagnostics/collection and operational retry handling.
 Source reconciliation, representative load and five-minute live outage/recovery
-measurements follow activation review. This source increment is not deployed;
-the latest recorded production state remains the V12 PILOT-owned release. Wider
-ingestion, UUTE import and Phase 1 acceptance remain open.
+measurements follow activation review. Initial source verification did not deploy
+this increment; V13 is now included in the production diagnostics release. Its
+deployment/recovery evidence is recorded in the readiness plan and
+[deployment record](../../deploy/homeserver.md). The fixture coordinator remains
+absent in production. Wider ingestion, UUTE import and Phase 1 acceptance remain open.

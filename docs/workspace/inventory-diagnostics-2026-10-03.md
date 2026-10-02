@@ -43,7 +43,8 @@ counters; they survive restart. Removing an installation or monitoring scope can
 reduce a total. An unavailable query clears cached domain values to NaN and sets
 availability to zero. It does not return old healthy values or fabricate zero
 failures. Missing success evidence and future/obsolete success times give unknown
-age. Values reflect the last aggregate collection and can be five seconds old.
+age. The cache expires five seconds after collection completes. Values reflect
+the query's observation time; collection/connection latency adds to their age.
 
 ## Verification and deployment
 
