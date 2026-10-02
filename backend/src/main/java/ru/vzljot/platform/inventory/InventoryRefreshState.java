@@ -4,6 +4,7 @@ import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.UUID;
+import java.util.Optional;
 import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -18,8 +19,9 @@ class InventoryRefreshState {
     private final JdbcTemplate jdbc;
     private final Clock clock;
     private final InventoryPublicationOwnership ownership;
-    InventoryRefreshState(JdbcTemplate jdbc, Clock clock,InventoryPublicationOwnership ownership) {
-        this.jdbc=jdbc; this.clock=clock; this.ownership=ownership;
+    private final InventoryRefreshAttempts attempts;
+    InventoryRefreshState(JdbcTemplate jdbc, Clock clock,InventoryPublicationOwnership ownership,InventoryRefreshAttempts attempts) {
+        this.jdbc=jdbc; this.clock=clock; this.ownership=ownership;this.attempts=attempts;
     }
     record Attempt(UUID installation, UUID token, long generation, Instant startedAt,long ownerEpoch) {}
 
@@ -41,7 +43,21 @@ class InventoryRefreshState {
                     last_error=CASE WHEN inventory_snapshot_state.owner_epoch=excluded.owner_epoch THEN inventory_snapshot_state.last_error END
             RETURNING generation
             """, Long.class,installation,token,Timestamp.from(now),lease.epoch());
-        return new Attempt(installation,token,generation,now,lease.epoch());
+        var attempt=new Attempt(installation,token,generation,now,lease.epoch());
+        attempts.begun(attempt);
+        return attempt;
+    }
+    @Transactional(propagation=Propagation.REQUIRES_NEW)
+    public Optional<Attempt> beginDue(UUID installation,boolean scheduled) {
+        guard(installation);
+        var lease=ownership.lock(installation,FULL);
+        if(lease.owner()!=FULL) throw InventorySnapshot.failure("INVENTORY_PUBLICATION_OWNER_CONFLICT");
+        return attempts.available(installation,lease.epoch(),scheduled)?Optional.of(begin(installation)):Optional.empty();
+    }
+    @Transactional(readOnly=true,propagation=Propagation.REQUIRES_NEW)
+    public InventoryRefreshAttempts.Runtime runtime(UUID installation) {
+        guard(installation);
+        return attempts.read(installation);
     }
     void guard(UUID installation) {
         if (installation == null || !Boolean.TRUE.equals(jdbc.queryForObject("""
@@ -80,7 +96,6 @@ class InventoryRefreshState {
     public void failed(Attempt attempt,String code) {
         var lease=ownership.lock(attempt.installation(),FULL);
         if(lease.owner()!=FULL || lease.epoch()!=attempt.ownerEpoch()) return;
-        jdbc.update("UPDATE inventory_snapshot_state SET last_error=? WHERE installation_id=? AND attempt_id=? AND owner_epoch=?",
-                code,attempt.installation(),attempt.token(),attempt.ownerEpoch());
+        attempts.failed(attempt,code);
     }
 }

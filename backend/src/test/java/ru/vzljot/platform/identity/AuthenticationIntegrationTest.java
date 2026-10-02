@@ -175,17 +175,23 @@ class AuthenticationIntegrationTest {
             assertThat(browser.login(PASSWORD).statusCode()).isEqualTo(200);
             assertThat(browser.request("GET", "/actuator/metrics", null, false).statusCode()).isEqualTo(403);
             assertThat(browser.request("GET", "/actuator/metrics/vzljot.pilot.refresh.snapshot.age", null, false).statusCode()).isEqualTo(403);
+            assertThat(browser.request("GET", "/actuator/metrics/vzljot.inventory.attempts", null, false).statusCode()).isEqualTo(403);
             assertThat(browser.request("POST", "/api/v1/session/logout", null, true).statusCode()).isEqualTo(204);
             jdbc.update("INSERT INTO user_role(user_id,role_code,granted_at) VALUES (?,'ADMINISTRATOR',now())", userId);
             assertThat(browser.login(PASSWORD).statusCode()).isEqualTo(200);
             var names = browser.request("GET", "/actuator/metrics", null, false);
             assertThat(names.statusCode()).isEqualTo(200);
             assertThat(names.body()).contains("vzljot.pilot.refresh.snapshot.age");
+            assertThat(names.body()).contains("vzljot.inventory.diagnostics.available","vzljot.inventory.attempts");
+            var inventory=browser.request("GET", "/actuator/metrics/vzljot.inventory.monitored", null, false);
+            assertThat(inventory.statusCode()).isEqualTo(200);
+            assertThat(json.readTree(inventory.body()).path("measurements").get(0).path("value").asDouble()).isZero();
             var age = browser.request("GET", "/actuator/metrics/vzljot.pilot.refresh.snapshot.age", null, false);
             assertThat(age.statusCode()).isEqualTo(200);
             assertThat(json.readTree(age.body()).path("name").asText()).isEqualTo("vzljot.pilot.refresh.snapshot.age");
             assertThat(browser.request("POST", "/api/v1/session/logout", null, true).statusCode()).isEqualTo(204);
             assertThat(browser.request("GET", "/actuator/metrics", null, false).statusCode()).isEqualTo(401);
+            assertThat(browser.request("GET", "/actuator/metrics/vzljot.inventory.attempts", null, false).statusCode()).isEqualTo(401);
         }
     }
 

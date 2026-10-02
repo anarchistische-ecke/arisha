@@ -25,6 +25,7 @@ def main():
     parser.add_argument('--selected-xlsx-export', action='store_true')
     parser.add_argument('--inventory-load', action='store_true')
     parser.add_argument('--metrics', action='store_true')
+    parser.add_argument('--inventory-metrics', action='store_true')
     parser.add_argument('--reading-xlsx', action='store_true')
     parser.add_argument('--history', action='store_true')
     parser.add_argument('--jobs', action='store_true')
@@ -85,6 +86,8 @@ def main():
             command.append('--search')
         if args.metrics:
             command.append('--metrics')
+        if args.inventory_metrics:
+            command.append('--inventory-metrics')
         if args.inventory_load:
             command.append('--inventory-load')
         subprocess.run(command, check=True, stdout=subprocess.DEVNULL)

@@ -12,7 +12,7 @@ class InventoryRefreshServiceTest {
     @Test void secondaryStatusFailureKeepsOriginalSanitizedFailure() {
         var state=mock(InventoryRefreshState.class);var publisher=mock(InventorySnapshotPublisher.class);
         var installation=UUID.randomUUID();var attempt=new InventoryRefreshState.Attempt(installation,UUID.randomUUID(),0,InventorySnapshotTest.NOW,0);
-        when(state.begin(installation)).thenReturn(attempt);
+        when(state.beginDue(installation,false)).thenReturn(java.util.Optional.of(attempt));
         doThrow(new IllegalStateException("private database detail")).when(state).failed(any(),any());
         var service=new InventoryRefreshService(state,publisher);
         assertThatThrownBy(()->service.refreshFixture(installation,()->{throw InventorySnapshot.failure("INVENTORY_SOURCE_LIMIT_EXCEEDED");}))

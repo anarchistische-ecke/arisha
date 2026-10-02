@@ -46,8 +46,12 @@ and fixture handoff/health gates are implemented; see the
 [ownership contract](workspace/inventory-ownership-2026-10-02.md). Native SQL Server projection/isolation/local-conversion evidence now passes; see
 the [3 October review record](discovery/native-inventory-mapping-2026-10-03.md).
 Ownership-aware local health monitoring is implemented; see the
-[monitoring contract](workspace/inventory-monitoring-2026-10-03.md). Next is governed
-production refresh scheduling, bounded retries, durable attempt metrics and handoff,
+[monitoring contract](workspace/inventory-monitoring-2026-10-03.md). Fixture-gated
+durable attempt counters, leases and retry admission are now implemented; see the
+[refresh runtime contract](workspace/inventory-refresh-runtime-2026-10-03.md).
+Read-only production diagnostics are implemented; see the
+[metrics contract](workspace/inventory-diagnostics-2026-10-03.md). Next is governed
+production refresh scheduling, a metrics collector and handoff,
 retaining explicit scope/date-projection and rollback-policy review gates. The full frozen identity
 block and available
 reference groups are implemented; see the [column contract](workspace/registry-columns-2026-10-02.md).
@@ -858,3 +862,61 @@ zero wider states/UUTE bindings and denied History UPDATE/DELETE. Private Linux
 release/drill evidence is under `artifacts/operations/inventory-monitor-20261003/`.
 Both disposable drill containers/volumes and the temporary Linux checkout were
 removed. Existing encrypted image/schema recovery evidence remains applicable.
+
+## Durable inventory refresh coordination — 3 October 2026
+
+The [runtime contract](workspace/inventory-refresh-runtime-2026-10-03.md) adds V13
+constant-size PostgreSQL attempt accounting, a 120-second lease, 60-second due
+cadence after success and 15/30/60-second persisted failure backoff. Permission-checked
+manual and due-tick fixture calls share admission; capture runs outside PostgreSQL
+transactions. Expired captures and publications cannot commit domain changes or
+success accounting. Abandoned leases are counted once and retried on a later tick.
+Counters and retry deadlines survive application restart; obsolete tokens/epochs
+cannot alter newer state. No legacy counters are inferred.
+
+The increment remains fixture-only, absent with production even when verification
+is enabled. It registers no automatic source caller or HTTP route. The local
+monitor's existing publication-age checks remain applicable, but production metrics
+collection, the governed scheduler and ownership handoff/rollback are still open.
+Mapping/scope/date-projection review, live source outage/recovery measurements and
+representative reconciliation/load continue to gate wider activation. No source
+write or UUTE import occurs, and Phase 1 remains unaccepted.
+
+The full gate passed 234 backend tests with zero skips, 110 frontend tests and
+12 Chromium scenarios, plus PostgreSQL role, 130 discovery, 22 operations,
+security-builder, verification and generated-contract checks. Evidence:
+`artifacts/verification/20261002T221846Z-bigwork-verify-f8bed6cee8dc`.
+The ten new PostgreSQL regressions cover concurrency, due/retry boundaries,
+restart persistence, crash recovery, late capture/publication rollback, token/epoch
+fencing, clock reversal and authorization/source activation gates. Existing
+coexistence recovery tests now honor the persisted retry deadline. The first run
+found one remaining immediate-retry expectation; the final full run passed.
+Tested implementation file hashes match this workspace and are retained with the
+evidence. This source increment has not been deployed; the latest recorded
+production image remains V12/PILOT-owned with wider ingestion disabled.
+
+## Production inventory diagnostics — 3 October 2026
+
+The [diagnostic contract](workspace/inventory-diagnostics-2026-10-03.md) adds
+administrator-only read-only Micrometer aggregates over FULL ownership, snapshot
+health, maximum success age, runtime evidence/leases and durable attempt counters.
+One five-second-timeout PostgreSQL statement selects only counts/age; metric reads
+share a five-second monotonic cache. Collection failure makes domain values unknown
+and availability zero, without returning old healthy values. No new source caller,
+production writer, activation flag or ownership transfer is registered.
+
+The full gate passed 240 backend tests with zero skips, 110 frontend tests and
+12 Chromium scenarios, plus PostgreSQL role, 130 discovery, 25 operations,
+security-builder, verification and generated-contract checks. Evidence:
+`artifacts/verification/20261002T224353Z-bigwork-verify-cafc73e6b20c`.
+The production-profile boundary, actual aggregate SQL, stale publication despite
+new attempts, missing/wrong ownership/epochs, invalid evidence, durable counters,
+cache failure/recovery and authenticated metric/logout behavior are covered.
+The optional encrypted recovery drill now reconciles inventory aggregates against
+disposable FULL state and counters across a real restored-application restart.
+
+Source verification is complete. Linux build, predeployment recovery, V13 cutover
+and postdeployment exact-image/previous-image recovery are being recorded below.
+Mapping/scope/date projection, governed production scheduling/handoff/rollback,
+a metrics collector, live source outage/recovery and representative reconciliation/
+load remain open. Wider ingestion is disabled and Phase 1 remains unaccepted.

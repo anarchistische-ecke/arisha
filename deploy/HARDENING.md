@@ -187,6 +187,15 @@ and denial after logout are checked. Reviewed UUTE search/navigation is covered
 by synthetic PostgreSQL/browser tests; the production pilot has no imported UUTE
 bindings. All exercise accounts and data stay in the isolated restored database.
 
+For inventory diagnostic releases, add `--inventory-metrics` alongside `--metrics`.
+The restored PILOT-only baseline must have zero monitored wider scope. The drill
+seeds a separate FULL fixture in the disposable database, reconciles aggregate
+health and durable attempt counters through trusted HTTPS, restarts only the
+restored application, checks stale/failed publication and removes the fixture.
+It also verifies logout denial. No live ownership transfer or source capture runs.
+The [diagnostic contract](../docs/workspace/inventory-diagnostics-2026-10-03.md)
+documents fixed tags, the five-second shared cache and unavailable/unknown values.
+
 ## Release recovery
 
 When staging a source archive over an existing Linux checkout, use GNU tar's

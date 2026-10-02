@@ -46,7 +46,7 @@ sidebar. It shows effective connector gates, snapshot age, and explicit
 synthetic/mixed data labels. Configuration flags never imply a working live
 connection. Administrative evidence and schema fingerprints remain restricted
 to administrators. A separate administrator-only SQL connection probe is available;
-wider live data adapters and integration metrics remain pending.
+wider live data adapters remain pending.
 A [broader inventory snapshot foundation](docs/workspace/inventory-snapshots-2026-10-02.md)
 is verified against fixtures, with atomic publication and retained attachment
 history. Its coordinator/publisher are absent in production; native source
@@ -56,8 +56,12 @@ and governed production ownership handoff/rollback remain required before activa
 reading pointer](docs/workspace/inventory-ownership-2026-10-02.md) are implemented;
 explicit handoff remains fixture-only. The [local operations monitor](docs/workspace/inventory-monitoring-2026-10-03.md)
 now checks wider ownership/epoch and publication health, preserves alerts during
-deferred checks, and passed a synthetic timed failure/recovery drill. Production
-refresh scheduling/retries and reviewed wider activation remain pending.
+deferred checks, and passed a synthetic timed failure/recovery drill. The
+[fixture refresh coordinator](docs/workspace/inventory-refresh-runtime-2026-10-03.md)
+now retains attempt counters, leases and retry deadlines in PostgreSQL. The
+[production diagnostic metrics](docs/workspace/inventory-diagnostics-2026-10-03.md)
+read aggregate ownership/publication health and durable counters without capturing
+source data. Production scheduling, a metrics collector and reviewed wider activation remain pending.
 
 The supplied `VzljotSp` SQL Server DDL has now been reconciled with the design.
 The documentation distinguishes Vzljot addresses, nodes, metering schemes,

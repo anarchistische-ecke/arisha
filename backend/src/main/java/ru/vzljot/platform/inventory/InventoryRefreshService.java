@@ -1,6 +1,7 @@
 package ru.vzljot.platform.inventory;
 
 import java.util.UUID;
+import java.util.Optional;
 import java.time.Instant;
 import java.util.function.Supplier;
 import org.springframework.context.annotation.Profile;
@@ -22,12 +23,34 @@ public class InventoryRefreshService {
             Instant lastAttemptAt,Instant lastSuccessAt,String reasonCode,long staleAfterSeconds) {}
     @PreAuthorize("hasAuthority('integrations.manage')")
     public Status statusFixture(UUID installation) { return state.status(installation); }
+    public record RuntimeStatus(long ownerEpoch,Instant startedAt,Instant leaseUntil,Instant nextAttemptAt,
+            Instant completedAt,Long lastDurationMs,long consecutiveFailures,long started,long succeeded,
+            long failed,long expired,long superseded) {}
+    @PreAuthorize("hasAuthority('integrations.manage')")
+    public RuntimeStatus runtimeFixture(UUID installation) {
+        var runtime=state.runtime(installation);
+        return runtime==null?null:new RuntimeStatus(runtime.ownerEpoch(),runtime.startedAt(),runtime.leaseUntil(),
+            runtime.nextAttemptAt(),runtime.completedAt(),runtime.lastDurationMs(),runtime.consecutiveFailures(),
+            runtime.started(),runtime.succeeded(),runtime.failed(),runtime.expired(),runtime.superseded());
+    }
     @PreAuthorize("hasAuthority('integrations.manage')")
     public InventorySnapshotPublisher.Result refreshFixture(UUID installation,Supplier<InventorySnapshot> source) {
+        rejectAmbientTransaction();
+        var attempt=state.beginDue(installation,false).orElseThrow(()->InventorySnapshot.failure("INVENTORY_REFRESH_DEFERRED"));
+        return capture(attempt,source);
+    }
+    /** One due attempt per tick, no sleeping/retry loop or production capture registration. */
+    @PreAuthorize("hasAuthority('integrations.manage')")
+    public Optional<InventorySnapshotPublisher.Result> refreshDueFixture(UUID installation,Supplier<InventorySnapshot> source) {
+        rejectAmbientTransaction();
+        return state.beginDue(installation,true).map(attempt->capture(attempt,source));
+    }
+    private void rejectAmbientTransaction() {
         // Capture must never hold a caller's PostgreSQL transaction or connection locks.
         if (TransactionSynchronizationManager.isActualTransactionActive())
             throw InventorySnapshot.failure("INVENTORY_CAPTURE_TRANSACTION_FORBIDDEN");
-        var attempt=state.begin(installation);
+    }
+    private InventorySnapshotPublisher.Result capture(InventoryRefreshState.Attempt attempt,Supplier<InventorySnapshot> source) {
         try { return publisher.publish(attempt,source.get()); }
         catch (RuntimeException failure) {
             String code=failure instanceof ApiException api && api.code().matches("(?:INVENTORY|VZLJOT)_[A-Z_]{1,60}")

@@ -25,9 +25,10 @@ public class InventorySnapshotPublisher {
     private final InventoryRefreshState state;
     private final Clock clock;
     private final InventoryPublicationOwnership ownership;
+    private final InventoryRefreshAttempts attempts;
     InventorySnapshotPublisher(JdbcTemplate jdbc,ObjectMapper json,HistoryWriter history,
-            InventoryRefreshState state,Clock clock,InventoryPublicationOwnership ownership) {
-        this.jdbc=jdbc; this.json=json; this.history=history; this.state=state; this.clock=clock; this.ownership=ownership;
+            InventoryRefreshState state,Clock clock,InventoryPublicationOwnership ownership,InventoryRefreshAttempts attempts) {
+        this.jdbc=jdbc; this.json=json; this.history=history; this.state=state; this.clock=clock; this.ownership=ownership;this.attempts=attempts;
     }
     public record Result(long generation,String contentHash,Instant observedAt) {}
     private record Entity(String type,UUID id) {}
@@ -50,6 +51,7 @@ public class InventorySnapshotPublisher {
         var pointer=jdbc.queryForMap("SELECT * FROM inventory_snapshot_state WHERE installation_id=? FOR UPDATE",installation);
         if (attempt.ownerEpoch()!=((Number)pointer.get("owner_epoch")).longValue() || !attempt.token().equals(pointer.get("attempt_id")) || attempt.generation()!=((Number)pointer.get("generation")).longValue())
             throw InventorySnapshot.failure("INVENTORY_REFRESH_SUPERSEDED");
+        attempts.assertPublishable(attempt);
         var observed=snapshot.captureCompletedAt();
         var previousSuccess=(Timestamp)pointer.get("last_success_at");
         if (snapshot.captureStartedAt().isBefore(attempt.startedAt()) || observed.isAfter(clock.instant())
@@ -127,6 +129,7 @@ public class InventorySnapshotPublisher {
             UPDATE vzljot_installation SET schema_fingerprint=?,recognized_mapping_version=?,
                 last_successful_connection_at=?,updated_at=? WHERE id=?
             """,snapshot.schemaFingerprint(),InventorySnapshot.MAPPING,stamp,stamp,installation);
+        attempts.succeeded(attempt);
         return new Result(attempt.generation()+1,contentHash,observed);
     }
     private Map<Entity,Observation> capture(UUID installation) {

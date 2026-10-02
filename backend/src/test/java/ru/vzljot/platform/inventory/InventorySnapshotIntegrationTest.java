@@ -31,6 +31,7 @@ class InventorySnapshotIntegrationTest {
     @Autowired InventoryRefreshService service;
     @Autowired InventoryRefreshState state;
     @Autowired InventorySnapshotPublisher publisher;
+    @Autowired InventoryDiagnosticsRepository diagnostics;
     @MockitoBean Clock clock;
     UUID installation;
     Instant now;
@@ -109,6 +110,7 @@ class InventorySnapshotIntegrationTest {
         assertThatThrownBy(()->service.refreshFixture(installation,()->{throw new IllegalStateException("private source value");}))
                 .isInstanceOf(ApiException.class).hasMessageNotContaining("private");
         assertThat(generation()).isEqualTo(1);
+        now=now.plusSeconds(5); // The recovery refresh advances ten more seconds to the durable retry boundary.
         assertThat(refresh(1,"Original").contentHash()).isEqualTo(first.contentHash());
         assertThat(count("change_event")).isEqualTo(events);
         assertThat(jdbc.queryForObject("SELECT last_error FROM inventory_snapshot_state WHERE installation_id=?",String.class,installation)).isNull();
@@ -168,5 +170,168 @@ class InventorySnapshotIntegrationTest {
         })).isInstanceOfSatisfying(ApiException.class,e->assertThat(e.code()).isEqualTo("INVENTORY_CAPTURE_TIME_INVALID"));
         assertThat(generation()).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM vz_node_equip_ref WHERE installation_id=?",Integer.class,installation)).isEqualTo(1);
+    }
+    @Test void scheduledTicksRespectDurableCadenceAndRestartKeepsCountersAndDuration() {
+        assertThat(service.runtimeFixture(installation)).isNull();
+        assertThat(service.refreshDueFixture(installation,()->{now=now.plusSeconds(3);return source(1,"Original");})).isPresent();
+        var first=service.runtimeFixture(installation);
+        assertThat(first.started()).isEqualTo(1);assertThat(first.succeeded()).isEqualTo(1);
+        assertThat(first.lastDurationMs()).isEqualTo(3000);assertThat(first.leaseUntil()).isNull();
+        now=now.plusSeconds(59);
+        var restarted=new InventoryRefreshService(state,publisher);
+        assertThat(restarted.runtimeFixture(installation)).isEqualTo(first);
+        assertThat(restarted.refreshDueFixture(installation,()->{throw new AssertionError("Not due");})).isEmpty();
+        now=now.plusSeconds(1);
+        assertThat(restarted.refreshDueFixture(installation,()->source(1,"Original"))).isPresent();
+        assertThat(service.runtimeFixture(installation).succeeded()).isEqualTo(2);
+        assertThat(count("inventory_refresh_runtime")).isEqualTo(1);
+    }
+    @Test void failuresBackOffAtFifteenThirtyAndSixtySecondsAndManualRefreshCannotBypassRetry() {
+        var initial=refresh(1,"Original");var success=service.statusFixture(installation).lastSuccessAt();
+        now=now.plusSeconds(60);
+        for(int n=1;n<=4;n++) {
+            assertThatThrownBy(()->service.refreshDueFixture(installation,()->{throw new IllegalStateException("private password and device");}))
+                .isInstanceOfSatisfying(ApiException.class,e->assertThat(e.code()).isEqualTo("INVENTORY_REFRESH_FAILED"));
+            var runtime=service.runtimeFixture(installation);
+            long delay=n==1?15:n==2?30:60;
+            assertThat(runtime.consecutiveFailures()).isEqualTo(n);assertThat(runtime.failed()).isEqualTo(n);
+            assertThat(runtime.nextAttemptAt()).isEqualTo(now.plusSeconds(delay));
+            assertThat(service.statusFixture(installation).lastSuccessAt()).isEqualTo(success);
+            assertThatThrownBy(()->service.refreshFixture(installation,()->{throw new AssertionError("Retry not due");}))
+                .isInstanceOfSatisfying(ApiException.class,e->assertThat(e.code()).isEqualTo("INVENTORY_REFRESH_DEFERRED"));
+            now=now.plusSeconds(delay-1);
+            assertThat(service.refreshDueFixture(installation,()->{throw new AssertionError("Retry not due");})).isEmpty();
+            now=now.plusSeconds(1);
+        }
+        var result=service.refreshDueFixture(installation,()->source(1,"Original")).orElseThrow();
+        assertThat(result.contentHash()).isEqualTo(initial.contentHash());
+        var runtime=service.runtimeFixture(installation);
+        assertThat(runtime.consecutiveFailures()).isZero();assertThat(runtime.failed()).isEqualTo(4);
+        assertThat(runtime.succeeded()).isEqualTo(2);assertThat(runtime.started()).isEqualTo(6);
+    }
+    @Test void concurrentWorkersClaimOnlyOneLeaseAndDoNotHoldCaptureTransaction() throws Exception {
+        var start=new java.util.concurrent.CountDownLatch(1);
+        try(var workers=java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            var a=workers.submit(()->{start.await();return state.beginDue(installation,true);});
+            var b=workers.submit(()->{start.await();return state.beginDue(installation,true);});
+            start.countDown();
+            var results=List.of(a.get(10,java.util.concurrent.TimeUnit.SECONDS),b.get(10,java.util.concurrent.TimeUnit.SECONDS));
+            assertThat(results.stream().filter(Optional::isPresent).count()).isEqualTo(1);
+            var attempt=results.stream().flatMap(Optional::stream).findFirst().orElseThrow();
+            assertThatThrownBy(()->service.refreshFixture(installation,()->{throw new AssertionError("Already leased");}))
+                .isInstanceOfSatisfying(ApiException.class,e->assertThat(e.code()).isEqualTo("INVENTORY_REFRESH_DEFERRED"));
+            publisher.publish(attempt,source(1,"Original"));
+            assertThat(service.runtimeFixture(installation).started()).isEqualTo(1);
+        }
+    }
+    @Test void crashedWorkerExpiresOnceKeepsLastSuccessAndRetriesOnALaterTick() {
+        var original=refresh(1,"Original");var success=service.statusFixture(installation).lastSuccessAt();
+        now=now.plusSeconds(60);var abandoned=state.beginDue(installation,true).orElseThrow();
+        now=now.plusSeconds(119);
+        assertThat(service.refreshDueFixture(installation,()->{throw new AssertionError("Still leased");})).isEmpty();
+        now=now.plusSeconds(1);
+        assertThat(service.refreshDueFixture(installation,()->{throw new AssertionError("Recovery records failure first");})).isEmpty();
+        var runtime=service.runtimeFixture(installation);
+        assertThat(runtime.expired()).isEqualTo(1);assertThat(runtime.failed()).isEqualTo(1);
+        assertThat(runtime.consecutiveFailures()).isEqualTo(1);assertThat(runtime.lastDurationMs()).isEqualTo(120000);
+        assertThat(service.statusFixture(installation).reasonCode()).isEqualTo("INVENTORY_REFRESH_LEASE_EXPIRED");
+        assertThat(service.statusFixture(installation).lastSuccessAt()).isEqualTo(success);
+        state.failed(abandoned,"INVENTORY_REFRESH_FAILED");
+        assertThat(service.runtimeFixture(installation)).isEqualTo(runtime);
+        assertThatThrownBy(()->publisher.publish(abandoned,source(2,"Too late"))).isInstanceOf(ApiException.class);
+        now=now.plusSeconds(15);
+        assertThat(service.refreshDueFixture(installation,()->source(1,"Original")).orElseThrow().contentHash()).isEqualTo(original.contentHash());
+        assertThat(service.runtimeFixture(installation).expired()).isEqualTo(1);
+    }
+    @Test void expiredCaptureCannotPublishEvenBeforeRecoveryTick() {
+        refresh(1,"Original");var attempt=state.begin(installation);now=now.plusSeconds(120);
+        assertThatThrownBy(()->publisher.publish(attempt,source(2,"Too late")))
+            .isInstanceOfSatisfying(ApiException.class,e->assertThat(e.code()).isEqualTo("INVENTORY_REFRESH_LEASE_EXPIRED"));
+        assertThat(generation()).isEqualTo(1);assertThat(service.runtimeFixture(installation).succeeded()).isEqualTo(1);
+    }
+    @Test void publicationThatRunsPastLeaseRollsBackDomainAndSuccessAccountingTogether() {
+        refresh(1,"Original");int events=count("change_event");
+        assertThatThrownBy(()->service.refreshFixture(installation,()->{
+            var snapshot=source(2,"Changed");
+            // Initial lease check and capture-time check pass; final publication check expires.
+            when(clock.instant()).thenReturn(now,now,now.plusSeconds(120));
+            return snapshot;
+        })).isInstanceOfSatisfying(ApiException.class,e->assertThat(e.code()).isEqualTo("INVENTORY_REFRESH_LEASE_EXPIRED"));
+        now=now.plusSeconds(120);when(clock.instant()).thenAnswer(i->now);
+        assertThat(generation()).isEqualTo(1);assertThat(count("change_event")).isEqualTo(events);
+        assertThat(count("device_attachment_interval")).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT name FROM vz_device_ref WHERE id=?",String.class,InventorySnapshotPublisher.id(installation,"device",1))).isEqualTo("Original");
+        var runtime=service.runtimeFixture(installation);
+        assertThat(runtime.succeeded()).isEqualTo(1);assertThat(runtime.failed()).isEqualTo(1);assertThat(runtime.expired()).isEqualTo(1);
+    }
+    @Test void supersededAndObsoleteEpochFailuresCannotAlterNewRuntimeOrPublication() {
+        var old=state.begin(installation);var current=state.begin(installation);
+        assertThat(service.runtimeFixture(installation).superseded()).isEqualTo(1);
+        state.failed(old,"INVENTORY_REFRESH_FAILED");
+        assertThat(service.runtimeFixture(installation).failed()).isZero();
+        jdbc.update("UPDATE inventory_publication_owner SET epoch=epoch+1 WHERE installation_id=?",installation);
+        var replacement=state.beginDue(installation,true).orElseThrow();
+        state.failed(current,"INVENTORY_REFRESH_FAILED");
+        publisher.publish(replacement,source(1,"Current"));
+        var runtime=service.runtimeFixture(installation);
+        assertThat(runtime.ownerEpoch()).isEqualTo(1);assertThat(runtime.superseded()).isEqualTo(2);
+        assertThat(runtime.failed()).isZero();assertThat(runtime.succeeded()).isEqualTo(1);
+    }
+    @Test void backwardClockCannotRenewALeaseOrChangeDurableCounters() {
+        refresh(1,"Original");var before=service.runtimeFixture(installation);now=now.minusSeconds(1);
+        assertThatThrownBy(()->service.refreshDueFixture(installation,()->{throw new AssertionError("Invalid clock");}))
+            .isInstanceOfSatisfying(ApiException.class,e->assertThat(e.code()).isEqualTo("INVENTORY_CAPTURE_TIME_INVALID"));
+        assertThat(service.runtimeFixture(installation)).isEqualTo(before);
+    }
+    @Test @WithMockUser(authorities="inventory.read") void runtimeAndScheduledCoordinatorRequireIntegrationPermission() {
+        assertThatThrownBy(()->service.runtimeFixture(installation)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(()->service.refreshDueFixture(installation,()->{throw new AssertionError("Not authorized");})).isInstanceOf(AccessDeniedException.class);
+        assertThat(count("inventory_refresh_runtime")).isZero();
+    }
+    @Test void runtimeAndScheduledCoordinatorRefuseRealSourcesWithoutAttemptMutation() {
+        jdbc.update("UPDATE vzljot_installation SET database_product='Microsoft SQL Server' WHERE id=?",installation);
+        assertThatThrownBy(()->service.runtimeFixture(installation)).isInstanceOf(ApiException.class);
+        assertThatThrownBy(()->service.refreshDueFixture(installation,()->{throw new AssertionError("Not reviewed");})).isInstanceOf(ApiException.class);
+        assertThat(count("inventory_refresh_runtime")).isZero();assertThat(count("inventory_snapshot_state")).isZero();
+    }
+    @Test void productionDiagnosticsReadDurableCountersAndCannotTreatNewAttemptsAsFreshPublication() {
+        refresh(1,"Original");
+        assertThat(diagnostics.collect(now)).containsEntry("fresh",1.0).containsEntry("attempts_succeeded",1.0).containsEntry("snapshot_age",0.0);
+        now=now.plusSeconds(180);state.begin(installation);
+        assertThat(diagnostics.collect(now)).containsEntry("stale",1.0).containsEntry("fresh",0.0)
+            .containsEntry("leased",1.0).containsEntry("attempts_started",2.0).containsEntry("snapshot_age",180.0);
+        now=now.plusSeconds(120);
+        assertThat(diagnostics.collect(now)).containsEntry("lease_expired",1.0).containsEntry("leased",0.0).containsEntry("snapshot_age",300.0);
+        assertThat(service.refreshDueFixture(installation,()->{throw new AssertionError("Recover abandoned lease first");})).isEmpty();
+        assertThat(diagnostics.collect(now)).containsEntry("failed",1.0).containsEntry("attempts_failed",1.0)
+            .containsEntry("attempts_expired",1.0).containsEntry("consecutive_failures",1.0).containsEntry("snapshot_age",300.0);
+        var restarted=new InventoryDiagnosticsRepository(jdbc);
+        assertThat(restarted.collect(now)).isEqualTo(diagnostics.collect(now));
+    }
+    @Test void productionDiagnosticsDistinguishNoScopeMissingPublicationWrongOwnershipAndEpoch() {
+        var empty=diagnostics.collect(now);
+        assertThat(empty).containsEntry("monitored",0.0).containsEntry("full_owners",0.0);
+        assertThat(empty.get("snapshot_age")).isNaN();
+        jdbc.update("INSERT INTO inventory_publication_owner(installation_id,owner,updated_at) VALUES (?,'FULL',now())",installation);
+        assertThat(diagnostics.collect(now)).containsEntry("monitored",1.0).containsEntry("never_refreshed",1.0).containsEntry("runtime_missing",1.0);
+        refresh(1,"Original");
+        jdbc.update("UPDATE inventory_publication_owner SET epoch=epoch+1 WHERE installation_id=?",installation);
+        var mismatch=diagnostics.collect(now);
+        assertThat(mismatch).containsEntry("epoch_mismatch",1.0).containsEntry("runtime_epoch_mismatch",1.0).containsEntry("leased",0.0);
+        assertThat(mismatch.get("snapshot_age")).isNaN();
+        jdbc.update("UPDATE inventory_publication_owner SET owner='PILOT' WHERE installation_id=?",installation);
+        assertThat(diagnostics.collect(now)).containsEntry("owner_conflict",1.0).containsEntry("full_owners",0.0);
+        assertThat(count("inventory_refresh_runtime")).isEqualTo(1); // Diagnostics never repairs or mutates state.
+    }
+    @Test void productionDiagnosticsRejectInvalidSnapshotAndClockEvidenceWithoutSelectingSourceValues() {
+        refresh(1,"private device name");
+        jdbc.update("UPDATE inventory_snapshot_state SET content_hash='invalid' WHERE installation_id=?",installation);
+        assertThat(diagnostics.collect(now)).containsEntry("snapshot_invalid",1.0).containsEntry("fresh",0.0);
+        jdbc.update("UPDATE inventory_snapshot_state SET last_success_at=? WHERE installation_id=?",java.sql.Timestamp.from(now.plusSeconds(31)),installation);
+        jdbc.update("UPDATE inventory_refresh_runtime SET started_at=?,completed_at=? WHERE installation_id=?",java.sql.Timestamp.from(now.plusSeconds(31)),java.sql.Timestamp.from(now.plusSeconds(31)),installation);
+        var invalid=diagnostics.collect(now);
+        assertThat(invalid).containsEntry("clock_invalid",1.0).containsEntry("runtime_clock_invalid",1.0);
+        assertThat(invalid.get("snapshot_age")).isNaN();
+        assertThat(invalid.toString()).doesNotContain("private device name",installation.toString());
     }
 }

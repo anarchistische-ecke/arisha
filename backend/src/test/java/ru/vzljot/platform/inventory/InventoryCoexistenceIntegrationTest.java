@@ -137,6 +137,7 @@ class InventoryCoexistenceIntegrationTest {
         fails("INVENTORY_REFRESH_FAILED",()->service.refreshFixture(INSTALLATION,()->{throw new IllegalStateException("private source");}));
         assertThat(service.statusFixture(INSTALLATION).state()).isEqualTo("FAILED");
         assertThat(service.statusFixture(INSTALLATION).reasonCode()).isEqualTo("INVENTORY_REFRESH_FAILED");
+        now=now.plusSeconds(5); // publish advances another ten seconds to the retry boundary.
         publish("SERIAL");assertThat(service.statusFixture(INSTALLATION).state()).isEqualTo("FRESH");
         now=now.minusSeconds(1);assertThat(service.statusFixture(INSTALLATION).state()).isEqualTo("UNKNOWN");
     }
@@ -147,6 +148,7 @@ class InventoryCoexistenceIntegrationTest {
         var current=state.begin(INSTALLATION);state.failed(current,"INVENTORY_REFRESH_FAILED");state.failed(old,"INVENTORY_SNAPSHOT_INVALID");
         assertThat(service.statusFixture(INSTALLATION).reasonCode()).isEqualTo("INVENTORY_REFRESH_FAILED");
         fails("PILOT_INVENTORY_NOT_READY",()->pilot.save(pilotSource("99"),properties));
+        now=now.plusSeconds(5); // publish advances another ten seconds to the retry boundary.
         publish("SERIAL");pilot.save(pilotSource("99"),properties);
         assertThat(service.statusFixture(INSTALLATION).ownerEpoch()).isEqualTo(2);
     }

@@ -40,6 +40,7 @@ class InventoryOwnershipMigrationTest {
         assertThat(jdbc.queryForObject("SELECT owner FROM inventory_publication_owner WHERE installation_id=?",String.class,full)).isEqualTo("FULL");
         assertThat(jdbc.queryForObject("SELECT generation FROM inventory_snapshot_state WHERE installation_id=?",Long.class,full)).isEqualTo(7);
         assertThat(jdbc.queryForObject("SELECT owner_epoch FROM inventory_snapshot_state WHERE installation_id=?",Long.class,full)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM inventory_refresh_runtime",Integer.class)).isZero();
     }
     @Test void unknownLegacyReadingPointerRemainsUnavailable() {
         jdbc.update("UPDATE vzljot_installation SET recognized_mapping_version='unrecognized' WHERE id=?",PilotSnapshotStore.INSTALLATION);

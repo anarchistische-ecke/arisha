@@ -13,6 +13,7 @@ from backup import file_sha256
 from inventory_load import CONCURRENT_USERS, run_load, seed_inventory
 from user_administration_restore import verify_users
 from login_source_restore import verify_login_source
+from inventory_diagnostics_restore import verify_inventory_metrics
 import json
 from pathlib import Path
 import secrets
@@ -132,7 +133,7 @@ def read_event(process, expected_name, timeout=10, allow_queued_job_hints=False)
 
 
 def https_workflow(directory, name, network, username, password, xlsx_export=False,
-                   selected_xlsx_export=False, load_accounts=None, load_dataset=None, metrics_admin=None, reading_config=None, history=False, jobs=False, events=False, search=False, users=False, login_source=False, sql=None, password_policy=False):
+                   selected_xlsx_export=False, load_accounts=None, load_dataset=None, metrics_admin=None, reading_config=None, history=False, jobs=False, events=False, search=False, users=False, login_source=False, sql=None, password_policy=False, inventory_metrics=False):
     proxy = name + '-proxy'
     volume = name + '-caddy'
     loopback_network = name + '-https'
@@ -395,6 +396,19 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
                 status, raw = request('/actuator/metrics/vzljot.pilot.refresh.snapshot.age')
                 if status != 200 or json.loads(raw).get('name') != 'vzljot.pilot.refresh.snapshot.age':
                     raise RuntimeError('Restored pilot metric read failed')
+                if inventory_metrics:
+                    def restart_inventory():
+                        subprocess.run(['docker', 'restart', name + '-app'], check=True, stdout=subprocess.DEVNULL)
+                        for _ in range(60):
+                            try:
+                                status, raw = request('/actuator/health/readiness')
+                                if status == 200 and json.loads(raw).get('status') == 'UP':
+                                    return
+                            except (OSError, subprocess.SubprocessError):
+                                pass
+                            time.sleep(1)
+                        raise RuntimeError('Restored inventory diagnostics restart failed readiness')
+                    verify_inventory_metrics(request, sql, restart_inventory)
                 if events:
                     admin_events, admin_initial = event_stream()
                 if reading_config:
@@ -463,6 +477,10 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
                 status, _ = request('/actuator/metrics')
                 if status != 401:
                     raise RuntimeError('Restored metrics remained authorized after logout')
+                if inventory_metrics:
+                    status, _ = request('/actuator/metrics/vzljot.inventory.attempts')
+                    if status != 401:
+                        raise RuntimeError('Restored inventory metrics remained authorized after logout')
                 if events:
                     if read_event(admin_events, 'access-revoked', allow_queued_job_hints=True).get('code') != 'AUTHENTICATION_REQUIRED':
                         raise RuntimeError('Restored administrator event stream was not revoked')
@@ -501,6 +519,8 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
             workflow += ', offline compromised-password denial in creation/reset/rotation with preserved proof/account/session state'
         if metrics_admin:
             workflow += ', administrator metrics with viewer denial'
+        if inventory_metrics:
+            workflow += ', durable inventory aggregates, restart persistence and stale/failed observation'
         if reading_config:
             workflow += ', durable reading XLSX with API value/quality reconciliation'
         if xlsx_export:
@@ -546,6 +566,7 @@ def main():
     parser.add_argument('--search', action='store_true', help='Verify bounded grouped search and canonical local inventory details through trusted HTTPS')
     parser.add_argument('--events', action='store_true', help='Verify session-scoped SSE, committed job hints and logout closure through trusted HTTPS')
     parser.add_argument('--metrics', action='store_true', help='Verify administrator metric access and viewer denial')
+    parser.add_argument('--inventory-metrics', action='store_true', help='Verify inventory aggregates and durable counters across an isolated restart')
     parser.add_argument('--inventory-load', action='store_true',
                         help='Seed 4,492 devices in the disposable restore and measure 25 users')
     args = parser.parse_args()
@@ -565,6 +586,8 @@ def main():
         parser.error('--password-policy requires --users')
     if args.metrics and not args.https_workflow:
         parser.error('--metrics requires --https-workflow')
+    if args.inventory_metrics and not args.metrics:
+        parser.error('--inventory-metrics requires --metrics')
     if args.history and not args.https_workflow:
         parser.error('--history requires --https-workflow')
     if args.jobs and not args.reading_xlsx:
@@ -741,7 +764,7 @@ def main():
             app_health = 'UP; anonymous session endpoint passed; external connections disabled'
             if args.https_workflow:
                 https_health, load_report = https_workflow(directory, name, network, test_username,
-                    test_password, args.xlsx_export, args.selected_xlsx_export, load_accounts, load_dataset, metrics_admin, reading_config, args.history, args.jobs, args.events, args.search, args.users, args.login_source, sql, args.password_policy)
+                    test_password, args.xlsx_export, args.selected_xlsx_export, load_accounts, load_dataset, metrics_admin, reading_config, args.history, args.jobs, args.events, args.search, args.users, args.login_source, sql, args.password_policy, args.inventory_metrics)
         report = {'result': 'FAIL' if load_report and load_report['result'] != 'PASS' else 'PASS',
                   'tables': counts, 'verified_artifacts': verified,
                   'role_boundary_checks': 'PASS', 'application': app_health,
