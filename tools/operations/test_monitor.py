@@ -3,8 +3,10 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
+import monitor
 
-from monitor import assess_backup, assess_pilot, assess_services, record
+from monitor import assess_backup, assess_pilot, assess_services, assess_source_health, record
 
 
 class MonitorTest(unittest.TestCase):
@@ -50,6 +52,83 @@ class MonitorTest(unittest.TestCase):
                              record(self.now, [], status, events, emit=False))
             self.assertEqual(2, len(events.read_text().splitlines()))
             self.assertEqual('OK', json.loads(status.read_text())['status'])
+
+    def test_source_health_reports_only_fixed_aggregate_codes(self):
+        self.assertEqual(['INVENTORY_OWNER_EPOCH_MISMATCH', 'INVENTORY_REFRESH_FAILED', 'PILOT_REFRESH_FAILED'],
+                         assess_source_health(json.dumps({'pilot': {'error': True}, 'inventory': {
+                             'INVENTORY_REFRESH_FAILED': 2, 'INVENTORY_OWNER_EPOCH_MISMATCH': 1}}), self.now, True))
+        self.assertEqual([], assess_source_health(json.dumps({'pilot': None, 'inventory': {}}), self.now, False))
+        for invalid in ({'raw_source_name': 1}, {'INVENTORY_REFRESH_FAILED': True},
+                        {'INVENTORY_REFRESH_FAILED': -1}, {'INVENTORY_REFRESH_FAILED': 0},
+                        {'INVENTORY_REFRESH_FAILED': 'private diagnostic'}, [], None):
+            self.assertEqual(['INVENTORY_STATUS_INVALID'], assess_source_health(
+                json.dumps({'pilot': {}, 'inventory': invalid}), self.now, False))
+        for invalid in ('invalid', '[]', 'null', '{"rows":"private source data"}'):
+            self.assertEqual(['MONITOR_SOURCE_STATUS_INVALID'], assess_source_health(invalid, self.now, True))
+
+    def test_pilot_age_boundary_and_malformed_status(self):
+        for age, expected in ((179, None), (180, 'PILOT_REFRESH_STALE'),
+                              (-30, None), (-31, 'PILOT_CLOCK_INVALID')):
+            self.assertEqual(expected, assess_pilot(json.dumps({
+                'success': (self.now - timedelta(seconds=age)).isoformat()}), self.now))
+        for invalid in ('[]', 'null', '{"success":42}', '{"success":"2026-09-30T02:00:00"}'):
+            self.assertEqual('PILOT_STATUS_INVALID', assess_pilot(invalid, self.now))
+
+    def test_backup_and_database_deferral_preserve_alerts_until_observed_recovery(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            status, events = root / 'status.json', root / 'events.jsonl'
+            prior = ['APP_DOWN', 'INVENTORY_REFRESH_FAILED', 'PILOT_REFRESH_FAILED', 'DISK_80_PERCENT']
+            record(self.now, prior, status, events, emit=False)
+            transition = record(self.now, [], status, events, emit=False,
+                                deferred_checks=tuple(monitor.DEFERRED_CODES))
+            self.assertEqual(['DISK_80_PERCENT'], [entry['code'] for entry in transition])
+            current = json.loads(status.read_text())
+            self.assertEqual('ALERT', current['status'])
+            self.assertEqual(prior[:3], current['failures'])
+            # A second invocation loads persisted state; neither restart nor a
+            # database outage clears a source failure without a successful probe.
+            record(self.now, ['POSTGRES_DOWN'], status, events, emit=False, deferred_checks=('SOURCE_HEALTH',))
+            self.assertEqual(['INVENTORY_REFRESH_FAILED', 'PILOT_REFRESH_FAILED', 'POSTGRES_DOWN'],
+                             json.loads(status.read_text())['failures'])
+            cleared = record(self.now, [], status, events, emit=False)
+            self.assertEqual(3, len(cleared))
+            self.assertTrue(all(entry['kind'] == 'CLEARED' for entry in cleared))
+            self.assertEqual('OK', json.loads(status.read_text())['status'])
+
+    def test_no_checks_cannot_report_ok_and_backup_failure_is_still_observed(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            status, events = root / 'status.json', root / 'events.jsonl'
+            record(self.now, [], status, events, emit=False, deferred_checks=('SOURCE_HEALTH',))
+            self.assertEqual('DEFERRED', json.loads(status.read_text())['status'])
+            record(self.now, ['BACKUP_STALE'], status, events, emit=False, deferred_checks=('SOURCE_HEALTH',))
+            self.assertEqual('ALERT', json.loads(status.read_text())['status'])
+
+    def test_collect_checks_full_inventory_when_pilot_is_disabled(self):
+        services = '\n'.join(json.dumps({'Service': name, 'State': 'running', 'Health': 'healthy'})
+                             for name in ('app', 'postgres', 'proxy'))
+        with patch.object(monitor, 'assess_backup', return_value=None), \
+             patch.object(monitor.shutil, 'disk_usage', return_value=type('Disk', (), {'total': 100, 'free': 50})()), \
+             patch.object(monitor, 'backup_active', return_value=False), \
+             patch.object(monitor, 'pilot_auto_refresh_enabled', return_value=False), \
+             patch.object(monitor, 'command', side_effect=[services, json.dumps({
+                 'pilot': {'error': True}, 'inventory': {'INVENTORY_REFRESH_STALE': 2}})]) as command:
+            result = monitor.collect(self.now)
+            self.assertEqual(['INVENTORY_REFRESH_STALE'], result.failures)
+            self.assertEqual((), result.deferred_checks)
+            self.assertEqual(2, command.call_count)
+
+    def test_invalid_query_output_defers_existing_source_alerts(self):
+        services = json.dumps({'Service': 'postgres', 'State': 'running', 'Health': 'healthy'})
+        with patch.object(monitor, 'assess_backup', return_value=None), \
+             patch.object(monitor.shutil, 'disk_usage', return_value=type('Disk', (), {'total': 100, 'free': 50})()), \
+             patch.object(monitor, 'backup_active', return_value=False), \
+             patch.object(monitor, 'pilot_auto_refresh_enabled', return_value=True), \
+             patch.object(monitor, 'command', side_effect=[services, 'malformed']):
+            result = monitor.collect(self.now)
+            self.assertIn('MONITOR_SOURCE_STATUS_INVALID', result.failures)
+            self.assertEqual(('SOURCE_HEALTH',), result.deferred_checks)
 
 
 if __name__ == '__main__':

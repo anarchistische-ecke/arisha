@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Local production checks with durable state and transition alerts."""
 import argparse
+from dataclasses import dataclass
 from datetime import datetime, timezone
 import fcntl
 import hashlib
@@ -16,6 +17,63 @@ from backup import ROOT, COMPOSE
 STATUS = ROOT / 'artifacts/operations/monitor-status.json'
 EVENTS = ROOT / 'artifacts/operations/monitor-events.jsonl'
 BACKUPS = ROOT / 'backups/encrypted'
+# Three minutes plus the one-minute cron cadence and two bounded 15-second
+# probes leaves headroom inside the five-minute detection target. This is an
+# operations warning, independent of the application's snapshot-age labels.
+REFRESH_STALE_SECONDS = 180
+INVENTORY_CODES = frozenset({
+    'INVENTORY_PUBLICATION_OWNER_CONFLICT', 'INVENTORY_OWNER_EPOCH_MISMATCH',
+    'INVENTORY_NEVER_REFRESHED', 'INVENTORY_REFRESH_FAILED',
+    'INVENTORY_CLOCK_INVALID', 'INVENTORY_REFRESH_STALE',
+    'INVENTORY_SNAPSHOT_INVALID', 'INVENTORY_STATUS_INVALID'})
+DEFERRED_CODES = {
+    'SERVICE_HEALTH': frozenset(name + suffix for name in ('APP', 'POSTGRES', 'PROXY')
+                               for suffix in ('_DOWN', '_UNHEALTHY')),
+    'SOURCE_HEALTH': INVENTORY_CODES | frozenset({
+        'PILOT_REFRESH_FAILED', 'PILOT_NEVER_REFRESHED', 'PILOT_CLOCK_INVALID',
+        'PILOT_REFRESH_STALE', 'PILOT_STATUS_INVALID', 'MONITOR_SOURCE_STATUS_INVALID'}),
+    'COMPOSE_PROBE': frozenset({'MONITOR_PROBE_FAILED'})}
+
+# One bounded local PostgreSQL query. No installation IDs, names, source payload,
+# error messages or vendor data leave the database. FULL ownership is itself the
+# requirement for a current full snapshot, even if a future refresh flag is off.
+SOURCE_HEALTH_SQL = """
+WITH health AS (
+    SELECT CASE
+        WHEN o.owner IS DISTINCT FROM 'FULL' THEN 'INVENTORY_PUBLICATION_OWNER_CONFLICT'
+        WHEN s.installation_id IS NULL THEN 'INVENTORY_NEVER_REFRESHED'
+        WHEN s.owner_epoch<>o.epoch THEN 'INVENTORY_OWNER_EPOCH_MISMATCH'
+        WHEN s.last_attempt_at>CURRENT_TIMESTAMP+interval '30 seconds'
+          OR s.last_success_at>CURRENT_TIMESTAMP+interval '30 seconds'
+          OR s.capture_started_at> s.capture_completed_at
+          OR s.capture_completed_at> CURRENT_TIMESTAMP+interval '30 seconds'
+            THEN 'INVENTORY_CLOCK_INVALID'
+        WHEN s.last_error IS NOT NULL THEN 'INVENTORY_REFRESH_FAILED'
+        WHEN s.last_success_at IS NULL THEN 'INVENTORY_NEVER_REFRESHED'
+        WHEN s.generation<1 OR s.content_hash IS NULL OR s.schema_fingerprint IS NULL
+          OR s.capture_started_at IS NULL OR s.capture_completed_at IS NULL
+          OR s.capture_completed_at<>s.last_success_at
+          OR s.content_hash !~ '^[0-9a-f]{64}$' OR s.schema_fingerprint !~ '^[0-9a-f]{64}$'
+            THEN 'INVENTORY_SNAPSHOT_INVALID'
+        WHEN s.last_success_at<=CURRENT_TIMESTAMP-make_interval(secs => STALE_SECONDS)
+            THEN 'INVENTORY_REFRESH_STALE'
+        ELSE NULL END reason
+    FROM vzljot_installation i
+    LEFT JOIN inventory_publication_owner o ON o.installation_id=i.id
+    LEFT JOIN inventory_snapshot_state s ON s.installation_id=i.id
+    WHERE o.owner='FULL' OR s.installation_id IS NOT NULL
+), problems AS (SELECT reason,count(*) total FROM health WHERE reason IS NOT NULL GROUP BY reason)
+SELECT json_build_object(
+    'pilot',coalesce((SELECT json_build_object('success',last_success_at,'error',last_error IS NOT NULL)
+                     FROM pilot_refresh_status WHERE id=1),'{"success":null,"error":false}'::json),
+    'inventory',coalesce((SELECT json_object_agg(reason,total) FROM problems),'{}'::json))
+""".replace('STALE_SECONDS', str(REFRESH_STALE_SECONDS))
+
+
+@dataclass(frozen=True)
+class CheckResult:
+    failures: list
+    deferred_checks: tuple = ()
 
 
 def utc_now():
@@ -66,22 +124,44 @@ def assess_services(services):
     return failures
 
 
-def assess_pilot(raw, now, max_age_seconds=300):
+def assess_pilot(raw, now, max_age_seconds=REFRESH_STALE_SECONDS):
     try:
         data = json.loads(raw)
+        if not isinstance(data, dict):
+            return 'PILOT_STATUS_INVALID'
         if data.get('error'):
             return 'PILOT_REFRESH_FAILED'
         success = data.get('success')
         if not success:
             return 'PILOT_NEVER_REFRESHED'
         age = age_seconds(success, now)
-        if age < -300:
+        if age < -30:
             return 'PILOT_CLOCK_INVALID'
-        if age > max_age_seconds:
+        if age >= max_age_seconds:
             return 'PILOT_REFRESH_STALE'
         return None
-    except (ValueError, TypeError, json.JSONDecodeError):
+    except (ValueError, TypeError, AttributeError, json.JSONDecodeError):
         return 'PILOT_STATUS_INVALID'
+
+
+def assess_source_health(raw, now, pilot_enabled):
+    try:
+        data = json.loads(raw)
+        if not isinstance(data, dict) or set(data) != {'pilot', 'inventory'}:
+            return ['MONITOR_SOURCE_STATUS_INVALID']
+        counts = data['inventory']
+        if not isinstance(counts, dict) or any(
+                code not in INVENTORY_CODES or type(count) is not int or not 0 < count <= 1000000
+                for code, count in counts.items()):
+            return ['INVENTORY_STATUS_INVALID']
+        problems = list(counts)
+        if pilot_enabled:
+            problem = assess_pilot(json.dumps(data['pilot']), now)
+            if problem:
+                problems.append(problem)
+        return sorted(problems)
+    except (ValueError, TypeError, json.JSONDecodeError):
+        return ['MONITOR_SOURCE_STATUS_INVALID']
 
 
 def command(args, timeout=15):
@@ -114,21 +194,24 @@ def collect(now):
         lock_age = now.timestamp() - (ROOT / 'backups/.backup.lock').stat().st_mtime
         if lock_age > 1800:
             failures.append('BACKUP_JOB_STALLED')
-        return failures
+        return CheckResult(failures, tuple(DEFERRED_CODES))
     try:
         output = command([*COMPOSE, 'ps', '--format', 'json'])
         services = {entry['Service']: entry for entry in map(json.loads, output.splitlines())}
         failures.extend(assess_services(services))
-        if services.get('postgres', {}).get('Health') == 'healthy' and pilot_auto_refresh_enabled():
-            raw = command([*COMPOSE, 'exec', '-T', 'postgres', 'psql', '-X', '-At',
+        if services.get('postgres', {}).get('Health') == 'healthy' and services['postgres'].get('State') == 'running':
+            raw = command([*COMPOSE, 'exec', '-T', 'postgres', 'psql', '-X', '-qAt', '-v', 'ON_ERROR_STOP=1',
                            '-U', 'vzljot_app', '-d', 'vzljot_operations', '-c',
-                           "SELECT json_build_object('success',last_success_at,'error',last_error) FROM pilot_refresh_status WHERE id=1"])
-            problem = assess_pilot(raw, now)
-            if problem:
-                failures.append(problem)
+                           "SET statement_timeout='5s';", '-c', SOURCE_HEALTH_SQL])
+            failures.extend(assess_source_health(raw, now, pilot_auto_refresh_enabled()))
+            if any(code in failures for code in ('MONITOR_SOURCE_STATUS_INVALID', 'INVENTORY_STATUS_INVALID', 'PILOT_STATUS_INVALID')):
+                return CheckResult(sorted(set(failures)), ('SOURCE_HEALTH',))
+        else:
+            return CheckResult(sorted(set(failures)), ('SOURCE_HEALTH',))
     except (subprocess.SubprocessError, OSError, KeyError, ValueError):
         failures.append('MONITOR_PROBE_FAILED')
-    return sorted(set(failures))
+        return CheckResult(sorted(set(failures)), tuple(DEFERRED_CODES))
+    return CheckResult(sorted(set(failures)))
 
 
 def pilot_auto_refresh_enabled():
@@ -147,12 +230,14 @@ def write_atomic(path, data):
     temporary.replace(path)
 
 
-def record(now, failures, status_path=STATUS, events_path=EVENTS, emit=True):
+def record(now, failures, status_path=STATUS, events_path=EVENTS, emit=True, deferred_checks=()):
     try:
         old = json.loads(status_path.read_text()).get('failures', [])
     except (OSError, ValueError):
         old = []
     active, previous = set(failures), set(old)
+    deferred_codes = set().union(*(DEFERRED_CODES[check] for check in deferred_checks))
+    active.update(previous & deferred_codes)
     events = ([{'kind': 'RAISED', 'code': code} for code in sorted(active - previous)]
               + [{'kind': 'CLEARED', 'code': code} for code in sorted(previous - active)])
     with events_path.open('a') as stream:
@@ -166,8 +251,9 @@ def record(now, failures, status_path=STATUS, events_path=EVENTS, emit=True):
         stream.flush()
         os.fsync(stream.fileno())
     write_atomic(status_path, json.dumps({'checkedAtUtc': now.isoformat(),
-                                          'status': 'ALERT' if failures else 'OK',
-                                          'failures': failures}, indent=2) + '\n')
+                                          'status': 'ALERT' if active else 'DEFERRED' if deferred_checks else 'OK',
+                                          'failures': sorted(active),
+                                          'deferredChecks': list(deferred_checks)}, indent=2) + '\n')
     return events
 
 
@@ -178,25 +264,28 @@ def main():
     args = parser.parse_args()
     os.umask(0o077)
     STATUS.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    now = utc_now()
-    try:
-        failures = collect(now)
-    except (OSError, ValueError, ZeroDivisionError):
-        failures = ['MONITOR_PROBE_FAILED']
-    if args.check_backup_hash and not any(code.startswith('BACKUP_') for code in failures):
-        try:
-            name = json.loads((BACKUPS / 'latest.json').read_text())['archive']
-            expected = (BACKUPS / (name + '.sha256')).read_text().split('  ')[0]
-            digest = hashlib.sha256()
-            with (BACKUPS / name).open('rb') as archive:
-                for chunk in iter(lambda: archive.read(1024 * 1024), b''):
-                    digest.update(chunk)
-            if digest.hexdigest() != expected:
-                failures.append('BACKUP_HASH_MISMATCH')
-        except (OSError, KeyError, ValueError):
-            failures.append('BACKUP_HASH_CHECK_FAILED')
+    # Serialize probes as well as writes: a delayed overlapping cron run must
+    # not overwrite newer health or emit a spurious recovery transition.
     with (STATUS.parent / '.monitor.lock').open('w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
+        now = utc_now()
+        try:
+            result = collect(now)
+        except (OSError, ValueError, ZeroDivisionError):
+            result = CheckResult(['MONITOR_PROBE_FAILED'], tuple(DEFERRED_CODES))
+        failures = list(result.failures)
+        if args.check_backup_hash and not any(code.startswith('BACKUP_') for code in failures):
+            try:
+                name = json.loads((BACKUPS / 'latest.json').read_text())['archive']
+                expected = (BACKUPS / (name + '.sha256')).read_text().split('  ')[0]
+                digest = hashlib.sha256()
+                with (BACKUPS / name).open('rb') as archive:
+                    for chunk in iter(lambda: archive.read(1024 * 1024), b''):
+                        digest.update(chunk)
+                if digest.hexdigest() != expected:
+                    failures.append('BACKUP_HASH_MISMATCH')
+            except (OSError, KeyError, ValueError):
+                failures.append('BACKUP_HASH_CHECK_FAILED')
         if not args.check_backup_hash:
             try:
                 previous = json.loads(STATUS.read_text()).get('failures', [])
@@ -204,9 +293,10 @@ def main():
                                 ('BACKUP_HASH_MISMATCH', 'BACKUP_HASH_CHECK_FAILED'))
             except (OSError, ValueError):
                 pass
-        record(now, sorted(set(failures)))
-        print(json.dumps({'status': 'ALERT' if failures else 'OK', 'failures': sorted(set(failures))}))
-        return 1 if failures else 0
+        record(now, sorted(set(failures)), deferred_checks=result.deferred_checks)
+        status = json.loads(STATUS.read_text())
+        print(json.dumps({key: status[key] for key in ('status', 'failures', 'deferredChecks')}))
+        return 1 if status['failures'] else 0
 
 
 if __name__ == '__main__':
