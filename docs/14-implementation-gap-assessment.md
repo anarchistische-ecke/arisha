@@ -3,7 +3,7 @@
 Assessment date: 23 September 2026.
 
 For the current post-deployment assessment, see
-[Readiness and completion plan — 28 September](16-readiness-and-completion-plan.md).
+[Current readiness and completion plan](16-readiness-and-completion-plan.md).
 The findings below retain their original assessment date.
 
 Follow-up, 24 September 2026: G01 and G02 below are historical findings now
@@ -11,6 +11,14 @@ corrected by the [authentication increment](12-implementation-status.md#authenti
 The implementation adds database/browser regressions and a required full
 verification gate. Broader identity hardening and account administration remain
 open. The original assessment below is retained as the review baseline.
+
+Follow-up, 2 October 2026: staff administration, persistent source login limits
+and offline password screening are deployed. Registry cell navigation and
+context-preserving detail/readings return are implemented in work package 6; see
+the [interaction record](workspace/registry-navigation-2026-10-02.md). Full frozen
+Sheet identity/column groups, reference/date filters and broader snapshot
+ingestion remain open. This dated follow-up does not change the original coverage
+assessment or accept a phase.
 
 **The project is a tested, partly implemented read-only foundation with substantial
 offline discovery evidence. Phase 0 is not accepted, Phase 1 is incomplete, and

@@ -23,7 +23,7 @@ inferred, and wider channel/time/report semantics still need review.
 | --- | --- | --- |
 | 1 — Deployment and recovery | Separate PostgreSQL runtime/migration roles; runtime audit insert/select grant applied and checked on Linux; committed source; pinned image bases and saved Linux releases; daily encrypted Linux backups with seven-copy/seven-day/15 GB retention; isolated DB/artifact/application recovery including CA-validated HTTPS login, protected inventory and logout; export-storage readiness check; local service/backup/disk/pilot monitor with persisted transition events and journal notices | Full-host recovery and human/browser trust exercise, remote alert delivery and escalation, production-scale RTO/RPO evidence and hosted CI/branch protection. The user explicitly replaced off-server backups with Linux-only storage; off-server protection is not claimed. |
 | 2 — Current discovery and business mapping | Both source logins verified for exactly 9,445 read columns on 103 tables; fresh metadata and 792 bounded rows across eleven hourly families pass intake; no schema drift and one added device; all 183 original approvals revalidated unchanged | Resolve 225 pending UUTE content rows and review exclusions, supply product/build and consistency evidence, approve channel/unit/time/quality semantics using current samples and desktop examples, and obtain trusted generator/golden evidence. |
-| 3 — Read-only foundation | Registries, saved views, selection/sorting, grouped global search with address/device/UUTE detail navigation, pilot charts/table, durable CSV/XLSX reading exports with shared filtered/paginated jobs tray and session-guarded SSE refetch hints, bounded current-snapshot device XLSX download including exact selected-device bulk export, and observed device/attachment history on each pilot refresh; opt-in two-minute automatic refresh for the same allowlisted pilot | Measured five-minute detection under failures and automatic refresh across the reviewed wider inventory; supported device families; durable/compatibility XLSX and wider inventory exports; complete workspaces, notifications for additional modules and wider integration metrics. |
+| 3 — Read-only foundation | Registries with cell keyboard navigation and preserved focus/scroll/filter/selection when returning from details or readings, saved views, selection/sorting, grouped global search with address/device/UUTE detail navigation, pilot charts/table, durable CSV/XLSX reading exports with shared filtered/paginated jobs tray and session-guarded SSE refetch hints, bounded current-snapshot device XLSX download including exact selected-device bulk export, and observed device/attachment history on each pilot refresh; opt-in two-minute automatic refresh for the same allowlisted pilot | Measured five-minute detection under failures and automatic refresh across the reviewed wider inventory; supported device families; durable/compatibility XLSX and wider inventory exports; complete workspaces, notifications for additional modules and wider integration metrics. |
 | 4 — Accept Phase 1 | Narrow pilot numerical/browser/restart/failure checks passed; isolated two-times-source-size device, address and node inventory/detail load passed the two-second p95 target with 25 authenticated accounts | Full scoped source reconciliation and performance for UUTE, 31-day readings and concurrent exports at representative distributions; all Phase 1 exit criteria and owner acceptance. |
 | 5 — Operational workflows | Database scaffolding; shared transactional History writer and owner-scoped reader/UI for existing pilot and personal-operation events; claim/retry outbox dispatcher and idempotent-consumer tests, disabled until a real consumer exists | Real outbox consumers and alerting, profiles/dictionaries, issue lifecycle, comments, assignments and timeline coverage for these additional modules. |
 | 6 — Google Sheets coexistence | Historical reconciliation/field-map/review tooling | Reviewed current import, identity protection, event processing/projection, conflict resolution and no-loop recovery tests. |
@@ -41,10 +41,13 @@ for all new credentials. Both are deployed on 2 October; see
 two remaining authentication implementation items identified after staff
 administration. Departmental/security acceptance, reviewed Argon2 deployment
 parameters and named corpus-refresh ownership remain operations work. The next
-unblocked implementation track is the broader read-only inventory/workspace
-foundation, with adapters and workflows verified against fixtures before reviewed
-production activation. Discovery/business decisions continue in parallel and
-still gate wider runtime ingestion.
+unblocked implementation track is broader read-only inventory snapshot ingestion
+and the remaining workspace filters/compatibility layout, verified against
+fixtures before reviewed production activation. Registry navigation and retained
+workspace context are deployed; see the
+[workspace interaction record](workspace/registry-navigation-2026-10-02.md).
+Discovery/business decisions continue in parallel and still gate wider runtime
+ingestion.
 
 The separate discovery login succeeded on 29 September. The query-version-3
 bundle contains 10,304 column rows, 630 visible module definitions, 2,246 devices,
@@ -551,3 +554,52 @@ The next implementation track is broader read-only inventory/workspace support.
 Departmental/security acceptance, corpus-refresh ownership, the 225 pending UUTE
 content rows, reading semantics and wider production ingestion/reporting remain
 open.
+
+
+## Registry navigation — 2 October 2026
+
+Deployed source `1b111d94bc4736410a90da2beb8cc7c182d94f08` as
+`vzljot-operations:registry-navigation-20261002` on `homeserver-ts`.
+Address/UUTE and Device tables now support arrow navigation, viewport-sized
+Page Up/Down, Home/End, Enter to open and Space to select without key-repeat
+selection. Detail panels are native modal dialogs with an explicit initial close
+button focus, contained focus and Escape/backdrop closing. The selection and
+primary identity columns and table header stay visible while scrolling.
+
+Returning from a detail or device readings restores the cell and table/document
+scroll while retaining filters, sort, layout, cursor page and selection. The
+registry stays mounted while readings are visible; returning makes no new list
+request and does not reapply a default saved view. A focused cell remains visibly
+outlined even after clicking the return button. Keys operate within the loaded
+page; server paging remains explicit. See the
+[interaction contract and remaining scope](workspace/registry-navigation-2026-10-02.md).
+
+The final full gate passed 176 backend tests with no skips, 104 frontend tests and
+10 Chromium scenarios, plus PostgreSQL role, 126 discovery, 16 operations, three
+security-builder, two verification and contract checks. Evidence on Mac and Linux:
+`artifacts/verification/20261002T003426Z-bigwork-verify-f5ea1e71e01f`.
+Browser coverage includes both fixture registries, focus/selection/native-control
+behavior and a full 50-row browser fixture with a real disposable-backend detail,
+frozen identity, both scroll directions and readings return. All three deployed
+frontend files match the browser-tested build byte for byte.
+
+The predeployment encrypted point `20261002T002722.593009Z.tar.gz.age` passed
+prior-image recovery (94.54 seconds; backup age 34.66 seconds). The new point
+`20261002T004248.990991Z.tar.gz.age` passed exact-image trusted-HTTPS recovery
+with password policy, staff lifecycle, persistent login limits, search, History,
+jobs/SSE, metrics and all XLSX paths. Three artifacts verified; the encrypted
+exercise took 91.29 seconds with a 34.33-second-old backup. Disposable resources
+and plaintext were removed; seven encrypted Linux copies remain.
+
+The release is `DEPLOYED_VERIFIED`, with healthy trusted HTTPS and monitor OK.
+Production remains V10, 168 current pilot readings, one active device and zero
+imported UUTE bindings. Shared History UPDATE/DELETE remain denied and automatic
+refresh succeeded at 00:43:43 UTC. No new migration, mapping approval or wider
+source capability was added. Release/image hashes and rollback evidence are in
+the [deployment record](../deploy/homeserver.md#registry-navigation-release--2-october-2026).
+
+Next: implement the broader allowlisted inventory gateway and atomic snapshot
+refresh against fixtures, then complete reference/date filters and the reviewed
+Sheet-compatible frozen identity/column groups. Business/source-semantic review
+still gates activation of wider production ingestion; this increment does not
+accept Phase 1.

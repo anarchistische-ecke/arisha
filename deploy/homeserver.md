@@ -993,3 +993,62 @@ DELETE remain denied; automatic pilot refresh succeeded at 23:36:54 UTC. The
 release is `DEPLOYED_VERIFIED`. This closes the offline-policy implementation
 item; corpus freshness/ownership and broader departmental/security acceptance
 remain operations work. It adds no UUTE mapping approval or wider source ingestion.
+
+
+## Registry navigation release — 2 October 2026
+
+Deployed source `1b111d94bc4736410a90da2beb8cc7c182d94f08` as
+`vzljot-operations:registry-navigation-20261002`, image
+`sha256:c2748bef8606cb3b2e61ecdeb04d6e1d10e7afec85286fbe36838145758a5abd`.
+Both registries have keyboard cell navigation, bounded scrolling with sticky
+header/selection/primary identity, visible focused cells, native modal details
+and focus/scroll-preserving return from detail/readings. Device readings retain
+the underlying registry DOM, filters, sort, layout, cursor and selection without
+refetching it. The complete compatibility identity/column groups and remaining
+filters are still open; see the
+[interaction record](../docs/workspace/registry-navigation-2026-10-02.md).
+
+The final full gate passed 176 backend tests with zero skips, 104 frontend tests
+and 10 Chromium scenarios, plus roles, discovery, operations, security-builder,
+verification and generated-contract checks. Evidence on Mac and Linux:
+`artifacts/verification/20261002T003426Z-bigwork-verify-f5ea1e71e01f`.
+Browser checks cover both registries, modal focus/Escape/native controls, a full
+50-row browser-only fixture, frozen identity, viewport movement and readings
+return without list requests. Deployed index/JS/CSS hashes match all three
+browser-tested frontend files byte for byte (`static-verification.json`).
+
+Saved Linux artifacts are in `artifacts/releases/1b111d9/` (0700), including source,
+Git bundle, image, previous private environment, build/cutover logs, static-file
+verification, live aggregates and pre/post recovery reports. Source archive SHA-256:
+`43942252093c06936739e7f08ecabac3218faf92022ea260d35bf0e36860be06`;
+image archive SHA-256:
+`946c52cd6a394cd52472e7c0db590477a4c222b75b6c8200f9fdacbddfadad36`.
+The preceding password-policy image and `artifacts/releases/eb5e7f2/` remain
+available for rollback. This release adds no migration; maintenance validated
+V10 with the app stopped, runtime grants were reapplied and the app was restarted.
+The cutover held the existing backup lock to avoid overlap with scheduled backup.
+Extraction used `tar --no-overwrite-dir`; certificate-directory mode stayed 0711
+and non-root trust-store readability passed before and after.
+
+Predeployment backup `20261002T002722.593009Z.tar.gz.age` passed the previous
+password-policy image's full isolated HTTPS recovery, including account lifecycle,
+source-limit restart/expiry, exports, History, jobs/SSE, search and metrics.
+The encrypted exercise took 94.54 seconds with a 34.66-second-old backup.
+
+Postdeployment point `20261002T004248.990991Z.tar.gz.age` passed exact saved-image
+recovery with `--password-policy --users --login-source --search --history --jobs
+--events`, metrics and all XLSX workflows. Three artifacts verified; the encrypted
+exercise took 91.29 seconds and backup age was 34.33 seconds. These are same-server
+exercise measurements. All fixtures/mutations stayed in the disposable restored
+PostgreSQL; external SQL and automatic refresh were disabled there. Containers,
+networks, volumes and decrypted directories were removed. Seven encrypted copies
+remain under the existing seven-day/15 GB Linux-only policy.
+
+The release record is `DEPLOYED_VERIFIED`. Its running image matched the saved
+identity and was healthy; CA-validated homepage/readiness returned 200 and
+anonymous administration/search returned 401. The monitor returned OK.
+Production is V10 with 168 current pilot readings, one active device and zero
+imported UUTE bindings; shared History UPDATE/DELETE remain denied. Automatic
+pilot refresh succeeded at 00:43:43 UTC. No source mapping or wider ingestion was
+activated. Broader inventory snapshots and remaining workspace/Phase 1 evidence
+are next in the current plan.

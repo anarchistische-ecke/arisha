@@ -861,3 +861,30 @@ pages. Search, History, jobs/SSE, metrics and all XLSX paths also passed. Produc
 readiness, automatic pilot refresh and the local monitor are healthy. No staff
 test account was created in production. Schema remains V9 and source grants
 and UUTE import state are unchanged.
+
+
+## Registry keyboard navigation and retained workspace — 2 October 2026
+
+The shared Address/UUTE and Device tables support cell arrows, Page Up/Down within
+the loaded page, Home/End, Enter detail opening and single-toggle Space selection.
+Native modal details contain focus, initially focus their close button and close
+with Escape/backdrop. Selection, primary identity and header remain visible while
+scrolling. Returning from detail or readings preserves the cell, scroll, filters,
+sort, layout, cursor page and selected records without a registry request.
+The retained registry also avoids reapplying a saved-view default on return.
+See the [interaction record](workspace/registry-navigation-2026-10-02.md).
+
+Deployed `registry-navigation-20261002` from source `1b111d9` on `homeserver-ts`.
+The final full gate passed 176 backend tests with no skips, 104 frontend tests and
+10 Chromium scenarios. Evidence:
+`artifacts/verification/20261002T003426Z-bigwork-verify-f5ea1e71e01f`.
+All deployed frontend hashes match the browser-tested build. A fresh encrypted
+backup passed exact-image trusted-HTTPS recovery of auth/account policy, exports,
+search, History and jobs; cleanup and production monitor/readiness passed.
+Production is V10 with the same narrow 168-reading/one-device pilot and zero
+runtime UUTE bindings. The source read grants and authentication implementations
+mentioned as open in earlier dated entries have since been completed; the
+[current plan](16-readiness-and-completion-plan.md) records the remaining
+acceptance and source-semantic gates. Full compatibility groups/reference/date
+filters and broader atomic inventory ingestion remain open; Phase 1 is not
+accepted by this workspace increment.
