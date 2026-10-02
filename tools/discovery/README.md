@@ -168,3 +168,27 @@ all duplicateSourceRows. Repeated serials are duplicates even with no source
 match. A scheme must explicitly reference the candidate device's sole attachment;
 sharing a node is insufficient. Missing node/address evidence remains ambiguous.
 The review page displays those links without changing any approval or binding.
+
+## Native inventory evidence
+
+`capture_inventory_evidence.py` runs only on Linux against the healthy deployed
+production image. It reads the exact image's adapter/driver, never registers the
+broader publisher and never changes source settings or permissions. Use a new
+private evidence directory for each run:
+
+```sh
+python3 tools/discovery/capture_inventory_evidence.py \
+  artifacts/discovery/native-inventory-new-metadata \
+  --container vzljot-operations-app-1 --mode metadata
+python3 tools/discovery/capture_inventory_evidence.py \
+  artifacts/discovery/native-inventory-new-capture \
+  --container vzljot-operations-app-1 --mode capture
+```
+
+Metadata mode requests five TOP(0) projections. Capture mode additionally runs
+bounded read-only SNAPSHOT topology and independent local-date conversion checks.
+Raw rows, metadata and logs stay in Linux evidence; stdout contains only an
+explicit technical/aggregate allowlist. Capture does not approve a mapping or
+install its observed fingerprint into runtime configuration. See the
+[3 October native review record](../../docs/discovery/native-inventory-mapping-2026-10-03.md)
+for scope, conversion evidence and remaining activation/review gates.

@@ -450,3 +450,38 @@ The ownership release is deployed and recovery-verified on `homeserver-ts` with
 V12, PILOT ownership, healthy refresh and unchanged 168-reading/one-device scope.
 Both exact new-image recovery and separately labelled previous-image compatibility
 passed. See the [deployment record](../deploy/homeserver.md#inventory-writer-ownership-release--2-october-2026).
+
+
+## Native inventory mapping evidence — 3 October 2026
+
+The [native review record](discovery/native-inventory-mapping-2026-10-03.md)
+now provides SQL Server 2012/JDBC evidence for the exact deployed five-projection
+inventory-topology-v1 mapping. Existing SNAPSHOT isolation is ON; all 29 expected
+JDBC types matched. A read-only transaction validated 40 addresses, 386 nodes,
+2,247 devices, 2,269 attachments and 385 schemes in about 0.287 seconds. No wider
+PostgreSQL publication, source write, database-option change or new grant occurred.
+
+A separate bounded transaction compared all four local datetime fields to SQL
+ISO text. Every non-null value matched, nulls were preserved and all current
+values were midnight. This establishes conversion fidelity, not stored timezone,
+future date-only values or business verification semantics. The scope preserves
+12 unattached devices, 34 devices with multiple attachments and 414 without a
+modification; no UUTE binding is inferred. Original rows and credentials remain
+Linux-only; only technical aggregates/hashes are in this documentation.
+
+Next is governed production activation/handoff and durable health/metrics/retries,
+with mapping/scope/date projection and rollback-policy review retained. Detection
+under outages and representative performance still need measured production
+criteria. Wider ingestion remains disabled; the running V12 pilot image is unchanged.
+Phase 1 remains unaccepted. Full-gate and operational verification is recorded below.
+
+
+The final full gate passed 224 backend tests with zero skips, 130 discovery tests
+(including native-probe compilation/serialization and privacy boundaries), 110
+frontend tests and 12 Chromium scenarios, plus PostgreSQL roles, operations,
+security-builder, verification and generated-contract checks. Evidence:
+`artifacts/verification/20261002T212141Z-bigwork-verify-826b7d0551b9`.
+A hash-checked temporary source checkout avoided the Mac build-directory clean
+stall. The final collector/probe bytes match the native v2 evidence hashes.
+Backend/frontend/OpenAPI and the production image were unchanged; no application
+migration or new image deployment is needed for this diagnostic increment.

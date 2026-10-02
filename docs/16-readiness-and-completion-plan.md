@@ -1,6 +1,6 @@
 # Project readiness and completion plan
 
-Current assessment: 2 October 2026. Historical assessments and implementation
+Current assessment: 3 October 2026. Historical assessments and implementation
 records remain in Git and the [deployment record](../deploy/homeserver.md).
 The [delivery plan](07-delivery-and-verification.md) defines acceptance; this
 summary does not substitute for owner or technical approval.
@@ -43,16 +43,17 @@ administration. Departmental/security acceptance, reviewed Argon2 deployment
 parameters and named corpus-refresh ownership remain operations work. The shared
 pilot/wider-inventory writer boundary, independent reading pointer
 and fixture handoff/health gates are implemented; see the
-[ownership contract](workspace/inventory-ownership-2026-10-02.md). The next source
-step is native SQL Server projection/isolation/date-time evidence and mapping review,
-followed by governed production activation and monitoring. The full frozen identity
+[ownership contract](workspace/inventory-ownership-2026-10-02.md). Native SQL Server projection/isolation/local-conversion evidence now passes; see
+the [3 October review record](discovery/native-inventory-mapping-2026-10-03.md).
+The next source work is governed production activation/handoff and monitoring,
+retaining explicit scope/date-projection and rollback-policy review gates. The full frozen identity
 block and available
 reference groups are implemented; see the [column contract](workspace/registry-columns-2026-10-02.md).
 Reference/next-verification filters now cover
 registries, saved views and filtered XLSX; see the
 [filter contract](workspace/registry-filters-2026-10-02.md). Broader inventory snapshots are implemented against fixtures; native
-source consistency/mapping evidence and production ownership handoff/rollback
-governance still gate reviewed activation. Registry navigation and retained
+native execution is verified, while mapping/scope review and production ownership
+handoff/rollback governance still gate activation. Registry navigation and retained
 workspace context are deployed; see the
 [workspace interaction record](workspace/registry-navigation-2026-10-02.md).
 Discovery/business decisions continue in parallel and still gate wider runtime
@@ -776,3 +777,38 @@ History UPDATE/DELETE remain denied. See the
 [deployment/recovery record](../deploy/homeserver.md#inventory-writer-ownership-release--2-october-2026).
 Previous-image compatibility is limited to the present PILOT-owned deployment;
 older pilot-only versions must not run after any future FULL ownership transfer.
+
+
+## Native inventory mapping evidence — 3 October 2026
+
+The [native review record](discovery/native-inventory-mapping-2026-10-03.md)
+now provides SQL Server 2012/JDBC evidence for the exact deployed five-projection
+inventory-topology-v1 mapping. Existing SNAPSHOT isolation is ON; all 29 expected
+JDBC types matched. A read-only transaction validated 40 addresses, 386 nodes,
+2,247 devices, 2,269 attachments and 385 schemes in about 0.287 seconds. No wider
+PostgreSQL publication, source write, database-option change or new grant occurred.
+
+A separate bounded transaction compared all four local datetime fields to SQL
+ISO text. Every non-null value matched, nulls were preserved and all current
+values were midnight. This establishes conversion fidelity, not stored timezone,
+future date-only values or business verification semantics. The scope preserves
+12 unattached devices, 34 devices with multiple attachments and 414 without a
+modification; no UUTE binding is inferred. Original rows and credentials remain
+Linux-only; only technical aggregates/hashes are in this documentation.
+
+Next is governed production activation/handoff and durable health/metrics/retries,
+with mapping/scope/date projection and rollback-policy review retained. Detection
+under outages and representative performance still need measured production
+criteria. Wider ingestion remains disabled; the running V12 pilot image is unchanged.
+Phase 1 remains unaccepted. Full-gate and operational verification is recorded below.
+
+
+The final full gate passed 224 backend tests with zero skips, 130 discovery tests
+(including native-probe compilation/serialization and privacy boundaries), 110
+frontend tests and 12 Chromium scenarios, plus PostgreSQL roles, operations,
+security-builder, verification and generated-contract checks. Evidence:
+`artifacts/verification/20261002T212141Z-bigwork-verify-826b7d0551b9`.
+A hash-checked temporary source checkout avoided the Mac build-directory clean
+stall. The final collector/probe bytes match the native v2 evidence hashes.
+Backend/frontend/OpenAPI and the production image were unchanged; no application
+migration or new image deployment is needed for this diagnostic increment.

@@ -50,8 +50,9 @@ wider live data adapters and integration metrics remain pending.
 A [broader inventory snapshot foundation](docs/workspace/inventory-snapshots-2026-10-02.md)
 is verified against fixtures, with atomic publication and retained attachment
 history. Its coordinator/publisher are absent in production; native source
-consistency/mapping evidence and governed production ownership handoff/rollback
-are required before activation. The [shared writer boundary and independent pilot
+projection/consistency/local-conversion checks now have [native SQL Server
+evidence](docs/discovery/native-inventory-mapping-2026-10-03.md). Mapping/scope review
+and governed production ownership handoff/rollback remain required before activation. The [shared writer boundary and independent pilot
 reading pointer](docs/workspace/inventory-ownership-2026-10-02.md) are implemented;
 explicit handoff and wider inventory health remain fixture-only.
 
