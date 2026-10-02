@@ -1220,7 +1220,7 @@ components:
     SavedViewSettings:
       type: object
       additionalProperties: false
-      description: Search uses q, zhes, rso and reviewState for UUTES; q, type, verificationFrom/To/State and either attached or attachmentState for DEVICES. Layout supports density (default COMPACT) and hiddenColumns (default empty). UUTES may hide ordinal, zhes, rso, deviceCount, reviewState; DEVICES may hide serial, type, address, verification, attachmentCount. Identity and selection columns cannot be hidden. Null fields are omitted. Cursors, ownership, and permissions are not stored.
+      description: Search uses q, zhes, rso and reviewState for UUTES; q, type, verificationFrom/To/State and either attached or attachmentState for DEVICES. Layout supports density (default COMPACT) and hiddenColumns (default empty). UUTES fixes selection/ordinal/zhes/rso/address/UUTE; remaining columns may be hidden and reordered within fixed groups. Legacy ordinal/zhes/rso layout settings are accepted and ignored; DEVICES may hide serial, type, address, verification, attachmentCount. Identity and selection columns cannot be hidden. Null fields are omitted. Cursors, ownership, and permissions are not stored.
       properties:
         zhes: { type: [string, 'null'], maxLength: 300, description: UUTES only; exact case-insensitive reference value. }
         rso: { type: [string, 'null'], maxLength: 300, description: UUTES only; exact case-insensitive reference value. }
@@ -1236,20 +1236,26 @@ components:
         density: { type: [string, 'null'], enum: [COMPACT, COMFORTABLE, null] }
         hiddenColumns:
           type: [array, 'null']
-          maxItems: 5
+          maxItems: 22
           uniqueItems: true
-          items: { type: string, enum: [ordinal, zhes, rso, deviceCount, reviewState, serial, type, address, verification, attachmentCount] }
+          items: { type: string, enum: [ordinal, zhes, rso, deviceCount, reviewState, serial, type, address, verification, attachmentCount, calculatorNumber, calculatorType, siCode, contractNumber, settlementCenter, rawSheetAddress, gupTekAddress, twoKAddress, twoKHeatCenterType, eircErpAddress, node, scheme, mappingSource, reviewedAt, sourceUpdatedAt, sheetSource, version] }
         columnOrder:
           type: [array, 'null']
-          description: Empty or omitted uses default order. Otherwise all five optional column IDs for this resource, exactly once. Identity and selection stay fixed before optional columns.
-          maxItems: 5
+          description: Empty or omitted uses default order. DEVICES requires all five optional IDs exactly once. UUTES accepts unique optional IDs in preference order, appends missing defaults within each fixed group and ignores legacy identity IDs.
+          maxItems: 22
           uniqueItems: true
-          items: { type: string, enum: [ordinal, zhes, rso, deviceCount, reviewState, serial, type, address, verification, attachmentCount] }
+          items: { type: string, enum: [ordinal, zhes, rso, deviceCount, reviewState, serial, type, address, verification, attachmentCount, calculatorNumber, calculatorType, siCode, contractNumber, settlementCenter, rawSheetAddress, gupTekAddress, twoKAddress, twoKHeatCenterType, eircErpAddress, node, scheme, mappingSource, reviewedAt, sourceUpdatedAt, sheetSource, version] }
         columnWidths:
           type: [object, 'null']
           description: Optional column widths in pixels. Keys must be optional column IDs for this resource. Omitted widths use the UI defaults.
-          maxProperties: 5
+          maxProperties: 22
           additionalProperties: { type: integer, minimum: 80, maximum: 600 }
+        collapsedGroups:
+          type: [array, 'null']
+          description: UUTES only. Omission collapses reference, topology and provenance; an empty array expands all groups. Identity is always visible. Older views use these defaults.
+          maxItems: 4
+          uniqueItems: true
+          items: { type: string, enum: [calculator, reference, topology, provenance] }
     SavedViewRequest:
       type: object
       required: [name, resourceType, configuration]
@@ -1543,11 +1549,11 @@ components:
               items: { $ref: '#/components/schemas/MeteringScheme' }
     UuteSummary:
       type: object
-      required: [id, address, nodeName, vzljotNodeId, reviewState, deviceCount, version]
+      required: [id, address, nodeName, vzljotNodeId, reviewState, deviceCount, version, reference, mappingSource]
       properties:
         id: { type: string, format: uuid }
         legacyOrdinal: { type: [integer, 'null'] }
-        address: { type: string }
+        address: { type: [string, 'null'], description: Canonical Vzljot path; unknown remains null and is never replaced by a Sheet alias. }
         zhes: { type: [string, 'null'] }
         rso: { type: [string, 'null'] }
         nodeName: { type: string }
@@ -1557,6 +1563,9 @@ components:
         reviewState: { $ref: '#/components/schemas/ReviewState' }
         deviceCount: { type: integer }
         version: { type: integer }
+        reference: { $ref: '#/components/schemas/ReferenceProfile' }
+        mappingSource: { type: string }
+        reviewedAt: { type: [string, 'null'], format: date-time }
         sourceUpdatedAt: { type: [string, 'null'], format: date-time }
     ReferenceProfile:
       type: object

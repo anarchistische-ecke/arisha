@@ -169,10 +169,11 @@ test.describe.serial('real backend authentication', () => {
       const identity = rows.first().locator('td[data-column=identity]')
       await identity.focus()
       await page.keyboard.press('ArrowRight')
-      const next = rows.first().locator('td').nth(2)
+      const nextColumn = tableName === 'Реестр УУТЭ' ? 5 : 2
+      const next = rows.first().locator('td').nth(nextColumn)
       await expect(next).toBeFocused()
       await page.keyboard.press('ArrowDown')
-      await expect(rows.nth(1).locator('td').nth(2)).toBeFocused()
+      await expect(rows.nth(1).locator('td').nth(nextColumn)).toBeFocused()
       await page.keyboard.press('ArrowUp')
       await page.keyboard.press('Space')
       await expect(rows.first().getByRole('checkbox')).toBeChecked()
@@ -284,6 +285,80 @@ test.describe.serial('real backend authentication', () => {
     await page.getByRole('button', { name: 'Применить фильтры', exact: true }).click()
     expect((await (await uutes).json()).totalEstimate).toBe(1)
     await page.screenshot({ path: testInfo.outputPath('reference-filters.png'), fullPage: true })
+    await page.getByRole('button', { name: /Verification Admin/ }).click()
+    await page.getByRole('button', { name: 'Выйти из системы' }).click()
+  })
+
+  test('keeps the full Sheet identity frozen, restores groups and reaches fields in a narrow pane', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await login(page, password + '-changed')
+    await expect(page.getByRole('heading', { name: 'Обзор', exact: true })).toBeVisible()
+    const response = await page.request.get('/api/v1/uutes?limit=50')
+    expect(response.status()).toBe(200)
+    const source = await response.json()
+    const real = source.items[0]
+    expect(real.reference).toBeDefined()
+    const items = Array.from({ length: 50 }, (_, index) => index === 49 ? real : {
+      ...real, id: `91000000-0000-0000-0000-${String(index).padStart(12, '0')}`, address: `Sheet fixture ${index}`,
+    })
+    await page.route('**/api/v1/uutes?*', route => route.fulfill({ json: { ...source, items, nextCursor: null, totalEstimate: 50 } }))
+    await page.getByRole('button', { name: 'Адреса и УУТЭ', exact: true }).click()
+    const table = page.getByRole('table', { name: 'Реестр УУТЭ' })
+    const viewport = table.locator('..')
+    const rows = table.locator('tbody tr[data-record-id]')
+    await expect(rows).toHaveCount(50)
+    for (const label of ['Справочные данные', 'Узел и схема', 'Источники и сопоставление'])
+      await page.getByRole('button', { name: `Развернуть «${label}»`, exact: true }).click()
+    const saved = page.getByRole('region', { name: 'Личные представления' })
+    await saved.getByRole('textbox', { name: 'Название представления' }).fill('Browser Sheet layout')
+    await saved.getByRole('button', { name: 'Сохранить как новое', exact: true }).click()
+    await expect(saved.getByText('Представление сохранено.')).toBeVisible()
+    await page.getByRole('button', { name: 'Вернуть вид «Как в Google Таблице»', exact: true }).click()
+    await expect(table.getByRole('columnheader', { name: '№ договора', exact: true })).toHaveCount(0)
+    await saved.getByRole('button', { name: 'Применить', exact: true }).click()
+    await expect(table.getByRole('columnheader', { name: '№ договора', exact: true })).toBeVisible()
+    await rows.first().locator('td[data-column=identity]').focus()
+    await page.keyboard.press('Control+End')
+    const last = rows.last().locator('td').last()
+    await expect(last).toBeFocused()
+    const bounds = (await viewport.boundingBox())!
+    let left = bounds.x + 44
+    for (const [id, width] of [['ordinal', 52], ['zhes', 76], ['rso', 100], ['identity', 250], ['uute', 110]] as const) {
+      const frozen = (await rows.last().locator(`td[data-column=${id}]`).boundingBox())!
+      expect(Math.abs(frozen.x - left)).toBeLessThan(2)
+      left += width
+    }
+    const visible = (await last.boundingBox())!
+    expect(visible.x).toBeGreaterThanOrEqual(left - 2)
+    expect(visible.x + visible.width).toBeLessThanOrEqual(bounds.x + bounds.width + 2)
+    expect(await viewport.evaluate(element => element.scrollTop)).toBeGreaterThan(0)
+    await page.keyboard.press('Space')
+    const scroll = await viewport.evaluate(element => ({ left: element.scrollLeft, top: element.scrollTop }))
+    await page.keyboard.press('Enter')
+    const dialog = page.getByRole('dialog', { name: 'Карточка УУТЭ' })
+    await expect(dialog).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(last).toBeFocused()
+    expect(await viewport.evaluate(element => ({ left: element.scrollLeft, top: element.scrollTop }))).toEqual(scroll)
+    await expect(rows.last().getByRole('checkbox')).toBeChecked()
+    await page.screenshot({ path: testInfo.outputPath('sheet-frozen-groups.png'), fullPage: true })
+    await page.setViewportSize({ width: 640, height: 900 })
+    for (const label of ['Сопоставление', 'Порядок адресов']) {
+      const control = (await page.getByRole('combobox', { name: label, exact: true }).boundingBox())!
+      expect(control.x).toBeGreaterThanOrEqual(0)
+      expect(control.x + control.width).toBeLessThanOrEqual(640)
+    }
+    await rows.first().locator('td[data-column=identity]').focus()
+    await page.keyboard.press('Control+End')
+    await expect(last).toBeFocused()
+    await expect(rows.last().locator('td[data-column=uute]')).toHaveCSS('position', 'static')
+    const narrow = (await viewport.boundingBox())!
+    const end = (await last.boundingBox())!
+    expect(end.x).toBeGreaterThanOrEqual(narrow.x + 44 - 2)
+    expect(end.x + end.width).toBeLessThanOrEqual(narrow.x + narrow.width + 2)
+    await page.screenshot({ path: testInfo.outputPath('sheet-narrow-pane.png'), fullPage: true })
+    await saved.getByRole('button', { name: 'Удалить выбранное', exact: true }).click()
+    await expect(saved.getByText('Представление удалено.')).toBeVisible()
     await page.getByRole('button', { name: /Verification Admin/ }).click()
     await page.getByRole('button', { name: 'Выйти из системы' }).click()
   })

@@ -34,7 +34,8 @@ final class InventoryModels {
     record UuteSummary(UUID id, Integer legacyOrdinal, String address, String zhes, String rso,
                        String nodeName, int vzljotNodeId, String schemeName,
                        Integer vzljotMeasureSchemeId, String reviewState, int deviceCount,
-                       int version, Instant sourceUpdatedAt) {}
+                       int version, Instant sourceUpdatedAt, ReferenceProfile reference,
+                       String mappingSource, Instant reviewedAt) {}
 
     record UuteDetail(UUID id, String reviewState, String mappingSource, Instant reviewedAt,
                       int version, ReferenceProfile reference, NodeIdentity node,

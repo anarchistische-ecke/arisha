@@ -926,7 +926,7 @@ export interface components {
         };
         /** @enum {string} */
         Role: "VIEWER" | "OPERATOR" | "DEVICE_MANAGER" | "REPORT_MANAGER" | "ADMINISTRATOR";
-        /** @description Search uses q, zhes, rso and reviewState for UUTES; q, type, verificationFrom/To/State and either attached or attachmentState for DEVICES. Layout supports density (default COMPACT) and hiddenColumns (default empty). UUTES may hide ordinal, zhes, rso, deviceCount, reviewState; DEVICES may hide serial, type, address, verification, attachmentCount. Identity and selection columns cannot be hidden. Null fields are omitted. Cursors, ownership, and permissions are not stored. */
+        /** @description Search uses q, zhes, rso and reviewState for UUTES; q, type, verificationFrom/To/State and either attached or attachmentState for DEVICES. Layout supports density (default COMPACT) and hiddenColumns (default empty). UUTES fixes selection/ordinal/zhes/rso/address/UUTE; remaining columns may be hidden and reordered within fixed groups. Legacy ordinal/zhes/rso layout settings are accepted and ignored; DEVICES may hide serial, type, address, verification, attachmentCount. Identity and selection columns cannot be hidden. Null fields are omitted. Cursors, ownership, and permissions are not stored. */
         SavedViewSettings: {
             /** @description UUTES only; exact case-insensitive reference value. */
             zhes?: string | null;
@@ -959,13 +959,15 @@ export interface components {
             attachmentState?: "UNATTACHED" | "SINGLE" | "MULTIPLE" | null;
             /** @enum {string|null} */
             density?: "COMPACT" | "COMFORTABLE" | null;
-            hiddenColumns?: ("ordinal" | "zhes" | "rso" | "deviceCount" | "reviewState" | "serial" | "type" | "address" | "verification" | "attachmentCount")[] | null;
-            /** @description Empty or omitted uses default order. Otherwise all five optional column IDs for this resource, exactly once. Identity and selection stay fixed before optional columns. */
-            columnOrder?: ("ordinal" | "zhes" | "rso" | "deviceCount" | "reviewState" | "serial" | "type" | "address" | "verification" | "attachmentCount")[] | null;
+            hiddenColumns?: ("ordinal" | "zhes" | "rso" | "deviceCount" | "reviewState" | "serial" | "type" | "address" | "verification" | "attachmentCount" | "calculatorNumber" | "calculatorType" | "siCode" | "contractNumber" | "settlementCenter" | "rawSheetAddress" | "gupTekAddress" | "twoKAddress" | "twoKHeatCenterType" | "eircErpAddress" | "node" | "scheme" | "mappingSource" | "reviewedAt" | "sourceUpdatedAt" | "sheetSource" | "version")[] | null;
+            /** @description Empty or omitted uses default order. DEVICES requires all five optional IDs exactly once. UUTES accepts unique optional IDs in preference order, appends missing defaults within each fixed group and ignores legacy identity IDs. */
+            columnOrder?: ("ordinal" | "zhes" | "rso" | "deviceCount" | "reviewState" | "serial" | "type" | "address" | "verification" | "attachmentCount" | "calculatorNumber" | "calculatorType" | "siCode" | "contractNumber" | "settlementCenter" | "rawSheetAddress" | "gupTekAddress" | "twoKAddress" | "twoKHeatCenterType" | "eircErpAddress" | "node" | "scheme" | "mappingSource" | "reviewedAt" | "sourceUpdatedAt" | "sheetSource" | "version")[] | null;
             /** @description Optional column widths in pixels. Keys must be optional column IDs for this resource. Omitted widths use the UI defaults. */
             columnWidths?: {
                 [key: string]: number;
             } | null;
+            /** @description UUTES only. Omission collapses reference, topology and provenance; an empty array expands all groups. Identity is always visible. Older views use these defaults. */
+            collapsedGroups?: ("calculator" | "reference" | "topology" | "provenance")[] | null;
         };
         SavedViewRequest: {
             name: string;
@@ -1226,7 +1228,8 @@ export interface components {
             /** Format: uuid */
             id: string;
             legacyOrdinal?: number | null;
-            address: string;
+            /** @description Canonical Vzljot path; unknown remains null and is never replaced by a Sheet alias. */
+            address: string | null;
             zhes?: string | null;
             rso?: string | null;
             nodeName: string;
@@ -1236,6 +1239,10 @@ export interface components {
             reviewState: components["schemas"]["ReviewState"];
             deviceCount: number;
             version: number;
+            reference: components["schemas"]["ReferenceProfile"];
+            mappingSource: string;
+            /** Format: date-time */
+            reviewedAt?: string | null;
             /** Format: date-time */
             sourceUpdatedAt?: string | null;
         };

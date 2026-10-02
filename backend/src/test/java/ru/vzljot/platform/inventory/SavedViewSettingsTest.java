@@ -2,6 +2,7 @@ package ru.vzljot.platform.inventory;
 
 import static org.assertj.core.api.Assertions.*;
 import java.util.Map;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import ru.vzljot.platform.common.ApiException;
 
@@ -29,7 +30,7 @@ class SavedViewSettingsTest {
                 Map.<String, Object>of("hiddenColumns", java.util.List.of("zhes")),
                 Map.<String, Object>of("hiddenColumns", java.util.List.of(1))))
             assertThatThrownBy(() -> SavedViewService.settings("DEVICES", invalid)).isInstanceOf(ApiException.class);
-        for (var identity : java.util.List.of("identity", "selection", "node", "scheme", "address"))
+        for (var identity : java.util.List.of("identity", "selection", "uute", "address"))
             assertThatThrownBy(() -> SavedViewService.settings("UUTES", Map.of("hiddenColumns", java.util.List.of(identity)))).isInstanceOf(ApiException.class);
     }
     @Test void validatesOrderAndWidthBounds() {
@@ -75,5 +76,20 @@ class SavedViewSettingsTest {
             assertThat(SavedViewService.settings(registry, Map.of("direction", "desc"))).containsEntry("direction", "desc");
             assertThatThrownBy(() -> SavedViewService.settings(registry, Map.of("direction", "random"))).isInstanceOf(ApiException.class);
         }
+    }
+    @Test void preservesGroupPreferencesAndNormalizesLegacyIdentitySettings() {
+        var legacy = Map.<String, Object>of("hiddenColumns", List.of("ordinal", "zhes", "rso", "deviceCount"),
+                "columnOrder", List.of("rso", "reviewState", "zhes", "deviceCount", "ordinal"),
+                "columnWidths", Map.of("ordinal", 120, "deviceCount", 140));
+        assertThat(SavedViewService.settings("UUTES", legacy))
+                .containsEntry("hiddenColumns", List.of("deviceCount"))
+                .containsEntry("columnOrder", List.of("reviewState", "deviceCount"))
+                .containsEntry("columnWidths", Map.of("deviceCount", 140));
+        assertThat(SavedViewService.settings("UUTES", Map.of("collapsedGroups", List.of(), "columnOrder", List.of("node", "calculatorNumber"))))
+                .containsEntry("collapsedGroups", List.of()).containsEntry("columnOrder", List.of("node", "calculatorNumber"));
+        for (var groups : List.of(List.of("identity"), List.of("topology", "topology"), List.of(1)))
+            assertThatThrownBy(() -> SavedViewService.settings("UUTES", Map.of("collapsedGroups", groups))).isInstanceOf(ApiException.class);
+        assertThatThrownBy(() -> SavedViewService.settings("DEVICES", Map.of("collapsedGroups", List.of("calculator")))).isInstanceOf(ApiException.class);
+        assertThatThrownBy(() -> SavedViewService.settings("UUTES", Map.of("columnOrder", List.of("node", "node")))).isInstanceOf(ApiException.class);
     }
 }

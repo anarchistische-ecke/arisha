@@ -150,6 +150,10 @@ class InventoryRepository {
         args.add(limit + 1);
         var items = jdbc.query("""
                 SELECT ub.id, p.legacy_display_ordinal, a.canonical_full_path, p.zhes, p.rso,
+                       p.contract_number, p.settlement_center, p.raw_sheet_address, p.gup_tek_address,
+                       p.two_k_address, p.eirc_erp_address, p.two_k_heat_center_type,
+                       p.raw_calculator_number, p.si_code, p.calculator_type_text,
+                       p.source_sheet_name, p.source_row_number, ub.mapping_source, ub.reviewed_at,
                        n.name node_name, n.external_node_id, ms.name scheme_name,
                        ms.external_measure_scheme_id, ub.review_state, ub.version,
                        (SELECT count(*) FROM vz_node_equip_ref ne WHERE ne.node_id = n.id AND ne.active) device_count,
@@ -204,14 +208,7 @@ class InventoryRepository {
                 WHERE ub.id = ?
                 """, (rs, row) -> {
             var schemeId = uuidNullable(rs, "measure_scheme_id");
-            var reference = new ReferenceProfile(integer(rs, "legacy_display_ordinal"),
-                    rs.getString("contract_number"), rs.getString("settlement_center"),
-                    rs.getString("zhes"), rs.getString("rso"), rs.getString("raw_sheet_address"),
-                    rs.getString("gup_tek_address"), rs.getString("two_k_address"),
-                    rs.getString("eirc_erp_address"), rs.getString("two_k_heat_center_type"),
-                    rs.getString("raw_calculator_number"), rs.getString("si_code"),
-                    rs.getString("calculator_type_text"), rs.getString("source_sheet_name"),
-                    integer(rs, "source_row_number"));
+            var reference = mapReferenceProfile(rs);
             var node = new NodeIdentity(uuid(rs, "node_id"), rs.getInt("external_node_id"),
                     rs.getString("node_name"), rs.getString("node_type"), uuidNullable(rs, "address_id"),
                     rs.getInt("external_address_id"), rs.getString("canonical_full_path"));
@@ -373,7 +370,19 @@ class InventoryRepository {
                 rs.getString("canonical_full_path"), rs.getString("zhes"), rs.getString("rso"),
                 rs.getString("node_name"), rs.getInt("external_node_id"), rs.getString("scheme_name"),
                 integer(rs, "external_measure_scheme_id"), rs.getString("review_state"),
-                rs.getInt("device_count"), rs.getInt("version"), instant(rs, "source_updated_at"));
+                rs.getInt("device_count"), rs.getInt("version"), instant(rs, "source_updated_at"),
+                mapReferenceProfile(rs), rs.getString("mapping_source"), instant(rs, "reviewed_at"));
+    }
+
+    private ReferenceProfile mapReferenceProfile(ResultSet rs) throws SQLException {
+        return new ReferenceProfile(integer(rs, "legacy_display_ordinal"),
+                rs.getString("contract_number"), rs.getString("settlement_center"),
+                rs.getString("zhes"), rs.getString("rso"), rs.getString("raw_sheet_address"),
+                rs.getString("gup_tek_address"), rs.getString("two_k_address"),
+                rs.getString("eirc_erp_address"), rs.getString("two_k_heat_center_type"),
+                rs.getString("raw_calculator_number"), rs.getString("si_code"),
+                rs.getString("calculator_type_text"), rs.getString("source_sheet_name"),
+                integer(rs, "source_row_number"));
     }
 
     private DeviceSummary mapDeviceSummary(ResultSet rs, int row) throws SQLException {

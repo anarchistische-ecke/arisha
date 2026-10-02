@@ -4,8 +4,9 @@ import { DeviceHistory } from './DeviceHistory'
 import { ReadingsPage } from './ReadingsPage'
 import { useInventoryDetail, useInventoryPage } from './useInventoryPage'
 import { InventoryDetailStatus, InventoryNavigation } from './InventoryNavigation'
-import { InventoryColumnWidths, InventoryLayoutControls } from './InventoryLayout'
+import { InventoryColumnWidths, InventoryLayoutControls, UuteColumnGroups } from './InventoryLayout'
 import { defaultInventoryLayout, layoutFromSettings, visibleColumns, tableWidth } from './inventoryLayoutModel'
+import { UuteIdentityHeaders, UuteIdentityCells, UuteReferenceCell } from './UuteColumns'
 import { SavedViews } from './SavedViews'
 import { useInventorySelection } from './useInventorySelection'
 import { PageSelection, RecordSelection, SelectionReview } from './InventorySelection'
@@ -55,7 +56,7 @@ export function UuteRegistry({ initialDetailId }: { initialDetailId?: string } =
       {data?.warnings.map((warning) => <SourceWarning key={warning.code} message={warning.message} />)}
       <InventoryDetailStatus {...detail} close={closeDetail} />
       <SavedViews canApplyDefault={() => !interacted.current} resourceType="UUTES" configuration={{ ...layout, ...(direction === 'desc' ? { direction } : {}), q: submittedQuery, ...activeReferenceFilters(references), ...(reviewState ? { reviewState: reviewState as 'REVIEWED' | 'AMBIGUOUS' } : {}) }} onApply={settings => {
-        setLayout(layoutFromSettings(settings)); setDirection(settings.direction ?? 'asc'); detail.close(); selection.clear(); page.reset(); setQuery(settings.q ?? ''); setSubmittedQuery(settings.q ?? ''); setReviewState(settings.reviewState ?? ''); const next = { zhes: settings.zhes ?? '', rso: settings.rso ?? '' }; setReferences(next); setDraftReferences(next)
+        setLayout(layoutFromSettings(settings, 'UUTES')); setDirection(settings.direction ?? 'asc'); detail.close(); selection.clear(); page.reset(); setQuery(settings.q ?? ''); setSubmittedQuery(settings.q ?? ''); setReviewState(settings.reviewState ?? ''); const next = { zhes: settings.zhes ?? '', rso: settings.rso ?? '' }; setReferences(next); setDraftReferences(next)
       }} />
       <section className="panel registry-panel">
         <div className="registry-toolbar">
@@ -72,19 +73,19 @@ export function UuteRegistry({ initialDetailId }: { initialDetailId?: string } =
           <span className="registry-count">Записей: {data?.totalEstimate ?? '—'}</span>
         </div>
         <UuteFilters value={draftReferences} onChange={setDraftReferences} onApply={() => { detail.close(); setReferences({ zhes: draftReferences.zhes.trim(), rso: draftReferences.rso.trim() }) }} onReset={() => { detail.close(); selection.clear(); page.reset(); setQuery(''); setSubmittedQuery(''); setReviewState(''); setReferences(emptyUuteFilters); setDraftReferences(emptyUuteFilters) }} />
+        <UuteColumnGroups value={layout} onChange={setLayout} />
         <InventoryLayoutControls resource="UUTES" value={layout} onChange={setLayout} />
         <SelectionReview selection={selection} visibleIds={data?.items.map(item => item.id) ?? []} onOpen={openDetail} />
-        <RegistryTable ref={table} label="Реестр УУТЭ" density={layout.density} style={{ width: tableWidth('UUTES', layout) }} onOpen={openDetail} onToggle={id => { const item = data?.items.find(item => item.id === id); if (item) selection.toggle(uuteChoice(item)) }}><InventoryColumnWidths resource="UUTES" layout={layout} />
-            <thead><tr><th className="selection-column"><PageSelection selection={selection} records={data?.items.map(uuteChoice) ?? []} loading={loading} /></th><th className="identity-column">Адрес</th><th>Узел Vzljot</th><th>Схема измерения</th>{columns.map(([id, label]) => <th key={id}>{label}</th>)}</tr></thead>
+        <RegistryTable ref={table} label="Реестр УУТЭ" className="uute-table" density={layout.density} style={{ width: tableWidth('UUTES', layout) }} onOpen={openDetail} onToggle={id => { const item = data?.items.find(item => item.id === id); if (item) selection.toggle(uuteChoice(item)) }}><InventoryColumnWidths resource="UUTES" layout={layout} />
+            <thead><tr><th className="selection-column"><PageSelection selection={selection} records={data?.items.map(uuteChoice) ?? []} loading={loading} /></th><UuteIdentityHeaders />{columns.map(([id, label, , group]) => <th key={id} data-group={group}>{label}</th>)}</tr></thead>
             <tbody>
-              {loading && <LoadingRows columns={4 + columns.length} />}
-              {!loading && data?.items.length === 0 && <tr><td colSpan={4 + columns.length}><EmptyTable text="По заданным условиям УУТЭ не найдены." /></td></tr>}
+              {loading && <LoadingRows columns={6 + columns.length} />}
+              {!loading && data?.items.length === 0 && <tr><td colSpan={6 + columns.length}><EmptyTable text="По заданным условиям УУТЭ не найдены." /></td></tr>}
               {!loading && data?.items.map((uute) => (
                 <tr key={uute.id} data-record-id={uute.id} onClick={() => openDetail(uute.id)} data-selected={selection.items.has(uute.id)}>
-                  <td data-column="selection" className="selection-column"><RecordSelection selection={selection} record={uuteChoice(uute)} /></td><td data-column="identity" className="identity-column"><button className="registry-open" onClick={(event) => { event.stopPropagation(); openDetail(uute.id) }} aria-label={`Открыть карточку УУТЭ: ${uute.address}`}>{trimCity(uute.address)}</button><small title={uute.id}>ID УУТЭ · {shortId(uute.id)}</small></td>
-                  <td data-column="node"><strong>{uute.nodeName}</strong><small>Node {uute.vzljotNodeId}</small></td>
-                  <td data-column="scheme">{uute.schemeName ? <><strong>{uute.schemeName}</strong><small>MeasureScheme {uute.vzljotMeasureSchemeId}</small></> : '—'}</td>
-                  {columns.map(([id]) => <Fragment key={id}>{{ordinal: (<td data-column="ordinal">{uute.legacyOrdinal ?? '—'}</td>),zhes: (<td data-column="zhes">{uute.zhes ?? '—'}</td>),rso: (<td data-column="rso">{uute.rso ?? '—'}</td>),deviceCount: (<td data-column="deviceCount"><span className="number-chip">{uute.deviceCount}</span></td>),reviewState: (<td data-column="reviewState"><ReviewBadge value={uute.reviewState} /></td>)}[id]}</Fragment>)}
+                  <td data-column="selection" className="selection-column"><RecordSelection selection={selection} record={uuteChoice(uute)} /></td>
+                  <UuteIdentityCells row={uute} onOpen={() => openDetail(uute.id)} />
+                  {columns.map(([id]) => <UuteReferenceCell key={id} row={uute} column={id} />)}
                 </tr>
               ))}
             </tbody>
@@ -219,15 +220,14 @@ function DeviceInspector({ value, onClose, onReadings }: { value: Device; onClos
 
 function LoadingRows({ columns }: { columns: number }) { return <>{[0, 1, 2].map((row) => <tr className="loading-row" key={row}>{Array.from({ length: columns }, (_, column) => <td key={column}><span /></td>)}</tr>)}</> }
 function EmptyTable({ text }: { text: string }) { return <div className="table-empty"><strong>Нет данных</strong><p>{text}</p></div> }
-function shortId(value: string) { return `…${value.slice(-8)}` }
-function trimCity(value: string) { return value.replace(/^Санкт-Петербург\s*\/\s*/, '') }
+function trimCity(value?: string | null) { return value?.replace(/^Санкт-Петербург\s*\/\s*/, '') ?? 'Адрес не указан' }
 function formatDate(value?: string | null) { return value ? new Intl.DateTimeFormat('ru-RU').format(new Date(`${value}T00:00:00`)) : '—' }
 
 function deviceChoice(device: DevicePage['items'][number]) {
   return { id: device.id, label: `${device.name} · Equip ${device.vzljotDeviceId}` }
 }
 function uuteChoice(uute: UutePage['items'][number]) {
-  return { id: uute.id, label: `${uute.address} · Node ${uute.vzljotNodeId} · MeasureScheme ${uute.vzljotMeasureSchemeId ?? '—'}` }
+  return { id: uute.id, label: `${uute.address ?? 'Адрес не указан'} · Node ${uute.vzljotNodeId} · MeasureScheme ${uute.vzljotMeasureSchemeId ?? '—'}` }
 }
 
 function attachmentSettings(value: string): Pick<SavedViewSettings, 'attached' | 'attachmentState'> {

@@ -78,4 +78,25 @@ class RegistryFilterIntegrationTest {
         }
         mvc.perform(get("/api/v1/devices").param("verificationFrom","2026-10-01").param("verificationTo","2026-10-02")).andExpect(status().isOk()).andExpect(jsonPath("$.totalEstimate").value(2));
     }
+    @Test void listProjectsRetainedReferenceValuesAndReviewEvidenceWithoutInferringDevices() {
+        var id=inventory.uutes(null,null,null,null,null,50,null,null).items().getFirst().id();
+        jdbc.update("UPDATE uute_reference_profile SET contract_number='00042', raw_calculator_number='000123 / неоднозначно', raw_sheet_address='Исходный адрес', calculator_type_text='Непроверенный тип' WHERE uute_binding_id=?",id);
+        var list=inventory.uutes(null,null,null,null,null,50,null,null).items().stream().filter(row->row.id().equals(id)).findFirst().orElseThrow();
+        var detail=inventory.uute(id);
+        assertThat(list.reference()).isEqualTo(detail.reference());
+        assertThat(list.mappingSource()).isEqualTo(detail.mappingSource());
+        assertThat(list.reviewedAt()).isEqualTo(detail.reviewedAt());
+        assertThat(list.reference().contractNumber()).isEqualTo("00042");
+        assertThat(list.reference().rawCalculatorNumber()).isEqualTo("000123 / неоднозначно");
+        assertThat(list.address()).isEqualTo(detail.node().addressPath()).isNotEqualTo(list.reference().rawSheetAddress());
+        jdbc.update("UPDATE vz_node_ref SET address_id=NULL WHERE id=(SELECT node_id FROM uute_binding WHERE id=?)",id);
+        var noAddress=inventory.uutes(null,null,null,null,null,50,null,null).items().stream().filter(row->row.id().equals(id)).findFirst().orElseThrow();
+        assertThat(noAddress.address()).isNull();
+        assertThat(noAddress.reference().rawSheetAddress()).isEqualTo("Исходный адрес");
+        jdbc.update("DELETE FROM uute_reference_profile WHERE uute_binding_id=?",id);
+        var missing=inventory.uutes(null,null,null,null,null,50,null,null).items().stream().filter(row->row.id().equals(id)).findFirst().orElseThrow();
+        assertThat(missing.reference().rawCalculatorNumber()).isNull();
+        assertThat(missing.reference().contractNumber()).isNull();
+        assertThat(missing.id()).isEqualTo(id);
+    }
 }

@@ -181,7 +181,7 @@ select { min-height: 38px; padding: 8px 30px 8px 10px; color: var(--ink); border
 .registry-heading { margin-bottom: 19px; }
 .banner.compact { min-height: 55px; margin-bottom: 14px; }
 .registry-panel { min-height: 400px; overflow: hidden; }
-.registry-toolbar { min-height: 69px; display: flex; align-items: end; gap: 18px; padding: 13px 17px; border-bottom: 1px solid var(--line); background: #fbfcf9; }
+.registry-toolbar { min-height: 69px; display: flex; flex-wrap: wrap; align-items: end; gap: 18px; padding: 13px 17px; border-bottom: 1px solid var(--line); background: #fbfcf9; }
 .registry-search { flex: 1; display: flex; gap: 7px; margin: 0; }
 .registry-search label { flex: 1; }.registry-search input { min-width: 220px; height: 39px; padding: 9px 12px; }
 .secondary { min-height: 39px; padding: 0 17px; border: 1px solid #9eaaa3; border-radius: 4px; color: var(--forest); background: #fff; font-size: 11px; font-weight: 750; }
@@ -388,3 +388,22 @@ dialog.inspector-backdrop::backdrop { background: rgba(15,28,23,.28); backdrop-f
 .registry-reference-filters label { display: grid; gap: 5px; font-size: 12px; }
 .registry-reference-filters input, .registry-reference-filters select { min-height: 36px; max-width: 210px; padding: 6px 8px; border: 1px solid #cbd5df; border-radius: 5px; background: white; color: inherit; }
 .registry-reference-filters small, .registry-reference-filters p { flex-basis: 100%; margin: 0; }
+
+.registry-column-groups { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; border-top: 1px solid #dce1da; font-size: 12px; }
+.registry-column-groups button { font-size: 11px; padding: 6px 9px; }
+.registry-viewport { container-type: inline-size; }
+.registry-viewport .uute-table .frozen-column { position: sticky; z-index: 1; background: #fff; }
+.registry-viewport .uute-table th.frozen-column { z-index: 3; background: #f4f6f1; }
+.registry-viewport .uute-table [data-frozen-end] { border-right: 2px solid #9cae9c; box-shadow: 4px 0 6px rgba(35,50,42,.08); }
+.registry-viewport .uute-table tr[data-selected=true] td.frozen-column { background: #e8f1e7; }
+.registry-viewport .uute-table tr:hover td.frozen-column { background: #f7faf6; }
+.registry-viewport .uute-table td.frozen-column:focus { background: #f7faf6; }
+.uute-table th[data-group=calculator] { background: #edf2ec; }
+.uute-table th[data-group=reference] { background: #f6f1e8; }
+.uute-table th[data-group=topology] { background: #edf1f5; }
+.uute-table th[data-group=provenance] { background: #f1edf5; }
+/* Keep right-hand fields reachable on narrow panes and at high browser zoom. */
+@container (max-width: 759px) {
+  .registry-viewport .uute-table td.frozen-column { position: static; }
+  .registry-viewport .uute-table th.frozen-column { left: auto !important; z-index: 2; }
+}

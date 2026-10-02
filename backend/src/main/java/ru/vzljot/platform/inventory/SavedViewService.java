@@ -115,7 +115,7 @@ public class SavedViewService {
 
     static Map<String, Object> settings(String resource, Map<String, Object> source) {
         if (source == null) throw invalid("Укажите настройки представления.");
-        var allowed = "UUTES".equals(resource) ? Set.of("q", "zhes", "rso", "reviewState", "direction", "density", "hiddenColumns", "columnOrder", "columnWidths") : Set.of("q", "type", "verificationFrom", "verificationTo", "verificationState", "attached", "attachmentState", "direction", "density", "hiddenColumns", "columnOrder", "columnWidths");
+        var allowed = "UUTES".equals(resource) ? Set.of("q", "zhes", "rso", "reviewState", "direction", "density", "hiddenColumns", "columnOrder", "columnWidths", "collapsedGroups") : Set.of("q", "type", "verificationFrom", "verificationTo", "verificationState", "attached", "attachmentState", "direction", "density", "hiddenColumns", "columnOrder", "columnWidths");
         if (!allowed.containsAll(source.keySet())) throw invalid("Настройки содержат неподдерживаемые поля.");
         var result = new LinkedHashMap<String, Object>();
         if (source.get("q") != null) {
@@ -154,26 +154,40 @@ public class SavedViewService {
             result.put("density", density);
         }
         var columns = "UUTES".equals(resource)
-                    ? Set.of("ordinal", "zhes", "rso", "deviceCount", "reviewState")
+                    ? Set.of("ordinal", "zhes", "rso", "deviceCount", "reviewState", "calculatorNumber", "calculatorType", "siCode",
+                        "contractNumber", "settlementCenter", "rawSheetAddress", "gupTekAddress", "twoKAddress", "twoKHeatCenterType",
+                        "eircErpAddress", "node", "scheme", "mappingSource", "reviewedAt", "sourceUpdatedAt", "sheetSource", "version")
                     : Set.of("serial", "type", "address", "verification", "attachmentCount");
+        var legacyIdentity = "UUTES".equals(resource) ? Set.of("ordinal", "zhes", "rso") : Set.<String>of();
+        if (source.get("collapsedGroups") != null) {
+            var groups = Set.of("calculator", "reference", "topology", "provenance");
+            if (!(source.get("collapsedGroups") instanceof List<?> collapsed) || collapsed.size() > groups.size()
+                    || collapsed.stream().anyMatch(value -> !(value instanceof String) || !groups.contains(value))
+                    || new HashSet<>(collapsed).size() != collapsed.size()) throw invalid("Неверный список свёрнутых групп.");
+            result.put("collapsedGroups", List.copyOf(collapsed));
+        }
         if (source.get("hiddenColumns") != null) {
             if (!(source.get("hiddenColumns") instanceof java.util.List<?> hidden)
                     || hidden.size() > columns.size() || hidden.stream().anyMatch(value -> !(value instanceof String) || !columns.contains(value))
                     || new java.util.HashSet<>(hidden).size() != hidden.size())
                 throw invalid("Неверный список скрытых столбцов. Столбцы идентичности обязательны.");
-            result.put("hiddenColumns", java.util.List.copyOf(hidden));
+            result.put("hiddenColumns", hidden.stream().filter(value -> !legacyIdentity.contains(value)).toList());
         }
         if (source.get("columnOrder") != null) {
             if (!(source.get("columnOrder") instanceof java.util.List<?> order)
-                    || (!order.isEmpty() && (order.size() != columns.size() || !new java.util.HashSet<>(order).equals(columns))))
-                throw invalid("Порядок должен содержать все необязательные столбцы ровно один раз.");
-            result.put("columnOrder", java.util.List.copyOf(order));
+                    || order.size() > columns.size() || order.stream().anyMatch(value -> !(value instanceof String) || !columns.contains(value))
+                    || new HashSet<>(order).size() != order.size()
+                    || ("DEVICES".equals(resource) && !order.isEmpty() && order.size() != columns.size()))
+                throw invalid("Порядок содержит неизвестные или повторяющиеся столбцы; для приборов укажите все необязательные столбцы.");
+            result.put("columnOrder", order.stream().filter(value -> !legacyIdentity.contains(value)).toList());
         }
         if (source.get("columnWidths") != null) {
             if (!(source.get("columnWidths") instanceof Map<?, ?> widths) || !columns.containsAll(widths.keySet())
                     || widths.values().stream().anyMatch(width -> !(width instanceof Integer value) || value < 80 || value > 600))
                 throw invalid("Ширина необязательных столбцов должна быть целым числом от 80 до 600 пикселей.");
-            result.put("columnWidths", Map.copyOf(widths));
+            var retainedWidths = new LinkedHashMap<String, Object>();
+            widths.forEach((key, width) -> { if (!legacyIdentity.contains(key)) retainedWidths.put((String) key, width); });
+            result.put("columnWidths", Map.copyOf(retainedWidths));
         }
         return result;
     }

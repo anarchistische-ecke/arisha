@@ -31,9 +31,10 @@ export function RegistryTable({ children, label, style, density, className = '',
     const container = viewport.current!
     const bounds = container.getBoundingClientRect()
     const rect = cell.getBoundingClientRect()
-    const identity = (container.querySelector('td.identity-column')?.getBoundingClientRect().right ?? bounds.left) - bounds.left
+    const frozen = Array.from(container.querySelectorAll<HTMLTableCellElement>('tbody tr[data-record-id]:first-child td')).filter(item => getComputedStyle(item).position === 'sticky')
+    const identity = Math.max(bounds.left, ...frozen.map(item => item.getBoundingClientRect().right)) - bounds.left
     // Horizontal scrolling must account for the frozen identity column.
-    if (!cell.classList.contains('identity-column') && !cell.classList.contains('selection-column')) {
+    if (getComputedStyle(cell).position !== 'sticky') {
       if (rect.left < bounds.left + identity) container.scrollLeft -= bounds.left + identity - rect.left
       else if (rect.right > bounds.right) container.scrollLeft += rect.right - bounds.right
     }
@@ -52,7 +53,7 @@ export function RegistryTable({ children, label, style, density, className = '',
   }))
   useLayoutEffect(() => {
     const all = cells()
-    const current = find(active.current) ?? all.find(cell => cell.cellIndex === 1) ?? all[0]
+    const current = find(active.current) ?? all.find(cell => cell.dataset.column === 'identity') ?? all[0]
     if (current) remember(current)
     if (!restorePending.current) return
     restorePending.current = false

@@ -17,7 +17,7 @@ const device: Device = { id: 'device-1', name: 'Прибор 1', vzljotDeviceId:
   active: true, normalizedSerial: null, currentAttachments: [], observedAt: '2026-09-22T00:00:00Z' }
 const devicePage: DevicePage = { items: [device], warnings: [], totalEstimate: 51, nextCursor: 'cursor+/=' }
 const uutePage: UutePage = { items: [{ id: 'uute-1', address: 'Адрес 1', nodeName: 'Узел', vzljotNodeId: 1,
-  reviewState: 'REVIEWED', deviceCount: 0, version: 0 }], warnings: [], totalEstimate: 51, nextCursor: 'cursor+/=' }
+  reviewState: 'REVIEWED', deviceCount: 0, version: 0, reference: {}, mappingSource: 'MANUAL' }], warnings: [], totalEstimate: 51, nextCursor: 'cursor+/=' }
 
 beforeEach(() => { installDialogTestDouble(); mockApi.mockReset(); mockDownloadDeviceList.mockReset(); mockDownloadSelectedDeviceList.mockReset() })
 afterEach(() => { cleanup(); vi.useRealTimers() })
