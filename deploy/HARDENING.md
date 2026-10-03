@@ -314,3 +314,28 @@ Add `--password-policy` alongside `--users --metrics --https-workflow` in an
 isolated encrypted restore to test denial in all API credential-setting paths
 and retained account/session/proof state. It changes only disposable fixtures.
 This release requires the existing V10 schema; no new migration is added.
+
+## Local metrics collector
+
+Run `python3 tools/operations/metrics_collector.py --summary` to inspect the latest
+pilot/inventory aggregate without touching the vendor source. Enable collection
+and its monitor watchdog with `METRICS_COLLECTOR_ENABLED=true` in `.env.production`
+and exactly one `vzljot-metrics-collector` cron entry each minute. The release
+installer preserves the existing backup and monitor cron entries. The private
+SQLite history retains at most fourteen days/20,160 samples, with a 64 MiB database
+cap. Query errors and backup deferrals contain no preceding successful values.
+
+`METRICS_COLLECTOR_FAILED`, `METRICS_COLLECTOR_STALE`,
+`METRICS_COLLECTOR_STATUS_INVALID` and `METRICS_COLLECTOR_CLOCK_INVALID` are durable
+monitor transitions. Check the collector cron entry, enabled flag, permissions,
+free space and local PostgreSQL availability when raised. Do not delete history
+to clear an alert: successful collection clears failures; backup deferral preserves
+them. No source secrets or raw error messages are written to history or cron logs.
+This telemetry remains Linux-local and is not included in the application encrypted
+recovery set. See the [contract and verification](../docs/workspace/local-metrics-collector-2026-10-04.md).
+
+To roll back this tools-only release, serialize with the monitor lock, restore the
+saved prior tools, `.env.production` and crontab from the private release directory,
+and run the restored monitor. Keep SQLite history for investigation. No application
+image or schema rollback is needed; the installer saves the originals and restores
+them automatically if installation or initial collection fails.

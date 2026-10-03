@@ -50,8 +50,10 @@ Ownership-aware local health monitoring is implemented; see the
 durable attempt counters, leases and retry admission are now implemented; see the
 [refresh runtime contract](workspace/inventory-refresh-runtime-2026-10-03.md).
 Read-only production diagnostics are implemented; see the
-[metrics contract](workspace/inventory-diagnostics-2026-10-03.md). Next is governed
-production refresh scheduling, a metrics collector and handoff,
+[metrics contract](workspace/inventory-diagnostics-2026-10-03.md). Bounded local
+[metric history and a collector watchdog](workspace/local-metrics-collector-2026-10-04.md)
+are implemented for pilot/inventory aggregates. Next is governed
+production refresh scheduling and handoff,
 retaining explicit scope/date-projection and rollback-policy review gates. The full frozen identity
 block and available
 reference groups are implemented; see the [column contract](workspace/registry-columns-2026-10-02.md).
@@ -938,3 +940,28 @@ are removed. Seven Linux-only encrypted backups remain. See the
 Mapping/scope/date projection, governed production scheduling/handoff/rollback,
 a metrics collector, live source outage/recovery and representative reconciliation/
 load remain open. Wider ingestion is disabled and Phase 1 remains unaccepted.
+
+## Bounded local diagnostic history — 4 October 2026
+
+The [collector contract](workspace/local-metrics-collector-2026-10-04.md) adds
+once-per-minute pilot/inventory aggregate history, fourteen-day/20,160-sample
+retention, a 64 MiB SQLite database cap and an independent stale/failure watchdog.
+The exact application aggregate runs as the real runtime role in a read-only
+transaction. Failed and backup-deferred samples contain null values; source IDs,
+payloads and raw errors are excluded. Existing monitor failures survive deferral.
+
+The full gate passed 240 backend tests with zero skips, 110 frontend tests,
+12 Chromium scenarios, 130 discovery tests and 36 operations tests, plus the
+role/security/verification/contract checks. Evidence:
+`artifacts/verification/20261003T210103Z-bigwork-verify-b37ace2ca566`.
+A Linux synthetic drill passed 17 scenarios through V13, including runtime-role
+mutation denial, actual SQL/counters/lease/epoch checks and database outage/recovery.
+Its disposable container/volumes were removed.
+
+This completes the host-local collector for pilot/inventory diagnostics. Broader
+HTTP/JVM/job metrics, remote alerts, live source outage/recovery and representative
+reconciliation/load remain open, alongside the governed production driver and
+ownership handoff/rollback and mapping/scope/date review. Telemetry is local and
+outside the application encrypted recovery set. Wider ingestion remains disabled
+and Phase 1 remains unaccepted. Deployment verification follows in the release
+record.

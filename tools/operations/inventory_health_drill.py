@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise the real V12 health query in an isolated, synthetic PostgreSQL instance."""
+"""Exercise the health query through V13 in an isolated synthetic PostgreSQL instance."""
 import argparse
 from datetime import datetime, timezone
 import hashlib
@@ -11,6 +11,7 @@ import subprocess
 import sys
 import time
 import uuid
+import metrics_collector
 
 from monitor import (ROOT, SOURCE_HEALTH_SQL, REFRESH_STALE_SECONDS,
                      assess_source_health, record, DEFERRED_CODES)
@@ -31,7 +32,7 @@ def exercise(directory, realtime=False):
     scenarios = []
     migrations = ROOT / 'backend/src/main/resources/db/migration'
     files = sorted(migrations.glob('V*__*.sql'), key=lambda path: int(path.name.split('__')[0][1:]))
-    if not files or int(files[-1].name.split('__')[0][1:]) != 12:
+    if not files or int(files[-1].name.split('__')[0][1:]) != 13:
         raise RuntimeError('INVENTORY_HEALTH_DRILL_SCHEMA_REVIEW_REQUIRED')
     created = False
     env = {key: value for key, value in os.environ.items() if not key.startswith(('POSTGRES_', 'PG'))}
@@ -62,7 +63,28 @@ def exercise(directory, realtime=False):
                                 emit=False, deferred_checks=deferred)
             scenarios.append({'case': label, 'result': 'PASSED', 'reasonCodes': failures,
                               'transitionCount': len(transition)})
+            values = capture_metrics()
+            classification = {
+                'owner_conflict': 'INVENTORY_PUBLICATION_OWNER_CONFLICT',
+                'epoch_mismatch': 'INVENTORY_OWNER_EPOCH_MISMATCH',
+                'never_refreshed': 'INVENTORY_NEVER_REFRESHED',
+                'clock_invalid': 'INVENTORY_CLOCK_INVALID', 'failed': 'INVENTORY_REFRESH_FAILED',
+                'snapshot_invalid': 'INVENTORY_SNAPSHOT_INVALID', 'stale': 'INVENTORY_REFRESH_STALE'}
+            actual = sorted(code for key, code in classification.items() if values['inventory'][key])
+            if actual != expected:
+                raise RuntimeError('INVENTORY_HEALTH_DRILL_METRICS_MISMATCH')
+            if metrics_collector.collect(directory / 'metrics', lambda: values, lambda: False) != 'OK':
+                raise RuntimeError('INVENTORY_HEALTH_DRILL_METRICS_STORAGE_FAILED')
             return failures
+
+        def capture_metrics():
+            try:
+                raw = sql(metrics_collector.query_sql(), True)
+            except RuntimeError:
+                raise OSError('METRICS_PROBE_FAILED') from None
+            if 'private fixture diagnostic' in raw or INSTALLATION in raw:
+                raise RuntimeError('INVENTORY_HEALTH_DRILL_METRICS_PRIVACY_FAILED')
+            return metrics_collector.parse_payload(raw)
 
         try:
             command(['docker', 'run', '--detach', '--name', name, '--network', 'none',
@@ -80,6 +102,15 @@ def exercise(directory, realtime=False):
                     time.sleep(.2)
             for path in files:
                 sql(path.read_text())
+            sql((ROOT / 'deploy/sql/postgres-roles.sql').read_text().replace('vzljot_operations', 'health_drill'))
+            # Verify the exact collection transaction rejects mutation even though
+            # the real runtime role otherwise has application write privileges.
+            try:
+                sql("BEGIN READ ONLY; SET LOCAL ROLE vzljot_runtime; DELETE FROM inventory_refresh_runtime; ROLLBACK;")
+            except RuntimeError:
+                scenarios.append({'case': 'metrics-transaction-denies-write', 'result': 'PASSED'})
+            else:
+                raise RuntimeError('INVENTORY_HEALTH_DRILL_METRICS_WRITE_ALLOWED')
             observe([], 'empty-inactive-installations')
             sql("""
                 INSERT INTO vzljot_installation(id,installation_code,database_product,created_at,updated_at)
@@ -90,6 +121,20 @@ def exercise(directory, realtime=False):
             observe(['INVENTORY_NEVER_REFRESHED'], 'full-owner-without-state')
             sql(STATE_INSERT)
             observe([], 'valid-current-snapshot')
+            sql("""INSERT INTO inventory_refresh_runtime(installation_id,owner_epoch,attempt_id,started_at,
+                lease_until,started_count,success_count,failure_count,expired_count,superseded_count,consecutive_failures)
+                VALUES ('10000000-0000-0000-0000-000000000094',0,'30000000-0000-0000-0000-000000000094',
+                now()-interval '10 seconds',now()+interval '110 seconds',8,3,2,1,2,2);""")
+            values = capture_metrics()['inventory']
+            expected = {'leased': 1, 'runtime_missing': 0, 'attempts_started': 8, 'attempts_succeeded': 3,
+                        'attempts_failed': 2, 'attempts_expired': 1, 'attempts_superseded': 2, 'consecutive_failures': 2}
+            if any(values[key] != value for key, value in expected.items()):
+                raise RuntimeError('INVENTORY_HEALTH_DRILL_METRICS_COUNTER_FAILED')
+            sql("UPDATE inventory_refresh_runtime SET started_at=now()-interval '130 seconds',lease_until=now()-interval '10 seconds';")
+            values = capture_metrics()['inventory']
+            if values['leased'] != 0 or values['lease_expired'] != 1:
+                raise RuntimeError('INVENTORY_HEALTH_DRILL_METRICS_LEASE_FAILED')
+            scenarios.append({'case': 'metrics-durable-counters-and-expired-lease', 'result': 'PASSED'})
             sql("UPDATE inventory_snapshot_state SET last_error='private fixture diagnostic';")
             observe(['INVENTORY_REFRESH_FAILED'], 'sanitized-failure')
             record(datetime.now(timezone.utc), [], status, events, emit=False,
@@ -101,6 +146,8 @@ def exercise(directory, realtime=False):
             observe([], 'failure-recovery')
             sql('UPDATE inventory_publication_owner SET epoch=1;')
             observe(['INVENTORY_OWNER_EPOCH_MISMATCH'], 'obsolete-publication-epoch')
+            if capture_metrics()['inventory']['runtime_epoch_mismatch'] != 1:
+                raise RuntimeError('INVENTORY_HEALTH_DRILL_METRICS_EPOCH_FAILED')
             sql("UPDATE inventory_publication_owner SET epoch=0,owner='PILOT';")
             observe(['INVENTORY_PUBLICATION_OWNER_CONFLICT'], 'wrong-writer')
             sql("DELETE FROM inventory_publication_owner;")
@@ -116,6 +163,10 @@ def exercise(directory, realtime=False):
             sql('DELETE FROM inventory_snapshot_state;\n' + STATE_INSERT)
             observe([], 'restored-current-snapshot')
             command(['docker', 'stop', '--time', '5', name])
+            if metrics_collector.collect(directory / 'metrics', capture_metrics, lambda: False) != 'UNAVAILABLE':
+                raise RuntimeError('INVENTORY_HEALTH_DRILL_METRICS_OUTAGE_FAILED')
+            if metrics_collector.read_latest(directory / 'metrics')['values'] is not None:
+                raise RuntimeError('INVENTORY_HEALTH_DRILL_METRICS_STALE_VALUES')
             try:
                 sql(SOURCE_HEALTH_SQL, True)
             except RuntimeError:
@@ -177,6 +228,8 @@ def exercise(directory, realtime=False):
                 command(['docker', 'rm', '--force', '--volumes', name])
     report = {'status': 'VERIFIED', 'productionModified': False, 'vendorSourceAccessed': False,
               'syntheticOnly': True, 'querySha256': hashlib.sha256(SOURCE_HEALTH_SQL.encode()).hexdigest(),
+              'metricsQuerySha256': hashlib.sha256(metrics_collector.query_sql().encode()).hexdigest(),
+              'metricsLatestState': metrics_collector.read_latest(directory / 'metrics')['state'],
               'schemaMigrations': [path.name for path in files], 'scenarios': scenarios,
               'realtimeMeasured': realtime, 'cadenceSeconds': 60 if realtime else None,
               'staleAfterSeconds': REFRESH_STALE_SECONDS, 'detectionSeconds': detection,

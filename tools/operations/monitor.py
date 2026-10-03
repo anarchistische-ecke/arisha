@@ -13,6 +13,7 @@ import subprocess
 import sys
 
 from backup import ROOT, COMPOSE
+import metrics_collector
 
 STATUS = ROOT / 'artifacts/operations/monitor-status.json'
 EVENTS = ROOT / 'artifacts/operations/monitor-events.jsonl'
@@ -27,6 +28,7 @@ INVENTORY_CODES = frozenset({
     'INVENTORY_CLOCK_INVALID', 'INVENTORY_REFRESH_STALE',
     'INVENTORY_SNAPSHOT_INVALID', 'INVENTORY_STATUS_INVALID'})
 DEFERRED_CODES = {
+    'METRICS_COLLECTION': metrics_collector.CODES,
     'SERVICE_HEALTH': frozenset(name + suffix for name in ('APP', 'POSTGRES', 'PROXY')
                                for suffix in ('_DOWN', '_UNHEALTHY')),
     'SOURCE_HEALTH': INVENTORY_CODES | frozenset({
@@ -179,7 +181,7 @@ def backup_active():
             return True
 
 
-def collect(now):
+def collect_services(now):
     failures = []
     backup_problem = assess_backup(BACKUPS, now)
     if backup_problem:
@@ -212,6 +214,15 @@ def collect(now):
         failures.append('MONITOR_PROBE_FAILED')
         return CheckResult(sorted(set(failures)), tuple(DEFERRED_CODES))
     return CheckResult(sorted(set(failures)))
+
+
+def collect(now):
+    result = collect_services(now)
+    if not metrics_collector.enabled() or 'METRICS_COLLECTION' in result.deferred_checks:
+        return result
+    failures, deferred = metrics_collector.assess_collector(now)
+    return CheckResult(sorted(set(result.failures + failures)), result.deferred_checks +
+                       (('METRICS_COLLECTION',) if deferred else ()))
 
 
 def pilot_auto_refresh_enabled():

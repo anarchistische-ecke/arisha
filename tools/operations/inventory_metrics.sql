@@ -1,0 +1,54 @@
+-- Kept identical to InventoryDiagnosticsRepository.SQL by a contract test.
+WITH observation AS (SELECT CURRENT_TIMESTAMP AS at), health AS (
+  SELECT o.owner,o.epoch,s.owner_epoch AS snapshot_epoch,s.last_success_at,
+    r.owner_epoch AS runtime_epoch,r.started_at,r.lease_until,r.completed_at,
+    r.consecutive_failures,r.started_count,r.success_count,r.failure_count,r.expired_count,r.superseded_count,
+    CASE
+      WHEN o.owner IS DISTINCT FROM 'FULL' THEN 'OWNER_CONFLICT'
+      WHEN s.installation_id IS NULL THEN 'NEVER_REFRESHED'
+      WHEN s.owner_epoch<>o.epoch THEN 'EPOCH_MISMATCH'
+      WHEN s.last_attempt_at>observation.at+interval '30 seconds'
+        OR s.last_success_at>observation.at+interval '30 seconds'
+        OR s.capture_started_at>s.capture_completed_at
+        OR s.capture_completed_at>observation.at+interval '30 seconds' THEN 'CLOCK_INVALID'
+      WHEN s.last_error IS NOT NULL THEN 'FAILED'
+      WHEN s.last_success_at IS NULL THEN 'NEVER_REFRESHED'
+      WHEN s.generation<1 OR s.content_hash IS NULL OR s.schema_fingerprint IS NULL
+        OR s.capture_started_at IS NULL OR s.capture_completed_at IS NULL
+        OR s.capture_completed_at<>s.last_success_at
+        OR s.content_hash !~ '^[0-9a-f]{64}$' OR s.schema_fingerprint !~ '^[0-9a-f]{64}$' THEN 'SNAPSHOT_INVALID'
+      WHEN s.last_success_at<=observation.at-interval '180 seconds' THEN 'STALE'
+      ELSE 'FRESH' END AS state
+  FROM vzljot_installation i CROSS JOIN observation
+  LEFT JOIN inventory_publication_owner o ON o.installation_id=i.id
+  LEFT JOIN inventory_snapshot_state s ON s.installation_id=i.id
+  LEFT JOIN inventory_refresh_runtime r ON r.installation_id=i.id
+  WHERE o.owner='FULL' OR s.installation_id IS NOT NULL
+)
+SELECT count(*) AS monitored,
+  count(*) FILTER(WHERE owner='FULL') AS full_owners,
+  count(*) FILTER(WHERE state='OWNER_CONFLICT') AS owner_conflict,
+  count(*) FILTER(WHERE state='EPOCH_MISMATCH') AS epoch_mismatch,
+  count(*) FILTER(WHERE state='NEVER_REFRESHED') AS never_refreshed,
+  count(*) FILTER(WHERE state='CLOCK_INVALID') AS clock_invalid,
+  count(*) FILTER(WHERE state='FAILED') AS failed,
+  count(*) FILTER(WHERE state='SNAPSHOT_INVALID') AS snapshot_invalid,
+  count(*) FILTER(WHERE state='STALE') AS stale,
+  count(*) FILTER(WHERE state='FRESH') AS fresh,
+  count(*) FILTER(WHERE owner='FULL' AND runtime_epoch IS NULL) AS runtime_missing,
+  count(*) FILTER(WHERE owner='FULL' AND runtime_epoch<>epoch) AS runtime_epoch_mismatch,
+  count(*) FILTER(WHERE owner='FULL' AND runtime_epoch=epoch AND
+    (started_at>(SELECT at FROM observation)+interval '30 seconds'
+      OR completed_at>(SELECT at FROM observation)+interval '30 seconds')) AS runtime_clock_invalid,
+  count(*) FILTER(WHERE owner='FULL' AND runtime_epoch=epoch AND started_at<=(SELECT at FROM observation)
+    AND lease_until>(SELECT at FROM observation)) AS leased,
+  count(*) FILTER(WHERE owner='FULL' AND runtime_epoch=epoch AND lease_until<=(SELECT at FROM observation)) AS lease_expired,
+  coalesce(max(consecutive_failures) FILTER(WHERE owner='FULL' AND runtime_epoch=epoch),0) AS consecutive_failures,
+  coalesce(sum(started_count),0) AS attempts_started,
+  coalesce(sum(success_count),0) AS attempts_succeeded,
+  coalesce(sum(failure_count),0) AS attempts_failed,
+  coalesce(sum(expired_count),0) AS attempts_expired,
+  coalesce(sum(superseded_count),0) AS attempts_superseded,
+  max(extract(epoch FROM ((SELECT at FROM observation)-last_success_at)))
+    FILTER(WHERE owner='FULL' AND snapshot_epoch=epoch AND last_success_at<=(SELECT at FROM observation)) AS snapshot_age
+FROM health
