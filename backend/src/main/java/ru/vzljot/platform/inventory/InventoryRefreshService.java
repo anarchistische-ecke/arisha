@@ -16,8 +16,9 @@ import ru.vzljot.platform.common.ApiException;
 public class InventoryRefreshService {
     private final InventoryRefreshState state;
     private final InventorySnapshotPublisher publisher;
-    InventoryRefreshService(InventoryRefreshState state, InventorySnapshotPublisher publisher) {
-        this.state=state; this.publisher=publisher;
+    private final InventoryCaptureExecutor captures;
+    InventoryRefreshService(InventoryRefreshState state, InventorySnapshotPublisher publisher,InventoryCaptureExecutor captures) {
+        this.state=state; this.publisher=publisher;this.captures=captures;
     }
     public record Status(String state,String owner,long ownerEpoch,long generation,
             Instant lastAttemptAt,Instant lastSuccessAt,String reasonCode,long staleAfterSeconds) {}
@@ -51,7 +52,7 @@ public class InventoryRefreshService {
             throw InventorySnapshot.failure("INVENTORY_CAPTURE_TRANSACTION_FORBIDDEN");
     }
     private InventorySnapshotPublisher.Result capture(InventoryRefreshState.Attempt attempt,Supplier<InventorySnapshot> source) {
-        try { return publisher.publish(attempt,source.get()); }
+        try { return publisher.publish(attempt,captures.capture(attempt.installation(),source)); }
         catch (RuntimeException failure) {
             String code=failure instanceof ApiException api && api.code().matches("(?:INVENTORY|VZLJOT)_[A-Z_]{1,60}")
                     ? api.code() : "INVENTORY_REFRESH_FAILED";

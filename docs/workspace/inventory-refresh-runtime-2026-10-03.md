@@ -30,11 +30,13 @@ commit topology, History, outbox, attachment intervals, the snapshot pointer or
 success accounting. Those writes share one transaction. A superseded attempt
 cannot overwrite a newer worker's failure or success.
 
-Lease expiry fences database publication; it does not interrupt or terminate an
-arbitrary capture supplier or a hung process. The SQL adapter retains its existing
-bounded connection/query behavior. Production scheduling must also bound physical
-source work and review this lease budget against representative capture and
-publication times before activation.
+Lease expiry fences database publication. The subsequent
+[bounded capture worker](bounded-inventory-capture-2026-10-04.md) limits caller waits
+to sixty seconds and keeps timed-out source invocations in occupied slots until
+they physically return. It requests interruption but cannot force termination of
+an uncooperative driver. The SQL adapter retains its connection/query limits.
+Production scheduling still needs physical source-outage evidence and review of
+this lease budget against representative capture and publication times before activation.
 
 ## Failures, crash recovery and counters
 

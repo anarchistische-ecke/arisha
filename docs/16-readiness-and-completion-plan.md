@@ -1,6 +1,6 @@
 # Project readiness and completion plan
 
-Current assessment: 3 October 2026. Historical assessments and implementation
+Current assessment: 4 October 2026. Historical assessments and implementation
 records remain in Git and the [deployment record](../deploy/homeserver.md).
 The [delivery plan](07-delivery-and-verification.md) defines acceptance; this
 summary does not substitute for owner or technical approval.
@@ -49,6 +49,9 @@ Ownership-aware local health monitoring is implemented; see the
 [monitoring contract](workspace/inventory-monitoring-2026-10-03.md). Fixture-gated
 durable attempt counters, leases and retry admission are now implemented; see the
 [refresh runtime contract](workspace/inventory-refresh-runtime-2026-10-03.md).
+The fixture coordinator now uses a
+[bounded capture worker](workspace/bounded-inventory-capture-2026-10-04.md) with
+a sixty-second wait limit and no overlapping replacement for a stuck source call.
 Read-only production diagnostics are implemented; see the
 [metrics contract](workspace/inventory-diagnostics-2026-10-03.md). Bounded local
 [metric history and a collector watchdog](workspace/local-metrics-collector-2026-10-04.md)
@@ -971,3 +974,33 @@ one minute apart. Trusted HTTPS, backup integrity and the monitor pass; the
 application image and V13 pilot scope are retained. Source/file hashes match and
 temporary verification resources are removed. See the
 [deployment record](../deploy/homeserver.md#local-metrics-history-release--4-october-2026).
+
+## Bounded source capture prerequisite — 4 October 2026
+
+The [capture contract](workspace/bounded-inventory-capture-2026-10-04.md) adds
+a monotonic sixty-second caller deadline, two active source slots, one call per
+installation and immediate capacity refusal without a pending queue. Timeout and
+interruption do not release a slot until its source invocation physically returns.
+Late results cannot publish through the coordinator; failures and busy retries use
+the existing durable counters and backoff. Shutdown wakes callers and rejects new
+captures. The worker does not inherit caller session/transaction thread-local state.
+
+The final full gate passed 250 backend tests with zero skips, 110 frontend tests,
+12 Chromium scenarios, 130 discovery and 36 operations tests, plus PostgreSQL
+role, security, verification and generated-contract checks. Evidence:
+`artifacts/verification/20261003T212610Z-bigwork-verify-e924bd5d794a`.
+Saved implementation hashes match this workspace. Nine worker regressions and a
+PostgreSQL timeout/retry/recovery regression cover uncooperative sources, late
+completed results, saturation, shutdown, privacy, publication preservation and
+durable counters. The initial run found a missing test import; the final gate
+includes that correction and the additional delayed-caller deadline regression.
+Temporary gate checkouts and services were removed.
+
+This source increment remains verification-only and is not deployed as an
+application image. `homeserver-ts` retains the healthy inventory-diagnostics image
+and local metrics collector. No ownership transfer, source grant or schema change
+is introduced. A permanently stuck driver still occupies a bounded slot until
+process termination; forced cancellation and cross-instance source concurrency
+are not claimed. The governed production driver, reviewed handoff/rollback,
+mapping/scope/date review and live outage/reconciliation/load evidence remain
+open. Wider ingestion stays disabled and Phase 1 remains unaccepted.

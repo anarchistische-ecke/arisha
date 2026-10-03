@@ -31,6 +31,7 @@ class InventorySnapshotIntegrationTest {
     @Autowired InventoryRefreshService service;
     @Autowired InventoryRefreshState state;
     @Autowired InventorySnapshotPublisher publisher;
+    @Autowired InventoryCaptureExecutor captures;
     @Autowired InventoryDiagnosticsRepository diagnostics;
     @MockitoBean Clock clock;
     UUID installation;
@@ -178,7 +179,7 @@ class InventorySnapshotIntegrationTest {
         assertThat(first.started()).isEqualTo(1);assertThat(first.succeeded()).isEqualTo(1);
         assertThat(first.lastDurationMs()).isEqualTo(3000);assertThat(first.leaseUntil()).isNull();
         now=now.plusSeconds(59);
-        var restarted=new InventoryRefreshService(state,publisher);
+        var restarted=new InventoryRefreshService(state,publisher,captures);
         assertThat(restarted.runtimeFixture(installation)).isEqualTo(first);
         assertThat(restarted.refreshDueFixture(installation,()->{throw new AssertionError("Not due");})).isEmpty();
         now=now.plusSeconds(1);
@@ -334,4 +335,37 @@ class InventorySnapshotIntegrationTest {
         assertThat(invalid.get("snapshot_age")).isNaN();
         assertThat(invalid.toString()).doesNotContain("private device name",installation.toString());
     }
+    @Test void timedOutCaptureCannotPublishLaterOrOverlapRetryAndCountersRecover() throws Exception {
+        refresh(1,"Original");long originalGeneration=generation();int events=count("change_event");
+        var executor=new InventoryCaptureExecutor(Duration.ofMillis(100),1);
+        var bounded=new InventoryRefreshService(state,publisher,executor);
+        try(var blocked=new InventoryCaptureExecutorTest.StubbornSource(()->
+                new InventorySnapshot(now,now,InventorySnapshotTest.FINGERPRINT,List.of(),List.of(),List.of(),List.of(),List.of()))) {
+            now=now.plusSeconds(1);
+            InventoryCaptureExecutorTest.fails("INVENTORY_CAPTURE_TIMEOUT",()->bounded.refreshFixture(installation,blocked));
+            assertThat(generation()).isEqualTo(originalGeneration);assertThat(count("change_event")).isEqualTo(events);
+            var failed=service.runtimeFixture(installation);
+            assertThat(failed.started()).isEqualTo(2);assertThat(failed.succeeded()).isEqualTo(1);
+            assertThat(failed.failed()).isEqualTo(1);assertThat(failed.leaseUntil()).isNull();
+            assertThat(service.statusFixture(installation).reasonCode()).isEqualTo("INVENTORY_CAPTURE_TIMEOUT");
+            now=now.plusSeconds(15);
+            var called=new AtomicBoolean();
+            InventoryCaptureExecutorTest.fails("INVENTORY_CAPTURE_BUSY",()->bounded.refreshDueFixture(installation,()->{
+                called.set(true);return source(1,"Must not overlap");
+            }));
+            assertThat(called).isFalse();assertThat(service.runtimeFixture(installation).failed()).isEqualTo(2);
+            blocked.close(); // A late empty snapshot must never retire the original topology.
+            assertThat(generation()).isEqualTo(originalGeneration);assertThat(count("change_event")).isEqualTo(events);
+            assertThat(jdbc.queryForObject("SELECT name FROM vz_device_ref WHERE id=?",String.class,
+                InventorySnapshotPublisher.id(installation,"device",1))).isEqualTo("Original");
+            now=now.plusSeconds(30);
+            assertThat(bounded.refreshDueFixture(installation,()->source(1,"Recovered"))).isPresent();
+            var recovered=service.runtimeFixture(installation);
+            assertThat(recovered.started()).isEqualTo(4);assertThat(recovered.succeeded()).isEqualTo(2);
+            assertThat(recovered.failed()).isEqualTo(2);assertThat(recovered.consecutiveFailures()).isZero();
+            assertThat(generation()).isEqualTo(originalGeneration+1);
+            assertThat(count("outbox_event")).isEqualTo(count("change_event"));
+        } finally { executor.close(); }
+    }
+
 }
