@@ -1472,3 +1472,44 @@ Next: governed production driver and handoff/rollback audit with mapping/scope/d
 review, metrics collection/remote escalation, representative source reconciliation/
 performance and measured live outage/recovery. Wider ingestion remains disabled;
 Phase 1 remains unaccepted. See the [diagnostic contract](../docs/workspace/inventory-diagnostics-2026-10-03.md).
+
+## Local metrics history release — 4 October 2026
+
+Source `9e6cb7d348c7aea84fd68c11a95daa0bb7f14d97` is deployed as a tools-only release in
+`artifacts/releases/metrics-collector-20261004/` on `homeserver-ts` and is
+`DEPLOYED_VERIFIED` at 00:11:52 Moscow. The app remains
+`vzljot-operations:inventory-diagnostics-20261003`, image
+`sha256:1d4e7f8bae5faf6b857d6d784550222a8b26c21d31b655f7edbcbf877b77f09d`.
+No application restart or schema migration was required. The collector runs each
+minute, with `METRICS_COLLECTOR_ENABLED=true`; existing backup/monitor cron entries
+are preserved.
+
+Initial collection and 2 subsequent scheduled samples succeeded across
+59.396 seconds. The latest sample reported no pilot error or clock anomaly,
+zero broader-inventory scope/counters and unknown broader snapshot age. The private
+history was 12288 bytes at verification. Collection uses the exact aggregate SQL
+as the real runtime role in a read-only transaction. Trusted HTTPS returned 200
+for the application/readiness and 401 for unauthenticated inventory metrics; the
+monitor and encrypted-backup hash check passed with no failures or deferred checks.
+Production remains V13, PILOT-owned, with 168 selected readings, one active device,
+zero UUTE bindings and zero broader snapshots/runtime rows. History UPDATE/DELETE
+remain denied.
+
+The release directory retains source, full-gate evidence, the 17-scenario Linux
+synthetic drill, sanitized `deployment.json`, and private prior tools/configuration/
+crontab for rollback. The source archive SHA-256 is
+`0eab475d0d793529d2ecaa4e5ad7c044640785c8c84b2e19fd0bd167f37edb36`. The incremental Git bundle requires
+`3a6fca7be9bd24498234e6636c9c443670735241`, retained in the preceding release's
+documentation bundle; the full source tar is independently usable. Uploaded archive
+and installed file hashes match. Temporary Linux drill/source checkouts and the
+disposable PostgreSQL container/volumes were removed.
+
+The full gate passed 240 backend tests with zero skips, 110 frontend tests,
+12 browser scenarios, 130 discovery tests and 36 operations tests plus role,
+security, verification and contract checks. Evidence:
+`artifacts/verification/20261003T210103Z-bigwork-verify-b37ace2ca566`.
+SQLite metric history is bounded Linux-local operational telemetry, outside the
+application encrypted backup set. See the [collector contract](../docs/workspace/local-metrics-collector-2026-10-04.md)
+and [operations/rollback instructions](HARDENING.md#local-metrics-collector).
+Wider ingestion, mapping/scope/date review and governed scheduling/handoff/rollback
+remain pending; Phase 1 remains unaccepted.

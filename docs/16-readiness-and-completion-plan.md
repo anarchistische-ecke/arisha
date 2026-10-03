@@ -963,5 +963,11 @@ HTTP/JVM/job metrics, remote alerts, live source outage/recovery and representat
 reconciliation/load remain open, alongside the governed production driver and
 ownership handoff/rollback and mapping/scope/date review. Telemetry is local and
 outside the application encrypted recovery set. Wider ingestion remains disabled
-and Phase 1 remains unaccepted. Deployment verification follows in the release
-record.
+and Phase 1 remains unaccepted.
+
+The tools-only release `9e6cb7d` is DEPLOYED_VERIFIED on `homeserver-ts`.
+Initial collection and two subsequent cron runs persisted successfully, about
+one minute apart. Trusted HTTPS, backup integrity and the monitor pass; the
+application image and V13 pilot scope are retained. Source/file hashes match and
+temporary verification resources are removed. See the
+[deployment record](../deploy/homeserver.md#local-metrics-history-release--4-october-2026).
