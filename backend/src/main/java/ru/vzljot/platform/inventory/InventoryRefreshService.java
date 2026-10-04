@@ -10,7 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import ru.vzljot.platform.common.ApiException;
 
-/** Fixture-only coordinator. No HTTP endpoint, scheduler, or production bean activates this mapping. */
+/** Fixture-only coordinator. No HTTP endpoint or production bean activates this mapping. */
 @Service
 @Profile("verification & !production")
 public class InventoryRefreshService {
@@ -45,6 +45,11 @@ public class InventoryRefreshService {
     public Optional<InventorySnapshotPublisher.Result> refreshDueFixture(UUID installation,Supplier<InventorySnapshot> source) {
         rejectAmbientTransaction();
         return state.beginDue(installation,true).map(attempt->capture(attempt,source));
+    }
+    /** Internal timer entry, restricted to the fixture scheduler's immutable registration. */
+    Optional<InventorySnapshotPublisher.Result> refreshScheduledFixture(UUID installation,long expectedEpoch,Supplier<InventorySnapshot> source) {
+        rejectAmbientTransaction();
+        return state.beginDueAtEpoch(installation,true,expectedEpoch).map(attempt->capture(attempt,source));
     }
     private void rejectAmbientTransaction() {
         // Capture must never hold a caller's PostgreSQL transaction or connection locks.

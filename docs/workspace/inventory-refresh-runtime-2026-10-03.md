@@ -3,7 +3,9 @@
 This increment adds durable attempt accounting, leases and retry admission to the
 wider inventory fixture coordinator. The source adapter, ownership handoff,
 publisher and coordinator remain under `verification & !production`. No automatic
-source caller, production scheduling flag or HTTP route is registered. Mapping,
+production source caller, production scheduling flag or HTTP route is registered.
+The later [explicit fixture scheduler](fixture-inventory-scheduling-2026-10-04.md)
+exercises automatic due/retry admission in disposable fixtures only. Mapping,
 capture-scope/date-projection and rollback-policy review still gate live activation.
 
 ## Admission and deadlines

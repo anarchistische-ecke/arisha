@@ -68,6 +68,32 @@ class InventorySnapshotIntegrationTest {
     }
     int count(String table) { return jdbc.queryForObject("SELECT count(*) FROM "+table,Integer.class); }
     long generation() { return jdbc.queryForObject("SELECT generation FROM inventory_snapshot_state WHERE installation_id=?",Long.class,installation); }
+    @Test void registeredTimerHonorsDurableRetryRecoveryAndFencesChangedOwnershipEpoch() {
+        // Initialize FULL fixture ownership before registration without source capture.
+        state.beginDueAtEpoch(installation,true,null).ifPresent(a->state.failed(a,"INVENTORY_REFRESH_FAILED"));
+        now=now.plusSeconds(15);
+        var broken=new AtomicBoolean();
+        var target=new InventoryFixtureScheduler.Target(installation,0,()->{
+            if(broken.get()) throw new IllegalStateException("private source detail");
+            return source(1,"Timer device");
+        });
+        var timer=new InventoryFixtureScheduler(service,state,()->List.of(target));
+        try {
+            timer.tickFixture(0);assertThat(generation()).isEqualTo(1);
+            int events=count("change_event");
+            timer.tickFixture(0);assertThat(generation()).isEqualTo(1);
+            now=now.plusSeconds(60);broken.set(true);timer.tickFixture(0);
+            assertThat(generation()).isEqualTo(1);assertThat(count("change_event")).isEqualTo(events);
+            assertThat(service.runtimeFixture(installation).failed()).isEqualTo(2);
+            broken.set(false);timer.tickFixture(0);assertThat(generation()).isEqualTo(1);
+            now=now.plusSeconds(15);timer.tickFixture(0);assertThat(generation()).isEqualTo(2);
+            var runtime=service.runtimeFixture(installation);
+            jdbc.update("UPDATE inventory_publication_owner SET epoch=epoch+1 WHERE installation_id=?",installation);
+            now=now.plusSeconds(60);timer.tickFixture(0);
+            assertThat(service.runtimeFixture(installation)).isEqualTo(runtime);
+            assertThat(generation()).isEqualTo(2);assertThat(count("change_event")).isEqualTo(events);
+        } finally {timer.close();}
+    }
     @Test void publishesCompleteSnapshotWithStableIdsCanonicalHashesAndNoUnchangedHistory() {
         var first=refresh(1,"Device"); int events=count("change_event");
         assertThat(first.generation()).isEqualTo(1);assertThat(events).isEqualTo(8);assertThat(count("outbox_event")).isEqualTo(events);

@@ -49,9 +49,14 @@ class InventoryRefreshState {
     }
     @Transactional(propagation=Propagation.REQUIRES_NEW)
     public Optional<Attempt> beginDue(UUID installation,boolean scheduled) {
+        return beginDueAtEpoch(installation,scheduled,null);
+    }
+    @Transactional(propagation=Propagation.REQUIRES_NEW)
+    public Optional<Attempt> beginDueAtEpoch(UUID installation,boolean scheduled,Long expectedEpoch) {
         guard(installation);
         var lease=ownership.lock(installation,FULL);
-        if(lease.owner()!=FULL) throw InventorySnapshot.failure("INVENTORY_PUBLICATION_OWNER_CONFLICT");
+        if(lease.owner()!=FULL || expectedEpoch!=null && lease.epoch()!=expectedEpoch)
+            throw InventorySnapshot.failure("INVENTORY_PUBLICATION_OWNER_CONFLICT");
         return attempts.available(installation,lease.epoch(),scheduled)?Optional.of(begin(installation)):Optional.empty();
     }
     @Transactional(readOnly=true,propagation=Propagation.REQUIRES_NEW)

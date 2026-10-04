@@ -55,8 +55,10 @@ a sixty-second wait limit and no overlapping replacement for a stuck source call
 Read-only production diagnostics are implemented; see the
 [metrics contract](workspace/inventory-diagnostics-2026-10-03.md). Bounded local
 [metric history and a collector watchdog](workspace/local-metrics-collector-2026-10-04.md)
-are implemented for pilot/inventory aggregates. Next is governed
-production refresh scheduling and handoff,
+are implemented for pilot/inventory aggregates. Explicit opt-in
+[fixture scheduling](workspace/fixture-inventory-scheduling-2026-10-04.md)
+now exercises automatic due/retry coordination with pinned ownership epochs.
+Next is governed production refresh scheduling and handoff,
 retaining explicit scope/date-projection and rollback-policy review gates. The full frozen identity
 block and available
 reference groups are implemented; see the [column contract](workspace/registry-columns-2026-10-02.md).
@@ -1004,3 +1006,30 @@ process termination; forced cancellation and cross-instance source concurrency
 are not claimed. The governed production driver, reviewed handoff/rollback,
 mapping/scope/date review and live outage/reconciliation/load evidence remain
 open. Wider ingestion stays disabled and Phase 1 remains unaccepted.
+
+## Explicit fixture refresh scheduling — 4 October 2026
+
+The [scheduling contract](workspace/fixture-inventory-scheduling-2026-10-04.md)
+adds opt-in independent timers for one or two explicitly registered synthetic
+installations. Startup validates FULL ownership and the expected epoch; due
+admission checks the epoch again under the publication locks. Timers share durable
+cadence/backoff and the bounded capture worker, carry no user session, prevent
+overlap, survive ordinary failures and stop admitting ticks on shutdown. Missing
+providers, invalid registrations and real-source labels fail closed. Production
+plus verification cannot register the scheduler even when its setting is enabled.
+
+The governed live driver, reviewed configuration and audited ownership handoff/
+rollback remain open, together with mapping/scope/date review and representative
+live outage/reconciliation/load evidence. This prerequisite introduces no schema
+change or live source caller. Wider ingestion stays disabled and Phase 1 remains
+unaccepted.
+
+The full gate passed 256 backend tests with zero skips, 110 frontend tests,
+12 Chromium scenarios, 130 discovery and 36 operations tests, plus PostgreSQL
+role, security-builder, verification and generated-contract checks. Evidence:
+`artifacts/verification/20261004T181203Z-bigwork-verify-545782cb39d9`.
+Five scheduler regressions and the PostgreSQL scheduled-publication regression
+passed. Tested implementation hashes match this workspace; only documentation
+was edited during verification. Temporary gate services and the checkout were
+removed. This is source verification; the production image remains the existing
+inventory-diagnostics release.
