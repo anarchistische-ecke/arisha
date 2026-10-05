@@ -1893,3 +1893,21 @@ FULL owners/runtime/control/snapshot/UUTE rows. Seven encrypted backups remain
 with verified local status; monitor returned OK. No application cutover or native
 activation occurred. Actual candidate-upgrade recovery and FULL four-state image
 compatibility still require retained completed results and cleanup verification.
+
+The native baseline's explicit `CANDIDATE_UPGRADE` subsequently passed from
+backup image `017ae67` to `bccda47`, without changing the original backup's
+identity or member hashes. Retained Linux report:
+`artifacts/releases/native-runtime-baseline-20261005/pilot-upgrade.json`.
+Recovery point `20261005T124800.705922Z.tar.gz.age` was 30,374.81 seconds old at
+start. Encrypted exercise elapsed 228.54 seconds, inner restore 224.71 seconds;
+three backed-up artifacts verified. Trusted HTTPS, runtime/migration permissions,
+account/password/source-limit controls, search, History/jobs/SSE, administrator
+metrics, inventory restart/audit/counter diagnostics and immediate/reading/selected
+workbook checks passed. Source access and automatic refresh stayed disabled.
+
+The generated `vzljot-restore-cf309a7698e3` container, network and volume set, and
+all decrypted exercise directories, were verified absent afterwards. Production
+retained image `017ae67` and healthy status; monitor returned OK. This is same-host
+PILOT baseline upgrade evidence. The built `f3dba0b` V16 candidate still requires
+its own migrations/export/monitoring upgrade and recovery checks; native FULL
+four-state candidate/fallback retention remains open.

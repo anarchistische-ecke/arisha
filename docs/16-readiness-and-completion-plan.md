@@ -1336,3 +1336,16 @@ with zero skips, 119 frontend, 14 Chromium, 146 discovery and 71 operations chec
 The fourteen additional operations tests verify image/source/path tampering,
 default refusal, explicit upgrade scope and process-group interruption. Actual
 Linux upgrade verification and reproducible bootstrap/recovery remain open.
+
+The final Docker projection fix passed full gate
+`20261005T211236Z-bigwork-verify-46dd2023ca4e` with 331 backend tests (zero skips),
+119 frontend, 14 Chromium, 146 discovery and 73 operations checks. Linux built
+and saved distinct V16 candidate `f3dba0b` from `c42aa9e`; its three static members
+match the verified manifest and it remains undeployed. The native baseline
+`bccda47` passed an actual pinned PILOT candidate upgrade from original encrypted
+backup image `017ae67`, with three artifacts verified in 228.54 seconds and
+completed resource/plaintext cleanup. Production and the host monitor remain
+healthy on the original V14 image. V16 migrations/export/monitoring recovery,
+native FULL four-state rollback, representative failure/load, host monitoring
+integration and reproducible bootstrap remain required; the execution goal is
+not complete.

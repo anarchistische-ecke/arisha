@@ -87,5 +87,20 @@ archive/source evidence, wrong tag/path/status/source identity, symlink refusal,
 unsafe/multiple archive entries, timeout, parent termination and nonzero exit.
 Full gate `20261005T211236Z-bigwork-verify-46dd2023ca4e` passed 331 backend tests
 with zero skips, 119 frontend, 14 Chromium, 146 discovery and 73 operations tests;
-the tested source matched the worktree. Actual Linux upgrade compatibility remains pending
-until the retained final result and cleanup are verified.
+the tested source matched the worktree.
+
+The actual Linux baseline upgrade from deployed backup image `017ae67` to saved
+native-baseline image `bccda47` passed as `CANDIDATE_UPGRADE`. The retained report
+is `artifacts/releases/native-runtime-baseline-20261005/pilot-upgrade.json` on
+Linux. The encrypted exercise took 228.54 seconds (inner restore 224.71 seconds),
+using recovery point `20261005T124800.705922Z.tar.gz.age`, 30,374.81 seconds old at
+start, and verified three retained artifacts. Trusted HTTPS, permissions, account
+and password controls, History/jobs/SSE, search, metrics, inventory restart/audit
+diagnostics and immediate/reading/selected workbook checks passed. The original
+backup image identity and member hashes were not changed.
+
+The actual generated container/network/volume set and all decrypted exercise
+directories were verified absent afterwards. Production stayed healthy on
+`017ae67`; the host monitor returned OK. This proves a same-host PILOT baseline
+upgrade, not native FULL rollback or V16 candidate migration/export/monitoring
+recovery. Those and reproducible isolated bootstrap remain open.
