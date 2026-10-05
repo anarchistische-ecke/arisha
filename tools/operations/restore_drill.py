@@ -430,6 +430,9 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
                         properties = directory / 'restore-worker.properties'
                         properties.write_text('app.exports.worker-enabled=' + ('true' if enabled else 'false') +
                             '\napp.operations.sample-delay-ms=1000\napp.operations.alert-poll-delay-ms=1000\napp.operations.alert-destination=SIMULATED\n')
+                        # docker cp replaces ownership; this secret-free fixture must remain
+                        # readable by UID 10001 under the wrapper's restrictive 0077 umask.
+                        properties.chmod(0o644)
                         subprocess.run(['docker', 'cp', str(properties), name + '-app:/app/artifacts/restore-worker.properties'], check=True, timeout=30)
                         subprocess.run(['docker', 'restart', name + '-app'], check=True, timeout=60, stdout=subprocess.DEVNULL)
                         for _ in range(90):
