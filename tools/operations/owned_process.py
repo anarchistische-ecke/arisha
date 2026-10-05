@@ -7,7 +7,8 @@ import subprocess
 def install_termination_handler():
     def terminate(signum, frame):
         raise SystemExit(128 + signum)
-    signal.signal(signal.SIGTERM, terminate)
+    for name in ('SIGTERM', 'SIGINT', 'SIGHUP'):
+        if hasattr(signal, name): signal.signal(getattr(signal, name), terminate)
 
 
 def run_owned(command, timeout, **kwargs):

@@ -29,6 +29,7 @@ def main():
     parser.add_argument('--inventory-load', action='store_true')
     parser.add_argument('--metrics', action='store_true')
     parser.add_argument('--inventory-metrics', action='store_true')
+    parser.add_argument('--durable-inventory', action='store_true')
     parser.add_argument('--reading-xlsx', action='store_true')
     parser.add_argument('--history', action='store_true')
     parser.add_argument('--jobs', action='store_true')
@@ -93,6 +94,8 @@ def main():
             command.append('--metrics')
         if args.inventory_metrics:
             command.append('--inventory-metrics')
+        if args.durable_inventory:
+            command.append('--durable-inventory')
         if args.inventory_load:
             command.append('--inventory-load')
         run_owned(command, timeout=1200, stdout=subprocess.DEVNULL)
@@ -111,6 +114,9 @@ def main():
         if report.get('inventory_load') is not None:
             summary['inventory_load'] = report['inventory_load']
         summary['image_validation'] = report.get('image_validation')
+        summary['migration_validation'] = report.get('migration_validation')
+        if args.durable_inventory:
+            summary['durable_inventory'] = report['durable_inventory']
         print(json.dumps(summary))
         if report['result'] != 'PASS':
             raise RuntimeError('Isolated restore or inventory load did not pass')

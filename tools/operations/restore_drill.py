@@ -15,6 +15,8 @@ from login_source_restore import verify_login_source
 from inventory_diagnostics_restore import verify_inventory_metrics
 from restore_image import verify_image
 from owned_process import install_termination_handler
+from isolated_upgrade import migrate as migrate_isolated, require_isolated
+from durable_inventory_restore import verify as verify_durable_inventory
 import json
 from pathlib import Path
 import secrets
@@ -134,7 +136,7 @@ def read_event(process, expected_name, timeout=10, allow_queued_job_hints=False)
 
 
 def https_workflow(directory, name, network, username, password, xlsx_export=False,
-                   selected_xlsx_export=False, load_accounts=None, load_dataset=None, metrics_admin=None, reading_config=None, history=False, jobs=False, events=False, search=False, users=False, login_source=False, sql=None, password_policy=False, inventory_metrics=False):
+                   selected_xlsx_export=False, load_accounts=None, load_dataset=None, metrics_admin=None, reading_config=None, history=False, jobs=False, events=False, search=False, users=False, login_source=False, sql=None, password_policy=False, inventory_metrics=False, durable_inventory=False, pinned_image=None):
     proxy = name + '-proxy'
     volume = name + '-caddy'
     loopback_network = name + '-https'
@@ -239,6 +241,12 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
                 status, _ = request('/actuator/metrics')
                 if status != 401:
                     raise RuntimeError('Restored anonymous metrics were not denied')
+            if durable_inventory:
+                for path in ('/api/v1/inventory-export-jobs', '/api/v1/administration/operations/current',
+                             '/api/v1/administration/operations/history', '/api/v1/administration/operations/alerts'):
+                    status, _ = request(path)
+                    if status != 401:
+                        raise RuntimeError('Restored anonymous durable operations were not denied')
             if xlsx_export:
                 status, _ = request('/api/v1/devices/export.xlsx')
                 if status != 401:
@@ -341,6 +349,12 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
                 status, _ = request('/actuator/metrics')
                 if status != 403:
                     raise RuntimeError('Restored viewer metrics were not denied')
+            if durable_inventory:
+                for path in ('/api/v1/administration/operations/current', '/api/v1/administration/operations/history',
+                             '/api/v1/administration/operations/alerts', '/api/v1/inventory-export-jobs?scope=all'):
+                    status, _ = request(path)
+                    if status != 403:
+                        raise RuntimeError('Restored viewer privileged operations were not denied')
             if xlsx_export:
                 status, raw = request('/api/v1/devices/export.xlsx')
                 if status != 200 or workbook_rows(raw) < 1:
@@ -410,6 +424,58 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
                             time.sleep(1)
                         raise RuntimeError('Restored inventory diagnostics restart failed readiness')
                     verify_inventory_metrics(request, sql, restart_inventory)
+                if durable_inventory:
+                    def restart_worker(enabled):
+                        require_isolated(name, network, app=True, volume=True, image_id=pinned_image)
+                        properties = directory / 'restore-worker.properties'
+                        properties.write_text('app.exports.worker-enabled=' + ('true' if enabled else 'false') +
+                            '\napp.operations.sample-delay-ms=1000\napp.operations.alert-poll-delay-ms=1000\napp.operations.alert-destination=SIMULATED\n')
+                        subprocess.run(['docker', 'cp', str(properties), name + '-app:/app/artifacts/restore-worker.properties'], check=True, timeout=30)
+                        subprocess.run(['docker', 'restart', name + '-app'], check=True, timeout=60, stdout=subprocess.DEVNULL)
+                        for _ in range(90):
+                            try:
+                                status, raw = request('/actuator/health/readiness')
+                                if status == 200 and json.loads(raw).get('status') == 'UP': return
+                            except (RuntimeError, ValueError):
+                                pass
+                            time.sleep(1)
+                        raise RuntimeError('Restored durable worker restart failed readiness')
+
+                    def restore_pair():
+                        require_isolated(name, network, app=True, volume=True, image_id=pinned_image)
+                        subprocess.run(['docker', 'stop', '--time', '30', name + '-app'], check=True, timeout=45, stdout=subprocess.DEVNULL)
+                        tables = {'inventory_export_job': 'id', 'inventory_export_artifact': 'id',
+                                  'operational_telemetry': 'sampled_at', 'operational_incident': 'code',
+                                  'operational_alert': 'id', 'operational_alert_simulated_receipt': 'alert_id'}
+                        def state_hashes():
+                            return {table: hashlib.sha256(sql("SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY " + key + "),'[]'::jsonb)::text FROM " + table + " t").encode()).hexdigest() for table, key in tables.items()}
+                        before = state_hashes()
+                        pair = directory / 'v16-recovery-pair'; pair.mkdir(mode=0o700)
+                        with (pair / 'postgres.dump').open('wb') as output:
+                            subprocess.run(['docker', 'exec', name, 'pg_dump', '-U', 'postgres', '-d', 'vzljot_operations', '-Fc'],
+                                           check=True, timeout=120, stdout=output)
+                        subprocess.run(['docker', 'cp', name + '-app:/app/artifacts', str(pair / 'artifacts')], check=True, timeout=120)
+                        require_isolated(name, network, app=True, volume=True, image_id=pinned_image)
+                        # Erase only this guarded exercise's private artifact volume before restoring the pair.
+                        subprocess.run(['docker', 'run', '--rm', '--network', 'none', '--user', '0',
+                            '-v', name + '-artifacts:/data', '--entrypoint', 'sh', pinned_image,
+                            '-c', 'find /data -mindepth 1 -delete'], check=True, timeout=60, stdout=subprocess.DEVNULL)
+                        with (pair / 'postgres.dump').open('rb') as dump:
+                            subprocess.run(['docker', 'exec', '-i', name, 'pg_restore', '-U', 'postgres', '-d',
+                                'vzljot_operations', '--clean', '--if-exists', '--no-owner', '--no-acl', '--exit-on-error'],
+                                check=True, timeout=120, stdin=dump, stdout=subprocess.DEVNULL)
+                        sql((Path(__file__).resolve().parents[2] / 'deploy/sql/postgres-roles.sql').read_text())
+                        subprocess.run(['docker', 'cp', str(pair / 'artifacts') + '/.', name + '-app:/app/artifacts'], check=True, timeout=120)
+                        subprocess.run(['docker', 'run', '--rm', '--network', 'none', '--user', '0',
+                            '-v', name + '-artifacts:/data', '--entrypoint', 'sh', pinned_image,
+                            '-c', 'chown -R 10001 /data'], check=True, timeout=60, stdout=subprocess.DEVNULL)
+                        if state_hashes() != before:
+                            raise RuntimeError('Restored V16 durable database state differs from recovery pair')
+                        sql('UPDATE change_event SET event_type=event_type WHERE false', 'vzljot_runtime', success=False)
+                        sql('CREATE TABLE public.forbidden_v16_restore(id integer)', 'vzljot_runtime', success=False)
+                        restart_worker(False)
+                    durable_result = verify_durable_inventory(request, sql, csrf, selected_id, restart_worker, restore_pair)
+                    (directory / 'durable-inventory-verification.json').write_text(json.dumps(durable_result, indent=2) + '\n')
                 if events:
                     admin_events, admin_initial = event_stream()
                 if reading_config:
@@ -482,6 +548,10 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
                     status, _ = request('/actuator/metrics/vzljot.inventory.attempts')
                     if status != 401:
                         raise RuntimeError('Restored inventory metrics remained authorized after logout')
+                if durable_inventory:
+                    status, _ = request('/api/v1/administration/operations/current')
+                    if status != 401:
+                        raise RuntimeError('Restored durable operations remained authorized after logout')
                 if events:
                     if read_event(admin_events, 'access-revoked', allow_queued_job_hints=True).get('code') != 'AUTHENTICATION_REQUIRED':
                         raise RuntimeError('Restored administrator event stream was not revoked')
@@ -522,6 +592,8 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
             workflow += ', administrator metrics with viewer denial'
         if inventory_metrics:
             workflow += ', durable inventory aggregates, restart persistence, paused/altered/missing audit control, epoch/fingerprint fencing and monitor/collector parity'
+        if durable_inventory:
+            workflow += ', V16 frozen inventory queue/retry/workbook, operational history/simulated delivery, restart and database/artifact recovery'
         if reading_config:
             workflow += ', durable reading XLSX with API value/quality reconciliation'
         if xlsx_export:
@@ -571,11 +643,14 @@ def main():
     parser.add_argument('--events', action='store_true', help='Verify session-scoped SSE, committed job hints and logout closure through trusted HTTPS')
     parser.add_argument('--metrics', action='store_true', help='Verify administrator metric access and viewer denial')
     parser.add_argument('--inventory-metrics', action='store_true', help='Verify inventory aggregates, audited activation and durable counters across isolated restarts')
+    parser.add_argument('--durable-inventory', action='store_true', help='Verify V16 inventory exports, monitoring, restart and a second database/artifact restore')
     parser.add_argument('--inventory-load', action='store_true',
                         help='Seed 4,492 devices in the disposable restore and measure 25 users')
     args = parser.parse_args()
     if args.candidate_release and not args.app_image:
         parser.error('--candidate-release requires --app-image')
+    if args.durable_inventory and not args.metrics:
+        parser.error('--durable-inventory requires --metrics')
     if args.https_workflow and not args.app_image:
         parser.error('--https-workflow requires --app-image')
     if args.xlsx_export and not args.https_workflow:
@@ -621,10 +696,11 @@ def main():
     network = name + '-net'
     volume = name + '-artifacts'
     app_created = network_created = volume_created = False
+    migration_validation = None
     def sql(statement, user='postgres', success=True):
         result = subprocess.run(['docker', 'exec', '-i', name, 'psql', '-X', '-v', 'ON_ERROR_STOP=1',
                                  '-U', user, '-d', 'vzljot_operations', '-At'], input=statement, text=True,
-                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=15)
         if (result.returncode == 0) != success:
             raise RuntimeError('Restore/permission SQL check failed: ' + result.stderr)
         return result.stdout.strip()
@@ -676,6 +752,13 @@ def main():
                           'CREATE TEMP TABLE forbidden(id integer)'):
             sql(forbidden, 'vzljot_runtime', success=False)
         sql('DROP TABLE public.permission_probe', 'vzljot_migrator')
+        if args.candidate_release:
+            migration_validation = migrate_isolated(name, network, image_validation['loadedImageId'], sql,
+                (root / 'deploy/sql/postgres-roles.sql').read_text())
+        if args.durable_inventory:
+            version = migration_validation['afterVersion'] if migration_validation else int(sql("SELECT max(version::integer) FROM flyway_schema_history WHERE version~'^[0-9]+$'"))
+            if version < 16:
+                raise RuntimeError('Durable inventory exercise requires V16 schema')
         app_health = 'NOT_REQUESTED'
         https_health = 'NOT_REQUESTED'
         load_report = None
@@ -728,6 +811,11 @@ def main():
                 raise RuntimeError('Release image changed during restore')
             subprocess.run(['docker', 'volume', 'create', volume], check=True, stdout=subprocess.DEVNULL)
             volume_created = True
+            worker_arguments = []
+            if args.durable_inventory:
+                worker_arguments = ['-e', 'SPRING_CONFIG_ADDITIONAL_LOCATION=file:/app/artifacts/restore-worker.properties']
+                (directory / 'restore-worker.properties').write_text('app.exports.worker-enabled=true\napp.operations.sample-delay-ms=1000\napp.operations.alert-poll-delay-ms=1000\napp.operations.alert-destination=SIMULATED\n')
+            pinned_image = image_validation['loadedImageId']
             subprocess.run(['docker', 'create', '--name', app_name, '--network', network,
                             '--network-alias', 'app',
                             '-v', volume + ':/app/artifacts',
@@ -735,12 +823,15 @@ def main():
                             '-e', 'POSTGRES_URL=jdbc:postgresql://' + name + ':5432/vzljot_operations',
                             '-e', 'POSTGRES_USER=vzljot_runtime', '-e', 'POSTGRES_PASSWORD=isolated-trust-only',
                             '-e', 'BOOTSTRAP_ADMIN_ENABLED=false', '-e', 'VZLJOT_SQL_ENABLED=false',
+                            '-e', 'VZLJOT_INVENTORY_ENABLED=false',
                             '-e', 'ARTIFACT_DIRECTORY=/app/artifacts',
-                            *pilot_arguments, args.app_image], check=True, stdout=subprocess.DEVNULL)
+                            *worker_arguments, *pilot_arguments, pinned_image], check=True, stdout=subprocess.DEVNULL)
             app_created = True
             subprocess.run(['docker', 'cp', str(directory / 'artifacts') + '/.', app_name + ':/app/artifacts'], check=True)
+            if args.durable_inventory:
+                subprocess.run(['docker', 'cp', str(directory / 'restore-worker.properties'), app_name + ':/app/artifacts/restore-worker.properties'], check=True)
             subprocess.run(['docker', 'run', '--rm', '--network', 'none', '--user', '0',
-                            '-v', volume + ':/data', '--entrypoint', 'sh', args.app_image,
+                            '-v', volume + ':/data', '--entrypoint', 'sh', pinned_image,
                             '-c', 'chown -R 10001 /data'], check=True)
             subprocess.run(['docker', 'start', app_name], check=True, stdout=subprocess.DEVNULL)
             for _ in range(180):
@@ -758,7 +849,7 @@ def main():
             app_health = 'UP; anonymous session endpoint passed; external connections disabled'
             if args.https_workflow:
                 https_health, load_report = https_workflow(directory, name, network, test_username,
-                    test_password, args.xlsx_export, args.selected_xlsx_export, load_accounts, load_dataset, metrics_admin, reading_config, args.history, args.jobs, args.events, args.search, args.users, args.login_source, sql, args.password_policy, args.inventory_metrics)
+                    test_password, args.xlsx_export, args.selected_xlsx_export, load_accounts, load_dataset, metrics_admin, reading_config, args.history, args.jobs, args.events, args.search, args.users, args.login_source, sql, args.password_policy, args.inventory_metrics, args.durable_inventory, pinned_image)
         report = {'result': 'FAIL' if load_report and load_report['result'] != 'PASS' else 'PASS',
                   'tables': counts, 'verified_artifacts': verified,
                   'role_boundary_checks': 'PASS', 'application': app_health,
@@ -769,6 +860,9 @@ def main():
                       (directory / 'postgres.dump').stat().st_mtime, 2),
                   'production_modified': False}
         report['image_validation'] = image_validation
+        report['migration_validation'] = migration_validation
+        if args.durable_inventory:
+            report['durable_inventory'] = json.loads((directory / 'durable-inventory-verification.json').read_text())
         (directory / 'restore-verification.json').write_text(json.dumps(report, indent=2) + '\n')
         print(json.dumps(report, indent=2))
     finally:

@@ -62,6 +62,45 @@ The restored app has external source connections and automatic refresh disabled.
 A PILOT backup exercise still cannot prove native FULL image rollback; that
 requires the separate actual candidate/fallback four-state FULL drill.
 
+Explicit candidate upgrades now run the pinned image's `MIGRATION_ONLY=true`
+entry point as `vzljot_migrator` against the generated internal restore network
+before starting the runtime-role application. The actual migration container exit
+code, successful schema version and absence of failed migrations are checked;
+role grants are reapplied. Exact backup-image exercises do not perform upgrades.
+The report retains before/after versions and the immutable migration image ID.
+
+For a V16 candidate, append `--durable-inventory --https-workflow --metrics`.
+This enables one-second sampling and simulated operational delivery only inside
+the disposable app. It verifies anonymous/viewer denial, queued export retention
+across restart, same-snapshot retry after a registry change, workbook values and
+provenance, and a stale-queue incident's opened/recovered receipts across restart.
+The original admitted timestamp stays immutable; a separately inserted, aged
+exercise job triggers the queue incident.
+
+The exercise also stops the app, dumps the disposable database and copies its
+artifact volume, erases that guarded private volume, restores both members, and
+reapplies role grants. Hashes of all six export/operational tables must match before
+restart. It downloads the previously completed workbook again and generates a
+previously pending job from its restored snapshot. Container names, actual pinned
+app identity, private volume and internal network membership are checked before
+destructive steps. All dumps, snapshots and workbook bytes remain in the private
+Linux exercise directory and are removed with it. This is a same-host recovery
+check; it does not prove a clean replacement host or native FULL rollback.
+
+Full gate `20261005T214917Z-bigwork-verify-6718d88f9162` passed 331 backend tests
+without skips, 119 frontend, 14 Chromium, 146 discovery and 86 operations tests;
+the source matched throughout the gate. New synthetic cases cover pinned
+migrations, actual failed container exits, generated-resource isolation, workbook
+value/provenance/formula checks and SIGINT/SIGHUP cleanup. Actual Linux V16
+execution is still required before claiming candidate recovery compatibility.
+
+When installing these tools, include `isolated_upgrade.py`,
+`durable_inventory_restore.py`, `owned_process.py`, both restore entry points and
+their existing imported modules. Retain the unchanged role SQL and the activation
+audit/source SQL resources used by the monitoring helpers; a Python-only package
+is insufficient. The original image archive and source evidence remain bound to
+the candidate release, while the recovery-tool source is recorded separately.
+
 ## Interruption and evidence
 
 The encrypted wrapper owns each decryption/drill process group. On timeout or

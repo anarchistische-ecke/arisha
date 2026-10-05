@@ -38,7 +38,7 @@ finally:
         with self.assertRaises(subprocess.TimeoutExpired): run_owned(self.command, timeout=1)
         self.assert_cleaned()
 
-    def test_parent_sigterm_finishes_owned_child_before_exiting(self):
+    def terminate_parent(self, signal_number):
         code = ('from owned_process import install_termination_handler, run_owned; '
                 'install_termination_handler(); run_owned(%r, timeout=120)' % self.command)
         env = os.environ.copy()
@@ -49,13 +49,22 @@ finally:
             while not self.ready.exists() and parent.poll() is None and time.monotonic() < deadline:
                 time.sleep(.01)
             self.assertTrue(self.ready.exists())
-            parent.send_signal(signal.SIGTERM)
-            self.assertEqual(143, parent.wait(timeout=5))
+            parent.send_signal(signal_number)
+            self.assertEqual(128 + signal_number, parent.wait(timeout=5))
             self.assert_cleaned()
         finally:
             if parent.poll() is None:
                 parent.send_signal(signal.SIGTERM)
                 parent.wait(timeout=5)
+
+    def test_parent_sigterm_finishes_owned_child_before_exiting(self):
+        self.terminate_parent(signal.SIGTERM)
+
+    def test_parent_ssh_hangup_finishes_owned_child_before_exiting(self):
+        self.terminate_parent(signal.SIGHUP)
+
+    def test_parent_interrupt_finishes_owned_child_before_exiting(self):
+        self.terminate_parent(signal.SIGINT)
 
     def test_nonzero_exit_is_not_reported_as_success(self):
         with self.assertRaises(subprocess.CalledProcessError) as failed:
