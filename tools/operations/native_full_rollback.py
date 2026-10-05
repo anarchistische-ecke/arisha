@@ -203,7 +203,10 @@ class Drill:
             '-e', 'POSTGRES_DB=vzljot_operations', POSTGRES_IMAGE])
         run(['docker','start',self.name])
         def ready():
-            result = subprocess.run(['docker','exec',self.name,'pg_isready','-U','postgres',
+            # The image's initdb temporary server accepts only Unix sockets, then
+            # shuts down. Wait for TCP so a fresh bootstrap cannot mistake that
+            # transient server for the final database process.
+            result = subprocess.run(['docker','exec',self.name,'pg_isready','-h','127.0.0.1','-U','postgres',
                 '-d','vzljot_operations'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
             return result.returncode == 0
         wait(ready)
@@ -439,7 +442,7 @@ def execute(candidate_release,rollback_release,obsolete_release,report_directory
             # Retain bounded diagnostic logs on Linux before deleting only owned
             # resources. They contain synthetic credentials/data, never production.
             try:
-                for suffix in ('-app','-migrate','-proxy'):
+                for suffix in ('','-app','-migrate','-proxy'):
                     logs=subprocess.run(['docker','logs','--tail','300',drill.name+suffix],
                         text=True,capture_output=True,timeout=15)
                     log=report/('failed'+suffix+'.log')
