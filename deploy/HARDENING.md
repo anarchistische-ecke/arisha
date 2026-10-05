@@ -136,6 +136,20 @@ plaintext on success or failure. Use the image tag and saved archive matching th
 backup's manifest. A mismatched image is rejected before application startup.
 The HTTPS option requires host OpenSSL with Argon2id KDF support and `curl`.
 
+For an isolated candidate upgrade, append
+`--candidate-release artifacts/releases/RELEASE` and select that retained
+release's actual image tag. The candidate's source, verification, saved archive
+and loaded content are checked independently; the original backup manifest is
+never changed. Its report is `CANDIDATE_UPGRADE`, distinct from
+`EXACT_BACKUP_IMAGE` recovery. Both modes revalidate the image immediately before
+boot. See the [image validation contract](../docs/workspace/restore-image-validation-2026-10-05.md).
+This does not prove native FULL rollback or authorize live source activation.
+
+Run long exercises in a retained terminal/session and inspect the actual process,
+result file and disposable-resource cleanup. A missing transient systemd unit is
+not proof of completion. The encrypted wrapper waits for its owned drill process
+group to finish cleanup on timeout/termination before erasing temporary plaintext.
+
 For a manually extracted backup, run:
 
 ```sh

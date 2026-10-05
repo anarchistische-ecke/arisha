@@ -8,12 +8,13 @@ from urllib.parse import urlencode
 import hashlib
 import io
 import os
-import tarfile
 from backup import file_sha256
 from inventory_load import CONCURRENT_USERS, run_load, seed_inventory
 from user_administration_restore import verify_users
 from login_source_restore import verify_login_source
 from inventory_diagnostics_restore import verify_inventory_metrics
+from restore_image import verify_image
+from owned_process import install_termination_handler
 import json
 from pathlib import Path
 import secrets
@@ -547,10 +548,13 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
 
 
 def main():
+    install_termination_handler()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('backup', type=Path, help='Extracted directory containing manifest.json')
     parser.add_argument('--app-image', help='Also boot this saved release image on an internal Docker network')
     parser.add_argument('--image-archive', type=Path, help='Saved image for config-digest verification across Docker storage backends')
+    parser.add_argument('--candidate-release', type=Path,
+                        help='Explicitly validate an upgrade using a retained source/evidence/image release; not exact-image recovery')
     parser.add_argument('--https-workflow', action='store_true',
                         help='Exercise restored Caddy CA, login and protected inventory over isolated HTTPS')
     parser.add_argument('--xlsx-export', action='store_true',
@@ -570,6 +574,8 @@ def main():
     parser.add_argument('--inventory-load', action='store_true',
                         help='Seed 4,492 devices in the disposable restore and measure 25 users')
     args = parser.parse_args()
+    if args.candidate_release and not args.app_image:
+        parser.error('--candidate-release requires --app-image')
     if args.https_workflow and not args.app_image:
         parser.error('--https-workflow requires --app-image')
     if args.xlsx_export and not args.https_workflow:
@@ -602,6 +608,8 @@ def main():
     started_at = datetime.now(timezone.utc)
     directory = args.backup.resolve()
     manifest = json.loads((directory / 'manifest.json').read_text())
+    image_validation = verify_image(args.app_image, manifest['image'], args.image_archive,
+                                   args.candidate_release) if args.app_image else None
     for relative, expected in manifest['files'].items():
         path = (directory / relative).resolve()
         if not path.is_relative_to(directory) or not path.is_file():
@@ -715,23 +723,9 @@ def main():
                             '-e', 'VZLJOT_PILOT_END=' + reading_config['end']]
                            if reading_config else ['-e', 'VZLJOT_PILOT_ENABLED=false'])
         if args.app_image:
-            inspected = json.loads(subprocess.check_output(['docker', 'image', 'inspect', args.app_image]))[0]
-            if inspected['Id'] != manifest['image']:
-                if not args.image_archive:
-                    raise RuntimeError('Image ID differs; supply its saved archive to verify the config digest')
-                # Docker's classic store reports config IDs; containerd may report manifest IDs.
-                with tarfile.open(args.image_archive) as archive:
-                    entries = json.load(archive.extractfile('manifest.json'))
-                    if len(entries) != 1:
-                        raise RuntimeError('Expected one saved release image')
-                    config_bytes = archive.extractfile(entries[0]['Config']).read()
-                archived = json.loads(config_bytes)
-                if ('sha256:' + hashlib.sha256(config_bytes).hexdigest() != manifest['image']
-                        or archived['config'] != inspected['Config']
-                        or archived['rootfs']['diff_ids'] != inspected['RootFS']['Layers']
-                        or archived['architecture'] != inspected['Architecture']
-                        or archived['os'] != inspected['Os']):
-                    raise RuntimeError('Saved/loaded release content differs from backup image identity')
+            # Revalidate immediately before boot: mutable tags/evidence cannot replace the checked image.
+            if verify_image(args.app_image, manifest['image'], args.image_archive, args.candidate_release) != image_validation:
+                raise RuntimeError('Release image changed during restore')
             subprocess.run(['docker', 'volume', 'create', volume], check=True, stdout=subprocess.DEVNULL)
             volume_created = True
             subprocess.run(['docker', 'create', '--name', app_name, '--network', network,
@@ -774,6 +768,7 @@ def main():
                   'backup_age_at_start_seconds': round(started_at.timestamp() -
                       (directory / 'postgres.dump').stat().st_mtime, 2),
                   'production_modified': False}
+        report['image_validation'] = image_validation
         (directory / 'restore-verification.json').write_text(json.dumps(report, indent=2) + '\n')
         print(json.dumps(report, indent=2))
     finally:
@@ -786,7 +781,7 @@ def main():
         if network_created:
             cleanup.append(['docker', 'network', 'rm', network])
         failures = [command[-1] for command in cleanup
-                    if subprocess.run(command, stdout=subprocess.DEVNULL).returncode]
+                    if subprocess.run(command, stdout=subprocess.DEVNULL, timeout=30).returncode]
         if failures:
             raise RuntimeError('Could not clean disposable resources: ' + ', '.join(failures))
 

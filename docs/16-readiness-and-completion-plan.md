@@ -1318,3 +1318,21 @@ collector and representative failure/load remain open. This increment does not
 complete the broader monitoring or overall execution objective; see the
 [monitoring contract](workspace/operational-monitoring-2026-10-05.md) and
 [execution ledger](workspace/remaining-engineering-goal-2026-10-05.md).
+
+## Exact recovery and candidate upgrade scopes — 6 October 2026
+
+An attempted native-baseline restore was correctly refused because its candidate
+image differs from the current backup's deployed-image identity. Recovery tooling
+now keeps that strict default while supporting an explicit pinned candidate
+upgrade exercise. Both scopes validate actual saved/loaded content; upgrades also
+bind retained source/Git/verification/static evidence. The original encrypted
+backup manifest remains unchanged. Reports distinguish exact recovery from
+candidate upgrade and revalidation occurs again immediately before boot. Owned
+process groups wait for cleanup on timeout/termination. See the
+[recovery/image contract](workspace/restore-image-validation-2026-10-05.md).
+
+Full gate `20261005T205801Z-bigwork-verify-b8bdf1851f8f` passed 331 backend tests
+with zero skips, 119 frontend, 14 Chromium, 146 discovery and 71 operations checks.
+The fourteen additional operations tests verify image/source/path tampering,
+default refusal, explicit upgrade scope and process-group interruption. Actual
+Linux upgrade verification and reproducible bootstrap/recovery remain open.

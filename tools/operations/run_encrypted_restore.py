@@ -12,14 +12,17 @@ import tempfile
 import time
 
 from backup import ROOT, file_sha256
+from owned_process import install_termination_handler, run_owned
 
 
 def main():
+    install_termination_handler()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--age', required=True, type=Path)
     parser.add_argument('--identity-file', required=True, type=Path)
     parser.add_argument('--app-image', required=True)
     parser.add_argument('--image-archive', type=Path)
+    parser.add_argument('--candidate-release', type=Path)
     parser.add_argument('--https-workflow', action='store_true')
     parser.add_argument('--xlsx-export', action='store_true')
     parser.add_argument('--selected-xlsx-export', action='store_true')
@@ -52,8 +55,8 @@ def main():
     with tempfile.TemporaryDirectory(prefix='restore-exercise-', dir=ROOT / 'backups') as temporary:
         location = Path(temporary)
         plaintext = location / 'backup.tar.gz'
-        subprocess.run([str(args.age), '--decrypt', '--identity', str(args.identity_file),
-                        '--output', str(plaintext), str(archive)], check=True)
+        run_owned([str(args.age), '--decrypt', '--identity', str(args.identity_file),
+                   '--output', str(plaintext), str(archive)], timeout=120)
         with tarfile.open(plaintext, 'r:gz') as bundle:
             bundle.extractall(location, filter='data')
         plaintext.unlink()
@@ -62,6 +65,8 @@ def main():
                    str(restored), '--app-image', args.app_image]
         if args.image_archive:
             command += ['--image-archive', str(args.image_archive)]
+        if args.candidate_release:
+            command += ['--candidate-release', str(args.candidate_release)]
         if args.https_workflow:
             command.append('--https-workflow')
         if args.xlsx_export:
@@ -90,7 +95,7 @@ def main():
             command.append('--inventory-metrics')
         if args.inventory_load:
             command.append('--inventory-load')
-        subprocess.run(command, check=True, stdout=subprocess.DEVNULL)
+        run_owned(command, timeout=1200, stdout=subprocess.DEVNULL)
         report = json.loads((restored / 'restore-verification.json').read_text())
         report['encrypted_exercise_elapsed_seconds'] = round(time.monotonic() - started, 2)
         report['backup_age_at_exercise_start_seconds'] = round(
@@ -105,6 +110,7 @@ def main():
             'encrypted_exercise_elapsed_seconds', 'backup_age_at_exercise_start_seconds')}
         if report.get('inventory_load') is not None:
             summary['inventory_load'] = report['inventory_load']
+        summary['image_validation'] = report.get('image_validation')
         print(json.dumps(summary))
         if report['result'] != 'PASS':
             raise RuntimeError('Isolated restore or inventory load did not pass')
