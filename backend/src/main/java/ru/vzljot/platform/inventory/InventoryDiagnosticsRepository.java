@@ -84,6 +84,9 @@ class InventoryDiagnosticsRepository {
         """.replace("__ACTIVATION_VALID__",InventoryActivationAudit.VALID);
     @Transactional(readOnly=true,timeout=5)
     public Map<String,Double> collect(Instant now) {
+        // Complex audit expressions can trigger seconds of JIT compilation even
+        // for empty scope after restore. Keep this setting local to this transaction.
+        jdbc.execute("SET LOCAL jit=off");
         return jdbc.query(connection->{
             var statement=connection.prepareStatement(SQL);
             statement.setQueryTimeout(5);

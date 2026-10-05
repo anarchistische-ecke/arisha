@@ -79,7 +79,7 @@ def verify_inventory_metrics(request, sql, restart):
             # The same host monitor and collector queries run as the real runtime role
             # in a read-only transaction against this disposable database.
             from metrics_collector import query_sql, parse_payload
-            raw=sql('\\set QUIET 1\nBEGIN READ ONLY; SET LOCAL ROLE vzljot_runtime; '+SOURCE_HEALTH_SQL+'; ROLLBACK;')
+            raw=sql("\\set QUIET 1\nBEGIN READ ONLY; SET LOCAL ROLE vzljot_runtime; SET LOCAL jit=off; SET LOCAL statement_timeout='5s'; "+SOURCE_HEALTH_SQL+'; ROLLBACK;')
             if assess_source_health(raw,datetime.now(timezone.utc),False) != ([expected_reason] if expected_reason else []):
                 raise RuntimeError('Restored monitor activation classification failed')
             values=parse_payload(sql('\\set QUIET 1\n'+query_sql()))['inventory']

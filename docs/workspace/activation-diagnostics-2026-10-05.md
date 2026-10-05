@@ -32,7 +32,13 @@ with an unrelated policy hash is refused by both fixture admission and diagnosti
 The predicate is loaded from `inventory/activation-audit.sql` in the application
 and from the same committed resource by host tools. The aggregate SQL mirror is
 contract-tested against the application statement. Each query remains a bounded,
-local, read-only statement; only fixed counts/reason codes/age leave PostgreSQL.
+local, read-only aggregate; only fixed counts/reason codes/age leave PostgreSQL.
+The application and collector disable JIT locally for the diagnostic transaction;
+the monitor uses the same setting only in its short-lived psql session. Global
+PostgreSQL, role and ordinary application-query defaults are preserved. Freshly
+restored sparse tables can otherwise trigger expensive JIT compilation of the
+audit expression despite having no wider scope. The statement guard remains
+five seconds; connection acquisition is not an end-to-end deadline.
 No IDs, policy hashes, review JSON, names, raw errors or source rows become metric
 labels or collected values. Actuator permissions and the five-second cache remain.
 

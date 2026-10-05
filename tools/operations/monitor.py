@@ -218,7 +218,7 @@ def collect_services(now):
         if services.get('postgres', {}).get('Health') == 'healthy' and services['postgres'].get('State') == 'running':
             raw = command([*COMPOSE, 'exec', '-T', 'postgres', 'psql', '-X', '-qAt', '-v', 'ON_ERROR_STOP=1',
                            '-U', 'vzljot_app', '-d', 'vzljot_operations', '-c',
-                           "SET statement_timeout='5s';", '-c', SOURCE_HEALTH_SQL])
+                           "SET statement_timeout='5s'; SET jit=off;", '-c', SOURCE_HEALTH_SQL])
             failures.extend(assess_source_health(raw, now, pilot_auto_refresh_enabled()))
             if any(code in failures for code in ('MONITOR_SOURCE_STATUS_INVALID', 'INVENTORY_STATUS_INVALID', 'PILOT_STATUS_INVALID')):
                 return CheckResult(sorted(set(failures)), ('SOURCE_HEALTH',))

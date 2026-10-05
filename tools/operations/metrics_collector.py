@@ -78,6 +78,7 @@ def query_sql():
     inventory = audited_sql(Path(__file__).with_name('inventory_metrics.sql').read_text())
     return """BEGIN READ ONLY;
 SET LOCAL ROLE vzljot_runtime;
+SET LOCAL jit=off;
 SET LOCAL statement_timeout='5s';
 SET LOCAL lock_timeout='2s';
 WITH inventory AS (

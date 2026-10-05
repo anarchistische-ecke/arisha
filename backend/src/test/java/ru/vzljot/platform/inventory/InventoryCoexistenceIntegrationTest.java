@@ -193,6 +193,15 @@ class InventoryCoexistenceIntegrationTest {
         assertThatThrownBy(()->service.statusFixture(INSTALLATION)).isInstanceOf(AccessDeniedException.class);
     }
     long auditCount() { return jdbc.queryForObject("SELECT count(*) FROM change_event WHERE entity_type='INVENTORY_OWNERSHIP'",Long.class); }
+    @Test void diagnosticJitSettingIsLocalAndDoesNotLeakToTheNextTransaction() {
+        var initial=jdbc.queryForObject("SHOW jit",String.class);
+        new TransactionTemplate(transactions).executeWithoutResult(status->{
+            jdbc.execute("SET LOCAL jit=on");
+            diagnostics.collect(now);
+            assertThat(jdbc.queryForObject("SHOW jit",String.class)).isEqualTo("off");
+        });
+        assertThat(jdbc.queryForObject("SHOW jit",String.class)).isEqualTo(initial);
+    }
     @Test void diagnosticsReportPauseBeforeObsoleteSnapshotAndRequireNewPublicationAfterResume() {
         activate();
         assertThat(diagnostics.collect(now)).containsEntry("fresh",1.0).containsEntry("paused",0.0);

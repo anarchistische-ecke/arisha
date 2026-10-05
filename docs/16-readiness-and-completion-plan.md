@@ -1149,13 +1149,13 @@ native source cannot appear FRESH. Audited/control scope remains monitored even
 when publication/control evidence disappears. Old metric history retains unknown
 new fields without backfilling zeros. Pause/conflict alerts survive deferral.
 
-The full gate passed 278 backend tests with zero skips, 110 frontend tests,
+The full gate passed 279 backend tests with zero skips, 110 frontend tests,
 12 Chromium scenarios, 130 discovery and 42 operations tests, plus PostgreSQL
 roles, security-builder, verification and generated-contract checks. Evidence:
-`artifacts/verification/20261005T121525Z-bigwork-verify-fa39b662ada0`.
-Five new PostgreSQL regressions cover pause/resume visibility, control drift/deletion,
+`artifacts/verification/20261005T123634Z-bigwork-verify-e8c3c076d0ba`.
+Six new PostgreSQL regressions cover pause/resume visibility, control drift/deletion,
 synthetic/native and fingerprint refusal, canonical hash forgery, and audited scope
-retention. A real disposable PostgreSQL operations drill validates monitor/collector
+retention and transaction-local JIT restoration. A real disposable PostgreSQL operations drill validates monitor/collector
 parity and transitions through V14, including eight audited-control scenarios.
 Legacy-history and alert-deferral regressions pass. Tested implementation hashes
 match; only documentation changed during the gate. Temporary gate resources were
@@ -1164,7 +1164,11 @@ removed. There is no new migration, production writer or source caller.
 The encrypted restore's inventory-metric exercise now checks synthetic audit/
 control pause across a real restored-app restart, altered/deleted control, resumed
 publication epoch/fingerprint fencing and exact read-only monitor/collector parity.
-Linux deployment and recovery evidence follows. Governed live driver/configuration,
+The initial Linux restore exposed JIT compilation exceeding the diagnostic
+statement guard; a runtime-role probe with JIT disabled passed in 0.274 seconds.
+The correction disables JIT only within diagnostic transactions/sessions, preserving
+ordinary/global defaults, and retains failed-attempt evidence. Corrected-image
+Linux recovery/live evidence follows. Governed live driver/configuration,
 reviewed mapping/scope/date policy, FULL image rollback/legacy-process retirement,
 and measured live outage/reconciliation/load remain open. Wider ingestion stays
 disabled and Phase 1 remains unaccepted.

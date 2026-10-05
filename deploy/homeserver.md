@@ -1672,3 +1672,61 @@ Next are the governed production driver/configuration, reviewed mapping/scope/da
 and evidence binding, FULL handoff/rollback and legacy-process retirement, plus
 representative live outage/reconciliation/load evidence. Wider ingestion remains
 disabled and Phase 1 remains unaccepted.
+
+## Audited activation diagnostics release — 5 October 2026
+
+The initial source `f9e120ba471925c0c8d70c560769acde1bd7503b` was installed on `homeserver-ts`
+as `vzljot-operations:activation-diagnostics-20261005`, saved image
+`sha256:3040a9ccffa0a4d8f4efe6520104fe34bd9eca6bdfeba2c35c94ba4b898e58e4`.
+Read-only metrics, Linux monitoring and the collector now report PAUSED or
+ACTIVATION_CONFLICT ahead of snapshot health. Shared packaged SQL validates
+immutable audit linkage/event kind, fixed policy and canonical SHA-256 binding.
+Deleted control cannot hide audited scope; a fixture descriptor cannot approve a
+native source. Old SQLite samples retain unknown new fields without fabricated
+zeros. See the [contract](../docs/workspace/activation-diagnostics-2026-10-05.md).
+
+The final full gate passed 278 backend tests with zero skips, 110 frontend tests,
+12 Chromium scenarios, 130 discovery and 42 operations tests, plus PostgreSQL
+roles, security-builder, verification and generated-contract checks. Evidence:
+`artifacts/verification/20261005T121525Z-bigwork-verify-fa39b662ada0`.
+Five additional PostgreSQL regressions and a real disposable database operations
+drill exercise audit/control/epoch/fingerprint refusal, pause/resume, retained
+scope, canonical hash forgery and monitor/collector parity. History compatibility
+and alert-deferral tests pass. Tested implementation hashes match; documentation
+alone changed during the gate. Gate containers, volumes and checkout were removed.
+
+Private Linux release evidence under `artifacts/releases/activation-diagnostics-20261005/`
+includes complete source, incremental Git bundle, full-gate archive, saved image,
+prior configuration, helpers/build/schema-validation logs and recovery reports.
+Source archive SHA-256:
+`2147e37305a41a973758de3ec60f2c6cfbb8e02fabe35030702c891cac2d6d60`;
+image archive SHA-256:
+`4b71afc225c51f2d51227e6fa99c04414695af298f397c4531f3154d40565d7a`.
+The incremental bundle requires retained documentation commit `3fe17f7`; the full
+source tar is independently usable. Uploaded hashes matched. Transfer used the
+LAN with the existing host-key alias, strict verification and bounded transport
+timeouts; no persistent SSH setting or key changes were made.
+
+Before cutover, the source-admission image archive was hash-checked and loaded,
+then predeployment encrypted point `20261005T121649.078231Z.tar.gz.age` passed
+exact prior-image trusted-HTTPS recovery in 133.87 seconds, 34.49 seconds old at
+exercise start, with three original artifacts verified. The prior image
+`vzljot-operations:source-admission-20261005` and saved archive under
+`artifacts/releases/source-admission-20261005/image.tar` remain available for
+rollback within the present PILOT-owned scope. It lacks these new activation
+checks and is not approved for a future FULL handoff.
+
+Cutover required the successful pre-restore and expected prior image/V14, checked
+saved source/image hashes, held the backup lock, stopped the app, extracted source
+preserving directory modes, validated existing V14 with the maintenance image,
+reapplied runtime grants and started the saved non-root image. No migration or
+schema change was added. UID 10001, SQL truststore readability and certificate
+directory mode 0711 passed. Pre/post consistent backups briefly pause app/proxy
+and check healthy service recovery. The initial expanded restore failed because
+the diagnostic aggregate exceeded its five-second guard during JIT compilation.
+Its image, source, gate evidence, backup metadata and logs are retained under
+`attempt-1/` with status `RESTORE_FAILED`; no wider data or control was activated.
+The runtime-role prototype with JIT disabled passed in 0.274 seconds. Its plan
+estimate enabled 150 JIT functions with inlining/optimization even at zero scope.
+The correction scopes JIT disabling to diagnostic transactions/sessions and keeps
+ordinary database/role defaults. Corrected-image recovery/live evidence follows.

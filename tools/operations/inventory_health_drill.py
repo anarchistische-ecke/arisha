@@ -51,7 +51,7 @@ def exercise(directory, realtime=False):
         def sql(query, capture=False):
             return command(['docker', 'exec', '-i', name, 'psql', '-X', '-At', '-v', 'ON_ERROR_STOP=1',
                             '-U', 'health_drill', '-d', 'health_drill'],
-                           "\\set QUIET 1\nSET statement_timeout='5s';\n" + query, capture)
+                           "\\set QUIET 1\nSET jit=off; SET statement_timeout='5s';\n" + query, capture)
 
         def observe(expected, label, deferred=()):
             raw = sql(SOURCE_HEALTH_SQL, True)
