@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise the health query through V15 in an isolated synthetic PostgreSQL instance."""
+"""Exercise the health query through V16 in an isolated synthetic PostgreSQL instance."""
 import argparse
 from datetime import datetime, timezone
 import hashlib
@@ -33,7 +33,7 @@ def exercise(directory, realtime=False):
     scenarios = []
     migrations = ROOT / 'backend/src/main/resources/db/migration'
     files = sorted(migrations.glob('V*__*.sql'), key=lambda path: int(path.name.split('__')[0][1:]))
-    if not files or int(files[-1].name.split('__')[0][1:]) != 15:
+    if not files or int(files[-1].name.split('__')[0][1:]) != 16:
         raise RuntimeError('INVENTORY_HEALTH_DRILL_SCHEMA_REVIEW_REQUIRED')
     created = False
     env = {key: value for key, value in os.environ.items() if not key.startswith(('POSTGRES_', 'PG'))}

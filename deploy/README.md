@@ -203,7 +203,8 @@ docker compose --env-file .env.production -f compose.prod.yml start app
 ```
 
 Use a new dated backup directory each time, verify commands succeeded and the
-app returned healthy, then encrypt and copy backups off-server. Protect and back
+app returned healthy, then encrypt and retain backups on Linux under the current
+[homeserver storage policy](homeserver.md). Protect and back
 up `.env.production` and Caddy state (including its CA private key) through your
 organization's secret-backup process. Practice restoring PostgreSQL and artifacts
 together to an isolated deployment before relying on recovery. SQL Server backups

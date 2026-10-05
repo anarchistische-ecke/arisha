@@ -47,6 +47,11 @@ app:
   outbox:
     enabled: ${OUTBOX_DISPATCH_ENABLED:false}
     poll-delay-ms: 5000
+  operations:
+    sampling-enabled: ${OPERATIONS_SAMPLING_ENABLED:true}
+    sample-delay-ms: 60000
+    alert-destination: ${OPERATIONS_ALERT_DESTINATION:DISABLED}
+    alert-poll-delay-ms: 5000
   pilot:
     enabled: ${VZLJOT_PILOT_ENABLED:false}
     auto-refresh-enabled: ${VZLJOT_PILOT_AUTO_REFRESH_ENABLED:false}

@@ -136,6 +136,12 @@ select { min-height: 38px; padding: 8px 30px 8px 10px; color: var(--ink); border
 .health-facts dt { color: #6a7770; margin-bottom: 6px; }
 .health-facts dd { margin: 0; overflow-wrap: anywhere; }
 .health-panel .safety-note { margin: 16px 0; }
+.operational-monitoring { padding: 20px; font-size: 12px; line-height: 1.6; }
+.operational-monitoring .panel-heading { padding: 0 0 18px; flex-wrap: wrap; gap: 14px; }
+.operational-monitoring .registry-table { min-width: 620px; }
+.operational-monitoring .registry-table th { white-space: normal; }
+.operational-monitoring details { margin-top: 16px; }
+.operational-monitoring summary { padding: 10px 0; cursor: pointer; border-bottom: 1px solid var(--line); }
 .installation-evidence { padding: 10px 0 20px; border-bottom: 1px solid var(--line); }
 .installation-evidence h3 { font-size: 14px; }
 .capability-evidence { padding: 16px 0; font-size: 12px; }

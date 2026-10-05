@@ -358,6 +358,55 @@ paths:
                   checkedAt: { type: string, format: date-time }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
+  /administration/operations/current:
+    get:
+      operationId: getOperationalSnapshot
+      description: Current enabled administrator only. Fixed local aggregates omit routes, source identities, users, jobs and exception messages. No vendor capture or real alert recipient is invoked.
+      responses:
+        '200':
+          description: Bounded operational current
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OperationalSnapshot' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /administration/operations/history:
+    get:
+      operationId: getOperationalHistory
+      description: Current enabled administrator only. Fixed local aggregates omit routes, source identities, users, jobs and exception messages. No vendor capture or real alert recipient is invoked.
+      parameters:
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100, default: 60 }
+        - in: query
+          name: cursor
+          schema: { type: string, format: date-time, maxLength: 40 }
+      responses:
+        '200':
+          description: Bounded operational history
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OperationalHistory' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /administration/operations/alerts:
+    get:
+      operationId: getOperationalAlerts
+      description: Current enabled administrator only. Fixed local aggregates omit routes, source identities, users, jobs and exception messages. No vendor capture or real alert recipient is invoked.
+      responses:
+        '200':
+          description: Bounded operational alerts
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OperationalDelivery' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
   /administration/integration-health:
     get:
       operationId: getIntegrationHealth
@@ -1254,6 +1303,80 @@ components:
               externalNodeId: { type: integer }
               nodeName: { type: string }
               addressPath: { type: [string, 'null'] }
+    OperationalMetric:
+      type: object
+      required: [available]
+      properties:
+        available: { type: boolean }
+        value: { type: number, minimum: 0 }
+    OperationalQueue:
+      type: object
+      required: [queued, running, failedLastDay, succeededLastDay, cancelledLastDay, staleRunning]
+      properties:
+        queued: { type: integer, minimum: 0 }
+        running: { type: integer, minimum: 0 }
+        failedLastDay: { type: integer, minimum: 0 }
+        succeededLastDay: { type: integer, minimum: 0 }
+        cancelledLastDay: { type: integer, minimum: 0 }
+        staleRunning: { type: integer, minimum: 0 }
+        oldestQueuedAgeSeconds: { type: number, minimum: 0 }
+        oldestRunningAgeSeconds: { type: number, minimum: 0 }
+    OperationalSnapshot:
+      type: object
+      required: [sampledAt, state, http, jvm, jobs, outboxPending, inventory, reasonCodes]
+      properties:
+        sampledAt: { type: string, format: date-time }
+        state: { type: string, enum: [OK, WARNING, UNKNOWN] }
+        http:
+          type: object
+          additionalProperties: { $ref: '#/components/schemas/OperationalMetric' }
+        jvm:
+          type: object
+          additionalProperties: { $ref: '#/components/schemas/OperationalMetric' }
+        jobs:
+          type: object
+          additionalProperties: { $ref: '#/components/schemas/OperationalQueue' }
+        outboxPending: { type: integer, minimum: 0 }
+        outboxOldestAgeSeconds: { type: number, minimum: 0 }
+        inventory:
+          type: object
+          additionalProperties: { $ref: '#/components/schemas/OperationalMetric' }
+        reasonCodes:
+          type: array
+          maxItems: 16
+          items: { type: string }
+    OperationalHistory:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items: { $ref: '#/components/schemas/OperationalSnapshot' }
+        nextCursor: { type: string, format: date-time }
+    OperationalAlert:
+      type: object
+      required: [id, code, transition, createdAt, attemptCount, nextAttemptAt]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        transition: { type: string, enum: [OPENED, RECOVERED] }
+        createdAt: { type: string, format: date-time }
+        deliveredAt: { type: string, format: date-time }
+        supersededAt: { type: string, format: date-time }
+        attemptCount: { type: integer, minimum: 0 }
+        nextAttemptAt: { type: string, format: date-time }
+        lastError: { type: string, enum: [DELIVERY_FAILED] }
+    OperationalDelivery:
+      type: object
+      required: [items, pendingCount, destination]
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/OperationalAlert' }
+        pendingCount: { type: integer, minimum: 0 }
+        destination: { type: string, enum: [DISABLED, SIMULATED] }
     InventoryExportRequest:
       type: object
       required: [mode]

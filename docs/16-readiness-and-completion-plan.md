@@ -1293,3 +1293,28 @@ deployed; homeserver-ts SSH access currently times out. Live wider ingestion and
 Phase 1 acceptance remain deferred. The [export contract](workspace/durable-inventory-exports-2026-10-05.md)
 and [execution ledger](workspace/remaining-engineering-goal-2026-10-05.md) retain
 these remaining requirements.
+
+## Operational application telemetry — 5 October 2026
+
+V16 adds bounded fixed HTTP/JVM/job aggregates, fourteen-day history, durable
+operational incident/transition state and an idempotent simulated receipt sink.
+The administrator dashboard shows current checks, keyset history and delivery
+status. Sampling and delivery each retain a dedicated single execution thread;
+blocked exports or destination work cannot starve the other operational lanes.
+Unknown metrics and database failures remain visibly unavailable. No source,
+actor, job-selection, route/tag or exception payload enters telemetry. A first
+sample or changed JVM start time still detects new HTTP errors after restart.
+External delivery remains disabled by default and no later-phase business
+notification/workflow module is implemented.
+
+Full gate `20261005T204014Z-bigwork-verify-4942dbf9ffc4` passed 331 backend tests
+with zero skips, 119 frontend tests, 14 real-backend Chromium checks, 146 discovery
+and 57 operations checks. Fourteen PostgreSQL monitoring cases and two scheduler
+isolation cases cover failures/recovery, privacy, permissions, transaction rollback,
+lease/acknowledgement fencing, bounded retry/deduplication, retention and invalid
+history. Browser evidence covers actual aggregates and tables at normal/narrow
+widths. Linux deployment/restart/recovery, integration with the independent host
+collector and representative failure/load remain open. This increment does not
+complete the broader monitoring or overall execution objective; see the
+[monitoring contract](workspace/operational-monitoring-2026-10-05.md) and
+[execution ledger](workspace/remaining-engineering-goal-2026-10-05.md).

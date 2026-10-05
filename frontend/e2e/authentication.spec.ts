@@ -401,6 +401,27 @@ test.describe.serial('real backend authentication', () => {
     await page.screenshot({ path: testInfo.outputPath('inventory-export-queue.png'), fullPage: true })
   })
 
+  test('opens protected operational monitoring with actual local aggregates', async ({ page }, testInfo) => {
+    await login(page, password + '-changed')
+    await page.getByRole('button', { name: 'Администрирование', exact: true }).click()
+    const monitoring = page.getByRole('region', { name: 'Операционный мониторинг', exact: true })
+    await expect(monitoring.getByRole('table', { name: 'Состояние очередей экспорта' })).toBeVisible()
+    await expect(monitoring.getByText('HTTP-запросов с запуска', { exact: true })).toBeVisible()
+    await monitoring.getByText('Доставка эксплуатационных сигналов', { exact: true }).click()
+    await expect(monitoring.getByText(/Доставка отключена. Реальный получатель не настроен/)).toBeVisible()
+    const current = await page.request.get('/api/v1/administration/operations/current')
+    expect(current.status()).toBe(200)
+    const value = await current.json()
+    expect(value.jvm.heapUsedBytes.available).toBe(true)
+    expect(value.jobs.inventory.queued).toBe(0)
+    expect(JSON.stringify(value)).not.toContain('requestedBy')
+    await monitoring.screenshot({ path: testInfo.outputPath('operational-monitoring.png') })
+    await page.setViewportSize({ width: 960, height: 900 })
+    await expect(monitoring.getByRole('table', { name: 'Состояние очередей экспорта' })).toBeVisible()
+    expect(await monitoring.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
+    await monitoring.screenshot({ path: testInfo.outputPath('operational-monitoring-narrow.png') })
+  })
+
   test('connects scoped job events and closes workspace access after another tab logs out', async ({ page, context }) => {
     await login(page, password + '-changed')
     await expect(page.getByRole('heading', { name: 'Обзор', exact: true })).toBeVisible()

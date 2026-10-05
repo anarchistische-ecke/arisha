@@ -52,7 +52,8 @@ retry does not extend that expiry or read current registry rows.
 
 V15 adds separate inventory job/artifact tables. Frozen fields are protected by a
 database trigger; terminal snapshot payloads can be cleared only after expiry.
-The shared configured retention defaults to 30 days. Expired queued inputs fail;
+The shared configured retention defaults to 1,826 days (five years), matching
+the project policy for bulk source/output artifacts. Expired queued inputs fail;
 expired terminal payloads are erased while source metadata and hashes remain.
 Files publish atomically under `inventory/`, with digest/size verification before
 audit and download. Failed publication transactions can leave inaccessible orphan

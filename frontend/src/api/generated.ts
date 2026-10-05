@@ -303,6 +303,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/administration/operations/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Current enabled administrator only. Fixed local aggregates omit routes, source identities, users, jobs and exception messages. No vendor capture or real alert recipient is invoked. */
+        get: operations["getOperationalSnapshot"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/administration/operations/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Current enabled administrator only. Fixed local aggregates omit routes, source identities, users, jobs and exception messages. No vendor capture or real alert recipient is invoked. */
+        get: operations["getOperationalHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/administration/operations/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Current enabled administrator only. Fixed local aggregates omit routes, source identities, users, jobs and exception messages. No vendor capture or real alert recipient is invoked. */
+        get: operations["getOperationalAlerts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/administration/integration-health": {
         parameters: {
             query?: never;
@@ -937,6 +988,70 @@ export interface components {
                 nodeName: string;
                 addressPath: string | null;
             }[];
+        };
+        OperationalMetric: {
+            available: boolean;
+            value?: number;
+        };
+        OperationalQueue: {
+            queued: number;
+            running: number;
+            failedLastDay: number;
+            succeededLastDay: number;
+            cancelledLastDay: number;
+            staleRunning: number;
+            oldestQueuedAgeSeconds?: number;
+            oldestRunningAgeSeconds?: number;
+        };
+        OperationalSnapshot: {
+            /** Format: date-time */
+            sampledAt: string;
+            /** @enum {string} */
+            state: "OK" | "WARNING" | "UNKNOWN";
+            http: {
+                [key: string]: components["schemas"]["OperationalMetric"];
+            };
+            jvm: {
+                [key: string]: components["schemas"]["OperationalMetric"];
+            };
+            jobs: {
+                [key: string]: components["schemas"]["OperationalQueue"];
+            };
+            outboxPending: number;
+            outboxOldestAgeSeconds?: number;
+            inventory: {
+                [key: string]: components["schemas"]["OperationalMetric"];
+            };
+            reasonCodes: string[];
+        };
+        OperationalHistory: {
+            items: components["schemas"]["OperationalSnapshot"][];
+            /** Format: date-time */
+            nextCursor?: string;
+        };
+        OperationalAlert: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            /** @enum {string} */
+            transition: "OPENED" | "RECOVERED";
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            deliveredAt?: string;
+            /** Format: date-time */
+            supersededAt?: string;
+            attemptCount: number;
+            /** Format: date-time */
+            nextAttemptAt: string;
+            /** @enum {string} */
+            lastError?: "DELIVERY_FAILED";
+        };
+        OperationalDelivery: {
+            items: components["schemas"]["OperationalAlert"][];
+            pendingCount: number;
+            /** @enum {string} */
+            destination: "DISABLED" | "SIMULATED";
         };
         /** @description SELECTED requires 1–500 different deviceIds and no filters/order. FILTERED accepts the registry filters/order and no selected IDs. All filters use the same semantics as the device registry. */
         InventoryExportRequest: {
@@ -2242,6 +2357,81 @@ export interface operations {
             };
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
+        };
+    };
+    getOperationalSnapshot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bounded operational current */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperationalSnapshot"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getOperationalHistory: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bounded operational history */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperationalHistory"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getOperationalAlerts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bounded operational alerts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperationalDelivery"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
         };
     };
     getIntegrationHealth: {

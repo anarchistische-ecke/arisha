@@ -7,6 +7,7 @@ import { healthTime, statusLabel, useIntegrationStatus, type HealthView } from '
 import { JobsTray } from './JobsTray'
 import { AddressPage } from './AddressPage'
 import { GlobalSearch, type SearchTarget } from './GlobalSearch'
+import { OperationalDashboard } from './OperationalDashboard'
 import { UserAdministration } from './UserAdministration'
 import { HistoryPage } from './HistoryPage'
 
@@ -155,6 +156,7 @@ function AdminPage({ session }: { session: Session }) {
   }, [session.permissions])
   return <><div className="page-heading"><div><p className="breadcrumbs">Главная / Администрирование</p><h1>Администрирование</h1><p>Учётные записи, роли и состояние интеграций.</p></div></div>
     {session.permissions.includes('users.manage') && <UserAdministration session={session} />}
+    {session.permissions.includes('integrations.manage') && <OperationalDashboard />}
     {problem && <div className="alert error" role="alert">{problem.detail}</div>}
     {session.permissions.includes('integrations.manage') && <section className="panel admin-panel"><div className="panel-heading"><div><p className="eyebrow dark">БЕЗОПАСНОСТЬ</p><h2>Интеграции</h2></div></div>
       {!health ? <p className="muted">{problem ? 'Сведения недоступны.' : 'Загружаем состояние…'}</p> : <div className="capability-list">
