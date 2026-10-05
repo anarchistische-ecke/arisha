@@ -2,11 +2,11 @@ import { useEffect, useMemo, useState } from 'react'
 import { sessionChangedEvent, type JobEventHint } from '../api/client'
 
 /** Events invalidate API reads; reconnect always resyncs, with polling retained by callers. */
-export function useJobEvents(scope: string, invalidate: () => void) {
-  const key = useMemo(() => Symbol(scope), [scope])
+export function useJobEvents(scope: string, invalidate: () => void, enabled = true) {
+  const key = useMemo(() => Symbol(`${scope}:${enabled}`), [scope, enabled])
   const [connection, setConnection] = useState<{ key: symbol; connected: boolean } | null>(null)
   useEffect(() => {
-    if (typeof EventSource === 'undefined') return
+    if (!enabled || typeof EventSource === 'undefined') return
     let active = true
     let source: EventSource | null = null
     let retry: ReturnType<typeof setTimeout> | undefined
@@ -45,6 +45,6 @@ export function useJobEvents(scope: string, invalidate: () => void) {
     }
     reconnect()
     return () => { active = false; source?.close(); clearTimeout(retry); clearTimeout(refresh) }
-  }, [scope, key, invalidate])
-  return connection?.key === key && connection.connected
+  }, [scope, key, invalidate, enabled])
+  return enabled && connection?.key === key && connection.connected
 }

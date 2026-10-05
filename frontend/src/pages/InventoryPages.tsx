@@ -1,5 +1,5 @@
 import { Fragment, FormEvent, useRef, useState } from 'react'
-import { downloadDeviceList, downloadSelectedDeviceList, type Device, type DevicePage, type Uute, type UutePage, type Session, type SavedViewSettings } from '../api/client'
+import { api, type InventoryExportJob, type InventoryExportRequest, downloadDeviceList, downloadSelectedDeviceList, type Device, type DevicePage, type Uute, type UutePage, type Session, type SavedViewSettings } from '../api/client'
 import { DeviceHistory } from './DeviceHistory'
 import { ReadingsPage } from './ReadingsPage'
 import { useInventoryDetail, useInventoryPage } from './useInventoryPage'
@@ -110,6 +110,8 @@ export function DeviceRegistry({ session, initialDetailId }: { session: Session;
   const [draftReferences, setDraftReferences] = useState(emptyDeviceFilters)
   const [exportBusy, setExportBusy] = useState(false)
   const [exportError, setExportError] = useState('')
+  const [queuedJob, setQueuedJob] = useState<InventoryExportJob | null>(null)
+  const queueKey = useRef<{ request: string; key: string } | null>(null)
   const params = new URLSearchParams({ limit: '50' })
   if (submittedQuery) params.set('q', submittedQuery)
   if (attachmentFilter === 'true' || attachmentFilter === 'false') params.set('attached', attachmentFilter)
@@ -144,6 +146,27 @@ export function DeviceRegistry({ session, initialDetailId }: { session: Session;
     finally { setExportBusy(false) }
   }
 
+  async function queueDevices(selectedOnly: boolean) {
+    const request: InventoryExportRequest = selectedOnly
+      ? { mode: 'SELECTED', deviceIds: Array.from(selection.items.keys()).sort() }
+      : { mode: 'FILTERED', q: submittedQuery || undefined, type: references.type || undefined,
+          attached: attachmentFilter === 'true' ? true : attachmentFilter === 'false' ? false : undefined,
+          attachmentState: attachmentFilter === 'SINGLE' || attachmentFilter === 'MULTIPLE' ? attachmentFilter : undefined,
+          sort: 'name', direction,
+          verificationFrom: references.verificationFrom || undefined, verificationTo: references.verificationTo || undefined,
+          verificationState: (references.verificationState || undefined) as InventoryExportRequest['verificationState'] }
+    const encoded = JSON.stringify(request)
+    if (queueKey.current?.request !== encoded) queueKey.current = { request: encoded, key: crypto.randomUUID() }
+    setExportBusy(true); setExportError(''); setQueuedJob(null)
+    try {
+      const job = await api<InventoryExportJob>('/inventory-export-jobs', {
+        method: 'POST', headers: { 'Idempotency-Key': queueKey.current.key }, body: encoded,
+      })
+      queueKey.current = null; setQueuedJob(job)
+    } catch (failure) { setExportError((failure as { detail?: string }).detail ?? 'Не удалось поставить экспорт в очередь.') }
+    finally { setExportBusy(false) }
+  }
+
   async function exportSelectedDevices() {
     setExportBusy(true)
     setExportError('')
@@ -172,9 +195,12 @@ export function DeviceRegistry({ session, initialDetailId }: { session: Session;
           <label className="compact-label">Порядок названий<select value={direction} onChange={event => { detail.close(); setDirection(event.target.value as 'asc' | 'desc') }}><option value="asc">По возрастанию</option><option value="desc">По убыванию</option></select></label>
           <button className="secondary" type="button" disabled={exportBusy} onClick={exportDevices}>{exportBusy ? 'Подготовка XLSX…' : 'Скачать XLSX'}</button>
           {selection.items.size > 0 && <button className="secondary" type="button" disabled={exportBusy} onClick={exportSelectedDevices}>Скачать выбранные XLSX ({selection.items.size})</button>}
+          <button className="secondary" type="button" disabled={exportBusy} onClick={() => queueDevices(false)}>Фоновый XLSX</button>
+          {selection.items.size > 0 && <button className="secondary" type="button" disabled={exportBusy} onClick={() => queueDevices(true)}>Выбранные в очередь XLSX ({selection.items.size})</button>}
           <span className="registry-count">Приборов: {data?.totalEstimate ?? '—'}</span>
         </div>
         {exportError && <p role="alert">{exportError}</p>}
+        {queuedJob && <p role="status">Экспорт поставлен в очередь · {queuedJob.progressTotal} приборов. Результат — в «Фоновых заданиях», тип «Реестр приборов». Снимок сохранён; дальнейшие обновления реестра не изменят файл.</p>}
         <DeviceFilters value={draftReferences} onChange={setDraftReferences} onApply={() => { detail.close(); setReferences({ ...draftReferences, type: draftReferences.type.trim() }) }} onReset={() => { detail.close(); selection.clear(); page.reset(); setQuery(''); setSubmittedQuery(''); setAttachmentFilter(''); setReferences(emptyDeviceFilters); setDraftReferences(emptyDeviceFilters) }} />
         <InventoryLayoutControls resource="DEVICES" value={layout} onChange={setLayout} />
         <SelectionReview selection={selection} visibleIds={data?.items.map(item => item.id) ?? []} onOpen={openDetail} />

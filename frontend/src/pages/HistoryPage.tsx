@@ -7,6 +7,9 @@ const eventLabels: Record<string, string> = {
   SOURCE_NO_LONGER_OBSERVED: 'Прибор больше не наблюдается', SOURCE_REOBSERVED: 'Прибор снова наблюдается',
   SAVED_VIEW_CREATED: 'Представление сохранено', SAVED_VIEW_UPDATED: 'Представление изменено',
   SAVED_VIEW_DELETED: 'Представление удалено', SAVED_VIEW_DEFAULT_CLEARED: 'Снят выбор по умолчанию',
+  INVENTORY_EXPORT_REQUESTED: 'Экспорт реестра запрошен', INVENTORY_EXPORT_SUCCEEDED: 'Экспорт реестра готов',
+  INVENTORY_EXPORT_FAILED: 'Экспорт реестра завершился ошибкой', INVENTORY_EXPORT_CANCELLED: 'Экспорт реестра отменён',
+  INVENTORY_EXPORT_DOWNLOAD_REQUESTED: 'Скачивание реестра запрошено',
   READING_EXPORT_REQUESTED: 'Экспорт показаний запрошен', READING_EXPORT_SUCCEEDED: 'Экспорт показаний готов',
   READING_EXPORT_FAILED: 'Экспорт показаний завершился ошибкой', READING_EXPORT_CANCELLED: 'Экспорт показаний отменён',
   READING_EXPORT_DOWNLOAD_REQUESTED: 'Скачивание показаний запрошено', DEVICE_LIST_EXPORT_DOWNLOADED: 'Реестр приборов выгружен',
@@ -15,9 +18,9 @@ const fieldLabels: Record<string, string> = {
   externalDeviceId: 'Номер прибора в источнике', name: 'Название', serial: 'Серийный номер', externalTypeId: 'Тип в источнике',
   typeName: 'Тип прибора', active: 'Наблюдается в выборке', attachments: 'Размещение', resourceType: 'Реестр',
   configuration: 'Настройки представления', version: 'Версия', isDefault: 'По умолчанию',
-  rows: 'Количество строк', sha256: 'Контрольная сумма файла', format: 'Формат', code: 'Код ошибки', state: 'Состояние', artifactId: 'Идентификатор файла',
+  snapshotSha256: 'Контрольная сумма снимка', rows: 'Количество строк', sha256: 'Контрольная сумма файла', format: 'Формат', code: 'Код ошибки', state: 'Состояние', artifactId: 'Идентификатор файла',
 }
-const entityLabels = { DEVICE: 'Приборы', SAVED_VIEW: 'Мои представления', READING_EXPORT: 'Мои экспорты показаний', DEVICE_LIST_EXPORT: 'Мои выгрузки реестра' }
+const entityLabels = { DEVICE: 'Приборы', SAVED_VIEW: 'Мои представления', READING_EXPORT: 'Мои экспорты показаний', DEVICE_LIST_EXPORT: 'Мои выгрузки реестра', INVENTORY_EXPORT: 'Мои фоновые выгрузки реестра' }
 const time = (value: string) => new Intl.DateTimeFormat('ru-RU', { dateStyle: 'short', timeStyle: 'medium', timeZone: 'Europe/Moscow' }).format(new Date(value))
 type Filters = { entityType: string; source: string; eventType: string; actor: string; precision: string; changedField: string; from: string; to: string }
 const empty: Filters = { entityType: '', source: '', eventType: '', actor: '', precision: '', changedField: '', from: '', to: '' }
@@ -49,7 +52,7 @@ export function HistoryPage() {
         {select('eventType', 'Событие', eventLabels)}
         {select('actor', 'Автор', { ME: 'Я', UNKNOWN: 'Неизвестен' })}
         {select('precision', 'Точность времени', { EXACT: 'Точное время операции', OBSERVATION_ONLY: 'Момент обнаружения' })}
-        {select('changedField', 'Изменённое поле', Object.fromEntries(Object.entries(fieldLabels).filter(([key]) => !['rows', 'sha256', 'format', 'code', 'state', 'artifactId'].includes(key))))}
+        {select('changedField', 'Изменённое поле', Object.fromEntries(Object.entries(fieldLabels).filter(([key]) => !['rows', 'sha256', 'format', 'code', 'state', 'artifactId', 'snapshotSha256'].includes(key))))}
         <label>От · МСК<input type="datetime-local" value={draft.from} onChange={event => setDraft({ ...draft, from: event.target.value })} /></label>
         <label>До · МСК, не включая<input type="datetime-local" value={draft.to} onChange={event => setDraft({ ...draft, to: event.target.value })} /></label>
         <div className="history-actions"><button className="primary" type="submit">Применить</button><button className="secondary" type="button" onClick={() => { setDraft(empty); setFilters(empty); setProblem(''); history.reset() }}>Сбросить</button></div>

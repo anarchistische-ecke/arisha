@@ -17,7 +17,7 @@ import ru.vzljot.platform.common.ApiException;
 import ru.vzljot.platform.reporting.ExportModels.Artifact;
 
 @Component
-class ArtifactStorage {
+public class ArtifactStorage {
     private final ExportProperties properties;
     private final Clock clock;
 
@@ -25,8 +25,13 @@ class ArtifactStorage {
 
     /** Exercise the same write/atomic-publish path used by exports, without exposing a file. */
     void checkWritable(long minimumFreeBytes) throws IOException {
+        checkWritable("readings",minimumFreeBytes);
+        checkWritable("inventory",minimumFreeBytes);
+    }
+
+    private void checkWritable(String child,long minimumFreeBytes) throws IOException {
         var temporaryDirectory = directory("tmp");
-        var publishedDirectory = directory("readings");
+        var publishedDirectory = directory(child);
         if (Files.getFileStore(temporaryDirectory).getUsableSpace() < minimumFreeBytes
                 || Files.getFileStore(publishedDirectory).getUsableSpace() < minimumFreeBytes) {
             throw new IOException("Insufficient artifact storage space");
@@ -51,29 +56,37 @@ class ArtifactStorage {
         }
     }
 
-    Path temporary(UUID job, UUID token) throws IOException {
+    public Path temporary(UUID job, UUID token) throws IOException {
         return Files.createFile(directory("tmp").resolve(job + "-" + token + ".tmp"));
     }
 
     Artifact publish(UUID job, Path temporary) throws IOException { return publish(job, temporary, "CSV"); }
 
     Artifact publish(UUID job, Path temporary, String format) throws IOException {
+        return publish(job,temporary,format,"readings");
+    }
+
+    public Artifact publishInventory(UUID job,Path temporary) throws IOException {
+        return publish(job,temporary,"XLSX","inventory");
+    }
+
+    private Artifact publish(UUID job,Path temporary,String format,String child) throws IOException {
         if (!java.util.List.of("CSV", "XLSX").contains(format)) throw new IOException("Unsupported artifact format");
         var extension = format.toLowerCase(java.util.Locale.ROOT);
         var id = UUID.randomUUID();
         var digest = digest();
         try (var input = Files.newInputStream(temporary, LinkOption.NOFOLLOW_LINKS)) { hash(input, digest); }
         long size = Files.size(temporary);
-        var finalPath = directory("readings").resolve(id + "." + extension);
+        var finalPath = directory(child).resolve(id + "." + extension);
         // Fail if atomic rename is unsupported: never publish a partially copied file.
         Files.move(temporary, finalPath, StandardCopyOption.ATOMIC_MOVE);
         var now = clock.instant();
-        return new Artifact(id, job, "readings/" + id + "." + extension, "readings-" + job + "." + extension, size,
+        return new Artifact(id, job, child+"/" + id + "." + extension, child+"-" + job + "." + extension, size,
                 HexFormat.of().formatHex(digest.digest()), format.equals("CSV") ? "text/csv;charset=UTF-8" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", now,
                 now.plus(Duration.ofDays(properties.retentionDays())), null);
     }
 
-    InputStream verifiedStream(Artifact artifact) {
+    public InputStream verifiedStream(Artifact artifact) {
         if (artifact.expiredAt() != null || !artifact.retainUntil().isAfter(clock.instant())) {
             throw new ApiException(HttpStatus.GONE, "ARTIFACT_EXPIRED", "Срок хранения файла истёк.");
         }
@@ -96,9 +109,17 @@ class ArtifactStorage {
         }
     }
 
-    void delete(Artifact artifact) throws IOException { Files.deleteIfExists(path(artifact.relativePath())); }
+    public void delete(Artifact artifact) throws IOException { Files.deleteIfExists(path(artifact.relativePath())); }
 
     void cleanup(ExportRepository repository) throws IOException {
+        cleanup("readings",repository::fileReferenced);
+    }
+
+    public void cleanupInventory(java.util.function.Predicate<String> referenced) throws IOException {
+        cleanup("inventory",referenced);
+    }
+
+    private void cleanup(String child,java.util.function.Predicate<String> referenced) throws IOException {
         var cutoff = clock.instant().minus(Duration.ofHours(24));
         try (var entries = Files.list(directory("tmp"))) {
             for (var path : entries.toList()) {
@@ -107,19 +128,20 @@ class ArtifactStorage {
                         && Files.getLastModifiedTime(path, LinkOption.NOFOLLOW_LINKS).toInstant().isBefore(cutoff)) Files.delete(path);
             }
         }
-        try (var entries = Files.list(directory("readings"))) {
+        try (var entries = Files.list(directory(child))) {
             for (var path : entries.toList()) {
                 var name = path.getFileName().toString();
                 if (name.matches("[0-9a-f-]{36}\\.(csv|xlsx)") && Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)
                         && Files.getLastModifiedTime(path, LinkOption.NOFOLLOW_LINKS).toInstant().isBefore(cutoff)
-                        && !repository.fileReferenced("readings/" + name)) Files.delete(path);
+                        && !referenced.test(child+"/" + name)) Files.delete(path);
             }
         }
     }
 
     private Path path(String relative) throws IOException {
-        if (!relative.matches("readings/[0-9a-f-]{36}\\.(csv|xlsx)")) throw new IOException("Invalid artifact path");
-        return directory("readings").resolve(relative.substring("readings/".length()));
+        if (!relative.matches("(readings|inventory)/[0-9a-f-]{36}\\.(csv|xlsx)")) throw new IOException("Invalid artifact path");
+        var pieces=relative.split("/",2);
+        return directory(pieces[0]).resolve(pieces[1]);
     }
 
     private Path directory(String child) throws IOException {

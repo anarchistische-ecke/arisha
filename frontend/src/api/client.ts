@@ -39,9 +39,20 @@ export type ReadingChannel = components['schemas']['ReadingChannel']
 export type JobPage = components['schemas']['JobPage']
 export type ReadingExportJob = components['schemas']['ReadingExportJob']
 export type ReadingExportRequest = components['schemas']['ReadingExportRequest']
+export type InventoryExportJob = components['schemas']['InventoryExportJob']
+export type InventoryExportRequest = components['schemas']['InventoryExportRequest']
+export type InventoryExportPage = components['schemas']['InventoryExportPage']
 
 export async function downloadArtifact(id: string, filename: string): Promise<void> {
-  const response = await fetch(`/api/v1/artifacts/${encodeURIComponent(id)}/download`, { credentials: 'same-origin' })
+  return downloadExportFile(`/api/v1/artifacts/${encodeURIComponent(id)}/download`, filename)
+}
+
+export async function downloadInventoryArtifact(id: string, filename: string): Promise<void> {
+  return downloadExportFile(`/api/v1/inventory-export-artifacts/${encodeURIComponent(id)}/download`, filename)
+}
+
+async function downloadExportFile(path: string, filename: string): Promise<void> {
+  const response = await fetch(path, { credentials: 'same-origin' })
   if (!response.ok) {
     const problem = await response.json().catch(() => ({ detail: 'Не удалось скачать файл.' }))
     notifyPasswordChange(problem)

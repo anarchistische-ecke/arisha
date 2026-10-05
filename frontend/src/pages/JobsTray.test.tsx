@@ -2,10 +2,10 @@
 import '@testing-library/jest-dom/vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { api, downloadArtifact, type JobPage, type ReadingExportJob, type Session } from '../api/client'
+import { api, downloadArtifact, downloadInventoryArtifact, type InventoryExportJob, type JobPage, type ReadingExportJob, type Session } from '../api/client'
 import { JobsTray } from './JobsTray'
 
-vi.mock('../api/client', () => ({ api: vi.fn(), downloadArtifact: vi.fn() }))
+vi.mock('../api/client', () => ({ api: vi.fn(), downloadArtifact: vi.fn(), downloadInventoryArtifact: vi.fn() }))
 const mockApi = vi.mocked(api)
 const session: Session = { id: 'employee', authenticated: true, roles: ['DEVICE_MANAGER'], permissions: ['readings.read', 'readings.export', 'reports.download'], forcePasswordChange: false }
 const queued: ReadingExportJob = {
@@ -88,4 +88,52 @@ it('recovers from failed list requests and closes with Escape', async () => {
   await screen.findByText('Заданий по выбранным условиям нет.')
   fireEvent.keyDown(window, { key: 'Escape' })
   expect(close).toHaveBeenCalledTimes(1)
+})
+
+const inventory: InventoryExportJob = {
+  id: 'inventory-job', type: 'INVENTORY_EXPORT', format: 'XLSX', requestedBy: 'employee', state: 'RUNNING',
+  progressCurrent: 0, progressTotal: 2, queuedAt: '2026-10-01T00:00:00Z',
+  inputs: { mode: 'SELECTED', selectedCount: 2 }, source: { capturedAt: '2026-10-01T00:00:00Z', sources: [] },
+  snapshotSha256: 'b'.repeat(64), inputRetainUntil: '2031-10-01T00:00:00Z', inputsExpired: false,
+}
+const inventorySession = { ...session, permissions: [...session.permissions, 'inventory.read'] }
+
+it('switches to inventory jobs, restricts all scope and cancels an active export', async () => {
+  mockApi.mockImplementation(async path => path.startsWith('/inventory-export-jobs')
+    ? { items: [{ job: inventory }], nextCursor: null, activeCount: 1 } : page())
+  render(<JobsTray session={inventorySession} onClose={vi.fn()} />)
+  fireEvent.change(screen.getByLabelText('Тип задания'), { target: { value: 'inventory' } })
+  await screen.findByText('Реестр приборов · XLSX')
+  expect(screen.getByRole('option', { name: 'Все сотрудники' })).toBeDisabled()
+  fireEvent.click(screen.getByRole('button', { name: 'Отменить' }))
+  await waitFor(() => expect(mockApi).toHaveBeenCalledWith('/inventory-export-jobs/inventory-job/cancel', { method: 'POST' }))
+})
+
+it('retries the frozen inventory snapshot with a stable key after a failed response', async () => {
+  const failed = { ...inventory, state: 'FAILED' as const }
+  mockApi.mockImplementation(async (path, init) => {
+    if (init?.method === 'POST') throw { detail: 'Ответ не получен' }
+    return path.startsWith('/inventory-export-jobs') ? { items: [{ job: failed }], nextCursor: null, activeCount: 0 } : page()
+  })
+  render(<JobsTray session={inventorySession} onClose={vi.fn()} />)
+  fireEvent.change(screen.getByLabelText('Тип задания'), { target: { value: 'inventory' } })
+  fireEvent.click(await screen.findByRole('button', { name: 'Повторить сохранённый снимок' }))
+  await screen.findByRole('alert')
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Повторить сохранённый снимок' })).toBeEnabled())
+  fireEvent.click(screen.getByRole('button', { name: 'Повторить сохранённый снимок' }))
+  await waitFor(() => expect(mockApi.mock.calls.filter(([path]) => path.endsWith('/retry'))).toHaveLength(2))
+  const calls = mockApi.mock.calls.filter(([path]) => path.endsWith('/retry'))
+  expect(calls[0][1]?.headers).toEqual(calls[1][1]?.headers)
+})
+
+it('uses the inventory artifact download route and hides expired retry actions', async () => {
+  const ready = { ...inventory, state: 'SUCCEEDED' as const, artifact: { ...done.artifact!, filename: 'inventory.xlsx' } }
+  mockApi.mockImplementation(async path => path.startsWith('/inventory-export-jobs')
+    ? { items: [{ job: ready }, { job: { ...inventory, id: 'expired-inventory', state: 'FAILED', inputsExpired: true } }], nextCursor: null, activeCount: 0 } : page())
+  render(<JobsTray session={inventorySession} onClose={vi.fn()} />)
+  fireEvent.change(screen.getByLabelText('Тип задания'), { target: { value: 'inventory' } })
+  fireEvent.click(await screen.findByRole('button', { name: 'Скачать XLSX' }))
+  await waitFor(() => expect(downloadInventoryArtifact).toHaveBeenCalledWith('artifact', 'inventory.xlsx'))
+  expect(screen.queryByRole('button', { name: 'Повторить сохранённый снимок' })).not.toBeInTheDocument()
+  expect(screen.getByText('Срок повтора снимка истёк')).toBeInTheDocument()
 })

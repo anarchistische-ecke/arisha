@@ -24,7 +24,8 @@ public class HistoryService {
     static final Set<String> EVENT_TYPES = Set.of("SOURCE_FIRST_OBSERVED", "SOURCE_CHANGED", "SOURCE_NO_LONGER_OBSERVED", "SOURCE_REOBSERVED",
             "SAVED_VIEW_CREATED", "SAVED_VIEW_UPDATED", "SAVED_VIEW_DELETED", "SAVED_VIEW_DEFAULT_CLEARED",
             "READING_EXPORT_REQUESTED", "READING_EXPORT_SUCCEEDED", "READING_EXPORT_FAILED", "READING_EXPORT_CANCELLED",
-            "READING_EXPORT_DOWNLOAD_REQUESTED", "DEVICE_LIST_EXPORT_DOWNLOADED");
+            "READING_EXPORT_DOWNLOAD_REQUESTED", "DEVICE_LIST_EXPORT_DOWNLOADED",
+            "INVENTORY_EXPORT_REQUESTED", "INVENTORY_EXPORT_SUCCEEDED", "INVENTORY_EXPORT_FAILED", "INVENTORY_EXPORT_CANCELLED", "INVENTORY_EXPORT_DOWNLOAD_REQUESTED");
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
 
@@ -42,7 +43,7 @@ public class HistoryService {
 
     public Page list(UUID owner, Filter filter, String cursor, int limit) {
         if (owner == null) throw new ApiException(HttpStatus.FORBIDDEN, "ACCESS_DENIED", "Необходима учётная запись приложения.");
-        allowed(filter.entityType(), Set.of("DEVICE", "SAVED_VIEW", "READING_EXPORT", "DEVICE_LIST_EXPORT"));
+        allowed(filter.entityType(), Set.of("DEVICE", "SAVED_VIEW", "READING_EXPORT", "DEVICE_LIST_EXPORT", "INVENTORY_EXPORT"));
         allowed(filter.source(), Set.of("APPLICATION", "VZLJOT_EXTERNAL"));
         allowed(filter.eventType(), EVENT_TYPES);
         allowed(filter.actor(), Set.of("ME", "UNKNOWN"));
@@ -60,7 +61,8 @@ public class HistoryService {
                     OR (e.source='APPLICATION' AND e.precision='EXACT' AND e.actor_user_id=?
                         AND ((e.entity_type='SAVED_VIEW' AND e.event_type IN ('SAVED_VIEW_CREATED','SAVED_VIEW_UPDATED','SAVED_VIEW_DELETED','SAVED_VIEW_DEFAULT_CLEARED'))
                           OR (e.entity_type='READING_EXPORT' AND e.event_type IN ('READING_EXPORT_REQUESTED','READING_EXPORT_SUCCEEDED','READING_EXPORT_FAILED','READING_EXPORT_CANCELLED','READING_EXPORT_DOWNLOAD_REQUESTED'))
-                          OR (e.entity_type='DEVICE_LIST_EXPORT' AND e.event_type='DEVICE_LIST_EXPORT_DOWNLOADED'))))
+                          OR (e.entity_type='DEVICE_LIST_EXPORT' AND e.event_type='DEVICE_LIST_EXPORT_DOWNLOADED')
+                          OR (e.entity_type='INVENTORY_EXPORT' AND e.event_type IN ('INVENTORY_EXPORT_REQUESTED','INVENTORY_EXPORT_SUCCEEDED','INVENTORY_EXPORT_FAILED','INVENTORY_EXPORT_CANCELLED','INVENTORY_EXPORT_DOWNLOAD_REQUESTED')))))
                 """);
         var args = new ArrayList<Object>(); args.add(owner);
         condition(sql, args, "e.entity_type", filter.entityType());
@@ -113,7 +115,7 @@ public class HistoryService {
                 "EXACT".equals(precision) ? rs.getTimestamp("occurred_at").toInstant() : null,
                 rs.getTimestamp("observed_after") == null ? null : rs.getTimestamp("observed_after").toInstant(),
                 rs.getTimestamp("observed_at").toInstant(), changed, before, after,
-                pick(tree(rs.getString("metadata")), List.of("rows", "sha256", "format", "code", "state", "artifactId")));
+                pick(tree(rs.getString("metadata")), List.of("rows", "sha256", "format", "code", "state", "artifactId", "snapshotSha256")));
     }
 
     private JsonNode state(String entity, JsonNode input) {

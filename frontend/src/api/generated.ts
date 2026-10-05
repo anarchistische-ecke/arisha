@@ -601,6 +601,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/inventory-export-jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires inventory.read. Personal jobs are owner-scoped; all requires integrations.manage. Bodies omit frozen rows and selected IDs. Cursor is bound to requester, scope and state filter. */
+        get: operations["listInventoryExports"];
+        put?: never;
+        /** @description Requires inventory.read and CSRF. Captures one immutable local device snapshot, at most 10000 rows or 500 exact selected devices. A repeated key returns the original job after source changes. Queue admission is limited to 100 active jobs globally and 10 per requester. Frozen inputs expire after the configured retention period. */
+        post: operations["createInventoryExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inventory-export-jobs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Owner or integration administrator with inventory.read; no frozen row payload. */
+        get: operations["getInventoryExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inventory-export-jobs/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Owner or integration administrator, inventory.read and CSRF. Cancels QUEUED/RUNNING and fences the current worker token. CANCELLED is idempotent; completed jobs conflict. */
+        post: operations["cancelInventoryExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inventory-export-jobs/{id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Owner or integration administrator, inventory.read and CSRF. Creates a new job from the same frozen FAILED/CANCELLED inputs without recapturing or extending their expiry. Requires an idempotency key; expired inputs return 410. */
+        post: operations["retryInventoryExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/inventory-export-artifacts/{id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires inventory.read and reports.download, owner or integration administrator. Rechecks file size/SHA-256, expiry and permissions and audits the request. Files remain in a separate inventory namespace. */
+        get: operations["downloadInventoryExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/history": {
         parameters: {
             query?: never;
@@ -782,7 +868,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            entityType: "DEVICE" | "SAVED_VIEW" | "READING_EXPORT" | "DEVICE_LIST_EXPORT";
+            entityType: "DEVICE" | "SAVED_VIEW" | "READING_EXPORT" | "DEVICE_LIST_EXPORT" | "INVENTORY_EXPORT";
             /** Format: uuid */
             entityId: string | null;
             eventType: string;
@@ -851,6 +937,97 @@ export interface components {
                 nodeName: string;
                 addressPath: string | null;
             }[];
+        };
+        /** @description SELECTED requires 1–500 different deviceIds and no filters/order. FILTERED accepts the registry filters/order and no selected IDs. All filters use the same semantics as the device registry. */
+        InventoryExportRequest: {
+            /** @enum {string} */
+            mode: "SELECTED" | "FILTERED";
+            deviceIds?: string[];
+            q?: string;
+            type?: string;
+            attached?: boolean;
+            /** @enum {string} */
+            attachmentState?: "UNATTACHED" | "SINGLE" | "MULTIPLE";
+            /** @enum {string} */
+            sort?: "name";
+            /** @enum {string} */
+            direction?: "asc" | "desc";
+            /** Format: date */
+            verificationFrom?: string;
+            /** Format: date */
+            verificationTo?: string;
+            /** @enum {string} */
+            verificationState?: "DATED" | "MISSING";
+        };
+        InventoryExportInputs: {
+            /** @enum {string} */
+            mode: "SELECTED" | "FILTERED";
+            selectedCount: number;
+            q?: string | null;
+            type?: string | null;
+            attached?: boolean | null;
+            attachmentState?: string | null;
+            sort?: string | null;
+            direction?: string | null;
+            /** Format: date */
+            verificationFrom?: string | null;
+            /** Format: date */
+            verificationTo?: string | null;
+            verificationState?: string | null;
+        };
+        InventoryExportSource: {
+            /** Format: uuid */
+            installationId: string;
+            owner?: string | null;
+            ownerEpoch?: number | null;
+            mappingVersion?: string | null;
+            contentHash?: string | null;
+            schemaFingerprint?: string | null;
+            /** Format: date-time */
+            lastSuccessAt?: string | null;
+        };
+        InventoryExportMetadata: {
+            /** Format: date-time */
+            capturedAt: string;
+            sources: components["schemas"]["InventoryExportSource"][];
+        };
+        InventoryExportJob: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            type: "INVENTORY_EXPORT";
+            /** @enum {string} */
+            format: "XLSX";
+            /** Format: uuid */
+            requestedBy: string;
+            /** @enum {string} */
+            state: "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED" | "CANCELLED";
+            progressCurrent: number;
+            progressTotal: number;
+            /** Format: date-time */
+            queuedAt: string;
+            /** Format: date-time */
+            startedAt?: string | null;
+            /** Format: date-time */
+            finishedAt?: string | null;
+            /** Format: date-time */
+            heartbeatAt?: string | null;
+            inputs: components["schemas"]["InventoryExportInputs"];
+            source: components["schemas"]["InventoryExportMetadata"];
+            snapshotSha256: string;
+            /** Format: date-time */
+            inputRetainUntil: string;
+            inputsExpired: boolean;
+            errorCode?: string | null;
+            resultSummary?: string | null;
+            artifact?: components["schemas"]["ExportArtifact"];
+        };
+        InventoryExportPage: {
+            items: {
+                job: components["schemas"]["InventoryExportJob"];
+            }[];
+            nextCursor: string | null;
+            activeCount: number;
         };
         ReadingExportRequest: {
             /** Format: date-time */
@@ -2660,13 +2837,176 @@ export interface operations {
             404: components["responses"]["Problem"];
         };
     };
+    listInventoryExports: {
+        parameters: {
+            query?: {
+                scope?: "mine" | "all";
+                state?: "ACTIVE" | "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED" | "CANCELLED";
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Scoped inventory jobs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryExportPage"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+        };
+    };
+    createInventoryExport: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InventoryExportRequest"];
+            };
+        };
+        responses: {
+            /** @description Durable captured-snapshot job */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryExportJob"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    getInventoryExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Inventory job status and captured provenance */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryExportJob"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    cancelInventoryExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cancelled job */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryExportJob"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    retryInventoryExport: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description New job bound to original captured data */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryExportJob"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            410: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    downloadInventoryExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Verified XLSX with X-Artifact-SHA256 and no-store */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            410: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
     listHistory: {
         parameters: {
             query?: {
-                entityType?: "DEVICE" | "SAVED_VIEW" | "READING_EXPORT" | "DEVICE_LIST_EXPORT";
+                entityType?: "DEVICE" | "SAVED_VIEW" | "READING_EXPORT" | "DEVICE_LIST_EXPORT" | "INVENTORY_EXPORT";
                 entityId?: string;
                 source?: "APPLICATION" | "VZLJOT_EXTERNAL";
-                eventType?: "SOURCE_FIRST_OBSERVED" | "SOURCE_CHANGED" | "SOURCE_NO_LONGER_OBSERVED" | "SOURCE_REOBSERVED" | "SAVED_VIEW_CREATED" | "SAVED_VIEW_UPDATED" | "SAVED_VIEW_DELETED" | "SAVED_VIEW_DEFAULT_CLEARED" | "READING_EXPORT_REQUESTED" | "READING_EXPORT_SUCCEEDED" | "READING_EXPORT_FAILED" | "READING_EXPORT_CANCELLED" | "READING_EXPORT_DOWNLOAD_REQUESTED" | "DEVICE_LIST_EXPORT_DOWNLOADED";
+                eventType?: "SOURCE_FIRST_OBSERVED" | "SOURCE_CHANGED" | "SOURCE_NO_LONGER_OBSERVED" | "SOURCE_REOBSERVED" | "SAVED_VIEW_CREATED" | "SAVED_VIEW_UPDATED" | "SAVED_VIEW_DELETED" | "SAVED_VIEW_DEFAULT_CLEARED" | "READING_EXPORT_REQUESTED" | "READING_EXPORT_SUCCEEDED" | "READING_EXPORT_FAILED" | "READING_EXPORT_CANCELLED" | "READING_EXPORT_DOWNLOAD_REQUESTED" | "DEVICE_LIST_EXPORT_DOWNLOADED" | "INVENTORY_EXPORT_REQUESTED" | "INVENTORY_EXPORT_SUCCEEDED" | "INVENTORY_EXPORT_FAILED" | "INVENTORY_EXPORT_CANCELLED" | "INVENTORY_EXPORT_DOWNLOAD_REQUESTED";
                 actor?: "ME" | "UNKNOWN";
                 precision?: "EXACT" | "OBSERVATION_ONLY";
                 from?: string;

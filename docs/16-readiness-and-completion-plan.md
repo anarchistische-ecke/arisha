@@ -1267,3 +1267,29 @@ and inspected on Linux; it has not been deployed or FULL rollback certified.
 The encrypted baseline PILOT restore could not start after SSH became unavailable.
 The live ownership and registration remain unchanged; independent local engineering
 continues.
+
+
+## Durable inventory XLSX queue — 5 October 2026
+
+The inventory export deliverable now has a durable immutable snapshot queue and
+background workbook worker, exact selected/applied-filter inputs, current requester
+permissions, cancellation fencing, same-snapshot retry without extended expiry,
+verified downloads and registry/jobs-tray UI. V15 separates inventory exports from
+reading jobs/files so older compatible images cannot claim them. The existing
+immediate inventory workbook contract is shared, with a separate provenance sheet
+for durable requests. No native source activation or later-phase report/workflow
+module is introduced.
+
+The full gate `20261005T194225Z-bigwork-verify-54cb27ef930a` passed 315 backend tests
+with zero skips, 115 frontend tests and 13 real-backend Chromium checks, plus
+146 discovery and 57 operations checks. Fifteen new PostgreSQL export cases
+include frozen rows after live registry changes, transactional audit/outbox failure,
+current permissions, interrupted recovery, download integrity/expiry, pagination,
+25 simultaneous admission requests and serialized global/worker limits. Chromium
+creates, cancels and retries an actual job with unchanged snapshot hash/time/expiry.
+This does not substitute for representative concurrent generation/load, Linux
+release/restart/backup recovery or reference workbook parity. The release is not
+deployed; homeserver-ts SSH access currently times out. Live wider ingestion and
+Phase 1 acceptance remain deferred. The [export contract](workspace/durable-inventory-exports-2026-10-05.md)
+and [execution ledger](workspace/remaining-engineering-goal-2026-10-05.md) retain
+these remaining requirements.

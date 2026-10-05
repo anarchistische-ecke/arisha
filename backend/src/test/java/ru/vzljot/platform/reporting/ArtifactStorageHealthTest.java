@@ -53,10 +53,12 @@ class ArtifactStorageHealthTest {
         assertThat(health.health().getStatus()).isEqualTo(Status.UP);
     }
 
-    @Test void symlinkedPublicationDirectoryIsRejectedWithoutWritingOutsideRoot() throws Exception {
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings={"readings","inventory"})
+    void symlinkedPublicationDirectoryIsRejectedWithoutWritingOutsideRoot(String child) throws Exception {
         Files.createDirectories(root.resolve("artifacts"));
         var outside = Files.createDirectory(root.resolve("outside"));
-        Files.createSymbolicLink(root.resolve("artifacts/readings"), outside);
+        Files.createSymbolicLink(root.resolve("artifacts/"+child), outside);
         assertThat(indicator(0).health().getStatus()).isEqualTo(Status.DOWN);
         try (var entries = Files.list(outside)) { assertThat(entries.toList()).isEmpty(); }
     }

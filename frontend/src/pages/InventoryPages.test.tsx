@@ -189,3 +189,43 @@ it('applies and resets exact UUTE organization filters', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Сбросить фильтры' }))
   await waitFor(() => expect(mockApi.mock.calls.at(-1)![0]).toBe('/uutes?limit=50'))
 })
+
+it('queues applied filters and reuses the request key after a lost response', async () => {
+  let submissions = 0
+  mockApi.mockImplementation(async path => {
+    if (path === '/inventory-export-jobs') {
+      if (++submissions === 1) throw { detail: 'Ответ не получен' }
+      return { progressTotal: 51 }
+    }
+    return devicePage
+  })
+  render(<DeviceRegistry session={session} />)
+  await screen.findByRole('button', { name: 'Открыть карточку прибора: Прибор 1' })
+  fireEvent.change(screen.getByLabelText('Размещение', { selector: 'select' }), { target: { value: 'MULTIPLE' } })
+  fireEvent.change(screen.getByLabelText('Порядок названий', { selector: 'select' }), { target: { value: 'desc' } })
+  fireEvent.change(screen.getByLabelText('Тип прибора'), { target: { value: ' Тепловычислитель ' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Применить фильтры' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Фоновый XLSX' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Ответ не получен')
+  fireEvent.click(screen.getByRole('button', { name: 'Фоновый XLSX' }))
+  await screen.findByText(/Экспорт поставлен в очередь · 51 приборов/)
+  const calls = mockApi.mock.calls.filter(([path]) => path === '/inventory-export-jobs')
+  expect(calls).toHaveLength(2)
+  expect(calls[0][1]?.headers).toEqual(calls[1][1]?.headers)
+  expect(JSON.parse(calls[0][1]?.body as string)).toEqual({ mode: 'FILTERED', type: 'Тепловычислитель', attachmentState: 'MULTIPLE', sort: 'name', direction: 'desc' })
+  expect(mockDownloadDeviceList).not.toHaveBeenCalled()
+})
+
+it('queues selected devices retained across pages without adding filters', async () => {
+  mockApi.mockImplementation(async path => path === '/inventory-export-jobs'
+    ? { progressTotal: 2 }
+    : path.includes('cursor=') ? { ...devicePage, items: [{ ...device, id: 'device-2', name: 'Прибор 2' }], nextCursor: null } : devicePage)
+  render(<DeviceRegistry session={session} />)
+  fireEvent.click(await screen.findByRole('checkbox', { name: /^Выбрать: Прибор 1/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Следующая' }))
+  fireEvent.click(await screen.findByRole('checkbox', { name: /^Выбрать: Прибор 2/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Выбранные в очередь XLSX (2)' }))
+  await screen.findByText(/Экспорт поставлен в очередь · 2 приборов/)
+  const call = mockApi.mock.calls.find(([path]) => path === '/inventory-export-jobs')!
+  expect(JSON.parse(call[1]?.body as string)).toEqual({ mode: 'SELECTED', deviceIds: ['device-1', 'device-2'] })
+})

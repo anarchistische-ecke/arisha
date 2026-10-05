@@ -13,9 +13,6 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import org.apache.poi.ss.usermodel.FillPatternType;
-import org.apache.poi.ss.usermodel.IndexedColors;
-import org.apache.poi.xssf.streaming.SXSSFWorkbook;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -31,9 +28,6 @@ import ru.vzljot.platform.inventory.InventoryModels.DeviceSummary;
 @Service
 class DeviceListExportService {
     private static final int MAX_ROWS = 10_000;
-    private static final String[] HEADERS = {"device_id", "vzljot_device_id", "name", "serial",
-            "type", "modification", "last_verification_date", "next_verification_date",
-            "attachment_count", "primary_address", "source_updated_at"};
     private static final DateTimeFormatter FILENAME_TIME = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'")
             .withZone(ZoneOffset.UTC);
     private final InventoryService inventory;
@@ -104,60 +98,11 @@ class DeviceListExportService {
     private Export render(List<DeviceSummary> rows, String scopeNote, String filenamePrefix,
                           Map<String, Object> context, AuthenticatedUser actor) {
         var generatedAt = clock.instant();
-        var workbook = new SXSSFWorkbook(100);
-        workbook.setCompressTempFiles(true);
-        try {
-            var sheet = workbook.createSheet("Приборы");
-            var title = workbook.createCellStyle();
-            var titleFont = workbook.createFont();
-            titleFont.setBold(true);
-            titleFont.setFontHeightInPoints((short) 14);
-            title.setFont(titleFont);
-            var header = workbook.createCellStyle();
-            var headerFont = workbook.createFont();
-            headerFont.setBold(true);
-            header.setFont(headerFont);
-            header.setFillForegroundColor(IndexedColors.PALE_BLUE.getIndex());
-            header.setFillPattern(FillPatternType.SOLID_FOREGROUND);
-            sheet.createRow(0).createCell(0).setCellValue("Реестр приборов Vzljot");
-            sheet.getRow(0).getCell(0).setCellStyle(title);
-            sheet.createRow(1).createCell(0).setCellValue(scopeNote);
-            sheet.createRow(2).createCell(0).setCellValue("Экспорт UTC: " + generatedAt);
-            var headerRow = sheet.createRow(4);
-            for (int index = 0; index < HEADERS.length; index++) {
-                var cell = headerRow.createCell(index);
-                cell.setCellValue(HEADERS[index]);
-                cell.setCellStyle(header);
-                sheet.setColumnWidth(index, switch (index) {
-                    case 0 -> 39 * 256;
-                    case 2, 9 -> 48 * 256;
-                    case 10 -> 29 * 256;
-                    default -> 23 * 256;
-                });
-            }
-            sheet.createFreezePane(0, 5);
-            int count = 0;
-            for (var device : rows) {
-                count++;
-                var row = sheet.createRow(count + 4);
-                text(row, 0, device.id().toString());
-                row.createCell(1).setCellValue(device.vzljotDeviceId());
-                text(row, 2, device.name());
-                text(row, 3, device.serial());
-                text(row, 4, device.type());
-                text(row, 5, device.modification());
-                text(row, 6, device.lastVerificationDate() == null ? null : device.lastVerificationDate().toString());
-                text(row, 7, device.nextVerificationDate() == null ? null : device.nextVerificationDate().toString());
-                row.createCell(8).setCellValue(device.attachmentCount());
-                text(row, 9, device.primaryAddress());
-                text(row, 10, device.sourceUpdatedAt() == null ? null : device.sourceUpdatedAt().toString());
-            }
-            sheet.setAutoFilter(new org.apache.poi.ss.util.CellRangeAddress(4, Math.max(5, count + 4), 0, HEADERS.length - 1));
-            byte[] bytes;
-            try (var output = new ByteArrayOutputStream()) {
-                workbook.write(output);
-                bytes = output.toByteArray();
-            }
+        int count=rows.size();
+        byte[] bytes;
+        try (var output=new ByteArrayOutputStream()) {
+            DeviceInventoryWorkbook.write(rows,generatedAt,scopeNote,output,progress->{},Map.of());
+            bytes=output.toByteArray();
             var digest = sha256(bytes);
             var details = new java.util.HashMap<String, Object>(context);
             details.put("rows", count);
@@ -169,14 +114,7 @@ class DeviceListExportService {
             return new Export(bytes, filenamePrefix + FILENAME_TIME.format(generatedAt) + ".xlsx", digest, count);
         } catch (IOException failure) {
             throw new IllegalStateException("Device workbook creation failed", failure);
-        } finally {
-            try { workbook.close(); } catch (IOException ignored) {}
-            workbook.dispose();
         }
-    }
-
-    private static void text(org.apache.poi.ss.usermodel.Row row, int column, String value) {
-        if (value != null) row.createCell(column).setCellValue(value);
     }
 
     private static String sha256(byte[] bytes) {
