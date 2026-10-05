@@ -61,6 +61,9 @@ now exercises automatic due/retry coordination with pinned ownership epochs.
 An [audited fixture handoff and pause/resume control](workspace/audited-inventory-handoff-2026-10-05.md)
 now binds publication to an immutable policy descriptor and preserves FULL
 ownership during refresh recovery.
+Nonblocking [source and pilot admission](workspace/source-admission-2026-10-05.md)
+now refuses concurrent calls without queuing behind a stalled SQL read or pilot
+publication, retaining the slot until physical completion.
 Next is governed production refresh scheduling and handoff,
 retaining explicit scope/date-projection and rollback-policy review gates. The full frozen identity
 block and available
@@ -1092,3 +1095,23 @@ pilot readings, no activation-control table, zero FULL owners/wider snapshots/
 runtime rows and denied History UPDATE/DELETE. No application restart or
 production migration occurred. See the
 [source-retention record](../deploy/homeserver.md#audited-handoff-source-retention--5-october-2026).
+
+## Nonblocking source and pilot admission — 5 October 2026
+
+The [admission contract](workspace/source-admission-2026-10-05.md) replaces
+unbounded Java monitor queues with immediate busy/interrupted responses. One
+SQL slot covers reads/probes through physical return and connection cleanup;
+one pilot slot covers capture/publication/outcome recording. Refused refreshes
+do not overwrite the active attempt or inflate failure/outcome metrics. Driver
+limits remain; this is per-instance admission, not an end-to-end deadline or
+multi-process coordination. No wider ingestion is enabled.
+
+The full gate passed 273 backend tests with zero skips, 110 frontend tests,
+12 Chromium scenarios, 130 discovery and 36 operations tests, plus PostgreSQL
+roles, security-builder, verification and generated-contract checks. Evidence:
+`artifacts/verification/20261005T111752Z-bigwork-verify-fe87359b58ac`.
+Eight new regressions cover interruption-ignoring reads, connection cleanup,
+connection/setup/operation/close failure recovery, nested admission, interrupted
+callers and pilot capture/publication contention. Tested implementation hashes
+match; only documentation changed during the gate. Temporary gate resources were
+removed. Linux deployment/recovery evidence will follow this source verification.

@@ -183,7 +183,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Requires integrations.manage and CSRF. Reads configured Windows records and atomically publishes a PostgreSQL snapshot. Never writes to SQL Server. Failure preserves the previous snapshot. */
+        /** @description Requires integrations.manage and CSRF. Reads configured Windows records and atomically publishes a PostgreSQL snapshot. Never writes to SQL Server. Failure preserves the previous snapshot. Concurrent refresh requests return PILOT_REFRESH_BUSY without queuing or changing the active attempt's status. */
         post: operations["refreshPilot"];
         delete?: never;
         options?: never;
@@ -198,7 +198,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Requires integrations.manage. Verifies SQL login, TLS and database identity only; does not approve data mappings or verify table permissions. */
+        /** @description Requires integrations.manage. Verifies SQL login, TLS and database identity only; does not approve data mappings or verify table permissions. A busy connector returns immediately without opening another connection. */
         get: operations["probeVzljotConnection"];
         put?: never;
         post?: never;
@@ -1766,7 +1766,7 @@ export interface operations {
                         /** @enum {string} */
                         state: "AVAILABLE" | "UNAVAILABLE" | "DISABLED";
                         /** @enum {string} */
-                        reasonCode: "CONNECTION_VERIFIED_ONLY" | "CONNECTION_FAILED" | "DATABASE_MISMATCH" | "DISABLED_BY_CONFIGURATION";
+                        reasonCode: "CONNECTION_VERIFIED_ONLY" | "CONNECTION_FAILED" | "CONNECTION_BUSY" | "CONNECTION_INTERRUPTED" | "DATABASE_MISMATCH" | "DISABLED_BY_CONFIGURATION";
                         /** Format: date-time */
                         checkedAt: string;
                     };

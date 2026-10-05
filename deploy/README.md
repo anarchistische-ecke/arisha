@@ -164,6 +164,11 @@ browser. It returns a timestamp and one of:
   Server's own logs can distinguish login failures; the API deliberately omits
   driver messages that may reveal connection details.
 - `UNAVAILABLE / DATABASE_MISMATCH`: configured and returned database names differ.
+- `UNAVAILABLE / CONNECTION_BUSY`: another read or probe is still running,
+  including connection cleanup. The probe returns immediately without opening a
+  second connection. Retry after the active operation completes.
+- `UNAVAILABLE / CONNECTION_INTERRUPTED`: the request thread was already
+  interrupted; no connection was attempted.
 - `DISABLED`: SQL connectivity is switched off.
 
 For application startup failures use `docker compose --env-file .env.production

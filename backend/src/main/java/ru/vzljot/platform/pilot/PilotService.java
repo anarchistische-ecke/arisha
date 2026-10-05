@@ -8,6 +8,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.Semaphore;
 
 @Service
 public class PilotService {
@@ -18,6 +19,7 @@ public class PilotService {
     private final MeterRegistry metrics;
     private final AtomicInteger consecutiveFailures = new AtomicInteger();
     private final AtomicReference<Instant> lastSuccess = new AtomicReference<>();
+    private final Semaphore admission = new Semaphore(1);
     public PilotService(PilotProperties properties, PilotGateway gateway, PilotSnapshotStore store, org.springframework.jdbc.core.JdbcTemplate jdbc, MeterRegistry metrics, Clock clock) {
         this.properties=properties; this.gateway=gateway; this.store=store; this.jdbc=jdbc;
         this.metrics=metrics;
@@ -27,8 +29,14 @@ public class PilotService {
             return observed == null ? Double.NaN : Math.max(0, Duration.between(observed, clock.instant()).toMillis() / 1000.0);
         });
     }
-    public synchronized PilotSnapshotStore.Result refresh() {
+    public PilotSnapshotStore.Result refresh() {
         if (!properties.enabled()) throw PilotGateway.invalid("PILOT_DISABLED", "Пилот отключён.");
+        if (Thread.currentThread().isInterrupted()) throw PilotGateway.invalid("PILOT_REFRESH_INTERRUPTED", "Обновление пилота прервано.");
+        if (!admission.tryAcquire()) throw PilotGateway.invalid("PILOT_REFRESH_BUSY", "Обновление пилота уже выполняется. Предыдущие данные доступны.");
+        try { return refreshAdmitted(); }
+        finally { admission.release(); }
+    }
+    private PilotSnapshotStore.Result refreshAdmitted() {
         var timing = Timer.start(metrics);
         String outcome = "failure";
         try {

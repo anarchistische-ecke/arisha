@@ -5,8 +5,12 @@ import static org.mockito.Mockito.*;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.*;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
+import ru.vzljot.platform.common.ApiException;
 
 class PilotServiceMetricsTest {
     private static final Instant NOW = Instant.parse("2026-09-30T12:00:00Z");
@@ -60,6 +64,56 @@ class PilotServiceMetricsTest {
         assertArrayEquals(new Throwable[]{statusFailure}, failure.getSuppressed());
         verifyNoInteractions(gateway, store);
         assertEquals(1, metrics.get("vzljot.pilot.refresh").tag("outcome", "failure").counter().count());
+    }
+
+    @Test void busyDuringCaptureDoesNotChangeAttemptStatusOrMetrics() throws Exception {
+        assertBusyWhileBlocked(false);
+    }
+
+    @Test void busyDuringPublicationDoesNotChangeAttemptStatusOrMetrics() throws Exception {
+        assertBusyWhileBlocked(true);
+    }
+
+    private void assertBusyWhileBlocked(boolean publication) throws Exception {
+        var entered = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var snapshot = mock(PilotSnapshot.class);
+        var result = new PilotSnapshotStore.Result("new", 1, 1, NOW);
+        when(gateway.capture(properties)).thenAnswer(call -> {
+            if (!publication) { entered.countDown(); assertTrue(release.await(10, TimeUnit.SECONDS)); }
+            return snapshot;
+        });
+        when(store.save(snapshot, properties)).thenAnswer(call -> {
+            if (publication) { entered.countDown(); assertTrue(release.await(10, TimeUnit.SECONDS)); }
+            return result;
+        });
+        var task = new FutureTask<>(service::refresh);
+        var worker = new Thread(task);
+        worker.setDaemon(true);
+        worker.start();
+        try {
+            assertTrue(entered.await(5, TimeUnit.SECONDS));
+            assertEquals("PILOT_REFRESH_BUSY", assertThrows(ApiException.class, service::refresh).code());
+            verify(jdbc, times(1)).update(startsWith("INSERT INTO pilot_refresh_status"));
+            verify(jdbc, never()).update(startsWith("UPDATE pilot_refresh_status"));
+            verify(gateway, times(1)).capture(properties);
+            assertEquals(0, metrics.get("vzljot.pilot.refresh.consecutive.failures").gauge().value());
+            assertNull(metrics.find("vzljot.pilot.refresh").tag("outcome", "failure").counter());
+            assertNull(metrics.find("vzljot.pilot.refresh").tag("outcome", "success").counter());
+        } finally { release.countDown(); }
+        assertEquals(result, task.get(5, TimeUnit.SECONDS));
+        assertEquals(result, service.refresh());
+        assertEquals(2, metrics.get("vzljot.pilot.refresh").tag("outcome", "success").counter().count());
+    }
+
+    @Test void interruptionRejectsBeforeAttemptWriteAndPreservesFlag() {
+        Thread.currentThread().interrupt();
+        try {
+            assertEquals("PILOT_REFRESH_INTERRUPTED", assertThrows(ApiException.class, service::refresh).code());
+            assertTrue(Thread.currentThread().isInterrupted());
+            verifyNoInteractions(jdbc, gateway, store);
+            assertEquals(0, metrics.get("vzljot.pilot.refresh.consecutive.failures").gauge().value());
+        } finally { Thread.interrupted(); }
     }
 
     private double age() { return metrics.get("vzljot.pilot.refresh.snapshot.age").gauge().value(); }
