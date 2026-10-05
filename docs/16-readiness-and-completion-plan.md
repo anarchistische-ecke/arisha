@@ -1229,3 +1229,11 @@ active device, PILOT epoch zero and no FULL owners/wider/control/runtime/UUTE ro
 History UPDATE/DELETE remain denied. Seven Linux-only encrypted backups remain.
 See the [source/evidence record](../deploy/homeserver.md#native-handoff-review-preflight--5-october-2026).
 This increment changes no application image or production source caller.
+
+
+Source `2c99987` and all gate evidence are retained and hash-verified on Linux,
+status `SOURCE_VERIFIED_NO_IMAGE_CHANGE` at 16:30:41 Moscow. All 410 deployed source
+members matched the complete source archive; the installed read-only review tool
+matches the tested bytes and the packet revalidated. Temporary preparation source
+was removed. The current application image remains unchanged and healthy. The
+scope/date decision is pending; the deferred template is not an owner decision.

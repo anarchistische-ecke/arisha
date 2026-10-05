@@ -1840,3 +1840,21 @@ application-image cutover. Scope/date review, governed production driver and sou
 installation binding, FULL rollback, legacy retirement, operator authorization and
 measured live outage/reconciliation/load remain open. Wider ingestion stays disabled
 and Phase 1 remains unaccepted.
+
+
+Source `2c999875290c9f870d5ef24b1372d4f6c51a8d67` is
+`SOURCE_VERIFIED_NO_IMAGE_CHANGE` at 13:30:41 UTC (16:30:41 Moscow).
+Source archive SHA-256:
+`985fc7f788740b5e9ff2ff4ce353181986a7a20acf2b744dbb51ac11169a0e09`;
+Git bundle SHA-256:
+`9b7cc18bc92aa7694ad921d8d8feef1fce5da839f8601906834f1d1ce1751588`;
+full-gate archive SHA-256:
+`cf40a26a088a45c899c8f7f7e16a45a8c6f4516ac2bbd9850daf5e63a0dacd92`.
+The bundle requires retained documentation commit `96334d4`; the full source tar
+is independently usable. All 410 source members matched before this later
+record update. The new read-only tool matches its tested/preparation bytes;
+installed-tool packet revalidation passed and temporary preparation source was
+removed. Source extraction preserved directory modes. Bounded LAN transport used
+the existing host-key alias and strict verification without SSH configuration
+changes. The application image remains unchanged. The scope/date decision is
+pending; the deferred template does not record owner authorization.
