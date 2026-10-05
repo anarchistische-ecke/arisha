@@ -5,13 +5,50 @@ Wider registration is disabled by default. The saved native baseline is
 `sha256:bccda47cc88aa56b6eef829187e83336255c3d10c43d8660ab86247a13594930`.
 Its archive, complete committed source and successful gate evidence are retained
 at `artifacts/releases/native-runtime-baseline-20261005` on homeserver-ts.
-It is built and verified, not deployed or FULL-rollback-certified. The running
-activation-diagnostics release continues the narrow PILOT.
+It is saved as the compatible baseline for the isolated synthetic native FULL
+drill against deployed V16 `f3dba0b`; all four image phases passed. The running
+operational V16 release continues the narrow PILOT with wider registration disabled.
 
 All production captures, decisions, permits, private configuration and images stay
 on Linux. No credentials, private data, image archive or backup key is transferred
 to the Mac. The owner decision currently remains deferred; do not edit its
 meaning to make the following commands pass.
+
+## Isolated native FULL image exercise
+
+Run on Linux from `/home/appserver/vzljot-operations`, with a new report directory:
+
+```sh
+python3 -u tools/operations/native_full_rollback.py \
+  --candidate-release artifacts/releases/operational-readiness-candidate-20261006 \
+  --rollback-release artifacts/releases/native-runtime-baseline-20261005 \
+  --obsolete-release artifacts/releases/activation-diagnostics-20261005 \
+  --report-directory artifacts/releases/NEW-NATIVE-FULL-DRILL
+```
+
+The tool hashes actual saved archives and inspects daemon identities before
+creating resources. It migrates a fresh disposable PostgreSQL from the candidate,
+uses the original production-profile native image registration, authenticates
+handoff/pause, seeds synthetic retained topology and checks candidate/restart/
+rollback/return through trusted HTTPS and complete canonical SQL state hashes.
+Its native scheduler remains paused, source hostname is confined to app loopback,
+and app/DB use an internal bridge. No production Compose mutation or source call
+is performed. The synthetic native-format permit is not an owner decision.
+Do not copy it into the live deployment.
+
+The report becomes VERIFIED only after owned resources are removed; it retains
+four distinct state files, actual image identities, twelve mandatory checks and
+guard refusal probes. A failed attempt preserves bounded Linux diagnostics and
+cleans only generated resources. Retain the process output on Linux as well as
+the report; recheck the process and resource identities after an SSH interruption
+before starting another attempt. Use a new report directory, never overwrite an
+unsuccessful attempt.
+
+The 6 October run passed in 176.70 seconds; its evidence and limitations are in
+the [FULL rollback record](../docs/workspace/native-full-rollback-2026-10-06.md).
+Its synthetic fingerprint does not bind a current-source review packet. Live
+permit preparation still requires every independent record below and a compatible
+proof with matching installation/fingerprint/images.
 
 ## Required evidence
 

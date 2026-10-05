@@ -222,3 +222,25 @@ read-only as `release-built.json`, preserving historical upgrade metadata hash
 readings, one active device, zero active UUTE bindings/FULL owners and unchanged
 PILOT epoch-zero ownership/pointer. Native FULL rollback, representative failure/
 load, host aggregate integration and bootstrap/release automation remain open.
+
+
+## Actual native FULL pair — 6 October 2026
+
+The [native FULL rollback record](native-full-rollback-2026-10-06.md) now proves
+all four actual image phases for V16 `f3dba0b` and native baseline `bccda47` in
+176.70 seconds. A fresh pinned V16 migration/runtime-role bootstrap and actual
+native authenticated handoff/pause preceded synthetic retained-state seeding.
+Both images preserved the same canonical FULL PAUSED audit/topology/attachment/
+History/outbox/counter/reading-pointer state while serving reconciled inventory,
+source History and selected XLSX over trusted HTTPS. This is distinct from the
+real encrypted backup recovery and does not claim vendor-source publication.
+
+The Linux-only compatibility report SHA-256 is
+`bd45be66897ca606e2752c3050b309107bcc86b91fbd3185fbddac78f7ecf029`.
+All owned resources/temporary fixture files were removed; independent report
+`fe4c4225331b7cd23a3e05099f7ee8f28dafe2429d49ab7d99c6b11d6ecb6d27` rechecks actual
+saved images, state bytes, cleanup, healthy unchanged narrow production and an
+OK backup-hash monitor. Full gate `20261005T233032Z-bigwork-verify-79d3c675cd53`
+passes 331 backend tests (zero skips), 119 frontend, 14 Chromium, 146 discovery
+and 92 operations checks with source MATCH. Reproducible bootstrap bundle and
+replacement-host recovery remain separate deliverables.

@@ -114,8 +114,8 @@ foreign-session proofs, immutable audit/outbox rollback, timer cadence, pause/re
 late publication fencing and retained topology/counters/reading pointer after failures.
 Six permit tests cover changed bytes, writable/symlinked/duplicate/oversized inputs,
 candidate/rollback identity and source truststore binding. No production credentials
-or live handoff are used. Linux end-to-end guard execution and FULL saved-image
-rollback evidence remain open in the
+or live handoff are used. Enabled full-packet Linux prepare/preflight integration
+remains open in the
 [engineering execution ledger](remaining-engineering-goal-2026-10-05.md).
 Deployment now runs the verified operational V16 image `f3dba0b`, with native
 registration disabled; see the [recovery record](restore-image-validation-2026-10-05.md).
@@ -131,7 +131,15 @@ guards have 15 passing tests. The updated full gate passed at
 298 backend/110 frontend/12 Chromium counts, 146 discovery and 57 operations
 tests, zero backend skips and workspace comparison MATCH. The native source
 binding/permit/mount/image guards and success/failure CI retention are included.
-FULL pair validation remains open. An attempted baseline PILOT restore did not
+At that point FULL pair validation remained open. An attempted baseline PILOT restore did not
 start: SSH to homeserver-ts became unavailable after the successful build. No
 restore helper was uploaded or remote restore job dispatched; no deployment,
 source capture, ownership or private environment change was performed.
+
+The [6 October native FULL pair drill](native-full-rollback-2026-10-06.md) now
+passes candidate/restart/rollback/return with actual `f3dba0b`/`bccda47` images,
+authenticated native ownership/pause, retained topology/history/outbox/counters/
+reading pointer and selected workbook verification in 176.70 seconds. It also
+executes Linux source/image/file guard refusals and the actual running permit
+tamper guard. All exercise resources were removed and healthy narrow production
+was independently reconfirmed. These synthetic controls do not approve the source.

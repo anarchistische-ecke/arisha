@@ -1394,3 +1394,34 @@ resources/plaintext were removed; final health and monitor are OK. Real backups,
 keys, records, captures and images remain Linux-only. Native FULL four-state
 rollback, representative failure/load, independent host integration, bootstrap/
 release automation and external acceptance remain in the full execution ledger.
+
+
+## Native FULL saved-image rollback — 6 October 2026
+
+The [actual native FULL drill](workspace/native-full-rollback-2026-10-06.md)
+passed in 176.70 seconds with unmodified saved V16 `f3dba0b` and native baseline
+`bccda47` images. Authenticated production-profile native handoff/pause created
+real application audit/control rows in a disposable synthetic database. Before,
+candidate restart, rollback and candidate return retained identical complete
+state-file hashes for FULL PAUSED ownership, topology including hidden/excluded/
+multiple/inactive links, attachment history, source/native History/outbox,
+durable counters and the independent pilot reading pointer. Each phase verified
+protected inventory, source History and all selected-workbook values over trusted
+HTTPS. Source/image/obsolete/writable/symlink refusal and actual mounted-permit
+tamper refusal passed. No vendor call or real owner decision occurred.
+
+Saved archive/daemon identities and all state-file bytes were revalidated after
+cleanup; all generated containers/networks/volumes and temporary fixtures were
+absent. Independent production checks reconfirmed healthy V16, 168 readings,
+zero FULL owners/control/active UUTE rows, disabled native registration and an
+OK backup-hash monitor. Linux proof SHA-256:
+`bd45be66897ca606e2752c3050b309107bcc86b91fbd3185fbddac78f7ecf029`.
+
+Full gate `20261005T233032Z-bigwork-verify-79d3c675cd53` passed 331 backend tests
+with zero skips, 119 frontend tests, 14 Chromium checks, 146 discovery and 92
+operations tests, plus contract/lint/build/security/role checks; source comparison
+is MATCH. Enabled complete-packet prepare/preflight integration, representative
+failure/load, host aggregate integration and bootstrap/release tooling remain in
+the [execution ledger](workspace/remaining-engineering-goal-2026-10-05.md).
+Wider ingestion and Phase 1 acceptance remain deferred. The synthetic compatibility
+fingerprint must not substitute for the current reviewed source packet.

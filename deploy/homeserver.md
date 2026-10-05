@@ -2012,3 +2012,36 @@ and source are private under `production-prior-files/`. Real images, backups,
 records, keys and private certificates never left Linux. Native FULL rollback,
 representative failure/load, host aggregate integration and bootstrap/release
 automation remain required; no wider activation or Phase 1 acceptance is claimed.
+
+
+## Isolated native FULL image compatibility — 6 October 2026
+
+Actual saved V16 `f3dba0b` and native baseline `bccda47` passed all four native FULL
+image phases in 176.70 seconds. The exercise used a fresh disposable V16 database,
+original image entrypoints/UID 10001, authenticated native handoff/pause and seeded
+synthetic retained topology. Protected inventory/source History/selected XLSX,
+native PAUSED scheduling and complete retained-state hashes passed before,
+after candidate restart, on rollback and after candidate return. All twelve
+compatibility checks and six source/image/file/runtime refusal probes passed.
+The obsolete `017ae67` image was refused without booting it against FULL state.
+
+Proof/state files are Linux-only at
+`artifacts/releases/native-full-rollback-20261006-attempt4`; compatibility SHA-256
+`bd45be66897ca606e2752c3050b309107bcc86b91fbd3185fbddac78f7ecf029`.
+Independent audit SHA-256
+`fe4c4225331b7cd23a3e05099f7ee8f28dafe2429d49ab7d99c6b11d6ecb6d27` revalidated actual
+archive/daemon identities and state bytes, absence of all generated resources/
+temporary fixtures, healthy production V16, 168 readings and zero FULL/control/
+active UUTE rows. The actual production disabled-registration preflight and
+backup-hash monitor passed. No production source/configuration/ownership changed.
+
+Installed tool/fixture source `7a93508` matches the final local full gate
+`20261005T233032Z-bigwork-verify-79d3c675cd53` (331 backend, zero skips; 119 frontend;
+14 Chromium; 146 discovery; 92 operations; source MATCH). Prior tool revisions
+and unsuccessful-attempt diagnostics remain Linux-only under
+`artifacts/releases/native-full-tools-20261006`. No real image/backup/certificate/
+record was transferred to the Mac. The [FULL record](../docs/workspace/native-full-rollback-2026-10-06.md)
+and [operator procedure](INVENTORY.md) document repeatable execution and fixture
+limits. Enabled full-packet prepare/preflight, representative failure/load, host
+integration and bootstrap/release automation remain open; wider activation and
+acceptance still require their independent evidence.
