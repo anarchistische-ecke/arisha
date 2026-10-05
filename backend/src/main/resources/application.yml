@@ -37,6 +37,13 @@ management:
           include: readinessState,db,artifactStorage
 
 app:
+  inventory:
+    production:
+      enabled: ${VZLJOT_INVENTORY_ENABLED:false}
+      schedule-enabled: ${VZLJOT_INVENTORY_SCHEDULE_ENABLED:true}
+      permit-file: ${VZLJOT_INVENTORY_PERMIT_FILE:}
+      permit-sha256: ${VZLJOT_INVENTORY_PERMIT_SHA256:}
+      running-image-sha256: ${VZLJOT_INVENTORY_RUNNING_IMAGE_SHA256:}
   outbox:
     enabled: ${OUTBOX_DISPATCH_ENABLED:false}
     poll-delay-ms: 5000

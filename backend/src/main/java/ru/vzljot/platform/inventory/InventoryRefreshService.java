@@ -10,9 +10,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import ru.vzljot.platform.common.ApiException;
 
-/** Fixture-only coordinator. No HTTP endpoint or production bean activates this mapping. */
+/** Shared bounded coordinator; every admission/publication is guarded by its runtime registration. */
 @Service
-@Profile("verification & !production")
+@InventoryRuntime
 public class InventoryRefreshService {
     private final InventoryRefreshState state;
     private final InventorySnapshotPublisher publisher;
@@ -23,12 +23,14 @@ public class InventoryRefreshService {
     public record Status(String state,String owner,long ownerEpoch,long generation,
             Instant lastAttemptAt,Instant lastSuccessAt,String reasonCode,long staleAfterSeconds) {}
     @PreAuthorize("hasAuthority('integrations.manage')")
-    public Status statusFixture(UUID installation) { return state.status(installation); }
+    public Status statusFixture(UUID installation) {
+        state.guardFixture(installation); return state.status(installation); }
     public record RuntimeStatus(long ownerEpoch,Instant startedAt,Instant leaseUntil,Instant nextAttemptAt,
             Instant completedAt,Long lastDurationMs,long consecutiveFailures,long started,long succeeded,
             long failed,long expired,long superseded) {}
     @PreAuthorize("hasAuthority('integrations.manage')")
     public RuntimeStatus runtimeFixture(UUID installation) {
+        state.guardFixture(installation);
         var runtime=state.runtime(installation);
         return runtime==null?null:new RuntimeStatus(runtime.ownerEpoch(),runtime.startedAt(),runtime.leaseUntil(),
             runtime.nextAttemptAt(),runtime.completedAt(),runtime.lastDurationMs(),runtime.consecutiveFailures(),
@@ -37,6 +39,7 @@ public class InventoryRefreshService {
     @PreAuthorize("hasAuthority('integrations.manage')")
     public InventorySnapshotPublisher.Result refreshFixture(UUID installation,Supplier<InventorySnapshot> source) {
         rejectAmbientTransaction();
+        state.guardFixture(installation);
         var attempt=state.beginDue(installation,false).orElseThrow(()->InventorySnapshot.failure("INVENTORY_REFRESH_DEFERRED"));
         return capture(attempt,source);
     }
@@ -44,12 +47,19 @@ public class InventoryRefreshService {
     @PreAuthorize("hasAuthority('integrations.manage')")
     public Optional<InventorySnapshotPublisher.Result> refreshDueFixture(UUID installation,Supplier<InventorySnapshot> source) {
         rejectAmbientTransaction();
+        state.guardFixture(installation);
         return state.beginDue(installation,true).map(attempt->capture(attempt,source));
     }
     /** Internal timer entry, restricted to the fixture scheduler's immutable registration. */
     Optional<InventorySnapshotPublisher.Result> refreshScheduledFixture(UUID installation,long expectedEpoch,Supplier<InventorySnapshot> source) {
         rejectAmbientTransaction();
+        state.guardFixture(installation);
         return state.beginDueAtEpoch(installation,true,expectedEpoch).map(attempt->capture(attempt,source));
+    }
+    Optional<InventorySnapshotPublisher.Result> refreshNative(UUID installation,long expectedEpoch,
+            boolean scheduled,Supplier<InventorySnapshot> source) {
+        rejectAmbientTransaction();
+        return state.beginDueAtEpoch(installation,scheduled,expectedEpoch).map(attempt->capture(attempt,source));
     }
     private void rejectAmbientTransaction() {
         // Capture must never hold a caller's PostgreSQL transaction or connection locks.

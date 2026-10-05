@@ -8,7 +8,7 @@ WITH observation AS (SELECT CURRENT_TIMESTAMP AS at), health AS (
       WHEN c.installation_id IS NULL AND (i.database_product IS DISTINCT FROM 'SYNTHETIC_FIXTURE'
         OR EXISTS(SELECT 1 FROM change_event h WHERE h.entity_type='INVENTORY_OWNERSHIP'
           AND h.entity_id=i.id AND h.event_type='INVENTORY_OWNERSHIP_HANDED_OFF')) THEN 'ACTIVATION_CONFLICT'
-      WHEN c.installation_id IS NOT NULL AND (i.database_product IS DISTINCT FROM 'SYNTHETIC_FIXTURE'
+      WHEN c.installation_id IS NOT NULL AND ((__ACTIVATION_SOURCE_VALID__) IS NOT TRUE
         OR c.owner_epoch<>o.epoch OR (__ACTIVATION_VALID__) IS NOT TRUE
         OR s.owner_epoch=o.epoch AND s.last_success_at IS NOT NULL
           AND s.schema_fingerprint IS DISTINCT FROM c.reviewed_fingerprint) THEN 'ACTIVATION_CONFLICT'

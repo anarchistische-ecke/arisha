@@ -13,7 +13,7 @@ import ru.vzljot.platform.common.ApiException;
 
 /** Bounded capture only: workers can never publish a snapshot or write attempt status. */
 @Component
-@Profile("verification & !production")
+@InventoryRuntime
 class InventoryCaptureExecutor {
     private static final Duration MAX_WAIT=Duration.ofSeconds(60);
     private final long timeoutNanos;

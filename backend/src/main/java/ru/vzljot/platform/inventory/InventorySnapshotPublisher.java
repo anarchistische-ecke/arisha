@@ -17,7 +17,7 @@ import tools.jackson.databind.ObjectMapper;
 
 /** One commit for topology, source history, attachment intervals, outbox and snapshot pointer. */
 @Service
-@Profile("verification & !production")
+@InventoryRuntime
 public class InventorySnapshotPublisher {
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;

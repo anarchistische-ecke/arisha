@@ -140,6 +140,101 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/administration/inventory/{installation}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                installation: string;
+            };
+            cookie?: never;
+        };
+        /** @description Requires integrations.manage. Present only with an explicitly enabled, validated production permit; otherwise 404 for authenticated callers. Returns local ownership/refresh state and the proposed policy hash, without credentials or permit paths. */
+        get: operations["getProductionInventoryStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/administration/inventory/{installation}/handoff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                installation: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Requires integrations.manage, CSRF and a single-use session-bound inventory.handoff password proof. Explicit expected owner epoch fences concurrent control changes. Production permit and source binding are checked before work. Handoff/resume use the pinned reviewed descriptor; pause retains FULL ownership and all published data. Disabled registration returns 404 to authenticated callers. */
+        post: operations["handoffProductionInventory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/administration/inventory/{installation}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                installation: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Requires integrations.manage, CSRF and a single-use session-bound inventory.pause password proof. Explicit expected owner epoch fences concurrent control changes. Production permit and source binding are checked before work. Handoff/resume use the pinned reviewed descriptor; pause retains FULL ownership and all published data. Disabled registration returns 404 to authenticated callers. */
+        post: operations["pauseProductionInventory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/administration/inventory/{installation}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                installation: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Requires integrations.manage, CSRF and a single-use session-bound inventory.resume password proof. Explicit expected owner epoch fences concurrent control changes. Production permit and source binding are checked before work. Handoff/resume use the pinned reviewed descriptor; pause retains FULL ownership and all published data. Disabled registration returns 404 to authenticated callers. */
+        post: operations["resumeProductionInventory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/administration/inventory/{installation}/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                installation: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Requires integrations.manage, CSRF and a single-use session-bound inventory.refresh password proof. Explicit expected owner epoch fences concurrent control changes. Production permit and source binding are checked before work. Reads the fixed bounded native projection with no ambient publication transaction; timeout or failure preserves the last good topology. No source writes. Disabled registration returns 404 to authenticated callers. */
+        post: operations["refreshProductionInventory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/administration/pilot": {
         parameters: {
             query?: never;
@@ -1012,6 +1107,52 @@ export interface components {
             /** Format: date-time */
             lastSuccessfulConnectionAt?: string | null;
         };
+        ProductionInventoryStatus: {
+            /** @enum {string} */
+            state: "OWNERSHIP_PENDING" | "ACTIVATION_CONFLICT" | "PAUSED" | "NEVER_PUBLISHED" | "FAILED" | "UNKNOWN" | "STALE" | "FRESH";
+            /** @enum {string} */
+            owner: "UNASSIGNED" | "PILOT" | "FULL";
+            /** Format: int64 */
+            ownerEpoch: number;
+            /** Format: int64 */
+            generation: number;
+            /** Format: date-time */
+            lastAttemptAt?: string | null;
+            /** Format: date-time */
+            lastSuccessAt?: string | null;
+            reasonCode?: string | null;
+            /** @constant */
+            staleAfterSeconds: 300;
+        };
+        ProductionInventoryView: {
+            status: components["schemas"]["ProductionInventoryStatus"];
+            policyHash: string;
+            projectionFingerprint: string;
+        };
+        ProductionInventoryControl: {
+            /** Format: int64 */
+            expectedEpoch: number;
+            expectedPolicyHash: string;
+            reauthenticationProof: string;
+            reason: string;
+        };
+        ProductionInventoryRefresh: {
+            /** Format: int64 */
+            expectedEpoch: number;
+            reauthenticationProof: string;
+            reason: string;
+        };
+        ProductionInventoryTransition: {
+            /** Format: int64 */
+            ownerEpoch: number;
+        };
+        ProductionInventoryPublication: {
+            /** Format: int64 */
+            generation: number;
+            contentHash: string;
+            /** Format: date-time */
+            observedAt: string;
+        };
         PilotSettings: {
             enabled: boolean;
             deviceIds: number[];
@@ -1677,6 +1818,156 @@ export interface operations {
             };
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
+        };
+    };
+    getProductionInventoryStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                installation: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Local native inventory control status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductionInventoryView"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    handoffProductionInventory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                installation: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductionInventoryControl"];
+            };
+        };
+        responses: {
+            /** @description Control transition committed with History and outbox */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductionInventoryTransition"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    pauseProductionInventory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                installation: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductionInventoryControl"];
+            };
+        };
+        responses: {
+            /** @description Control transition committed with History and outbox */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductionInventoryTransition"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    resumeProductionInventory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                installation: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductionInventoryControl"];
+            };
+        };
+        responses: {
+            /** @description Control transition committed with History and outbox */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductionInventoryTransition"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    refreshProductionInventory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                installation: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductionInventoryRefresh"];
+            };
+        };
+        responses: {
+            /** @description Native snapshot committed with source History and durable counters */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductionInventoryPublication"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
         };
     };
     getPilotSettings: {

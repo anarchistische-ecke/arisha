@@ -7,7 +7,7 @@ import java.util.*;
 import ru.vzljot.platform.common.Sha256;
 import ru.vzljot.platform.integration.VzljotSqlConnection;
 
-/** Explicitly constructed adapter: not a Spring bean and never called by production scheduling. */
+/** Explicitly constructed read-only adapter; native scheduling requires the production permit. */
 public final class MssqlInventoryGateway implements InventorySourceGateway {
     private final VzljotSqlConnection sql;
     private final Clock clock;

@@ -178,6 +178,125 @@ paths:
           $ref: '#/components/responses/Problem'
         '403':
           $ref: '#/components/responses/Problem'
+  /administration/inventory/{installation}:
+    parameters:
+      - name: installation
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      operationId: getProductionInventoryStatus
+      description: Requires integrations.manage. Present only with an explicitly enabled, validated production permit; otherwise 404 for authenticated callers. Returns local ownership/refresh state and the proposed policy hash, without credentials or permit paths.
+      responses:
+        '200':
+          description: Local native inventory control status
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductionInventoryView' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /administration/inventory/{installation}/handoff:
+    parameters:
+      - name: installation
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      operationId: handoffProductionInventory
+      description: Requires integrations.manage, CSRF and a single-use session-bound inventory.handoff password proof. Explicit expected owner epoch fences concurrent control changes. Production permit and source binding are checked before work. Handoff/resume use the pinned reviewed descriptor; pause retains FULL ownership and all published data. Disabled registration returns 404 to authenticated callers.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductionInventoryControl' }
+      responses:
+        '200':
+          description: Control transition committed with History and outbox
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductionInventoryTransition' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /administration/inventory/{installation}/pause:
+    parameters:
+      - name: installation
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      operationId: pauseProductionInventory
+      description: Requires integrations.manage, CSRF and a single-use session-bound inventory.pause password proof. Explicit expected owner epoch fences concurrent control changes. Production permit and source binding are checked before work. Handoff/resume use the pinned reviewed descriptor; pause retains FULL ownership and all published data. Disabled registration returns 404 to authenticated callers.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductionInventoryControl' }
+      responses:
+        '200':
+          description: Control transition committed with History and outbox
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductionInventoryTransition' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /administration/inventory/{installation}/resume:
+    parameters:
+      - name: installation
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      operationId: resumeProductionInventory
+      description: Requires integrations.manage, CSRF and a single-use session-bound inventory.resume password proof. Explicit expected owner epoch fences concurrent control changes. Production permit and source binding are checked before work. Handoff/resume use the pinned reviewed descriptor; pause retains FULL ownership and all published data. Disabled registration returns 404 to authenticated callers.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductionInventoryControl' }
+      responses:
+        '200':
+          description: Control transition committed with History and outbox
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductionInventoryTransition' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /administration/inventory/{installation}/refresh:
+    parameters:
+      - name: installation
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      operationId: refreshProductionInventory
+      description: Requires integrations.manage, CSRF and a single-use session-bound inventory.refresh password proof. Explicit expected owner epoch fences concurrent control changes. Production permit and source binding are checked before work. Reads the fixed bounded native projection with no ambient publication transaction; timeout or failure preserves the last good topology. No source writes. Disabled registration returns 404 to authenticated callers.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProductionInventoryRefresh' }
+      responses:
+        '200':
+          description: Native snapshot committed with source History and durable counters
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductionInventoryPublication' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
   /administration/pilot:
     get:
       operationId: getPilotSettings
@@ -1309,6 +1428,52 @@ components:
         mappingVersion: { type: [string, 'null'] }
         lastDiscoveryAt: { type: [string, 'null'], format: date-time }
         lastSuccessfulConnectionAt: { type: [string, 'null'], format: date-time }
+    ProductionInventoryStatus:
+      type: object
+      required: [state, owner, ownerEpoch, generation, staleAfterSeconds]
+      properties:
+        state: { type: string, enum: [OWNERSHIP_PENDING, ACTIVATION_CONFLICT, PAUSED, NEVER_PUBLISHED, FAILED, UNKNOWN, STALE, FRESH] }
+        owner: { type: string, enum: [UNASSIGNED, PILOT, FULL] }
+        ownerEpoch: { type: integer, format: int64, minimum: 0 }
+        generation: { type: integer, format: int64, minimum: 0 }
+        lastAttemptAt: { type: [string, 'null'], format: date-time }
+        lastSuccessAt: { type: [string, 'null'], format: date-time }
+        reasonCode: { type: [string, 'null'] }
+        staleAfterSeconds: { type: integer, const: 300 }
+    ProductionInventoryView:
+      type: object
+      required: [status, policyHash, projectionFingerprint]
+      properties:
+        status: { $ref: '#/components/schemas/ProductionInventoryStatus' }
+        policyHash: { type: string, pattern: '^[a-f0-9]{64}$' }
+        projectionFingerprint: { type: string, pattern: '^[a-f0-9]{64}$' }
+    ProductionInventoryControl:
+      type: object
+      required: [expectedEpoch, expectedPolicyHash, reauthenticationProof, reason]
+      properties:
+        expectedEpoch: { type: integer, format: int64, minimum: 0 }
+        expectedPolicyHash: { type: string, pattern: '^[a-f0-9]{64}$' }
+        reauthenticationProof: { type: string, minLength: 1, maxLength: 200, writeOnly: true }
+        reason: { type: string, minLength: 1, maxLength: 500 }
+    ProductionInventoryRefresh:
+      type: object
+      required: [expectedEpoch, reauthenticationProof, reason]
+      properties:
+        expectedEpoch: { type: integer, format: int64, minimum: 0 }
+        reauthenticationProof: { type: string, minLength: 1, maxLength: 200, writeOnly: true }
+        reason: { type: string, minLength: 1, maxLength: 500 }
+    ProductionInventoryTransition:
+      type: object
+      required: [ownerEpoch]
+      properties:
+        ownerEpoch: { type: integer, format: int64, minimum: 1 }
+    ProductionInventoryPublication:
+      type: object
+      required: [generation, contentHash, observedAt]
+      properties:
+        generation: { type: integer, format: int64, minimum: 1 }
+        contentHash: { type: string, pattern: '^[a-f0-9]{64}$' }
+        observedAt: { type: string, format: date-time }
     PilotSettings:
       type: object
       required: [enabled, deviceIds]

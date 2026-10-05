@@ -33,7 +33,7 @@ public class InventoryFixtureOwnership {
     }
     @Transactional
     public long handoffFixture(UUID installation,long expectedEpoch,InventoryHandoffReview review) {
-        state.guard(installation);
+        state.guardFixture(installation);
         requireReview(installation,review);
         var lease=ownership.lock(installation,FULL);
         if(lease.owner()!=PILOT || lease.epoch()!=expectedEpoch) throw InventorySnapshot.failure("INVENTORY_PUBLICATION_OWNER_CONFLICT");
@@ -57,7 +57,7 @@ public class InventoryFixtureOwnership {
         return transition(installation,expectedEpoch,review.policyHash(),review,false);
     }
     private long transition(UUID installation,long expectedEpoch,String expectedPolicyHash,InventoryHandoffReview review,boolean pause) {
-        state.guard(installation);
+        state.guardFixture(installation);
         var lease=ownership.lock(installation,FULL);
         if(lease.owner()!=FULL || lease.epoch()!=expectedEpoch) throw InventorySnapshot.failure("INVENTORY_PUBLICATION_OWNER_CONFLICT");
         var rows=jdbc.queryForList("SELECT * FROM inventory_activation_control WHERE installation_id=? FOR UPDATE",installation);

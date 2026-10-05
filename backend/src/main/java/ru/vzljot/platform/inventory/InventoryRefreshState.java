@@ -14,15 +14,17 @@ import static ru.vzljot.platform.inventory.InventoryPublicationOwnership.Owner.*
 
 /** Short transactions separate capture health from atomic snapshot publication. */
 @Service
-@Profile("verification & !production")
+@InventoryRuntime
 class InventoryRefreshState {
     private static final String CONTROL_VALID=InventoryActivationAudit.VALID;
     private final JdbcTemplate jdbc;
     private final Clock clock;
     private final InventoryPublicationOwnership ownership;
     private final InventoryRefreshAttempts attempts;
-    InventoryRefreshState(JdbcTemplate jdbc, Clock clock,InventoryPublicationOwnership ownership,InventoryRefreshAttempts attempts) {
-        this.jdbc=jdbc; this.clock=clock; this.ownership=ownership;this.attempts=attempts;
+    private final org.springframework.beans.factory.ObjectProvider<InventoryProductionPermit> production;
+    InventoryRefreshState(JdbcTemplate jdbc, Clock clock,InventoryPublicationOwnership ownership,InventoryRefreshAttempts attempts,
+            org.springframework.beans.factory.ObjectProvider<InventoryProductionPermit> production) {
+        this.jdbc=jdbc; this.clock=clock; this.ownership=ownership;this.attempts=attempts;this.production=production;
     }
     record Attempt(UUID installation, UUID token, long generation, Instant startedAt,long ownerEpoch) {}
 
@@ -68,6 +70,11 @@ class InventoryRefreshState {
         return attempts.read(installation);
     }
     void guard(UUID installation) {
+        var permit=production.getIfAvailable();
+        if(permit!=null) { permit.guard(installation);return; }
+        guardFixture(installation);
+    }
+    void guardFixture(UUID installation) {
         if (installation == null || !Boolean.TRUE.equals(jdbc.queryForObject("""
                     SELECT EXISTS(SELECT 1 FROM vzljot_installation WHERE id=? AND database_product='SYNTHETIC_FIXTURE')
                     """,Boolean.class,installation))) throw InventorySnapshot.failure("INVENTORY_LIVE_ACTIVATION_PENDING");
@@ -82,12 +89,16 @@ class InventoryRefreshState {
     java.util.Map<String,Object> activationControl(UUID installation,long epoch) {
         var rows=jdbc.queryForList("SELECT c.*, ("+CONTROL_VALID+") control_valid FROM inventory_activation_control c LEFT JOIN change_event e ON e.id=c.last_event_id WHERE c.installation_id=?",installation);
         if(rows.isEmpty()) {
+            if(production.getIfAvailable()!=null) throw InventorySnapshot.failure("INVENTORY_ACTIVATION_CONFLICT");
             if(Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM change_event WHERE entity_type='INVENTORY_OWNERSHIP' AND entity_id=? AND event_type='INVENTORY_OWNERSHIP_HANDED_OFF')",Boolean.class,installation)))
                 throw InventorySnapshot.failure("INVENTORY_ACTIVATION_CONFLICT");
             return null;
         }
         var control=rows.getFirst();
         if(((Number)control.get("owner_epoch")).longValue()!=epoch || !Boolean.TRUE.equals(control.get("control_valid")))
+            throw InventorySnapshot.failure("INVENTORY_ACTIVATION_CONFLICT");
+        var permit=production.getIfAvailable();
+        if(permit!=null && !permit.review().policyHash().equals(control.get("policy_hash")))
             throw InventorySnapshot.failure("INVENTORY_ACTIVATION_CONFLICT");
         return control;
     }

@@ -13,7 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /** Durable, constant-size attempt accounting. Callers hold the installation ownership lock. */
 @Service
-@Profile("verification & !production")
+@InventoryRuntime
 @Transactional(propagation=Propagation.MANDATORY)
 class InventoryRefreshAttempts {
     static final long LEASE_SECONDS=120, REFRESH_SECONDS=60;

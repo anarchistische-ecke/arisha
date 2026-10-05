@@ -1237,3 +1237,20 @@ members matched the complete source archive; the installed read-only review tool
 matches the tested bytes and the packet revalidated. Temporary preparation source
 was removed. The current application image remains unchanged and healthy. The
 scope/date decision is pending; the deferred template is not an owner decision.
+
+
+## Remaining engineering execution — 5 October 2026
+
+The user requested completion of all currently actionable engineering, excluding
+later-phase issue workflows, notifications, Sheet conflict processing and report
+orchestration against fixtures. The full scope and completion evidence are tracked
+in the [execution ledger](workspace/remaining-engineering-goal-2026-10-05.md).
+Work includes default-off native refresh/handoff, FULL image rollback evidence,
+representative failure/load checks, broader monitoring, recovery tooling, durable
+inventory exports and CI/release automation. Review and external-access dependencies
+remain explicit; they do not prevent implementation or disposable verification.
+The [production runtime contract](workspace/production-inventory-runtime-2026-10-05.md)
+records the first implementation increment. Its full gate passed with 298 backend
+tests and zero skips, 110 frontend tests and 12 Chromium checks. Host-side permit
+construction and FULL saved-image rollback evidence remain open; live native
+activation remains disabled and requires the existing review gates.
