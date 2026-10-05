@@ -71,9 +71,9 @@ def retained_sql():
         'excluded scheme',true,'{'a'*64}','2026-10-01T00:00:00Z','2026-10-01T00:00:00Z','{{"fixture":true}}');
     INSERT INTO change_event(id,entity_type,entity_id,event_type,source,occurred_at,precision,observed_at,after_values,metadata) VALUES
     ('{EVENT}','DEVICE','{DEVICE}','SOURCE_FIRST_OBSERVED','VZLJOT_EXTERNAL','2026-09-01T00:00:00Z',
-        'POLLING_DETECTED','2026-09-01T00:00:00Z','{{"externalDeviceId":9401,"name":"=FULL FIXTURE","attachments":[]}}','{{"fixture":true}}'),
+        'OBSERVATION_ONLY','2026-09-01T00:00:00Z','{{"externalDeviceId":9401,"name":"=FULL FIXTURE","attachments":[]}}','{{"fixture":true}}'),
     ('{CHANGED}','DEVICE','{DEVICE}','SOURCE_CHANGED','VZLJOT_EXTERNAL','2026-10-01T00:00:00Z',
-        'POLLING_DETECTED','2026-10-01T00:00:00Z','{{"externalDeviceId":9401,"name":"=FULL FIXTURE","attachments":[{{"externalNodeId":11}},{{"externalNodeId":12}}]}}','{{"fixture":true}}');
+        'OBSERVATION_ONLY','2026-10-01T00:00:00Z','{{"externalDeviceId":9401,"name":"=FULL FIXTURE","attachments":[{{"externalNodeId":11}},{{"externalNodeId":12}}]}}','{{"fixture":true}}');
     INSERT INTO outbox_event(id,event_type,aggregate_type,aggregate_id,payload,created_at)
     VALUES ('47000000-0000-0000-0000-000000000001','SOURCE_CHANGED','DEVICE','{DEVICE}',
         '{{"changeEventId":"{CHANGED}","fixture":true}}','2026-10-01T00:00:00Z');
