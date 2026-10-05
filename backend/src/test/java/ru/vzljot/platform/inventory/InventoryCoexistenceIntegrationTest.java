@@ -73,7 +73,8 @@ class InventoryCoexistenceIntegrationTest {
             List.of(new InventorySnapshot.Attachment(31,11,9401)),
             List.of(new InventorySnapshot.Scheme(41,"Full scheme",11,1,31,null,null,false)));
     }
-    void activate() { assertThat(handoff.handoffFixture(INSTALLATION,0)).isEqualTo(1);publish("SERIAL"); }
+    InventoryHandoffReview review() { return new InventoryHandoffReview(INSTALLATION,InventorySnapshotTest.FINGERPRINT,"a".repeat(64),"b".repeat(64),"c".repeat(64),"d".repeat(64)); }
+    void activate() { assertThat(handoff.handoffFixture(INSTALLATION,0,review())).isEqualTo(1);publish("SERIAL"); }
     void publish(String serial) { now=now.plusSeconds(10);service.refreshFixture(INSTALLATION,()->fullSource(serial)); }
     String pointer() { return jdbc.queryForObject("SELECT current_snapshot_version FROM pilot_refresh_status WHERE id=1",String.class); }
     void fails(String code,Runnable action) {
@@ -82,7 +83,7 @@ class InventoryCoexistenceIntegrationTest {
     // Compare every stored field, including payload, timestamps and history, before/after reading publication.
     Map<String,String> topology() {
         var result=new TreeMap<String,String>();
-        for(var table:List.of("vzljot_installation","inventory_publication_owner","inventory_snapshot_state","vz_address_ref","vz_node_ref","vz_device_ref","vz_node_equip_ref","vz_measure_scheme_ref","change_event","outbox_event","device_attachment_interval"))
+        for(var table:List.of("vzljot_installation","inventory_publication_owner","inventory_activation_control","inventory_snapshot_state","vz_address_ref","vz_node_ref","vz_device_ref","vz_node_equip_ref","vz_measure_scheme_ref","change_event","outbox_event","device_attachment_interval"))
             result.put(table,jdbc.queryForObject("SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]'::jsonb)::text FROM "+table+" t",String.class));
         return result;
     }
@@ -91,13 +92,13 @@ class InventoryCoexistenceIntegrationTest {
         assertThat(service.statusFixture(INSTALLATION).state()).isEqualTo("OWNERSHIP_PENDING");
         fails("INVENTORY_PUBLICATION_OWNER_CONFLICT",()->service.refreshFixture(INSTALLATION,()->{invoked.set(true);return fullSource("SERIAL");}));
         assertThat(invoked).isFalse();
-        fails("INVENTORY_PUBLICATION_OWNER_CONFLICT",()->handoff.handoffFixture(INSTALLATION,9));
-        assertThat(handoff.handoffFixture(INSTALLATION,0)).isEqualTo(1);
+        fails("INVENTORY_PUBLICATION_OWNER_CONFLICT",()->handoff.handoffFixture(INSTALLATION,9,review()));
+        assertThat(handoff.handoffFixture(INSTALLATION,0,review())).isEqualTo(1);
         assertThat(service.statusFixture(INSTALLATION).state()).isEqualTo("NEVER_PUBLISHED");
         var before=topology();
         fails("PILOT_INVENTORY_NOT_READY",()->pilot.save(pilotSource("99"),properties));
         assertThat(pointer()).isEqualTo(initialVersion);assertThat(topology()).isEqualTo(before);
-        fails("INVENTORY_PUBLICATION_OWNER_CONFLICT",()->handoff.handoffFixture(INSTALLATION,1));
+        fails("INVENTORY_PUBLICATION_OWNER_CONFLICT",()->handoff.handoffFixture(INSTALLATION,1,review()));
     }
     @Test void readingPublicationPreservesAllFullTopologyAndReadsItsIndependentVersion() {
         activate();var before=topology();now=now.plusSeconds(10);
@@ -143,14 +144,16 @@ class InventoryCoexistenceIntegrationTest {
     }
     @Test void newOwnershipEpochFencesCapturedAttemptsAndRequiresNewSuccess() {
         activate();var old=state.begin(INSTALLATION);
-        jdbc.update("UPDATE inventory_publication_owner SET epoch=epoch+1 WHERE installation_id=?",INSTALLATION);
+        assertThat(handoff.pauseFixture(INSTALLATION,1,review().policyHash())).isEqualTo(2);
         fails("INVENTORY_PUBLICATION_OWNER_CONFLICT",()->publisher.publish(old,fullSource("SERIAL")));
+        fails("INVENTORY_REFRESH_PAUSED",()->state.begin(INSTALLATION));
+        assertThat(handoff.resumeFixture(INSTALLATION,2,review())).isEqualTo(3);
         var current=state.begin(INSTALLATION);state.failed(current,"INVENTORY_REFRESH_FAILED");state.failed(old,"INVENTORY_SNAPSHOT_INVALID");
         assertThat(service.statusFixture(INSTALLATION).reasonCode()).isEqualTo("INVENTORY_REFRESH_FAILED");
         fails("PILOT_INVENTORY_NOT_READY",()->pilot.save(pilotSource("99"),properties));
         now=now.plusSeconds(5); // publish advances another ten seconds to the retry boundary.
         publish("SERIAL");pilot.save(pilotSource("99"),properties);
-        assertThat(service.statusFixture(INSTALLATION).ownerEpoch()).isEqualTo(2);
+        assertThat(service.statusFixture(INSTALLATION).ownerEpoch()).isEqualTo(3);
     }
     @Test void bothWritersWaitForTheSameInstallationTransactionLock() throws Exception {
         activate();var held=new CountDownLatch(1);var release=new CountDownLatch(1);var started=new CountDownLatch(2);
@@ -177,12 +180,136 @@ class InventoryCoexistenceIntegrationTest {
     }
     @Test void handoffRejectsRealSourceAndUnknownInstallation() {
         jdbc.update("UPDATE vzljot_installation SET database_product='Microsoft SQL Server' WHERE id=?",INSTALLATION);
-        fails("INVENTORY_LIVE_ACTIVATION_PENDING",()->handoff.handoffFixture(INSTALLATION,0));
-        fails("INVENTORY_LIVE_ACTIVATION_PENDING",()->handoff.handoffFixture(UUID.randomUUID(),0));
+        fails("INVENTORY_LIVE_ACTIVATION_PENDING",()->handoff.handoffFixture(INSTALLATION,0,review()));
+        fails("INVENTORY_LIVE_ACTIVATION_PENDING",()->handoff.handoffFixture(UUID.randomUUID(),0,review()));
         assertThat(jdbc.queryForObject("SELECT owner FROM inventory_publication_owner WHERE installation_id=?",String.class,INSTALLATION)).isEqualTo("PILOT");
     }
     @Test @WithMockUser(authorities="inventory.read") void handoffAndStatusRequireIntegrationPermission() {
-        assertThatThrownBy(()->handoff.handoffFixture(INSTALLATION,0)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(()->handoff.handoffFixture(INSTALLATION,0,review())).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(()->handoff.pauseFixture(INSTALLATION,0,review().policyHash())).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(()->handoff.resumeFixture(INSTALLATION,0,review())).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(()->service.statusFixture(INSTALLATION)).isInstanceOf(AccessDeniedException.class);
+    }
+    long auditCount() { return jdbc.queryForObject("SELECT count(*) FROM change_event WHERE entity_type='INVENTORY_OWNERSHIP'",Long.class); }
+    Map<String,String> publishedData() {
+        var result=topology();result.keySet().removeAll(Set.of("inventory_publication_owner","inventory_activation_control","change_event","outbox_event"));return result;
+    }
+    @Test void handoffRequiresBoundReviewAndAtomicallyLinksAuditControlAndOutbox() {
+        var before=topology();
+        fails("INVENTORY_HANDOFF_REVIEW_REQUIRED",()->handoff.handoffFixture(INSTALLATION,0,null));
+        var other=new InventoryHandoffReview(UUID.randomUUID(),review().projectionFingerprint(),review().evidenceSha256(),review().applicationImageSha256(),review().compatibleRollbackImageSha256(),review().compatibilityEvidenceSha256());
+        fails("INVENTORY_HANDOFF_REVIEW_REQUIRED",()->handoff.handoffFixture(INSTALLATION,0,other));
+        assertThat(topology()).isEqualTo(before);
+        handoff.handoffFixture(INSTALLATION,0,review());
+        assertThat(auditCount()).isEqualTo(1);
+        assertThat(jdbc.queryForObject("""
+            SELECT count(*) FROM inventory_activation_control c JOIN change_event e ON e.id=c.last_event_id
+            JOIN outbox_event o ON o.payload->>'changeEventId'=e.id::text
+            WHERE c.installation_id=? AND c.state='ACTIVE' AND c.owner_epoch=1
+                AND e.after_values->>'policyHash'=c.policy_hash AND e.actor_user_id IS NULL
+                AND e.metadata->>'fixtureOnly'='true' AND e.metadata->>'projectionFingerprint'=c.reviewed_fingerprint
+            """,Integer.class,INSTALLATION)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT policy_hash FROM inventory_activation_control WHERE installation_id=?",String.class,INSTALLATION)).isEqualTo(review().policyHash());
+        assertThat(pointer()).isEqualTo(initialVersion);
+    }
+    @Test void pauseRetainsPublicationAndStopsManualScheduledAndLateAttemptsUntilReviewedResume() {
+        activate();var old=state.begin(INSTALLATION);var before=publishedData();var previousPointer=pointer();
+        assertThat(handoff.pauseFixture(INSTALLATION,1,review().policyHash())).isEqualTo(2);
+        assertThat(publishedData()).isEqualTo(before);assertThat(pointer()).isEqualTo(previousPointer);
+        assertThat(service.statusFixture(INSTALLATION).state()).isEqualTo("PAUSED");
+        var runtime=service.runtimeFixture(INSTALLATION);var invoked=new AtomicBoolean();
+        fails("INVENTORY_REFRESH_PAUSED",()->service.refreshFixture(INSTALLATION,()->{invoked.set(true);return fullSource("SERIAL");}));
+        fails("INVENTORY_REFRESH_PAUSED",()->service.refreshDueFixture(INSTALLATION,()->{invoked.set(true);return fullSource("SERIAL");}));
+        fails("INVENTORY_REFRESH_PAUSED",()->state.begin(INSTALLATION));
+        fails("INVENTORY_REFRESH_PAUSED",()->new InventoryFixtureScheduler(service,state,()->List.of(new InventoryFixtureScheduler.Target(INSTALLATION,2,()->fullSource("SERIAL")))));
+        fails("INVENTORY_PUBLICATION_OWNER_CONFLICT",()->publisher.publish(old,fullSource("SERIAL")));
+        state.failed(old,"INVENTORY_REFRESH_FAILED");
+        assertThat(invoked).isFalse();assertThat(service.runtimeFixture(INSTALLATION)).isEqualTo(runtime);
+        var changed=new InventoryHandoffReview(INSTALLATION,review().projectionFingerprint(),"e".repeat(64),review().applicationImageSha256(),review().compatibleRollbackImageSha256(),review().compatibilityEvidenceSha256());
+        fails("INVENTORY_ACTIVATION_CONFLICT",()->handoff.resumeFixture(INSTALLATION,2,changed));
+        assertThat(handoff.resumeFixture(INSTALLATION,2,review())).isEqualTo(3);
+        assertThat(service.statusFixture(INSTALLATION).state()).isEqualTo("NEVER_PUBLISHED");
+        fails("PILOT_INVENTORY_NOT_READY",()->pilot.save(pilotSource("99"),properties));
+        fails("INVENTORY_PUBLICATION_OWNER_CONFLICT",()->service.refreshScheduledFixture(INSTALLATION,1,()->{invoked.set(true);return fullSource("SERIAL");}));
+        assertThat(invoked).isFalse();publish("SERIAL");pilot.save(pilotSource("99"),properties);
+        assertThat(service.statusFixture(INSTALLATION).state()).isEqualTo("FRESH");
+        assertThat(auditCount()).isEqualTo(3);
+        assertThat(jdbc.queryForObject("SELECT owner FROM inventory_publication_owner WHERE installation_id=?",String.class,INSTALLATION)).isEqualTo("FULL");
+    }
+    @Test void governanceRejectsMissingOrTamperedControlInsteadOfFallingBackToUnreviewedFixtures() {
+        activate();var before=service.runtimeFixture(INSTALLATION);
+        jdbc.update("UPDATE inventory_activation_control SET reviewed_fingerprint=? WHERE installation_id=?","e".repeat(64),INSTALLATION);
+        assertThat(service.statusFixture(INSTALLATION).state()).isEqualTo("ACTIVATION_CONFLICT");
+        fails("INVENTORY_ACTIVATION_CONFLICT",()->service.refreshFixture(INSTALLATION,()->{throw new AssertionError("Unreviewed capture");}));
+        fails("INVENTORY_ACTIVATION_CONFLICT",()->handoff.pauseFixture(INSTALLATION,1,review().policyHash()));
+        assertThat(service.runtimeFixture(INSTALLATION)).isEqualTo(before);
+        jdbc.update("UPDATE inventory_activation_control SET reviewed_fingerprint=? WHERE installation_id=?",review().projectionFingerprint(),INSTALLATION);
+        handoff.pauseFixture(INSTALLATION,1,review().policyHash());
+        jdbc.update("UPDATE inventory_activation_control SET state='ACTIVE' WHERE installation_id=?",INSTALLATION);
+        assertThat(service.statusFixture(INSTALLATION).state()).isEqualTo("ACTIVATION_CONFLICT");
+        fails("INVENTORY_ACTIVATION_CONFLICT",()->service.refreshDueFixture(INSTALLATION,()->{throw new AssertionError("Forged resume");}));
+        jdbc.update("DELETE FROM inventory_activation_control WHERE installation_id=?",INSTALLATION);
+        assertThat(service.statusFixture(INSTALLATION).state()).isEqualTo("ACTIVATION_CONFLICT");
+        fails("INVENTORY_ACTIVATION_CONFLICT",()->service.refreshDueFixture(INSTALLATION,()->{throw new AssertionError("Missing review");}));
+        assertThat(service.runtimeFixture(INSTALLATION)).isEqualTo(before);
+    }
+    @Test void unexpectedCapturedProjectionCannotPublishBeyondTheReviewedFingerprint() {
+        activate();var before=publishedData();long events=jdbc.queryForObject("SELECT count(*) FROM change_event",Long.class);
+        var s=fullSource("SERIAL");now=now.plusSeconds(10);
+        fails("INVENTORY_SCHEMA_CHANGED",()->service.refreshFixture(INSTALLATION,()->new InventorySnapshot(now,now,"e".repeat(64),s.addresses(),s.nodes(),s.devices(),s.attachments(),s.schemes())));
+        var after=publishedData();before.remove("inventory_snapshot_state");after.remove("inventory_snapshot_state");
+        assertThat(after).isEqualTo(before);assertThat(jdbc.queryForObject("SELECT count(*) FROM change_event",Long.class)).isEqualTo(events);
+        assertThat(service.statusFixture(INSTALLATION).reasonCode()).isEqualTo("INVENTORY_SCHEMA_CHANGED");
+        assertThat(pointer()).isEqualTo(initialVersion);
+    }
+    void rejectOutbox(Runnable operation) {
+        var before=topology();
+        jdbc.execute("CREATE FUNCTION reject_governance_outbox() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'fixture failure'; END $$");
+        jdbc.execute("CREATE TRIGGER reject_governance_outbox BEFORE INSERT ON outbox_event FOR EACH ROW EXECUTE FUNCTION reject_governance_outbox()");
+        try { assertThatThrownBy(operation::run).isInstanceOf(RuntimeException.class).hasStackTraceContaining("fixture failure"); }
+        finally {jdbc.execute("DROP TRIGGER reject_governance_outbox ON outbox_event");jdbc.execute("DROP FUNCTION reject_governance_outbox()");}
+        assertThat(topology()).isEqualTo(before);
+    }
+    @Test void outboxFailureRollsBackHandoffPauseAndResumeWithTheirAuditRows() {
+        rejectOutbox(()->handoff.handoffFixture(INSTALLATION,0,review()));
+        activate();rejectOutbox(()->handoff.pauseFixture(INSTALLATION,1,review().policyHash()));
+        handoff.pauseFixture(INSTALLATION,1,review().policyHash());rejectOutbox(()->handoff.resumeFixture(INSTALLATION,2,review()));
+        assertThat(auditCount()).isEqualTo(2);
+    }
+    @Test void concurrentPauseUsesExpectedEpochAndCreatesOneTransition() throws Exception {
+        activate();var authentication=org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        var ready=new CountDownLatch(2);var release=new CountDownLatch(1);
+        try(var pool=Executors.newFixedThreadPool(2)) {
+            java.util.concurrent.Callable<String> pause=()->{
+                var context=org.springframework.security.core.context.SecurityContextHolder.createEmptyContext();context.setAuthentication(authentication);
+                org.springframework.security.core.context.SecurityContextHolder.setContext(context);
+                try {
+                    ready.countDown();assertThat(release.await(5,TimeUnit.SECONDS)).isTrue();
+                    try {return Long.toString(handoff.pauseFixture(INSTALLATION,1,review().policyHash()));}
+                    catch(ApiException failure) {return failure.code();}
+                } finally {org.springframework.security.core.context.SecurityContextHolder.clearContext();}
+            };
+            var first=pool.submit(pause);var second=pool.submit(pause);
+            try {assertThat(ready.await(5,TimeUnit.SECONDS)).isTrue();} finally {release.countDown();}
+            assertThat(List.of(first.get(5,TimeUnit.SECONDS),second.get(5,TimeUnit.SECONDS)))
+                .containsExactlyInAnyOrder("2","INVENTORY_PUBLICATION_OWNER_CONFLICT");
+        }
+        assertThat(auditCount()).isEqualTo(2);assertThat(service.statusFixture(INSTALLATION).state()).isEqualTo("PAUSED");
+    }
+    @Test void auditUsesApplicationActorAndRejectsRequiredPasswordRotation() {
+        var id=UUID.randomUUID();
+        jdbc.update("INSERT INTO app_user(id,username,display_name,password_hash,password_changed_at,created_at,updated_at) VALUES (?,?,'Fixture actor','unused-fixture-hash',now(),now(),now())",id,"fixture-"+id);
+        var previous=org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        try {
+            var authorities=List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("integrations.manage"));
+            for(boolean rotation:new boolean[]{true,false}) {
+                var user=new ru.vzljot.platform.identity.AuthenticatedUser(id,UUID.randomUUID(),"fixture-"+id,"Fixture actor",Set.of(),Set.of("integrations.manage"),rotation);
+                org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(org.springframework.security.authentication.UsernamePasswordAuthenticationToken.authenticated(user,null,authorities));
+                if(rotation) {var before=topology();assertThatThrownBy(()->handoff.handoffFixture(INSTALLATION,0,review())).isInstanceOf(AccessDeniedException.class);assertThat(topology()).isEqualTo(before);}
+                else handoff.handoffFixture(INSTALLATION,0,review());
+            }
+        } finally {org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(previous);}
+        assertThat(jdbc.queryForObject("SELECT actor_user_id FROM change_event WHERE entity_type='INVENTORY_OWNERSHIP'",UUID.class)).isEqualTo(id);
+        assertThat(jdbc.queryForObject("SELECT metadata::text FROM change_event WHERE entity_type='INVENTORY_OWNERSHIP'",String.class)).doesNotContain("unused-fixture-hash","Fixture actor","fixture-"+id);
     }
 }

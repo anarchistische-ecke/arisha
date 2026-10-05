@@ -48,6 +48,9 @@ public class InventorySnapshotPublisher {
         var lease=ownership.lock(installation,InventoryPublicationOwnership.Owner.FULL);
         if(lease.owner()!=InventoryPublicationOwnership.Owner.FULL || lease.epoch()!=attempt.ownerEpoch())
             throw InventorySnapshot.failure("INVENTORY_PUBLICATION_OWNER_CONFLICT");
+        var reviewed=state.reviewedFingerprint(installation,lease.epoch());
+        if(reviewed!=null && !reviewed.equals(snapshot.schemaFingerprint()))
+            throw InventorySnapshot.failure("INVENTORY_SCHEMA_CHANGED");
         var pointer=jdbc.queryForMap("SELECT * FROM inventory_snapshot_state WHERE installation_id=? FOR UPDATE",installation);
         if (attempt.ownerEpoch()!=((Number)pointer.get("owner_epoch")).longValue() || !attempt.token().equals(pointer.get("attempt_id")) || attempt.generation()!=((Number)pointer.get("generation")).longValue())
             throw InventorySnapshot.failure("INVENTORY_REFRESH_SUPERSEDED");

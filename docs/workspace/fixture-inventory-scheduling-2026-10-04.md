@@ -22,6 +22,9 @@ due-refresh methods retain `integrations.manage` checks. The registered epoch is
 checked under the same installation and owner locks as due admission, before
 attempt mutation. An ownership change therefore requires explicit registration
 replacement rather than silently following a new owner.
+With the later [audited recovery control](audited-inventory-handoff-2026-10-05.md),
+startup also refuses PAUSED or inconsistent activation state. Due admission checks
+the linked audit/control under the shared owner locks before creating an attempt.
 
 Durable V13 admission still controls actual source calls: 60 seconds after success,
 15/30/60-second failure backoff, lease recovery and publication fencing. Ticks do

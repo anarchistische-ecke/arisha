@@ -46,6 +46,12 @@ not implement this shared boundary. Do not transfer a live installation to FULL
 while a previous pilot-only application version is running or eligible for rollback.
 Production handoff/rollback governance and audit remain part of future activation.
 
+The later [audited fixture handoff](audited-inventory-handoff-2026-10-05.md)
+requires an explicit bound descriptor, atomically links ownership/control to
+History/outbox and provides pause/resume at new epochs while retaining FULL
+ownership. It adds no reverse transition or production activation. The original
+two-argument fixture handoff is replaced by the descriptor-taking method.
+
 Fixture status distinguishes OWNERSHIP_PENDING, NEVER_PUBLISHED, FAILED, UNKNOWN
 (future success time), STALE (at least 300 seconds since full success), and FRESH.
 It returns sanitized reasons, ownership epoch, generation and attempt/success times.

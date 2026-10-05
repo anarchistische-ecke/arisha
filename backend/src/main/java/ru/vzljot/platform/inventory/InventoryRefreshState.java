@@ -16,6 +16,14 @@ import static ru.vzljot.platform.inventory.InventoryPublicationOwnership.Owner.*
 @Service
 @Profile("verification & !production")
 class InventoryRefreshState {
+    private static final String CONTROL_VALID="""
+        e.id IS NOT NULL AND e.entity_type='INVENTORY_OWNERSHIP' AND e.entity_id=c.installation_id
+        AND e.source='APPLICATION' AND e.precision='EXACT' AND e.metadata->>'fixtureOnly'='true'
+        AND e.after_values->>'owner'='FULL' AND e.after_values->>'epoch'=c.owner_epoch::text
+        AND e.after_values->>'state'=c.state AND e.after_values->>'policyHash'=c.policy_hash
+        AND e.metadata->>'projectionFingerprint'=c.reviewed_fingerprint
+        AND (e.metadata-'actorKind'-'fixtureOnly'-'projectionFingerprint')=c.review
+        """;
     private final JdbcTemplate jdbc;
     private final Clock clock;
     private final InventoryPublicationOwnership ownership;
@@ -30,6 +38,7 @@ class InventoryRefreshState {
         guard(installation);
         var lease=ownership.lock(installation,FULL);
         if(lease.owner()!=FULL) throw InventorySnapshot.failure("INVENTORY_PUBLICATION_OWNER_CONFLICT");
+        reviewedFingerprint(installation,lease.epoch());
         var token=UUID.randomUUID(); var now=clock.instant();
         long generation=jdbc.queryForObject("""
             INSERT INTO inventory_snapshot_state(installation_id,attempt_id,last_attempt_at,owner_epoch)
@@ -57,6 +66,7 @@ class InventoryRefreshState {
         var lease=ownership.lock(installation,FULL);
         if(lease.owner()!=FULL || expectedEpoch!=null && lease.epoch()!=expectedEpoch)
             throw InventorySnapshot.failure("INVENTORY_PUBLICATION_OWNER_CONFLICT");
+        reviewedFingerprint(installation,lease.epoch());
         return attempts.available(installation,lease.epoch(),scheduled)?Optional.of(begin(installation)):Optional.empty();
     }
     @Transactional(readOnly=true,propagation=Propagation.REQUIRES_NEW)
@@ -69,24 +79,54 @@ class InventoryRefreshState {
                     SELECT EXISTS(SELECT 1 FROM vzljot_installation WHERE id=? AND database_product='SYNTHETIC_FIXTURE')
                     """,Boolean.class,installation))) throw InventorySnapshot.failure("INVENTORY_LIVE_ACTIVATION_PENDING");
     }
+    /** Called while holding the shared owner lock. Legacy low-level fixtures have no control row. */
+    String reviewedFingerprint(UUID installation,long epoch) {
+        var control=activationControl(installation,epoch);
+        if(control==null) return null;
+        if(!"ACTIVE".equals(control.get("state"))) throw InventorySnapshot.failure("INVENTORY_REFRESH_PAUSED");
+        return (String)control.get("reviewed_fingerprint");
+    }
+    java.util.Map<String,Object> activationControl(UUID installation,long epoch) {
+        var rows=jdbc.queryForList("SELECT c.*, ("+CONTROL_VALID+") control_valid FROM inventory_activation_control c LEFT JOIN change_event e ON e.id=c.last_event_id WHERE c.installation_id=?",installation);
+        if(rows.isEmpty()) {
+            if(Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM change_event WHERE entity_type='INVENTORY_OWNERSHIP' AND entity_id=? AND event_type='INVENTORY_OWNERSHIP_HANDED_OFF')",Boolean.class,installation)))
+                throw InventorySnapshot.failure("INVENTORY_ACTIVATION_CONFLICT");
+            return null;
+        }
+        var control=rows.getFirst();
+        if(((Number)control.get("owner_epoch")).longValue()!=epoch || !Boolean.TRUE.equals(control.get("control_valid")))
+            throw InventorySnapshot.failure("INVENTORY_ACTIVATION_CONFLICT");
+        return control;
+    }
     @Transactional(readOnly=true,propagation=Propagation.REQUIRES_NEW)
     public InventoryRefreshService.Status status(UUID installation) {
         guard(installation);
         return jdbc.queryForObject("""
-            SELECT o.owner,o.epoch,s.owner_epoch,s.generation,s.last_attempt_at,s.last_success_at,s.last_error
+            SELECT o.owner,o.epoch,s.owner_epoch,s.generation,s.last_attempt_at,s.last_success_at,s.last_error,
+                c.state control_state,c.owner_epoch control_epoch,(%s) control_valid,
+                EXISTS(SELECT 1 FROM change_event a WHERE a.entity_type='INVENTORY_OWNERSHIP'
+                    AND a.entity_id=i.id AND a.event_type='INVENTORY_OWNERSHIP_HANDED_OFF') governed
             FROM vzljot_installation i LEFT JOIN inventory_publication_owner o ON o.installation_id=i.id
-            LEFT JOIN inventory_snapshot_state s ON s.installation_id=i.id WHERE i.id=?
-            """,(rs,row)->{
+            LEFT JOIN inventory_snapshot_state s ON s.installation_id=i.id
+            LEFT JOIN inventory_activation_control c ON c.installation_id=i.id
+            LEFT JOIN change_event e ON e.id=c.last_event_id WHERE i.id=?
+            """.formatted(CONTROL_VALID),(rs,row)->{
                 String owner=rs.getString("owner"),error=rs.getString("last_error");
                 var success=rs.getTimestamp("last_success_at"); var attempt=rs.getTimestamp("last_attempt_at");
                 long epoch=rs.getLong("epoch");
                 var now=clock.instant();
+                boolean controlConflict=rs.getString("control_state")==null && rs.getBoolean("governed")
+                    || rs.getString("control_state")!=null && (epoch!=rs.getLong("control_epoch") || !rs.getBoolean("control_valid"));
                 String health=!"FULL".equals(owner)?"OWNERSHIP_PENDING"
+                    :controlConflict?"ACTIVATION_CONFLICT"
+                    :"PAUSED".equals(rs.getString("control_state"))?"PAUSED"
                     :success==null || epoch!=rs.getLong("owner_epoch")?error==null?"NEVER_PUBLISHED":"FAILED"
                     :error!=null?"FAILED":success.toInstant().isAfter(now)?"UNKNOWN"
                     :!success.toInstant().isAfter(now.minusSeconds(300))?"STALE":"FRESH";
                 String reason=switch(health) {
                     case "OWNERSHIP_PENDING"->"INVENTORY_PUBLICATION_OWNER_CONFLICT";
+                    case "ACTIVATION_CONFLICT"->"INVENTORY_ACTIVATION_CONFLICT";
+                    case "PAUSED"->"INVENTORY_REFRESH_PAUSED";
                     case "NEVER_PUBLISHED"->"INVENTORY_NOT_REFRESHED";
                     case "STALE"->"INVENTORY_SNAPSHOT_OLD";
                     case "UNKNOWN"->"INVENTORY_CAPTURE_TIME_INVALID";

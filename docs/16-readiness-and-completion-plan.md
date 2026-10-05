@@ -58,6 +58,9 @@ Read-only production diagnostics are implemented; see the
 are implemented for pilot/inventory aggregates. Explicit opt-in
 [fixture scheduling](workspace/fixture-inventory-scheduling-2026-10-04.md)
 now exercises automatic due/retry coordination with pinned ownership epochs.
+An [audited fixture handoff and pause/resume control](workspace/audited-inventory-handoff-2026-10-05.md)
+now binds publication to an immutable policy descriptor and preserves FULL
+ownership during refresh recovery.
 Next is governed production refresh scheduling and handoff,
 retaining explicit scope/date-projection and rollback-policy review gates. The full frozen identity
 block and available
@@ -1047,3 +1050,33 @@ backup integrity checks passed. The app is healthy on the existing image and V13
 with 168 selected pilot readings and zero FULL owners, wider snapshots or runtime
 rows. No application restart, ownership transfer or live activation was performed.
 See the [source-retention record](../deploy/homeserver.md#fixture-scheduling-source-retention--5-october-2026).
+
+## Audited fixture handoff and refresh recovery — 5 October 2026
+
+The [handoff contract](workspace/audited-inventory-handoff-2026-10-05.md) adds
+a bound technical descriptor, V14 initially empty activation control and atomic
+ownership/History/outbox transitions. Permission-checked pause/resume preserve FULL
+ownership and published data, increment epochs to fence old attempts/timers and
+require unchanged review evidence for resume. Admission/publication validate the
+control record against its immutable audit; changed/deleted/forged control and a
+captured fingerprint outside the descriptor fail closed. Fixture status explicitly
+reports PAUSED and ACTIVATION_CONFLICT. No production writer or source caller is
+registered, and no real-source or business approval is inferred from supplied hashes.
+
+The full gate passed 265 backend tests with zero skips, 110 frontend tests and
+12 Chromium scenarios, plus 130 discovery and 36 operations tests, PostgreSQL
+roles, security-builder, verification and generated-contract checks. Evidence:
+`artifacts/verification/20261005T104914Z-bigwork-verify-43f9110462cf`.
+Seven additional PostgreSQL regressions and two descriptor regressions cover
+transactional rollback of handoff/pause/resume, competing transitions, scope/evidence
+binding, changed/deleted/forged control, fingerprint drift, publication preservation,
+epoch fencing and actor/password-rotation handling. All 44 targeted PostgreSQL
+tests also passed before the full gate. Tested implementation hashes match; only
+documentation changed during the gate. Temporary verification resources were removed.
+
+This is a source-verified prerequisite. V14 is not applied to production; the
+existing V13 pilot deployment continues. Real source evidence/provenance review,
+running-image and compatible-rollback binding, legacy-process retirement, production
+operator authorization/configuration and measured live source outage/reconciliation/
+load remain open. The pause path is refresh recovery, not proof of an application
+image rollback. Wider ingestion remains disabled and Phase 1 remains unaccepted.

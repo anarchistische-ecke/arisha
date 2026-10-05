@@ -43,6 +43,8 @@ public class InventoryFixtureScheduler {
         // Read-only startup checks precede thread creation and all attempt mutation.
         for(var target:targets) {
             var status=state.status(target.installation());
+            if("PAUSED".equals(status.state())) throw InventorySnapshot.failure("INVENTORY_REFRESH_PAUSED");
+            if("ACTIVATION_CONFLICT".equals(status.state())) throw InventorySnapshot.failure("INVENTORY_ACTIVATION_CONFLICT");
             if(!"FULL".equals(status.owner()) || status.ownerEpoch()!=target.ownerEpoch())
                 throw InventorySnapshot.failure("INVENTORY_PUBLICATION_OWNER_CONFLICT");
         }
