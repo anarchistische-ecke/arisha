@@ -38,5 +38,10 @@ empty activation-control storage without backfilling an approval.
 Regression tests cover a read that ignores interruption, probes blocked in
 connection cleanup, nested reads, failed connection/setup/operation/cleanup,
 interruption preservation, and pilot capture/publication contention without
-attempt/status/metric mutation. Full-gate and Linux release evidence are recorded
-in the readiness plan and deployment record after verification.
+attempt/status/metric mutation. The full gate passed 273 backend tests with zero
+skips, 110 frontend tests and 12 Chromium scenarios, plus discovery, operations,
+role, security and contract checks. Evidence:
+`artifacts/verification/20261005T111752Z-bigwork-verify-fe87359b58ac`.
+See the [Linux release record](../../deploy/homeserver.md#source-admission-release--5-october-2026)
+for saved images, encrypted recovery and V14 compatibility within the current
+PILOT-owned scope. Future FULL handoff/image rollback remains separately gated.

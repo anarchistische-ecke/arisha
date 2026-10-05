@@ -88,3 +88,11 @@ Operator authorization/reauthentication, production configuration and physical
 source outage/reconciliation/load evidence also remain required. This descriptor
 does not provide these approvals. Wider ingestion remains disabled and Phase 1
 remains unaccepted.
+
+## Subsequent deployment
+
+The later [source-admission release](../../deploy/homeserver.md#source-admission-release--5-october-2026)
+includes this verified source and applies V14 as empty production storage.
+Fixture handoff/scheduling beans remain excluded from production; deployment
+does not approve live handoff or widen ingestion. The earlier source-retention
+assessment above describes its original verification point.

@@ -1114,4 +1114,23 @@ Eight new regressions cover interruption-ignoring reads, connection cleanup,
 connection/setup/operation/close failure recovery, nested admission, interrupted
 callers and pilot capture/publication contention. Tested implementation hashes
 match; only documentation changed during the gate. Temporary gate resources were
-removed. Linux deployment/recovery evidence will follow this source verification.
+removed. The Linux image is deployed as `source-admission-20261005`, with V14
+empty activation-control storage. Fixture writers/scheduling remain excluded from
+production. Predeployment exact-image encrypted recovery and a separately labelled
+prior-image/V14 compatibility drill passed before cutover; the latter used only a
+disposable database and unchanged original backup. Compatibility covers the present
+PILOT-owned scope, not a future FULL handoff. See the
+[release record](../deploy/homeserver.md#source-admission-release--5-october-2026)
+for measured recovery and final live evidence. Wider ingestion remains disabled;
+governed driver/configuration, reviewed mapping/scope/date policy, FULL handoff/
+rollback evidence and measured live outage/reconciliation/load remain open.
+Phase 1 remains unaccepted.
+
+The release is `DEPLOYED_VERIFIED` at 14:37:34 Moscow. Postdeployment exact-image
+encrypted HTTPS recovery passed in 134.61 seconds with three verified artifacts;
+the saved prior-image/V14 preflight passed before cutover. Trusted HTTPS readiness,
+anonymous metric denial, monitor/backup hashes and tested frontend hashes pass.
+Production retains 168 selected readings, one active device and PILOT epoch zero,
+with empty activation control and no wider snapshots/runtime rows/UUTE bindings.
+History UPDATE/DELETE remain denied. Temporary restore/build resources were
+removed; seven Linux-only encrypted backups remain.

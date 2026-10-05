@@ -1589,3 +1589,86 @@ verification or a production rollback exercise. The governed live driver, review
 scope/date policy, actual image/provenance and compatible rollback evidence,
 legacy-process retirement and production operator/configuration controls remain
 open. Wider ingestion stays disabled; Phase 1 remains unaccepted.
+
+## Source admission release — 5 October 2026
+
+Source `d541d8e048ff1d6cfe9b53678f251491933a62ef` is deployed on `homeserver-ts`
+as `vzljot-operations:source-admission-20261005`, saved image
+`sha256:b73c0c6eb421d838e985fbe265d1ebe27066fee3af74fd259aed6e46b062e7f9`.
+SQL reads/probes and complete pilot refreshes now refuse competing calls
+immediately; interrupted callers do not connect/start an attempt. The source slot
+stays occupied through physical return and resource cleanup, and pilot busy
+refusals preserve active attempt status and outcome metrics. Admitted operations
+retain their existing behavior and driver limits. See the
+[admission contract](../docs/workspace/source-admission-2026-10-05.md).
+
+The full gate passed 273 backend tests with zero skips, 110 frontend tests,
+12 Chromium scenarios, 130 discovery and 36 operations tests, plus role, security,
+verification and generated-contract checks. Evidence:
+`artifacts/verification/20261005T111752Z-bigwork-verify-fe87359b58ac`.
+Tested implementation hashes match; documentation alone changed during the gate.
+Temporary gate services and checkout were removed.
+
+The private Linux release directory `artifacts/releases/source-admission-20261005/`
+retains complete source, incremental Git bundle, full-gate evidence, saved image,
+prior deployment configuration, helper/build/migration logs and recovery reports.
+Source archive SHA-256:
+`325ac4b4a7a35e6e355b94a7655f08780b763f20ffb19849116b2a961b343d5b`;
+image archive SHA-256:
+`673584627d1ec98ea75b0ef4f37895adf2ca5007d2fa84724bf9463ebb880d77`.
+The bundle requires retained documentation commit `080f239`; the source tar is
+independently usable. Upload hashes matched. Transfer used the LAN with the
+configured SSH host-key alias and strict verification, bounded transport timeouts
+and no persistent SSH changes.
+
+Predeployment encrypted point `20261005T112357.725170Z.tar.gz.age` passed saved
+prior-image trusted-HTTPS recovery in 197.19 seconds; it was 50.86 seconds old at
+exercise start. The separately labelled pre-cutover compatibility drill loaded
+the retained diagnostics image archive after checking its retained SHA-256,
+restored that original backup, then ran the new image's actual Flyway migrations
+as the maintenance role only in the disposable database. The unchanged saved
+prior image completed the authenticated workflows against V14 in 151.62 seconds,
+with zero activation-control rows and three verified original artifacts. The
+original manifest, database dump and encrypted archive were unchanged.
+
+This compatibility result applies to the current PILOT-owned deployment, with
+empty activation control. It does not establish compatibility after a future FULL
+handoff. The prior image `vzljot-operations:inventory-diagnostics-20261003` and
+`artifacts/releases/a8c96d3/image.tar` remain retained for this scoped rollback.
+V14 creates empty control storage; fixture capture/scheduling/handoff beans
+remain excluded from production. Wider ingestion and UUTE import stay disabled.
+
+Cutover checked the expected prior image/V13 and saved source/image hashes, held
+the backup lock, stopped the app, extracted source preserving directory modes,
+migrated V14 with the maintenance role, reapplied runtime grants and started the
+saved non-root image. UID 10001, SQL truststore readability and certificate-directory
+mode 0711 passed. The consistent pre/post backup procedure briefly pauses app and
+proxy and checks healthy recovery afterward.
+
+Postdeployment point `20261005T113358.612242Z.tar.gz.age` passed exact saved-image
+trusted-HTTPS recovery in 134.61 seconds; it was 34.75 seconds old at start.
+Each drill verified three original artifacts and account/password/source-limit,
+search, History, jobs/SSE, pilot/reading/filtered/selected XLSX and metric workflows.
+Inventory-metric checks used disposable synthetic FULL rows and reconciled counters
+across restored-app restart. Source connectors and automatic refresh were disabled
+in all restored apps. These are same-server exercises, not full-host recovery.
+
+Status is `DEPLOYED_VERIFIED` at 11:37:34 UTC (14:37:34 Moscow). The running image
+matches the saved digest and production profile. All three frontend file hashes
+match the tested build; all 401 deployed source members matched the source tar
+before the later documentation update. CA-validated homepage/readiness return 200;
+anonymous pilot administration/UUTE/inventory metrics return 401. Monitor and
+encrypted-backup hash checks pass.
+
+Production is V14 with 168 selected pilot readings, one active device, PILOT epoch
+zero, no active UUTE bindings, no wider snapshots/runtime rows and empty activation
+control. The independent reading pointer matches the pilot selection. Refresh
+succeeded at 11:36:54 UTC with no error; History UPDATE/DELETE remain denied.
+All restore containers/networks/volumes and decrypted directories were removed,
+as was temporary Linux build source. Seven Linux-only encrypted backups remain;
+production data, keys and image archives were not transferred to Mac.
+
+Next are the governed production driver/configuration, reviewed mapping/scope/date
+and evidence binding, FULL handoff/rollback and legacy-process retirement, plus
+representative live outage/reconciliation/load evidence. Wider ingestion remains
+disabled and Phase 1 remains unaccepted.
