@@ -1254,3 +1254,16 @@ records the first implementation increment. Its full gate passed with 298 backen
 tests and zero skips, 110 frontend tests and 12 Chromium checks. Host-side permit
 construction and FULL saved-image rollback evidence remain open; live native
 activation remains disabled and requires the existing review gates.
+
+The Linux [inventory operator procedure](../deploy/INVENTORY.md) now covers
+revalidated evidence-to-permit preparation, actual saved/Docker image identity,
+FULL PAUSED ownership/audit preflight and rendered Compose permit/source/mount
+checks. New captures bind configured endpoint/principal/truststore identity into
+their reviewed policy; historical unbound packets cannot prepare a runtime permit.
+The updated full gate `20261005T183308Z-bigwork-verify-9d01877cd97b` passed 298
+backend tests (zero skips), 110 frontend tests, 12 Chromium checks, 146 discovery
+and 57 operations tests. A native baseline image from committed `f577c68` is saved
+and inspected on Linux; it has not been deployed or FULL rollback certified.
+The encrypted baseline PILOT restore could not start after SSH became unavailable.
+The live ownership and registration remain unchanged; independent local engineering
+continues.

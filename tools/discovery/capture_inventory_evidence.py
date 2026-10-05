@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tempfile
 import zipfile
+from inventory_source_identity import source_identity_fields
 
 ROOT = Path(__file__).resolve().parents[2]
 JDK = 'maven:3.9.11-eclipse-temurin-21@sha256:6fdc855a6ed81d288ca7ca37ac6ff5e9308b612485c0801d70b25a858c83d237'
@@ -109,6 +110,14 @@ def main():
         raise ValueError('Select the healthy deployed production image')
     if not re.fullmatch(r'sha256:[a-f0-9]{64}', app['Image']):
         raise ValueError('Expected immutable deployed image identity')
+    source_fields = {}
+    for value in app['Config']['Env']:
+        key, separator, content = value.partition('=')
+        if separator and key.startswith('VZLJOT_SQL_'):
+            if key in source_fields:
+                raise ValueError('Duplicate source configuration')
+            source_fields[key] = content
+    configured_source_hash = source_identity_fields(ROOT, source_fields)
     with tempfile.TemporaryDirectory(prefix='.native-adapter-', dir=output) as temporary:
         probe = Path(temporary)
         jar = probe / 'release.jar'
@@ -143,7 +152,8 @@ def main():
         evidence = json.loads((output / 'evidence.json').read_text())
         summary = public_summary(evidence)
         summary.update(imageId=app['Image'], collectorSha256=sha(Path(__file__)), probeSha256=sha(JAVA),
-                       mode=args.mode, evidenceSha256=sha(output / 'evidence.json'))
+                       mode=args.mode, evidenceSha256=sha(output / 'evidence.json'),
+                       sourceIdentitySha256=configured_source_hash)
         (output / 'public-summary.json').write_text(json.dumps(summary, indent=2) + '\n')
         print(json.dumps(summary), flush=True)
 

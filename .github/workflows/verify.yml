@@ -30,9 +30,10 @@ jobs:
       - name: Full verification including database and browser regressions
         run: python3 tools/verification/verify.py
       - name: Retain verification diagnostics
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: verification-diagnostics
+          name: verification-${{ github.run_id }}-${{ github.run_attempt }}
           path: artifacts/verification/
-          retention-days: 7
+          retention-days: 14
+          if-no-files-found: warn

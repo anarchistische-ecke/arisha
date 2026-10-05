@@ -162,7 +162,7 @@ def packet(root, current, previous, release, fingerprint):
     hash_value(fingerprint)
     require(current != previous)
     paths, rows, facts, summary = capture(root, current, fingerprint)
-    before_paths, before, before_facts, _ = capture(root, previous, fingerprint)
+    before_paths, before, before_facts, before_summary = capture(root, previous, fingerprint)
     require(before_facts['captureCompletedAtUtc'] <= facts['captureStartedAtUtc'])
     release_path = local_file(root, Path(release) / 'release.json')
     image_path = local_file(root, Path(release) / 'image.tar')
@@ -180,6 +180,10 @@ def packet(root, current, previous, release, fingerprint):
     files = list(paths.values()) + list(before_paths.values()) + [release_path, image_path]
     inputs = {str(path.relative_to(root)): sha(path) for path in files}
     policy = {**POLICY, 'projectionFingerprint': fingerprint, 'applicationImageSha256': image['image_id'][7:]}
+    if 'sourceIdentitySha256' in summary:
+        source_identity = hash_value(summary['sourceIdentitySha256'])
+        require(before_summary.get('sourceIdentitySha256') == source_identity)
+        policy['sourceIdentitySha256'] = source_identity
     require(len(inputs) == 8)
     return {'version': VERSION, 'sources': {'current': str(current), 'previous': str(previous), 'release': str(release)},
             'inputHashes': inputs, 'policy': policy, 'policySha256': digest(policy),

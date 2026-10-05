@@ -47,6 +47,11 @@ services:
       VZLJOT_PILOT_ENABLED: ${VZLJOT_PILOT_ENABLED:-false}
       VZLJOT_PILOT_AUTO_REFRESH_ENABLED: ${VZLJOT_PILOT_AUTO_REFRESH_ENABLED:-false}
       OUTBOX_DISPATCH_ENABLED: ${OUTBOX_DISPATCH_ENABLED:-false}
+      VZLJOT_INVENTORY_ENABLED: ${VZLJOT_INVENTORY_ENABLED:-false}
+      VZLJOT_INVENTORY_SCHEDULE_ENABLED: ${VZLJOT_INVENTORY_SCHEDULE_ENABLED:-true}
+      VZLJOT_INVENTORY_PERMIT_FILE: ${VZLJOT_INVENTORY_PERMIT_FILE:-}
+      VZLJOT_INVENTORY_PERMIT_SHA256: ${VZLJOT_INVENTORY_PERMIT_SHA256:-}
+      VZLJOT_INVENTORY_RUNNING_IMAGE_SHA256: ${VZLJOT_INVENTORY_RUNNING_IMAGE_SHA256:-}
       VZLJOT_PILOT_DEVICE_IDS: ${VZLJOT_PILOT_DEVICE_IDS:-}
       VZLJOT_PILOT_START: ${VZLJOT_PILOT_START:-}
       VZLJOT_PILOT_END: ${VZLJOT_PILOT_END:-}
@@ -61,6 +66,7 @@ services:
     volumes:
       - artifacts:/app/artifacts
       - ./deploy/certs:/app/certs:ro
+      - ./deploy/inventory-permit:/app/inventory-permit:ro
     healthcheck:
       test: [CMD, wget, -q, -O, /dev/null, 'http://127.0.0.1:8080/actuator/health/readiness']
       interval: 15s

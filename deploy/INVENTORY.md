@@ -1,0 +1,147 @@
+# Governed wider inventory — Linux operator procedure
+
+Wider registration is disabled by default. The saved native baseline is
+`vzljot-operations:native-runtime-baseline-20261005`, image
+`sha256:bccda47cc88aa56b6eef829187e83336255c3d10c43d8660ab86247a13594930`.
+Its archive, complete committed source and successful gate evidence are retained
+at `artifacts/releases/native-runtime-baseline-20261005` on homeserver-ts.
+It is built and verified, not deployed or FULL-rollback-certified. The running
+activation-diagnostics release continues the narrow PILOT.
+
+All production captures, decisions, permits, private configuration and images stay
+on Linux. No credentials, private data, image archive or backup key is transferred
+to the Mac. The owner decision currently remains deferred; do not edit its
+meaning to make the following commands pass.
+
+## Required evidence
+
+1. A current native capture packet made by `inventory_handoff_review.py`, with its
+   source/image bytes revalidated and an explicit scope/date decision bound to the
+   packet and policy hashes. The packet's application image must be the candidate.
+   Both captures must carry the same configured source identity from the actual
+   deployed Docker environment and truststore. Historical unbound captures remain
+   reviewable, but cannot produce a production permit; collect a new bound pair.
+2. A separate `inventory-full-image-compatibility-v1` report from an isolated
+   Linux drill against distinct saved candidate and fallback images. Both actual
+   Docker IDs and archive hashes must match. The report names four retained state
+   files: before, candidateRestart, rollback and candidateReturn. Their actual
+   bytes must match, retaining FULL ownership, PAUSED control, canonical native
+   audit, topology/attachment History/outbox, durable counters and pilot reading
+   pointer. Authenticated inventory, History and selected workbook checks and
+   obsolete-image refusal are also required. Synthetic compatibility evidence
+   never approves source mapping or live capability.
+3. A separate operator-installed `inventory-legacy-retirement-v1` record with
+   exactly installationId, sourceIdentitySha256, status RETIRED, reviewer, reason
+   and offset decidedAtUtc in addition to its version. It must describe actual
+   retirement of the former publisher for the same installation and SELECT
+   principal/truststore identity. A fixture or owner scope decision cannot replace
+   this evidence.
+
+Decision and retirement records are trusted operator artifacts. The tools validate
+structure, hashes and bindings; they do not authenticate their reviewers or create
+business approval. Authenticated application controls are a separate requirement.
+
+## Prepare the permit
+
+Run from `/home/appserver/vzljot-operations`, using actual retained artifact paths:
+
+```sh
+python3 tools/operations/inventory_production_release.py prepare-permit \
+  --packet artifacts/discovery/REVIEW/packet.json \
+  --decision artifacts/discovery/REVIEW/decision.json \
+  --compatibility artifacts/releases/FULL-DRILL/compatibility.json \
+  --retirement artifacts/discovery/REVIEW/legacy-retirement.json \
+  --candidate artifacts/releases/CANDIDATE \
+  --rollback artifacts/releases/COMPATIBLE-FALLBACK \
+  --output artifacts/releases/CANDIDATE/permit.json
+```
+
+This revalidates the whole source packet/decision, actual saved and Docker image
+identities, FULL retained-state evidence and the configured source/truststore.
+It creates a new mode-0444 permit and returns its SHA-256 and canonical runtime
+policy hash. Existing output is never replaced. It neither changes ownership nor
+starts source calls. Deferred, changed, incomplete or PILOT-only evidence fails.
+
+Install only that reviewed file into `deploy/inventory-permit/permit.json`, retain
+mode 0444, and give the directory traversal/read permission for application UID
+10001 (0711 or 0755). Compose mounts it read-only at `/app/inventory-permit`.
+Set the five documented `VZLJOT_INVENTORY_*` configuration fields in the private
+Linux environment: enabled true, schedule-enabled as chosen, absolute container
+permit path, exact permit hash, and actual candidate Docker ID without `sha256:`.
+Do not replace the running image until the configuration preflight below passes.
+
+## Deployment/image preflight
+
+```sh
+python3 tools/operations/inventory_production_release.py preflight \
+  --release artifacts/releases/CANDIDATE \
+  --packet artifacts/discovery/REVIEW/packet.json \
+  --decision artifacts/discovery/REVIEW/decision.json \
+  --compatibility artifacts/releases/FULL-DRILL/compatibility.json \
+  --retirement artifacts/discovery/REVIEW/legacy-retirement.json \
+  --candidate artifacts/releases/CANDIDATE \
+  --rollback artifacts/releases/COMPATIBLE-FALLBACK
+```
+
+The check reads local PostgreSQL ownership/audit and rendered Compose configuration
+without printing private environment values. All FULL installations must have
+canonical native audit, matching epochs and PAUSED control. The target must be
+explicitly reviewed as candidate or compatible fallback; the referenced FULL
+report and source fingerprint must match. Enabled native registration also checks
+actual Compose image identity, running-image environment pin, exact reconstructed
+permit, source/truststore identity, read-only mounts and file permissions.
+An enable flag or environment image claim cannot replace these checks.
+With registration disabled and PILOT-only ownership, source decisions are not
+required for an ordinary application update. Saved image/archive identity and the
+selected Compose image still must match. Preflight never alters ownership.
+
+Follow the encrypted backup/isolated restore and migration/runtime-role procedures
+in `HARDENING.md`. Re-run preflight immediately before replacing the image while
+holding the deployment/backup lock. Keep the prior compatible image archive.
+After startup inspect actual container `.Image`, secure readiness, protected
+metrics and immutable History grants; never infer correctness from its mutable tag.
+
+## Authenticated handoff and control
+
+Use a current administrator session with `integrations.manage`; complete any
+required password change first. Retain its CSRF token. Read
+`GET /api/v1/administration/inventory/{installation}` for the current epoch,
+policy hash and fingerprint. Registration disabled yields no operator endpoints.
+
+Request a password proof through `POST /api/v1/session/reauthenticate` for exactly
+`inventory.handoff`, `inventory.pause`, `inventory.resume` or `inventory.refresh`.
+Use the same browser/session and current CSRF token for the corresponding POST.
+Proofs expire after five minutes and are consumed once. Do not put credentials or
+proofs in shell command arguments or retained logs.
+
+Handoff/pause/resume bodies contain expectedEpoch, expectedPolicyHash,
+reauthenticationProof and a human reason (1–500 characters). Refresh omits
+expectedPolicyHash. Use the current policy hash for pause/resume, and the prepared
+candidate policy for the initial handoff. A stale/missing epoch, revoked role,
+password rotation or wrong/expired/foreign-session proof is refused. Ownership,
+control, real actor History, outbox and proof consumption commit atomically.
+
+Handoff moves an existing PILOT owner to FULL. Verify its linked History event,
+then require a successful current-epoch publication before claiming freshness.
+Native scheduling uses the durable two-minute cadence and bounded retry/backoff;
+PILOT and PAUSED states perform no full capture. Source failures retain the last
+good topology and reading pointer. Stop and investigate an activation conflict.
+
+## Pause, compatible rollback and reviewed replacement
+
+Pause with the current epoch/policy and a fresh inventory.pause proof. Confirm
+PAUSED and the advanced epoch. Late captures are fenced; FULL ownership and data
+remain retained. A compatible application-image rollback never rewrites ownership
+to PILOT or deletes/backfills audit/control/counters. Preflight the fallback image
+with the original report; select its actual ID in the private running-image pin.
+Restore/restart only using the compatible fallback, then verify retained state and
+metrics. Resume requires an explicit authenticated operation and a successful
+publication at the new epoch. An older PILOT-only release is refused for FULL.
+
+For a newly reviewed third image, first pause on an image permitted by both the
+old and replacement permit. Install/restart with the replacement permit, resume
+using the old current policy hash (the new descriptor is committed atomically),
+then pause again under the new descriptor before deploying the new candidate.
+The source identity must remain unchanged. Reconfiguration alone cannot replace
+an ACTIVE policy or authorize a new source. An incompatible source identity needs
+separate engineering and review; no migration of ownership is inferred.

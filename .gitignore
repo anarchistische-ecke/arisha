@@ -21,3 +21,7 @@ frontend/playwright-report/
 
 # Separate, server-only discovery credentials
 .discovery-credentials.*
+
+# Reviewed production permits remain on Linux and are mounted read-only.
+deploy/inventory-permit/*
+!deploy/inventory-permit/.gitkeep

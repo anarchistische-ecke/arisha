@@ -28,9 +28,19 @@ The file is a trusted operator deployment artifact, not an authenticated owner
 signature. Runtime hash/shape checks do not establish truth of assertions in a
 forged operator file or prove a Docker image identity supplied through environment.
 Host-side evidence validation and actual saved/running-image checks are required
-before installing it. Runtime operator authentication is an additional boundary.
+before installing it. `tools/operations/inventory_production_release.py` now
+reconstructs a permit from revalidated source/decision, FULL image pair/state-file
+evidence, actual Docker identities, retired-process record and source/truststore
+binding. Deployment preflight also reads canonical FULL control/audit and rendered
+Compose environment/mounts, refusing an ACTIVE control, unreviewed image, mismatched
+image pin, changed/writable permit or source configuration. See the
+[Linux operator procedure](../../deploy/INVENTORY.md).
+Runtime operator authentication is an additional boundary.
 A real permit cannot be generated from the current deferred owner template;
 production activation remains unavailable until all referenced evidence exists.
+New native captures bind actual deployed SQL configuration/truststore identity into
+their policy; both captures must match. Older unbound review packets remain valid
+historical evidence, but are refused as runtime permits.
 
 Every admission and publication rechecks the pinned permit and source truststore.
 A changed/deleted/writable/symlinked file or changed source configuration refuses
@@ -104,7 +114,22 @@ foreign-session proofs, immutable audit/outbox rollback, timer cadence, pause/re
 late publication fencing and retained topology/counters/reading pointer after failures.
 Six permit tests cover changed bytes, writable/symlinked/duplicate/oversized inputs,
 candidate/rollback identity and source truststore binding. No production credentials
-or live handoff are used. Host-side permit construction, actual image guards and
-FULL rollback evidence remain open in the
+or live handoff are used. Linux end-to-end guard execution and FULL saved-image
+rollback evidence remain open in the
 [engineering execution ledger](remaining-engineering-goal-2026-10-05.md).
-Deployment remains the healthy activation-diagnostics image.
+Deployment remains the healthy activation-diagnostics image. The separately saved
+baseline from committed source `f577c68` is image
+`sha256:bccda47cc88aa56b6eef829187e83336255c3d10c43d8660ab86247a13594930`,
+archive SHA-256 `d7c2ff1cb09fd23a17c39c56e65904f320f6fb20c85497e4099297191edd2206`,
+retained only on Linux at `artifacts/releases/native-runtime-baseline-20261005`.
+Its three static files matched the gate, native classes/default-off configuration
+were inspected in a never-started container, and no image was deployed. The host
+guards have 15 passing tests. The updated full gate passed at
+`artifacts/verification/20261005T183308Z-bigwork-verify-9d01877cd97b` with the same
+298 backend/110 frontend/12 Chromium counts, 146 discovery and 57 operations
+tests, zero backend skips and workspace comparison MATCH. The native source
+binding/permit/mount/image guards and success/failure CI retention are included.
+FULL pair validation remains open. An attempted baseline PILOT restore did not
+start: SSH to homeserver-ts became unavailable after the successful build. No
+restore helper was uploaded or remote restore job dispatched; no deployment,
+source capture, ownership or private environment change was performed.

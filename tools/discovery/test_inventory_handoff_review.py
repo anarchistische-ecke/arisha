@@ -213,6 +213,18 @@ class NativeHandoffReviewTest(unittest.TestCase):
             self.assertIn(POLICY[name], java)
         self.assertNotEqual(VERSION, 'inventory-fixture-handoff-v1')
 
+    def test_new_source_binding_requires_both_captures_from_the_same_configured_identity(self):
+        self.edit('public-summary.json',lambda v:v.update(sourceIdentitySha256='d'*64))
+        with self.assertRaises(ValueError):self.make()
+        self.edit('public-summary.json',lambda v:v.update(sourceIdentitySha256='e'*64),self.previous)
+        with self.assertRaises(ValueError):self.make()
+        self.edit('public-summary.json',lambda v:v.update(sourceIdentitySha256='d'*64),self.previous)
+        value=self.make()
+        self.assertEqual(value['policy']['sourceIdentitySha256'],'d'*64)
+        revalidate(self.root,value)
+        self.edit('public-summary.json',lambda v:v.update(sourceIdentitySha256='e'*64))
+        with self.assertRaises(ValueError):revalidate(self.root,value)
+
     def test_cli_refuses_source_review_storage_on_mac_without_reading_private_inputs(self):
         result = subprocess.run([sys.executable, '-c',
             'import runpy,sys; sys.platform="darwin"; runpy.run_path(sys.argv.pop(1),run_name="__main__")',
