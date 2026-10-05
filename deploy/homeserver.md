@@ -1775,3 +1775,68 @@ scope; retain the upgraded host diagnostics on that rollback. Governed productio
 driver/configuration, reviewed mapping/scope/date and evidence binding, FULL image
 rollback, legacy-process retirement and measured live outage/reconciliation/load
 remain open. Wider ingestion stays disabled and Phase 1 remains unaccepted.
+
+
+## Native handoff review preflight — 5 October 2026
+
+The Linux-only [scope/date review preflight](../docs/workspace/native-inventory-handoff-review-2026-10-05.md)
+binds complete current/prior native captures, fixed projection policy and the actual
+saved deployed image archive into a private owner-review packet. It rehashes and
+reconstructs every packet fact during validation. The template is deferred;
+record validation does not authenticate a reviewer or authorize runtime activation.
+Existing PILOT recovery remains explicitly insufficient for FULL image compatibility.
+
+The full gate passed 279 backend tests with zero skips, 110 frontend tests,
+12 Chromium scenarios, 145 discovery and 42 operations tests, plus role/security/
+verification/contract checks. Evidence:
+`artifacts/verification/20261005T132130Z-bigwork-verify-3313df2cf5e0`.
+Fifteen new discovery regressions exercise input/image/policy/fact binding,
+complete consistent native capture/date checks, identity drift, explicit decisions,
+private immutable storage and path/symlink/JSON/privacy refusals. Tested source
+hashes match; only documentation changed after the gate. Temporary gate resources
+were removed. No backend/frontend/OpenAPI or application-image change is involved.
+
+At 13:20:28 UTC (16:20:28 Moscow), the existing Linux native probe used the exact
+healthy saved activation-diagnostics image
+`sha256:017ae67e87e39d408c9917e013fa5012bdca4247d2cbe298c8957016bab28491`,
+existing SELECT grants and SNAPSHOT settings. The bounded topology capture passed
+in about 0.346 seconds, with the unchanged projection fingerprint
+`711dcedd8a3335a58af86e7075c7a77f5463f83cf5c61b2c8f75773419dd3906`.
+Counts: 40 addresses, 386 nodes, 2,247 devices, 2,269 attachments and 385 schemes;
+12 unattached and 34 multiply attached devices; no hidden/excluded rows in this
+capture. All five groups have zero added/changed/no-longer-observed rows compared
+with the retained 3 October capture. Zero date-conversion mismatches were observed
+across all four fields. Date checks are a separate transaction from topology.
+This is refreshed technical evidence; it does not approve mapping or activation.
+
+Private Linux capture `artifacts/discovery/native-inventory-20261005-handoff-v1/`
+retains evidence SHA-256
+`96f1f21141d77023a8261a5c3dfa6a01d3e4d95d159a27f24aac1ac7016aeb8a`
+and private snapshot SHA-256
+`1ccc3f0db438e184ca54474e87664c61fa659784ecccf4d556fefc05223e11b8`.
+Review directory `artifacts/discovery/native-handoff-review-20261005-v1/` contains
+packet SHA-256
+`b198444b52178e0d2fdac155b72896d4afbcb8e1861ee5a769b70f78fee28aef`
+and policy SHA-256
+`d73cf71b45aa3ee3e496417129647db7ca6ae6ad733e4c3a6454e19e68fecba6`.
+The template starts at DEFER; no owner decision was fabricated. Files are 0600,
+directories 0700. Source, incremental Git bundle, complete gate evidence and
+aggregate review/live reports are retained under
+`artifacts/releases/native-handoff-review-20261005/`.
+
+Live checks at 13:26:34 UTC (16:26:34 Moscow) passed CA-validated homepage/readiness
+200, anonymous protected pilot/UUTE/metrics 401, collector, monitor and encrypted
+backup hashes. Production retains the exact activation-diagnostics image, UID10001,
+production profile and readable truststore; certificate directory remains 0711.
+V14, 168 selected readings, one active device and PILOT epoch zero remain; FULL
+owners, wider snapshots/runtime/control and UUTE bindings are empty. The reading
+pointer matches; pilot refresh succeeded at 13:25:00 UTC with no error. History
+UPDATE/DELETE remain denied. Packet revalidation passed and native temporary
+adapter/credential directories were removed. Seven Linux-only encrypted backups
+remain. Raw rows, image archives and credentials were not copied to Mac.
+
+This source/tools increment requires no restart, migration, ownership transfer or
+application-image cutover. Scope/date review, governed production driver and source/
+installation binding, FULL rollback, legacy retirement, operator authorization and
+measured live outage/reconciliation/load remain open. Wider ingestion stays disabled
+and Phase 1 remains unaccepted.

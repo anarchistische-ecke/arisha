@@ -67,6 +67,8 @@ publication, retaining the slot until physical completion.
 [Audited activation diagnostics](workspace/activation-diagnostics-2026-10-05.md)
 now expose pause/control conflict consistently in application metrics and Linux
 monitoring, using a shared canonical policy/audit check.
+A Linux-only [native scope/date review preflight](workspace/native-inventory-handoff-review-2026-10-05.md)
+now binds captured evidence and saved-image bytes into an explicit review packet.
 Next is governed production refresh scheduling and handoff,
 retaining explicit scope/date-projection and rollback-policy review gates. The full frozen identity
 block and available
@@ -1183,3 +1185,47 @@ contains saved-image/source hashes and retained initial-attempt evidence.
 Governed live driver/configuration, reviewed mapping/scope/date policy, FULL image
 rollback/legacy-process retirement and measured live outage/reconciliation/load
 remain open. Wider ingestion stays disabled and Phase 1 remains unaccepted.
+
+
+## Native handoff review preflight — 5 October 2026
+
+The [review contract](workspace/native-inventory-handoff-review-2026-10-05.md)
+prepares a Linux-only owner packet from current/prior native topology and date
+evidence plus a hash-checked saved production image. It requires complete matched
+projections, consistent capture, exact bounded counts and zero local-date
+conversion mismatches. Changes are compared by external identity; only aggregate
+counts, hashes and fixed policies leave the private inputs. Every packet fact
+and input hash is recomputed during review revalidation.
+
+The review template defaults to DEFER. A recorded scope/date decision binds the
+exact packet and policy and requires a reviewer, reason and offset timestamp.
+Validation checks structure/evidence binding without authenticating the reviewer
+or authorizing a driver. PILOT restore evidence cannot satisfy FULL image rollback.
+Production source/installation binding, driver implementation, FULL rollback,
+legacy-process retirement, operator authorization and measured live outage/
+reconciliation/load remain open. No migration, writer, scheduler or source access
+is introduced by this review tool; wider ingestion remains disabled and Phase 1
+remains unaccepted.
+
+The full gate passed 279 backend tests with zero skips, 110 frontend tests,
+12 Chromium scenarios, 145 discovery and 42 operations tests, plus PostgreSQL
+roles, security-builder, verification and generated-contract checks. Evidence:
+`artifacts/verification/20261005T132130Z-bigwork-verify-3313df2cf5e0`.
+Fifteen new regressions cover hash/image/capture binding, structural decisions,
+policy/fact tampering, native failure, date mismatch, identity comparisons,
+immutable/private storage and path/JSON/privacy refusal. Tested source hashes
+match; only documentation was changed afterward. Gate resources were removed.
+
+A fresh native capture on `homeserver-ts` at 16:20:28 Moscow used the exact healthy
+activation-diagnostics image and existing SELECT permissions. SNAPSHOT/type and
+local-date checks passed: 40 addresses, 386 nodes, 2,247 devices, 2,269 attachments
+and 385 schemes; 12 devices are unattached and 34 multiply attached. No projected
+row changed since 3 October and all date mismatches remain zero. The private
+hash-bound review packet and deferred template are retained on Linux under
+`artifacts/discovery/native-handoff-review-20261005-v1/`; no owner decision was
+fabricated. Fresh HTTPS readiness/anonymous denial, collector, monitor and backup
+hash checks passed at 16:26:34 Moscow. Production retains V14, 168 readings, one
+active device, PILOT epoch zero and no FULL owners/wider/control/runtime/UUTE rows;
+History UPDATE/DELETE remain denied. Seven Linux-only encrypted backups remain.
+See the [source/evidence record](../deploy/homeserver.md#native-handoff-review-preflight--5-october-2026).
+This increment changes no application image or production source caller.
