@@ -1167,8 +1167,19 @@ publication epoch/fingerprint fencing and exact read-only monitor/collector pari
 The initial Linux restore exposed JIT compilation exceeding the diagnostic
 statement guard; a runtime-role probe with JIT disabled passed in 0.274 seconds.
 The correction disables JIT only within diagnostic transactions/sessions, preserving
-ordinary/global defaults, and retains failed-attempt evidence. Corrected-image
-Linux recovery/live evidence follows. Governed live driver/configuration,
-reviewed mapping/scope/date policy, FULL image rollback/legacy-process retirement,
-and measured live outage/reconciliation/load remain open. Wider ingestion stays
-disabled and Phase 1 remains unaccepted.
+ordinary/global defaults, and retains failed-attempt evidence. Corrected source
+`16978cf3e6acc28f6d1b7237add04219fd298622` is deployed on `homeserver-ts` as
+`activation-diagnostics-20261005`, verified at 15:52:31 Moscow. Exact saved-image
+encrypted HTTPS recovery passed in 208.22 seconds with three verified artifacts
+and all expanded audit/control restart and parity checks. Trusted HTTPS readiness,
+anonymous metric denial, fresh collector, monitor, backup hashes and all three
+frontend hashes pass. Production remains V14, PILOT epoch zero, with 168 selected
+readings, one active device, empty control and no wider snapshots/runtime rows or
+UUTE bindings. History UPDATE/DELETE remain denied. Temporary recovery/build
+resources were removed; seven Linux-only encrypted backups remain. The
+[deployment record](../deploy/homeserver.md#audited-activation-diagnostics-release--5-october-2026)
+contains saved-image/source hashes and retained initial-attempt evidence.
+
+Governed live driver/configuration, reviewed mapping/scope/date policy, FULL image
+rollback/legacy-process retirement and measured live outage/reconciliation/load
+remain open. Wider ingestion stays disabled and Phase 1 remains unaccepted.

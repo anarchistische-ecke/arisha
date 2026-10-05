@@ -1685,7 +1685,7 @@ Deleted control cannot hide audited scope; a fixture descriptor cannot approve a
 native source. Old SQLite samples retain unknown new fields without fabricated
 zeros. See the [contract](../docs/workspace/activation-diagnostics-2026-10-05.md).
 
-The final full gate passed 278 backend tests with zero skips, 110 frontend tests,
+The initial full gate passed 278 backend tests with zero skips, 110 frontend tests,
 12 Chromium scenarios, 130 discovery and 42 operations tests, plus PostgreSQL
 roles, security-builder, verification and generated-contract checks. Evidence:
 `artifacts/verification/20261005T121525Z-bigwork-verify-fa39b662ada0`.
@@ -1729,4 +1729,49 @@ Its image, source, gate evidence, backup metadata and logs are retained under
 The runtime-role prototype with JIT disabled passed in 0.274 seconds. Its plan
 estimate enabled 150 JIT functions with inlining/optimization even at zero scope.
 The correction scopes JIT disabling to diagnostic transactions/sessions and keeps
-ordinary database/role defaults. Corrected-image recovery/live evidence follows.
+ordinary database/role defaults.
+
+Corrected source `16978cf3e6acc28f6d1b7237add04219fd298622` replaced the initial
+image under the same release tag. Saved image digest:
+`sha256:017ae67e87e39d408c9917e013fa5012bdca4247d2cbe298c8957016bab28491`.
+Corrected source archive SHA-256:
+`979c6704ba9691cd094cae321d4412c7efbdcb1acaf6397b946099fa3c2f33db`;
+image archive SHA-256:
+`f27146099b8dd1135f771ac773a1cad5884ac00945d64fbb4564f9391debb531`.
+The corrected full gate passed 279 backend tests with zero skips, 110 frontend,
+12 Chromium, 130 discovery and 42 operations tests, including an additional
+transaction-local JIT reset regression. Evidence:
+`artifacts/verification/20261005T123634Z-bigwork-verify-e8c3c076d0ba`.
+Tested implementation hashes match; only documentation changed during the gate.
+
+Corrected postdeployment point `20261005T124800.705922Z.tar.gz.age` passed exact
+saved-image encrypted trusted-HTTPS recovery in 208.22 seconds, 35.09 seconds old
+at exercise start. Three original artifacts and account/password/source-limit,
+search, History, jobs/SSE, readings/filter/selected XLSX and metric workflows passed.
+The expanded exercise verified audited pause across restart, altered/deleted
+control rejection, resume publication/epoch/fingerprint fencing and exact Linux
+monitor/collector parity through read-only queries using the actual runtime role.
+Source connectors and automatic refresh were disabled; production was not modified.
+This is same-server recovery evidence; FULL handoff approval remains open.
+
+Status is `DEPLOYED_VERIFIED` at 12:52:31 UTC (15:52:31 Moscow). Running image,
+saved digest, UID 10001 and production profile match. All three frontend hashes
+and all 407 deployed source members matched their tested/saved artifacts before
+the later documentation update. CA-validated homepage/readiness return 200;
+anonymous pilot administration, UUTE and inventory metrics return 401. A fresh
+collector observation reports zero paused/conflicting scopes. Monitor and
+encrypted-backup hash checks pass; certificate-directory mode remains 0711.
+
+Production remains V14 with 168 selected pilot readings and one active device,
+PILOT epoch zero, no active UUTE bindings, no wider snapshots/runtime rows and
+empty activation control. The reading pointer matches the pilot selection.
+Refresh succeeded at 12:50:56 UTC with no error; History UPDATE/DELETE remain
+denied. Restore containers/networks/volumes and decrypted directories were
+removed, as was temporary build source. Seven Linux-only encrypted backups remain;
+production data, keys and image archives were not transferred to Mac.
+
+The saved source-admission image remains the recovery target for current PILOT
+scope; retain the upgraded host diagnostics on that rollback. Governed production
+driver/configuration, reviewed mapping/scope/date and evidence binding, FULL image
+rollback, legacy-process retirement and measured live outage/reconciliation/load
+remain open. Wider ingestion stays disabled and Phase 1 remains unaccepted.

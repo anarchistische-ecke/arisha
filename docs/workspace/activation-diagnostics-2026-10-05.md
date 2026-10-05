@@ -74,7 +74,13 @@ Durable counters are retained. Only the disposable fixture is removed; its
 append-only History remains until the entire restored database is destroyed.
 Source connections and automatic refresh remain disabled throughout the restore.
 
-Full-gate, saved-image and Linux recovery evidence are recorded in the readiness
-plan and deployment record. Wider ingestion remains disabled; the governed live
-driver/configuration, owner-reviewed scope/date semantics, FULL image rollback,
-legacy-process retirement and live outage/reconciliation/load remain open.
+The final gate passed 279 backend tests with zero skips, 110 frontend tests,
+12 Chromium scenarios, 130 discovery and 42 operations tests. Evidence:
+`artifacts/verification/20261005T123634Z-bigwork-verify-e8c3c076d0ba`.
+The corrected saved-image encrypted restore passed on Linux in 208.22 seconds,
+including audited-control restart and monitor/collector parity. The
+[deployment record](../../deploy/homeserver.md#audited-activation-diagnostics-release--5-october-2026)
+records source/image hashes, live verification and the retained initial JIT-timeout
+attempt. Wider ingestion remains disabled; the governed live driver/configuration,
+owner-reviewed scope/date semantics, FULL image rollback, legacy-process retirement
+and live outage/reconciliation/load remain open.
