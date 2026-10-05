@@ -1,6 +1,6 @@
 # Project readiness and completion plan
 
-Current assessment: 4 October 2026. Historical assessments and implementation
+Current assessment: 5 October 2026. Historical assessments and implementation
 records remain in Git and the [deployment record](../deploy/homeserver.md).
 The [delivery plan](07-delivery-and-verification.md) defines acceptance; this
 summary does not substitute for owner or technical approval.
@@ -1033,3 +1033,17 @@ passed. Tested implementation hashes match this workspace; only documentation
 was edited during verification. Temporary gate services and the checkout were
 removed. This is source verification; the production image remains the existing
 inventory-diagnostics release.
+
+Source `821d241` and full-gate evidence are retained and hash-verified on Linux
+under `artifacts/releases/fixture-scheduling-20261004/`, with status
+`SOURCE_VERIFIED_NOT_DEPLOYED` at 13:29:46 Moscow on 5 October. The full source tar
+is independently usable; the incremental bundle requires the retained bounded-
+capture commit `5da14a9`. The configured Tailscale SSH proxy timed out during
+transfer; the LAN route succeeded using the existing configured host-key alias
+and strict verification. No SSH configuration was changed.
+
+Fresh trusted HTTPS readiness and anonymous metric denial, monitor and encrypted-
+backup integrity checks passed. The app is healthy on the existing image and V13,
+with 168 selected pilot readings and zero FULL owners, wider snapshots or runtime
+rows. No application restart, ownership transfer or live activation was performed.
+See the [source-retention record](../deploy/homeserver.md#fixture-scheduling-source-retention--5-october-2026).

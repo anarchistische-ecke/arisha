@@ -1513,3 +1513,38 @@ application encrypted backup set. See the [collector contract](../docs/workspace
 and [operations/rollback instructions](HARDENING.md#local-metrics-collector).
 Wider ingestion, mapping/scope/date review and governed scheduling/handoff/rollback
 remain pending; Phase 1 remains unaccepted.
+
+## Fixture scheduling source retention — 5 October 2026
+
+Source `821d24128b425c5379064dd5c78066911eb77ded` adds opt-in disposable-fixture
+timers with immutable registration, expected-epoch admission, durable retry/cadence,
+independent bounded workers and failure/shutdown handling. The production profile
+excludes the scheduler even when verification and the opt-in setting are enabled.
+See the [scheduling contract](../docs/workspace/fixture-inventory-scheduling-2026-10-04.md).
+
+The full gate passed 256 backend tests without skips, 110 frontend tests and
+12 Chromium scenarios, plus 130 discovery, 36 operations, role, security,
+verification and generated-contract checks. Evidence:
+`artifacts/verification/20261004T181203Z-bigwork-verify-545782cb39d9`.
+All tested implementation hashes match. The source tar, incremental Git bundle,
+full-gate archive and sanitized `source-verification.json` are retained in the
+owner-only Linux directory `artifacts/releases/fixture-scheduling-20261004/`.
+Archive hashes and code members were verified there at 10:29:46 UTC (13:29:46
+Moscow). The tar is complete source; the bundle requires the previously retained
+bounded-capture commit `5da14a9c07f5fc92e79e9ae93f65e2a1e9fc9bd2`.
+
+Status is `SOURCE_VERIFIED_NOT_DEPLOYED`. Production is healthy on
+`vzljot-operations:inventory-diagnostics-20261003`, V13, with 168 selected pilot
+readings, zero FULL owners, zero wider snapshot states and zero runtime rows.
+CA-validated HTTPS readiness returned 200 and anonymous inventory-metric access
+returned 401. The local monitor and encrypted-backup hash check passed without
+failures or deferred checks. No application restart, source grant, schema change
+or ownership handoff was needed for source retention.
+
+The configured Tailscale SSH proxy stalled; the interrupted archive transfer was
+replaced and all final archive hashes verified. Transfer and verification succeeded
+via the LAN using `ssh -o ProxyCommand=none -o Hostname=192.168.1.4
+-o StrictHostKeyChecking=yes homeserver-ts`, retaining the existing
+`homeserver.taild0c017.ts.net` host-key alias and account. No permanent SSH settings
+or host keys were changed. Live driver/configuration, audited handoff/rollback and
+mapping/scope/date review remain open; wider ingestion stays disabled.
