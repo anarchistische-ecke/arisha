@@ -43,6 +43,8 @@ class InventoryCoexistenceIntegrationTest {
     @Autowired InventorySnapshotPublisher publisher;
     @Autowired InventoryFixtureOwnership handoff;
     @Autowired InventoryPublicationOwnership ownership;
+    @Autowired InventoryDiagnosticsRepository diagnostics;
+    @Autowired ru.vzljot.platform.history.HistoryWriter history;
     @Autowired PlatformTransactionManager transactions;
     @MockitoBean Clock clock;
     Instant now;
@@ -191,6 +193,55 @@ class InventoryCoexistenceIntegrationTest {
         assertThatThrownBy(()->service.statusFixture(INSTALLATION)).isInstanceOf(AccessDeniedException.class);
     }
     long auditCount() { return jdbc.queryForObject("SELECT count(*) FROM change_event WHERE entity_type='INVENTORY_OWNERSHIP'",Long.class); }
+    @Test void diagnosticsReportPauseBeforeObsoleteSnapshotAndRequireNewPublicationAfterResume() {
+        activate();
+        assertThat(diagnostics.collect(now)).containsEntry("fresh",1.0).containsEntry("paused",0.0);
+        handoff.pauseFixture(INSTALLATION,1,review().policyHash());
+        var retained=topology();
+        assertThat(diagnostics.collect(now)).containsEntry("paused",1.0).containsEntry("fresh",0.0).containsEntry("epoch_mismatch",0.0);
+        assertThat(topology()).isEqualTo(retained);
+        handoff.resumeFixture(INSTALLATION,2,review());
+        assertThat(diagnostics.collect(now)).containsEntry("epoch_mismatch",1.0).containsEntry("paused",0.0).containsEntry("fresh",0.0);
+        publish("SERIAL");
+        assertThat(diagnostics.collect(now)).containsEntry("fresh",1.0).containsEntry("activation_conflict",0.0);
+    }
+    @Test void diagnosticsRejectDriftAndDeletedControlDespiteRecentSuccessfulPublication() {
+        activate();
+        jdbc.update("UPDATE inventory_activation_control SET reviewed_fingerprint=? WHERE installation_id=?","e".repeat(64),INSTALLATION);
+        assertThat(diagnostics.collect(now)).containsEntry("activation_conflict",1.0).containsEntry("fresh",0.0);
+        jdbc.update("UPDATE inventory_activation_control SET reviewed_fingerprint=?,owner_epoch=9 WHERE installation_id=?",review().projectionFingerprint(),INSTALLATION);
+        assertThat(diagnostics.collect(now)).containsEntry("activation_conflict",1.0);
+        jdbc.update("DELETE FROM inventory_activation_control WHERE installation_id=?",INSTALLATION);
+        assertThat(diagnostics.collect(now)).containsEntry("activation_conflict",1.0).containsEntry("fresh",0.0);
+    }
+    @Test void diagnosticsCannotAcceptFixtureReviewAsNativeSourceApprovalOrUnreviewedFingerprint() {
+        activate();
+        jdbc.update("UPDATE inventory_snapshot_state SET schema_fingerprint=? WHERE installation_id=?","e".repeat(64),INSTALLATION);
+        assertThat(diagnostics.collect(now)).containsEntry("activation_conflict",1.0).containsEntry("fresh",0.0);
+        jdbc.update("UPDATE inventory_snapshot_state SET schema_fingerprint=? WHERE installation_id=?",review().projectionFingerprint(),INSTALLATION);
+        jdbc.update("UPDATE vzljot_installation SET database_product='Microsoft SQL Server' WHERE id=?",INSTALLATION);
+        assertThat(diagnostics.collect(now)).containsEntry("activation_conflict",1.0).containsEntry("fresh",0.0);
+    }
+    @Test void matchingForgedAuditAndControlCannotBypassCanonicalPolicyHash() {
+        activate();
+        var metadata=new LinkedHashMap<String,Object>(review().metadata());
+        metadata.put("fixtureOnly",true);metadata.put("actorKind","FIXTURE_PRINCIPAL");metadata.put("projectionFingerprint",review().projectionFingerprint());
+        String forged="f".repeat(64);
+        var event=history.record(new ru.vzljot.platform.history.HistoryWriter.Change("INVENTORY_OWNERSHIP",INSTALLATION,
+            "INVENTORY_OWNERSHIP_HANDED_OFF","APPLICATION",null,now,"EXACT",null,now,null,
+            Map.of("owner","FULL","epoch",1,"state","ACTIVE","policyHash",forged),metadata,Map.of()));
+        jdbc.update("UPDATE inventory_activation_control SET policy_hash=?,last_event_id=? WHERE installation_id=?",forged,event,INSTALLATION);
+        assertThat(diagnostics.collect(now)).containsEntry("activation_conflict",1.0).containsEntry("fresh",0.0);
+        fails("INVENTORY_ACTIVATION_CONFLICT",()->service.refreshFixture(INSTALLATION,()->{throw new AssertionError("Forged policy");}));
+    }
+    @Test void auditedScopeRemainsMonitoredAfterPublicationAndControlDisappear() {
+        activate();
+        jdbc.update("DELETE FROM inventory_activation_control WHERE installation_id=?",INSTALLATION);
+        jdbc.update("DELETE FROM inventory_snapshot_state WHERE installation_id=?",INSTALLATION);
+        jdbc.update("DELETE FROM inventory_refresh_runtime WHERE installation_id=?",INSTALLATION);
+        jdbc.update("DELETE FROM inventory_publication_owner WHERE installation_id=?",INSTALLATION);
+        assertThat(diagnostics.collect(now)).containsEntry("monitored",1.0).containsEntry("owner_conflict",1.0).containsEntry("fresh",0.0);
+    }
     Map<String,String> publishedData() {
         var result=topology();result.keySet().removeAll(Set.of("inventory_publication_owner","inventory_activation_control","change_event","outbox_event"));return result;
     }

@@ -64,6 +64,9 @@ ownership during refresh recovery.
 Nonblocking [source and pilot admission](workspace/source-admission-2026-10-05.md)
 now refuses concurrent calls without queuing behind a stalled SQL read or pilot
 publication, retaining the slot until physical completion.
+[Audited activation diagnostics](workspace/activation-diagnostics-2026-10-05.md)
+now expose pause/control conflict consistently in application metrics and Linux
+monitoring, using a shared canonical policy/audit check.
 Next is governed production refresh scheduling and handoff,
 retaining explicit scope/date-projection and rollback-policy review gates. The full frozen identity
 block and available
@@ -1134,3 +1137,34 @@ Production retains 168 selected readings, one active device and PILOT epoch zero
 with empty activation control and no wider snapshots/runtime rows/UUTE bindings.
 History UPDATE/DELETE remain denied. Temporary restore/build resources were
 removed; seven Linux-only encrypted backups remain.
+
+## Audited activation diagnostics — 5 October 2026
+
+The [activation-diagnostics contract](workspace/activation-diagnostics-2026-10-05.md)
+adds PAUSED and ACTIVATION_CONFLICT ahead of snapshot health in production metrics,
+the Linux monitor and local collector. A shared audit predicate validates event
+kind, immutable linkage, fixed policy and canonical descriptor hash. Missing or
+forged control, unreviewed current-epoch fingerprints and fixture approval on a
+native source cannot appear FRESH. Audited/control scope remains monitored even
+when publication/control evidence disappears. Old metric history retains unknown
+new fields without backfilling zeros. Pause/conflict alerts survive deferral.
+
+The full gate passed 278 backend tests with zero skips, 110 frontend tests,
+12 Chromium scenarios, 130 discovery and 42 operations tests, plus PostgreSQL
+roles, security-builder, verification and generated-contract checks. Evidence:
+`artifacts/verification/20261005T121525Z-bigwork-verify-fa39b662ada0`.
+Five new PostgreSQL regressions cover pause/resume visibility, control drift/deletion,
+synthetic/native and fingerprint refusal, canonical hash forgery, and audited scope
+retention. A real disposable PostgreSQL operations drill validates monitor/collector
+parity and transitions through V14, including eight audited-control scenarios.
+Legacy-history and alert-deferral regressions pass. Tested implementation hashes
+match; only documentation changed during the gate. Temporary gate resources were
+removed. There is no new migration, production writer or source caller.
+
+The encrypted restore's inventory-metric exercise now checks synthetic audit/
+control pause across a real restored-app restart, altered/deleted control, resumed
+publication epoch/fingerprint fencing and exact read-only monitor/collector parity.
+Linux deployment and recovery evidence follows. Governed live driver/configuration,
+reviewed mapping/scope/date policy, FULL image rollback/legacy-process retirement,
+and measured live outage/reconciliation/load remain open. Wider ingestion stays
+disabled and Phase 1 remains unaccepted.

@@ -31,7 +31,7 @@ class MetricsCollectorTest(unittest.TestCase):
 
     def test_sql_stays_identical_to_application_contract(self):
         java = (metrics.ROOT / 'backend/src/main/java/ru/vzljot/platform/inventory/InventoryDiagnosticsRepository.java').read_text()
-        sql = textwrap.dedent(java.split('static final String SQL="""')[1].split('""";')[0]).strip()
+        sql = textwrap.dedent(java.split('static final String SQL="""')[1].split('"""')[0]).strip()
         stored = Path(metrics.__file__).with_name('inventory_metrics.sql').read_text().split('\n', 1)[1].strip()
         self.assertEqual(sql.replace('?::timestamptz', 'CURRENT_TIMESTAMP'), stored)
         self.assertIn('BEGIN READ ONLY;', metrics.query_sql())
@@ -50,6 +50,31 @@ class MetricsCollectorTest(unittest.TestCase):
         for raw in ('{"inventory":{},"inventory":{},"pilot":{}}', 'null', 'x' * 8193):
             with self.assertRaises(ValueError):
                 metrics.parse_payload(raw)
+
+    def test_old_history_keeps_new_activation_fields_unknown_and_cannot_be_written_as_current(self):
+        legacy = payload()
+        del legacy['inventory']['paused']
+        del legacy['inventory']['activation_conflict']
+        with self.assertRaises(ValueError):
+            metrics.parse_payload(json.dumps(legacy))
+        self.collect()
+        with sqlite3.connect(self.directory / 'metrics.sqlite3') as db:
+            db.execute('UPDATE samples SET payload=?', (json.dumps(legacy),))
+        current = metrics.read_latest(self.directory)['values']
+        self.assertIsNone(current['inventory']['paused'])
+        self.assertIsNone(current['inventory']['activation_conflict'])
+        with self.assertRaises(ValueError):
+            metrics.parse_payload(json.dumps(current))
+        self.assertEqual('OK', self.collect(self.now + timedelta(seconds=60)))
+        self.assertEqual(0, metrics.read_latest(self.directory)['values']['inventory']['paused'])
+
+    def test_legacy_reader_does_not_accept_partial_new_fields_or_private_data(self):
+        for removed in (('paused',), ('activation_conflict',), ('paused','activation_conflict','failed')):
+            invalid = payload()
+            for key in removed:
+                del invalid['inventory'][key]
+            with self.assertRaises(ValueError):
+                metrics.parse_payload(json.dumps(invalid), historical=True)
 
     def test_restart_failure_deferral_and_recovery_keep_no_old_values(self):
         self.assertEqual('OK', self.collect())

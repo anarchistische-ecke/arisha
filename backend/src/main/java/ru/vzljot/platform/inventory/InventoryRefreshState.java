@@ -16,14 +16,7 @@ import static ru.vzljot.platform.inventory.InventoryPublicationOwnership.Owner.*
 @Service
 @Profile("verification & !production")
 class InventoryRefreshState {
-    private static final String CONTROL_VALID="""
-        e.id IS NOT NULL AND e.entity_type='INVENTORY_OWNERSHIP' AND e.entity_id=c.installation_id
-        AND e.source='APPLICATION' AND e.precision='EXACT' AND e.metadata->>'fixtureOnly'='true'
-        AND e.after_values->>'owner'='FULL' AND e.after_values->>'epoch'=c.owner_epoch::text
-        AND e.after_values->>'state'=c.state AND e.after_values->>'policyHash'=c.policy_hash
-        AND e.metadata->>'projectionFingerprint'=c.reviewed_fingerprint
-        AND (e.metadata-'actorKind'-'fixtureOnly'-'projectionFingerprint')=c.review
-        """;
+    private static final String CONTROL_VALID=InventoryActivationAudit.VALID;
     private final JdbcTemplate jdbc;
     private final Clock clock;
     private final InventoryPublicationOwnership ownership;

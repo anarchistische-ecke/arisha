@@ -28,7 +28,7 @@ public class InventoryDiagnosticsMetrics {
         Gauge.builder("vzljot.inventory.diagnostics.available",this,m->m.available()).register(metrics);
         for(var key:java.util.List.of("monitored","full_owners","runtime_missing","runtime_epoch_mismatch","runtime_clock_invalid","leased","lease_expired","consecutive_failures","snapshot_age"))
             Gauge.builder("vzljot.inventory."+key.replace('_','.'),this,m->m.value(key)).register(metrics);
-        for(var state:java.util.List.of("owner_conflict","epoch_mismatch","never_refreshed","clock_invalid","failed","snapshot_invalid","stale","fresh"))
+        for(var state:java.util.List.of("owner_conflict","activation_conflict","paused","epoch_mismatch","never_refreshed","clock_invalid","failed","snapshot_invalid","stale","fresh"))
             Gauge.builder("vzljot.inventory.health",this,m->m.value(state)).tag("state",state).register(metrics);
         for(var outcome:java.util.List.of("started","succeeded","failed","expired","superseded"))
             Gauge.builder("vzljot.inventory.attempts",this,m->m.value("attempts_"+outcome)).tag("outcome",outcome).register(metrics);

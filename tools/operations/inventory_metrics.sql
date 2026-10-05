@@ -5,6 +5,14 @@ WITH observation AS (SELECT CURRENT_TIMESTAMP AS at), health AS (
     r.consecutive_failures,r.started_count,r.success_count,r.failure_count,r.expired_count,r.superseded_count,
     CASE
       WHEN o.owner IS DISTINCT FROM 'FULL' THEN 'OWNER_CONFLICT'
+      WHEN c.installation_id IS NULL AND (i.database_product IS DISTINCT FROM 'SYNTHETIC_FIXTURE'
+        OR EXISTS(SELECT 1 FROM change_event h WHERE h.entity_type='INVENTORY_OWNERSHIP'
+          AND h.entity_id=i.id AND h.event_type='INVENTORY_OWNERSHIP_HANDED_OFF')) THEN 'ACTIVATION_CONFLICT'
+      WHEN c.installation_id IS NOT NULL AND (i.database_product IS DISTINCT FROM 'SYNTHETIC_FIXTURE'
+        OR c.owner_epoch<>o.epoch OR (__ACTIVATION_VALID__) IS NOT TRUE
+        OR s.owner_epoch=o.epoch AND s.last_success_at IS NOT NULL
+          AND s.schema_fingerprint IS DISTINCT FROM c.reviewed_fingerprint) THEN 'ACTIVATION_CONFLICT'
+      WHEN c.state='PAUSED' THEN 'PAUSED'
       WHEN s.installation_id IS NULL THEN 'NEVER_REFRESHED'
       WHEN s.owner_epoch<>o.epoch THEN 'EPOCH_MISMATCH'
       WHEN s.last_attempt_at>observation.at+interval '30 seconds'
@@ -22,12 +30,18 @@ WITH observation AS (SELECT CURRENT_TIMESTAMP AS at), health AS (
   FROM vzljot_installation i CROSS JOIN observation
   LEFT JOIN inventory_publication_owner o ON o.installation_id=i.id
   LEFT JOIN inventory_snapshot_state s ON s.installation_id=i.id
+  LEFT JOIN inventory_activation_control c ON c.installation_id=i.id
+  LEFT JOIN change_event e ON e.id=c.last_event_id
   LEFT JOIN inventory_refresh_runtime r ON r.installation_id=i.id
-  WHERE o.owner='FULL' OR s.installation_id IS NOT NULL
+  WHERE o.owner='FULL' OR s.installation_id IS NOT NULL OR c.installation_id IS NOT NULL
+  OR EXISTS(SELECT 1 FROM change_event h WHERE h.entity_type='INVENTORY_OWNERSHIP'
+    AND h.entity_id=i.id AND h.event_type='INVENTORY_OWNERSHIP_HANDED_OFF')
 )
 SELECT count(*) AS monitored,
   count(*) FILTER(WHERE owner='FULL') AS full_owners,
   count(*) FILTER(WHERE state='OWNER_CONFLICT') AS owner_conflict,
+  count(*) FILTER(WHERE state='ACTIVATION_CONFLICT') AS activation_conflict,
+  count(*) FILTER(WHERE state='PAUSED') AS paused,
   count(*) FILTER(WHERE state='EPOCH_MISMATCH') AS epoch_mismatch,
   count(*) FILTER(WHERE state='NEVER_REFRESHED') AS never_refreshed,
   count(*) FILTER(WHERE state='CLOCK_INVALID') AS clock_invalid,

@@ -14,6 +14,7 @@ import sys
 
 from backup import ROOT, COMPOSE
 import metrics_collector
+from inventory_activation import audited_sql
 
 STATUS = ROOT / 'artifacts/operations/monitor-status.json'
 EVENTS = ROOT / 'artifacts/operations/monitor-events.jsonl'
@@ -26,7 +27,8 @@ INVENTORY_CODES = frozenset({
     'INVENTORY_PUBLICATION_OWNER_CONFLICT', 'INVENTORY_OWNER_EPOCH_MISMATCH',
     'INVENTORY_NEVER_REFRESHED', 'INVENTORY_REFRESH_FAILED',
     'INVENTORY_CLOCK_INVALID', 'INVENTORY_REFRESH_STALE',
-    'INVENTORY_SNAPSHOT_INVALID', 'INVENTORY_STATUS_INVALID'})
+    'INVENTORY_SNAPSHOT_INVALID', 'INVENTORY_STATUS_INVALID',
+    'INVENTORY_ACTIVATION_CONFLICT', 'INVENTORY_REFRESH_PAUSED'})
 DEFERRED_CODES = {
     'METRICS_COLLECTION': metrics_collector.CODES,
     'SERVICE_HEALTH': frozenset(name + suffix for name in ('APP', 'POSTGRES', 'PROXY')
@@ -39,10 +41,18 @@ DEFERRED_CODES = {
 # One bounded local PostgreSQL query. No installation IDs, names, source payload,
 # error messages or vendor data leave the database. FULL ownership is itself the
 # requirement for a current full snapshot, even if a future refresh flag is off.
-SOURCE_HEALTH_SQL = """
+SOURCE_HEALTH_SQL = audited_sql("""
 WITH health AS (
     SELECT CASE
         WHEN o.owner IS DISTINCT FROM 'FULL' THEN 'INVENTORY_PUBLICATION_OWNER_CONFLICT'
+        WHEN c.installation_id IS NULL AND (i.database_product IS DISTINCT FROM 'SYNTHETIC_FIXTURE'
+          OR EXISTS(SELECT 1 FROM change_event h WHERE h.entity_type='INVENTORY_OWNERSHIP'
+            AND h.entity_id=i.id AND h.event_type='INVENTORY_OWNERSHIP_HANDED_OFF')) THEN 'INVENTORY_ACTIVATION_CONFLICT'
+        WHEN c.installation_id IS NOT NULL AND (i.database_product IS DISTINCT FROM 'SYNTHETIC_FIXTURE'
+          OR c.owner_epoch<>o.epoch OR (__ACTIVATION_VALID__) IS NOT TRUE
+          OR s.owner_epoch=o.epoch AND s.last_success_at IS NOT NULL
+            AND s.schema_fingerprint IS DISTINCT FROM c.reviewed_fingerprint) THEN 'INVENTORY_ACTIVATION_CONFLICT'
+        WHEN c.state='PAUSED' THEN 'INVENTORY_REFRESH_PAUSED'
         WHEN s.installation_id IS NULL THEN 'INVENTORY_NEVER_REFRESHED'
         WHEN s.owner_epoch<>o.epoch THEN 'INVENTORY_OWNER_EPOCH_MISMATCH'
         WHEN s.last_attempt_at>CURRENT_TIMESTAMP+interval '30 seconds'
@@ -62,14 +72,18 @@ WITH health AS (
         ELSE NULL END reason
     FROM vzljot_installation i
     LEFT JOIN inventory_publication_owner o ON o.installation_id=i.id
+    LEFT JOIN inventory_activation_control c ON c.installation_id=i.id
+    LEFT JOIN change_event e ON e.id=c.last_event_id
     LEFT JOIN inventory_snapshot_state s ON s.installation_id=i.id
-    WHERE o.owner='FULL' OR s.installation_id IS NOT NULL
+    WHERE o.owner='FULL' OR s.installation_id IS NOT NULL OR c.installation_id IS NOT NULL
+    OR EXISTS(SELECT 1 FROM change_event h WHERE h.entity_type='INVENTORY_OWNERSHIP'
+      AND h.entity_id=i.id AND h.event_type='INVENTORY_OWNERSHIP_HANDED_OFF')
 ), problems AS (SELECT reason,count(*) total FROM health WHERE reason IS NOT NULL GROUP BY reason)
 SELECT json_build_object(
     'pilot',coalesce((SELECT json_build_object('success',last_success_at,'error',last_error IS NOT NULL)
                      FROM pilot_refresh_status WHERE id=1),'{"success":null,"error":false}'::json),
     'inventory',coalesce((SELECT json_object_agg(reason,total) FROM problems),'{}'::json))
-""".replace('STALE_SECONDS', str(REFRESH_STALE_SECONDS))
+""").replace('STALE_SECONDS', str(REFRESH_STALE_SECONDS))
 
 
 @dataclass(frozen=True)

@@ -3,6 +3,9 @@ import json
 import math
 import time
 import uuid
+from inventory_activation_fixture import control_sql
+from monitor import SOURCE_HEALTH_SQL, assess_source_health
+from datetime import datetime, timezone
 from urllib.parse import urlencode
 
 
@@ -68,8 +71,45 @@ def verify_inventory_metrics(request, sql, restart):
         text = raw.decode() if isinstance(raw, bytes) else raw
         if status != 200 or installation in text or token in text or 'PRIVATE_DIAGNOSTIC_FIXTURE' in text:
             raise RuntimeError('Restored inventory diagnostics leaked private evidence')
+        def governed(expected_state, expected_reason):
+            time.sleep(5.1)
+            for state in ('fresh','paused','activation_conflict','epoch_mismatch'):
+                if metric_value(request, prefix+'health', 'state:'+state) != int(state==expected_state):
+                    raise RuntimeError('Restored activation health classification failed')
+            # The same host monitor and collector queries run as the real runtime role
+            # in a read-only transaction against this disposable database.
+            from metrics_collector import query_sql, parse_payload
+            raw=sql('\\set QUIET 1\nBEGIN READ ONLY; SET LOCAL ROLE vzljot_runtime; '+SOURCE_HEALTH_SQL+'; ROLLBACK;')
+            if assess_source_health(raw,datetime.now(timezone.utc),False) != ([expected_reason] if expected_reason else []):
+                raise RuntimeError('Restored monitor activation classification failed')
+            values=parse_payload(sql('\\set QUIET 1\n'+query_sql()))['inventory']
+            if values[expected_state] != 1 or values['fresh'] != int(expected_state=='fresh'):
+                raise RuntimeError('Restored collector activation classification failed')
+            if values['attempts_started'] != 3 or values['attempts_failed'] != 2:
+                raise RuntimeError('Restored activation changed durable counters')
+
+        # Fixed synthetic review hashes below are fixture evidence, never real approval.
+        sql(control_sql(installation,1,'ACTIVE'))
+        sql("UPDATE inventory_snapshot_state SET owner_epoch=1,last_error=null,last_success_at=now(),capture_started_at=now(),capture_completed_at=now() WHERE installation_id='"+installation+"'")
+        governed('fresh',None)
+        sql(control_sql(installation,2,'PAUSED'))
+        governed('paused','INVENTORY_REFRESH_PAUSED')
+        restart()
+        governed('paused','INVENTORY_REFRESH_PAUSED')
+        sql("UPDATE inventory_activation_control SET state='ACTIVE' WHERE installation_id='"+installation+"'")
+        governed('activation_conflict','INVENTORY_ACTIVATION_CONFLICT')
+        sql("DELETE FROM inventory_activation_control WHERE installation_id='"+installation+"'")
+        governed('activation_conflict','INVENTORY_ACTIVATION_CONFLICT')
+        sql(control_sql(installation,3,'ACTIVE'))
+        governed('epoch_mismatch','INVENTORY_OWNER_EPOCH_MISMATCH')
+        sql("UPDATE inventory_snapshot_state SET owner_epoch=3,last_success_at=now(),capture_started_at=now(),capture_completed_at=now() WHERE installation_id='"+installation+"'")
+        governed('fresh',None)
+        sql("UPDATE inventory_snapshot_state SET schema_fingerprint=repeat('f',64) WHERE installation_id='"+installation+"'")
+        governed('activation_conflict','INVENTORY_ACTIVATION_CONFLICT')
     finally:
-        sql("BEGIN; DELETE FROM inventory_refresh_runtime WHERE installation_id='" + installation + "'; "
+        sql("BEGIN; DELETE FROM inventory_activation_control WHERE installation_id='" + installation + "'; "
+            "DELETE FROM outbox_event WHERE aggregate_id='" + installation + "'; "
+            "DELETE FROM inventory_refresh_runtime WHERE installation_id='" + installation + "'; "
             "DELETE FROM inventory_snapshot_state WHERE installation_id='" + installation + "'; "
             "DELETE FROM inventory_publication_owner WHERE installation_id='" + installation + "'; "
             "DELETE FROM vzljot_installation WHERE id='" + installation + "'; COMMIT;")

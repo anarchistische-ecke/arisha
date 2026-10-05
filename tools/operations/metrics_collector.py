@@ -13,13 +13,14 @@ import subprocess
 import time
 
 from backup import ROOT, COMPOSE
+from inventory_activation import audited_sql
 
 DIRECTORY = ROOT / 'artifacts/operations/metrics'
 MAX_SAMPLES = 20160
 RETENTION_SECONDS = 14 * 86400
 MAX_PAGES = 16384  # 64 MiB at SQLite's explicit 4096-byte page size.
 COUNTS = frozenset('monitored full_owners owner_conflict epoch_mismatch never_refreshed '
-                   'clock_invalid failed snapshot_invalid stale fresh runtime_missing '
+                   'clock_invalid failed snapshot_invalid stale fresh activation_conflict paused runtime_missing '
                    'runtime_epoch_mismatch runtime_clock_invalid leased lease_expired '
                    'consecutive_failures attempts_started attempts_succeeded attempts_failed '
                    'attempts_expired attempts_superseded'.split())
@@ -50,16 +51,17 @@ def age(value):
     return value is None or (type(value) in (int, float) and math.isfinite(value) and value >= 0)
 
 
-def parse_payload(raw):
+def parse_payload(raw, historical=False):
     if len(raw) > 8192:
         raise ValueError('Oversized aggregate')
     data = json.loads(raw, object_pairs_hook=unique_object)
     if not isinstance(data, dict) or set(data) != {'inventory', 'pilot'}:
         raise ValueError('Invalid aggregate')
     inventory, pilot = data['inventory'], data['pilot']
-    if not isinstance(inventory, dict) or set(inventory) != COUNTS | {'snapshot_age'}:
+    legacy = historical and isinstance(inventory, dict) and set(inventory) == (COUNTS - {'activation_conflict', 'paused'}) | {'snapshot_age'}
+    if not isinstance(inventory, dict) or not legacy and set(inventory) != COUNTS | {'snapshot_age'}:
         raise ValueError('Invalid inventory fields')
-    if any(type(inventory[key]) is not int or not 0 <= inventory[key] <= 2**63-1 for key in COUNTS):
+    if any(type(inventory[key]) is not int or not 0 <= inventory[key] <= 2**63-1 for key in (COUNTS - {'activation_conflict', 'paused'} if legacy else COUNTS)):
         raise ValueError('Invalid counter')
     if not age(inventory['snapshot_age']):
         raise ValueError('Invalid snapshot age')
@@ -67,11 +69,13 @@ def parse_payload(raw):
         raise ValueError('Invalid pilot fields')
     if not age(pilot['success_age_seconds']) or any(type(pilot[key]) is not bool for key in ('failed', 'clock_invalid')):
         raise ValueError('Invalid pilot value')
+    if legacy:
+        inventory.update(activation_conflict=None, paused=None)  # Unknown historical fields, never fabricated zeros.
     return data
 
 
 def query_sql():
-    inventory = Path(__file__).with_name('inventory_metrics.sql').read_text()
+    inventory = audited_sql(Path(__file__).with_name('inventory_metrics.sql').read_text())
     return """BEGIN READ ONLY;
 SET LOCAL ROLE vzljot_runtime;
 SET LOCAL statement_timeout='5s';
@@ -197,7 +201,7 @@ def read_latest(directory):
         if state not in STATES or not math.isfinite(at) or not math.isfinite(duration) or duration < 0:
             raise ValueError('Invalid sample')
         if state == 'OK':
-            payload = parse_payload(payload)
+            payload = parse_payload(payload, historical=True)
         elif payload is not None:
             raise ValueError('Unexpected values')
         return {'collectedAtUtc': datetime.fromtimestamp(at, timezone.utc).isoformat(),

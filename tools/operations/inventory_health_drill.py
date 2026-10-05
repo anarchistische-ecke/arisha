@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise the health query through V13 in an isolated synthetic PostgreSQL instance."""
+"""Exercise the health query through V14 in an isolated synthetic PostgreSQL instance."""
 import argparse
 from datetime import datetime, timezone
 import hashlib
@@ -12,6 +12,7 @@ import sys
 import time
 import uuid
 import metrics_collector
+from inventory_activation_fixture import control_sql
 
 from monitor import (ROOT, SOURCE_HEALTH_SQL, REFRESH_STALE_SECONDS,
                      assess_source_health, record, DEFERRED_CODES)
@@ -32,7 +33,7 @@ def exercise(directory, realtime=False):
     scenarios = []
     migrations = ROOT / 'backend/src/main/resources/db/migration'
     files = sorted(migrations.glob('V*__*.sql'), key=lambda path: int(path.name.split('__')[0][1:]))
-    if not files or int(files[-1].name.split('__')[0][1:]) != 13:
+    if not files or int(files[-1].name.split('__')[0][1:]) != 14:
         raise RuntimeError('INVENTORY_HEALTH_DRILL_SCHEMA_REVIEW_REQUIRED')
     created = False
     env = {key: value for key, value in os.environ.items() if not key.startswith(('POSTGRES_', 'PG'))}
@@ -48,9 +49,9 @@ def exercise(directory, realtime=False):
                 raise RuntimeError('INVENTORY_HEALTH_DRILL_COMMAND_FAILED') from None
 
         def sql(query, capture=False):
-            return command(['docker', 'exec', '-i', name, 'psql', '-X', '-qAt', '-v', 'ON_ERROR_STOP=1',
+            return command(['docker', 'exec', '-i', name, 'psql', '-X', '-At', '-v', 'ON_ERROR_STOP=1',
                             '-U', 'health_drill', '-d', 'health_drill'],
-                           "SET statement_timeout='5s';\n" + query, capture)
+                           "\\set QUIET 1\nSET statement_timeout='5s';\n" + query, capture)
 
         def observe(expected, label, deferred=()):
             raw = sql(SOURCE_HEALTH_SQL, True)
@@ -66,6 +67,7 @@ def exercise(directory, realtime=False):
             values = capture_metrics()
             classification = {
                 'owner_conflict': 'INVENTORY_PUBLICATION_OWNER_CONFLICT',
+                'activation_conflict': 'INVENTORY_ACTIVATION_CONFLICT', 'paused': 'INVENTORY_REFRESH_PAUSED',
                 'epoch_mismatch': 'INVENTORY_OWNER_EPOCH_MISMATCH',
                 'never_refreshed': 'INVENTORY_NEVER_REFRESHED',
                 'clock_invalid': 'INVENTORY_CLOCK_INVALID', 'failed': 'INVENTORY_REFRESH_FAILED',
@@ -223,6 +225,28 @@ def exercise(directory, realtime=False):
                 observe(['INVENTORY_REFRESH_STALE'], 'three-minute-stale-boundary-despite-new-attempt')
                 sql('DELETE FROM inventory_snapshot_state;\n' + STATE_INSERT)
                 observe([], 'stale-recovery')
+            sql(control_sql(INSTALLATION,1,'ACTIVE'))
+            sql('UPDATE inventory_snapshot_state SET owner_epoch=1;')
+            observe([], 'audited-active-current')
+            sql(control_sql(INSTALLATION,2,'PAUSED'))
+            observe(['INVENTORY_REFRESH_PAUSED'], 'paused-over-obsolete-publication')
+            record(datetime.now(timezone.utc), [], status, events, emit=False, deferred_checks=('SOURCE_HEALTH',))
+            if json.loads(status.read_text())['failures'] != ['INVENTORY_REFRESH_PAUSED']:
+                raise RuntimeError('INVENTORY_HEALTH_DRILL_PAUSE_DEFERRAL_FAILED')
+            sql("UPDATE inventory_activation_control SET state='ACTIVE';")
+            observe(['INVENTORY_ACTIVATION_CONFLICT'], 'forged-resume')
+            sql("DELETE FROM inventory_activation_control;")
+            observe(['INVENTORY_ACTIVATION_CONFLICT'], 'missing-control-after-audit')
+            sql(control_sql(INSTALLATION,3,'ACTIVE'))
+            observe(['INVENTORY_OWNER_EPOCH_MISMATCH'], 'resume-requires-current-epoch-publication')
+            sql('UPDATE inventory_snapshot_state SET owner_epoch=3;')
+            observe([], 'audited-resumed-current')
+            sql("UPDATE inventory_snapshot_state SET schema_fingerprint=repeat('f',64);")
+            observe(['INVENTORY_ACTIVATION_CONFLICT'], 'publication-outside-reviewed-fingerprint')
+            sql("UPDATE inventory_snapshot_state SET schema_fingerprint=repeat('b',64); UPDATE vzljot_installation SET database_product='Microsoft SQL Server';")
+            observe(['INVENTORY_ACTIVATION_CONFLICT'], 'fixture-review-cannot-approve-native-source')
+            sql("UPDATE vzljot_installation SET database_product='SYNTHETIC_FIXTURE';")
+            observe([], 'activation-health-recovery')
         finally:
             if created:
                 command(['docker', 'rm', '--force', '--volumes', name])

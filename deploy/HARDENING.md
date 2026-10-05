@@ -192,6 +192,11 @@ The restored PILOT-only baseline must have zero monitored wider scope. The drill
 seeds a separate FULL fixture in the disposable database, reconciles aggregate
 health and durable attempt counters through trusted HTTPS, restarts only the
 restored application, checks stale/failed publication and removes the fixture.
+The later audited-control checks also seed synthetic immutable History/outbox and
+control, retain pause across restart, reject altered/deleted control and require
+current-epoch/fingerprint publication after resume. The exact monitor/collector
+queries run as the runtime role in read-only transactions. Append-only fixture
+History remains until the disposable database is destroyed.
 It also verifies logout denial. No live ownership transfer or source capture runs.
 The [diagnostic contract](../docs/workspace/inventory-diagnostics-2026-10-03.md)
 documents fixed tags, the five-second shared cache and unavailable/unknown values.
@@ -333,6 +338,16 @@ to clear an alert: successful collection clears failures; backup deferral preser
 them. No source secrets or raw error messages are written to history or cron logs.
 This telemetry remains Linux-local and is not included in the application encrypted
 recovery set. See the [contract and verification](../docs/workspace/local-metrics-collector-2026-10-04.md).
+
+Inventory health includes `INVENTORY_REFRESH_PAUSED` and
+`INVENTORY_ACTIVATION_CONFLICT`. Pause is a retained-data recovery warning;
+control/audit or fingerprint inconsistency requires investigation. Neither is
+fresh inventory. Do not edit control directly to clear a warning. The governed
+production handoff/resume workflow remains pending approval and implementation.
+Older history has null (unknown) `paused`/`activation_conflict` fields; new samples
+include exact counts. Keep the upgraded host tools when reverting the application
+to a saved PILOT-compatible image. Downgrading tools also loses these checks.
+See the [audited diagnostics contract](../docs/workspace/activation-diagnostics-2026-10-05.md).
 
 To roll back this tools-only release, serialize with the monitor lock, restore the
 saved prior tools, `.env.production` and crontab from the private release directory,

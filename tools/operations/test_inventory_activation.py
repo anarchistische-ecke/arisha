@@ -1,0 +1,40 @@
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+from inventory_activation import AUDIT_SQL, audited_sql
+from inventory_activation_fixture import control_sql
+from inventory_health_drill import exercise
+
+
+class InventoryActivationTest(unittest.TestCase):
+    def test_shared_audit_predicate_is_required_exactly_once(self):
+        self.assertEqual('('+AUDIT_SQL+')', audited_sql('(__ACTIVATION_VALID__)'))
+        for sql in ('SELECT 1', '__ACTIVATION_VALID__ __ACTIVATION_VALID__'):
+            with self.assertRaises(ValueError):
+                audited_sql(sql)
+
+    def test_disposable_fixture_builder_refuses_unvalidated_sql_inputs(self):
+        installation='10000000-0000-0000-0000-000000000094'
+        for arguments in [("'unsafe",1,'ACTIVE'),(installation,True,'ACTIVE'),
+                          (installation,0,'ACTIVE'),(installation,1,"'unsafe"),
+                          (installation,1,'ACTIVE',"'unsafe")]:
+            with self.assertRaises(ValueError):
+                control_sql(*arguments)
+
+    def test_real_postgres_monitor_collector_and_transition_parity_with_audited_control(self):
+        # Own synthetic Docker database only. The required full gate runs this
+        # alongside its other real-database checks; no production configuration is read.
+        with tempfile.TemporaryDirectory(prefix='inventory-audit-drill-') as temporary:
+            report=exercise(Path(temporary))
+            self.assertEqual('VERIFIED',report['status'])
+            self.assertFalse(report['productionModified'])
+            self.assertFalse(report['vendorSourceAccessed'])
+            self.assertTrue(report['containerRemoved'])
+            cases={case['case'] for case in report['scenarios']}
+            self.assertTrue({'audited-active-current','paused-over-obsolete-publication',
+                'forged-resume','missing-control-after-audit','resume-requires-current-epoch-publication',
+                'publication-outside-reviewed-fingerprint','fixture-review-cannot-approve-native-source',
+                'activation-health-recovery'} <= cases)
+            self.assertNotIn('private fixture diagnostic',json.dumps(report))

@@ -74,6 +74,17 @@ class MonitorTest(unittest.TestCase):
         for invalid in ('[]', 'null', '{"success":42}', '{"success":"2026-09-30T02:00:00"}'):
             self.assertEqual('PILOT_STATUS_INVALID', assess_pilot(invalid, self.now))
 
+    def test_pause_and_activation_conflict_raise_persist_and_clear_only_on_observed_recovery(self):
+        for code in ('INVENTORY_REFRESH_PAUSED','INVENTORY_ACTIVATION_CONFLICT'):
+            raw=json.dumps({'pilot': None,'inventory': {code: 1}})
+            self.assertEqual([code], assess_source_health(raw,self.now,False))
+            with tempfile.TemporaryDirectory() as temporary:
+                root=Path(temporary);status=root/'status.json';events=root/'events.jsonl'
+                record(self.now,[code],status,events,emit=False)
+                self.assertEqual([],record(self.now,[],status,events,emit=False,deferred_checks=('SOURCE_HEALTH',)))
+                self.assertEqual([code],json.loads(status.read_text())['failures'])
+                self.assertEqual('CLEARED',record(self.now,[],status,events,emit=False)[0]['kind'])
+
     def test_backup_and_database_deferral_preserve_alerts_until_observed_recovery(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

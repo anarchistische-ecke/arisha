@@ -111,12 +111,14 @@ or `outcome=failure`. `vzljot.pilot.refresh.consecutive.failures` is a gauge;
 publication in this process. Age is NaN before the first successful refresh;
 it is not the age of the historical readings. Failures leave the last success
 time intact. All these metrics reset at application restart. Disabled-pilot
-requests do not count as source attempts. Administrators with `integrations.manage` can inspect the metric list at
+requests and busy/interrupted admission refusals do not count as source attempts.
+Administrators with `integrations.manage` can inspect the metric list at
 `GET /actuator/metrics` and a single metric at
 `GET /actuator/metrics/vzljot.pilot.refresh.snapshot.age` using their application
 session. Anonymous users, viewers and accounts requiring a password change are
 denied. Health probes remain public and independent of session authentication.
-A collector and remote alerts are not configured. The metrics endpoint is an
+A bounded Linux-local collector and its monitor watchdog are installed; remote
+alert delivery remains open. The metrics endpoint is an
 Actuator diagnostic endpoint, outside the versioned application OpenAPI contract.
 The isolated restore runner's `--https-workflow --metrics` checks anonymous and
 viewer denial, administrator reads and logout over CA-validated HTTPS.

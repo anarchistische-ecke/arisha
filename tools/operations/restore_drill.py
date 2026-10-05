@@ -520,7 +520,7 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
         if metrics_admin:
             workflow += ', administrator metrics with viewer denial'
         if inventory_metrics:
-            workflow += ', durable inventory aggregates, restart persistence and stale/failed observation'
+            workflow += ', durable inventory aggregates, restart persistence, paused/altered/missing audit control, epoch/fingerprint fencing and monitor/collector parity'
         if reading_config:
             workflow += ', durable reading XLSX with API value/quality reconciliation'
         if xlsx_export:
@@ -566,7 +566,7 @@ def main():
     parser.add_argument('--search', action='store_true', help='Verify bounded grouped search and canonical local inventory details through trusted HTTPS')
     parser.add_argument('--events', action='store_true', help='Verify session-scoped SSE, committed job hints and logout closure through trusted HTTPS')
     parser.add_argument('--metrics', action='store_true', help='Verify administrator metric access and viewer denial')
-    parser.add_argument('--inventory-metrics', action='store_true', help='Verify inventory aggregates and durable counters across an isolated restart')
+    parser.add_argument('--inventory-metrics', action='store_true', help='Verify inventory aggregates, audited activation and durable counters across isolated restarts')
     parser.add_argument('--inventory-load', action='store_true',
                         help='Seed 4,492 devices in the disposable restore and measure 25 users')
     args = parser.parse_args()

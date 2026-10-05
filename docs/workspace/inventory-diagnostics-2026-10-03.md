@@ -68,3 +68,10 @@ disabled until mapping/scope/date projection and production handoff/rollback are
 reviewed. A metrics collector, remote escalation, the governed runtime driver,
 representative reconciliation/load and live five-minute outage/recovery evidence
 remain open. Phase 1 remains unaccepted.
+
+## Subsequent audited control coverage
+
+The [5 October activation diagnostics](activation-diagnostics-2026-10-05.md) add
+PAUSED and ACTIVATION_CONFLICT ahead of snapshot health checks, shared canonical
+policy/audit validation, audited-scope retention and restored-app pause/control
+recovery checks. The current native pilot remains outside wider monitored scope.
