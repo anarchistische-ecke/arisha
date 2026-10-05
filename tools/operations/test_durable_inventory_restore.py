@@ -52,6 +52,15 @@ class InventoryWorkbookRecoveryTest(unittest.TestCase):
     def test_missing_selected_row_is_refused(self):
         extra = copy.deepcopy(self.snapshot); extra['devices'].append(extra['devices'][0])
         with self.assertRaisesRegex(RuntimeError, 'row count differs'): workbook(self.archive(), extra, self.digest)
+    def test_immediate_format_without_provenance_keeps_value_and_formula_checks(self):
+        raw = io.BytesIO()
+        with zipfile.ZipFile(io.BytesIO(self.archive())) as source, zipfile.ZipFile(raw, 'w') as target:
+            target.writestr('xl/worksheets/sheet1.xml', source.read('xl/worksheets/sheet1.xml'))
+        workbook(raw.getvalue(), self.snapshot, None)
+        with self.assertRaises(KeyError): workbook(raw.getvalue(), self.snapshot, self.digest)
+        with self.assertRaises(RuntimeError): workbook(self.archive(formula=True), self.snapshot, None)
+        changed = copy.deepcopy(self.snapshot); changed['devices'][0]['attachmentCount'] = 1
+        with self.assertRaisesRegex(RuntimeError, 'frozen value differs'): workbook(raw.getvalue(), changed, None)
 
 
 if __name__ == '__main__': unittest.main()

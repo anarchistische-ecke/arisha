@@ -19,6 +19,11 @@ def require(condition, message):
 
 
 def workbook(raw, snapshot, snapshot_hash):
+    """Reconcile every selected value; durable exports also require provenance.
+
+    Pass None only for the immediate device-list format, which has no frozen
+    snapshot provenance sheet. The same archive/formula/value checks still apply.
+    """
     with zipfile.ZipFile(io.BytesIO(raw)) as archive:
         infos = archive.infolist()
         require(len(infos) <= 200 and sum(i.file_size for i in infos) <= 64 * 1024 * 1024,
@@ -56,9 +61,10 @@ def workbook(raw, snapshot, snapshot_hash):
                 actual = row.get(chr(65+i), '')
                 require(float(actual) == value if i in (1, 8) else actual == ('' if value is None else str(value)),
                         'Restored inventory workbook frozen value differs')
-        provenance = {row.get('A'): row.get('B') for row in sheet('xl/worksheets/sheet2.xml').values()}
-        require(provenance.get('snapshot_sha256') == snapshot_hash and provenance.get('captured_at_utc') == snapshot['capturedAt'],
-                'Restored inventory workbook provenance differs')
+        if snapshot_hash is not None:
+            provenance = {row.get('A'): row.get('B') for row in sheet('xl/worksheets/sheet2.xml').values()}
+            require(provenance.get('snapshot_sha256') == snapshot_hash and provenance.get('captured_at_utc') == snapshot['capturedAt'],
+                    'Restored inventory workbook provenance differs')
 
 
 def verify(request, sql, csrf, selected_id, restart, restore_pair):
