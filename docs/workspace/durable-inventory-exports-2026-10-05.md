@@ -1,7 +1,8 @@
 # Durable inventory XLSX exports — 5 October 2026
 
 Status: implemented and full-gate verified; isolated Linux V16 upgrade/restart and
-database/artifact recovery passed. Production release remains pending.
+database/artifact recovery passed. V16 is DEPLOYED_VERIFIED on homeserver-ts;
+its new production backup passed exact-image durable recovery.
 This is the inventory export deliverable in the remaining-engineering ledger.
 It does not activate native ingestion or implement later-phase reports/workflows.
 
@@ -70,11 +71,11 @@ hashes and source versions. Long Unicode metadata is split across Excel text cel
 
 ## Deployment and recovery work still required
 
-The implementation is not deployed on homeserver-ts. The distinct
+The implementation is deployed on homeserver-ts. The distinct
 Linux candidate is retained and its actual V14-to-V16 migration, runtime grants,
 trusted HTTPS queue/generation/download and queued/cancelled/completed restart
-and database/artifact recovery are verified. Deploy it and capture a new encrypted
-Linux backup, then verify recovery of that production recovery point. Interrupted
+and database/artifact recovery are verified. The new encrypted production
+backup also passed exact-image recovery; see the deployment evidence below. Interrupted
 worker recovery has PostgreSQL test evidence; representative Linux failure checks
 remain part of the failure/load deliverable. Representative concurrent workbook/load
 and failure evidence remains part of the wider engineering objective.
@@ -122,5 +123,14 @@ and both members restored. Export/operational table hashes matched before restar
 the completed workbook downloaded with the same digest and a pending job generated
 a second reconciled workbook. All raw data stayed in the private Linux exercise
 and was removed. See the [recovery evidence](restore-image-validation-2026-10-05.md).
-Production deployment/new backup, representative concurrent generation/load and
-external workbook parity remain open.
+Production deployment/new-backup recovery is verified below. Representative
+concurrent generation/load and external workbook parity remain open.
+
+Production V16 image `f3dba0b` is DEPLOYED_VERIFIED at 01:41:51 Moscow on
+6 October. Served assets matched the tested manifest, protected export endpoints
+denied anonymous access, and runtime role boundaries passed. New encrypted point
+`20261005T223435.799518Z.tar.gz.age` passed exact-image recovery in 393.74 seconds,
+including queued restart/cancellation/frozen retry, two workbooks and actual
+database/artifact recovery with resumed pending generation. All exercise data and
+resources were removed on Linux. Real production retains its one-device narrow
+pilot; no wider ingestion or owner/reference acceptance is inferred.

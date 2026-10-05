@@ -181,3 +181,44 @@ This completes the same-host PILOT V16 upgrade/restart/database-artifact exercis
 Production V16 deployment and its new encrypted recovery point, native FULL
 four-state rollback and reproducible isolated/replacement-host bootstrap remain
 separate requirements.
+
+## Verified production V16 release and exact recovery
+
+The candidate is now DEPLOYED_VERIFIED at 22:41:51 UTC on 5 October
+(01:41:51 Moscow, 6 October). Preflight revalidated the candidate's saved/source
+evidence and the actual prior image/archive. A fresh predeployment encrypted
+backup `20261005T222231.612610Z.tar.gz.age` passed exact recovery on `017ae67` in
+212.38 seconds, with three artifacts and the existing trusted-HTTPS workflows.
+
+Cutover held backup/monitor/collector locks, retained previous configuration/source
+files, preserved certificate-directory mode 0711 and all 77 newer recovery-tool/
+SQL member hashes. It applied the actual pinned candidate's V15/V16 migrations
+with the migration role, reapplied runtime grants and started `f3dba0b` as UID
+10001. Bootstrap-admin creation was disabled; native registration, outbox
+consumers and external alert delivery remain disabled. Existing pilot/source
+configuration was retained. Three served static files matched both the tested
+manifest and running jar; trusted HTTPS/readiness/session and privileged anonymous
+denials passed. Actual production telemetry stored OK samples and the retained
+narrow pilot refreshed successfully after cutover. Runtime History update/delete,
+Flyway reads and public-schema creation remain denied.
+
+The new production backup `20261005T223435.799518Z.tar.gz.age` passed
+EXACT_BACKUP_IMAGE recovery on `f3dba0b` in 393.74 seconds, starting 35.21 seconds
+after capture. This ran no upgrade migrations. All existing HTTPS checks, three
+original artifacts, frozen export restart/retry, two reconciled workbooks, the
+second database/artifact restore, pending generation and operational history/two
+deduplicated simulated receipts passed. Report SHA-256 is
+`9af7de93c2f0be3bd4003a89e426266c63144802607bacc9deffb1923b5fb374`.
+Final app health and monitor are OK; all restore resources/plaintext are absent.
+Seven encrypted recovery points remain Linux-local; off-server recovery is not
+claimed.
+
+The candidate directory retains `production-preflight.json`, pre/post backup and
+restore reports, `cutover-result.json`, `live-verification.json`, static/source
+hashes and `deployment-verification.json`. The original built metadata is retained
+read-only as `release-built.json`, preserving historical upgrade metadata hash
+`7276f3041ec3216a53e5959841b40001968467a906c944b4849659bf224d0338` while
+`release.json` now records DEPLOYED_VERIFIED. Final counts are V16, 168 current
+readings, one active device, zero active UUTE bindings/FULL owners and unchanged
+PILOT epoch-zero ownership/pointer. Native FULL rollback, representative failure/
+load, host aggregate integration and bootstrap/release automation remain open.

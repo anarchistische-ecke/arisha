@@ -1373,3 +1373,24 @@ four-state rollback, representative failure/load, host monitoring integration,
 bootstrap/release automation and external acceptance still remain. See the
 [recovery contract](workspace/restore-image-validation-2026-10-05.md) and
 [execution ledger](workspace/remaining-engineering-goal-2026-10-05.md).
+
+## Operational V16 production release — 6 October 2026
+
+Image `f3dba0b` is DEPLOYED_VERIFIED on homeserver-ts at 01:41:51 Moscow.
+Fresh predeployment backup/exact recovery passed on the prior `017ae67` image in
+212.38 seconds. Cutover applied V15/V16 as the migration role, retained newer
+recovery tools and certificate permissions, and disabled bootstrap-admin creation.
+Native registration, outbox consumers and external delivery remain disabled.
+Trusted HTTPS, all three served static-file hashes, privileged anonymous denial,
+runtime role boundaries, actual operational sampling and a new narrow-pilot refresh
+passed. Production retains 168 current readings, one active device, PILOT epoch
+zero and zero active UUTE bindings/FULL/runtime/control/snapshot rows.
+
+The new encrypted production backup passed exact-image recovery in 393.74 seconds
+with all original HTTPS/workbook checks, queued/frozen export restart/retry, two
+reconciled workbooks, a second database/artifact restore, resumed pending generation
+and retained operational history/two deduplicated simulated receipts. All exercise
+resources/plaintext were removed; final health and monitor are OK. Real backups,
+keys, records, captures and images remain Linux-only. Native FULL four-state
+rollback, representative failure/load, independent host integration, bootstrap/
+release automation and external acceptance remain in the full execution ledger.

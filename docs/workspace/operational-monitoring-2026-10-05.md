@@ -99,8 +99,8 @@ The application database holds history, incidents and receipts, so database/app
 unavailability requires the existing independent Linux host monitor. The new
 HTTP/JVM/job aggregates are not yet integrated into that host collector. Linux
 isolated V16 upgrade/restart/database-artifact recovery is verified below.
-Production release/new-backup recovery, host history/alert integration, and
-representative failure/load evidence remain open. Real recipient credentials and actual external
+Production release/new-backup recovery is verified below. Host history/alert
+integration and representative failure/load evidence remain open. Real recipient credentials and actual external
 delivery are external dependencies. Recovery preserves database/artifact pairs
 using the Linux-only storage policy; private captures, backups, keys and real
 images never leave Linux.
@@ -121,6 +121,17 @@ all four operational tables matched the stopped-app recovery pair before restart
 and receipt count remained unchanged after recovery and resumed generation.
 Anonymous/viewer access was denied. The one-second sampling/simulated settings
 applied only to the disposable app, whose resources/plaintext were removed.
-Production release/new-backup verification, independent host integration and
-representative failure/load remain open; see the
+Production release/new-backup verification is complete below; independent host
+integration and representative failure/load remain open; see the
 [Linux recovery evidence](restore-image-validation-2026-10-05.md).
+
+Production now runs DEPLOYED_VERIFIED V16 image `f3dba0b`. Actual minute samples
+were stored with OK local state, and all three served frontend files matched the
+verified dashboard build. Privileged anonymous requests were denied; production
+external delivery remains DISABLED. The new encrypted production point passed
+exact-image recovery in 393.74 seconds with retained history, both stale-queue
+transitions and two unique simulated receipts across restart/database-artifact
+recovery. The simulation and one-second sampling existed only inside the exercise.
+The independent host monitor returned OK after final cleanup. Host HTTP/JVM/job
+history integration and representative failure/load still require engineering;
+real external delivery remains a separate dependency.

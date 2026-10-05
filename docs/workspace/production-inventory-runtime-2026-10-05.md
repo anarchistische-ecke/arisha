@@ -117,7 +117,9 @@ candidate/rollback identity and source truststore binding. No production credent
 or live handoff are used. Linux end-to-end guard execution and FULL saved-image
 rollback evidence remain open in the
 [engineering execution ledger](remaining-engineering-goal-2026-10-05.md).
-Deployment remains the healthy activation-diagnostics image. The separately saved
+Deployment now runs the verified operational V16 image `f3dba0b`, with native
+registration disabled; see the [recovery record](restore-image-validation-2026-10-05.md).
+The separately saved
 baseline from committed source `f577c68` is image
 `sha256:bccda47cc88aa56b6eef829187e83336255c3d10c43d8660ab86247a13594930`,
 archive SHA-256 `d7c2ff1cb09fd23a17c39c56e65904f320f6fb20c85497e4099297191edd2206`,

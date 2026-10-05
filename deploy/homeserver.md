@@ -1954,3 +1954,61 @@ without failures or deferred checks. This is same-host PILOT candidate migration
 and durable recovery evidence. Candidate production cutover/new recovery point,
 native FULL four-state rollback and reproducible bootstrap remain open. All real
 images, records, certificates, keys, dumps and workbooks remain on Linux.
+
+## Operational V16 production deployment — 6 October 2026
+
+`vzljot-operations:operational-readiness-candidate-20261006` is DEPLOYED_VERIFIED
+at 22:41:51 UTC on 5 October (01:41:51 Moscow on 6 October). Running/saved image
+is `sha256:f3dba0be4aa9de68272eaa6966bec052d6d4592e476a689535f31926437fd3c2`,
+from application source `c42aa9e`; recovery tools remain verified source `57d89c9`.
+Image archive SHA-256 remains `c17fbad8535e671855a34a4bcbdd452a1b815e5179eaacc0c5f68eb86cce279c`.
+The prior `017ae67` image/archive remain retained for this PILOT scope; this is
+not native FULL rollback certification.
+
+Preflight verified candidate/source/archive identity, actual prior image/archive,
+separate generated role credentials and rendered app/migrator configuration.
+Bootstrap-admin creation was found enabled in the old configuration and was
+explicitly disabled at cutover. Native registration, outbox consumers and real
+external alert delivery remain disabled; existing narrow pilot/source settings
+were retained. Fresh encrypted predeployment point
+`20261005T222231.612610Z.tar.gz.age` passed exact-image recovery in 212.38 seconds.
+
+Cutover started at 22:28:47 UTC and was healthy at 22:29:41 UTC. It held the
+backup/monitor/collector locks, retained previous configuration/source files,
+copied 366 regular source files while preserving existing directory modes,
+and retained all 77 newer recovery-tool/SQL hashes. Actual maintenance migrations
+advanced V14 to V16, role grants were reapplied, and the runtime app started as UID
+10001 with certificate-directory mode 0711 and readable truststore. The helper
+retained a prior-app recovery path; no fallback was needed.
+
+Live trusted-HTTPS readiness/session passed; inventory-job and operational-admin
+endpoints denied anonymous access. All three served static files matched the
+tested manifest and running jar. Actual production telemetry persisted OK local
+samples; the narrow pilot refreshed after cutover. Counts remain 168 current
+readings, one active device, PILOT epoch zero with matching legacy pointer and
+zero active UUTE bindings/FULL owners/runtime/control/snapshot rows. Runtime
+History update/delete, Flyway reads and schema creation are denied. The collector
+and independent monitor returned OK. A release-verifier check was adjusted for
+the existing NON_NULL JSON contract; no application fix was required.
+
+New encrypted production point `20261005T223435.799518Z.tar.gz.age` is
+VERIFIED_LOCAL. Exact-image V16 recovery passed in 393.74 seconds with that point
+35.21 seconds old at start; no upgrade migrations ran. Existing HTTPS workflows,
+three original artifacts, frozen inventory queue/retry, two reconciled workbooks,
+the second database/artifact restore, resumed pending generation and operational
+history/two deduplicated simulated receipts passed. Post-restore report SHA-256:
+`9af7de93c2f0be3bd4003a89e426266c63144802607bacc9deffb1923b5fb374`.
+Final Docker/SQL checks reconfirmed healthy `f3dba0b`, V16, unchanged narrow counts
+and actual telemetry rows. All restore resources/plaintext were absent; final
+backup-hash monitor was OK. Seven encrypted points remain Linux-local with no
+off-server claim.
+
+The candidate directory retains preflight/pre/post backup and restore reports,
+cutover/live/static/source evidence and `deployment-verification.json`, SHA-256
+`975183c539ddbdf115a32fbccefd271e4ca9143abd930c6ec4cdd1e1b6e9b4b3`.
+`release-built.json` retains the original built metadata/hash for the earlier
+upgrade report; `release.json` now records DEPLOYED_VERIFIED. Previous configs
+and source are private under `production-prior-files/`. Real images, backups,
+records, keys and private certificates never left Linux. Native FULL rollback,
+representative failure/load, host aggregate integration and bootstrap/release
+automation remain required; no wider activation or Phase 1 acceptance is claimed.
