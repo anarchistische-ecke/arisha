@@ -1911,3 +1911,46 @@ retained image `017ae67` and healthy status; monitor returned OK. This is same-h
 PILOT baseline upgrade evidence. The built `f3dba0b` V16 candidate still requires
 its own migrations/export/monitoring upgrade and recovery checks; native FULL
 four-state candidate/fallback retention remains open.
+
+## V16 isolated upgrade and durable recovery — 6 October 2026
+
+Recovery-tool source `57d89c9df2b55f376978521df3bed84ad38f3eec` and full gate
+`20261005T220013Z-bigwork-verify-d8404de705a4` are retained on Linux under
+`artifacts/releases/v16-recovery-tools-20261006-r2/`. Seventy-seven source/SQL
+members and retained source/Git/gate archive hashes matched. SQL dependencies
+were included with Python modules; installation held backup/monitor/collector
+locks and retained prior files. The image/application source remains pinned to
+`f3dba0b`/`c42aa9e`, independently of the newer recovery-tool source.
+
+The first exercise failed readiness because replacing the secret-free settings
+file made it unreadable by UID 10001 under umask 0077. A Linux file-permission
+check reproduced the failure at 0600 and successful read at 0644; corrected
+source passed the full gate (331 backend, zero skips; 119 frontend; 14 Chromium;
+146 discovery; 86 operations). The original failure log/result are preserved as
+`v16-upgrade-attempt1.*`. Its resources and plaintext were removed.
+
+The rerun passed as CANDIDATE_UPGRADE in 414.13 seconds using original encrypted
+recovery point `20261005T124800.705922Z.tar.gz.age`, 33,401.26 seconds old at start.
+The actual pinned migration image ran as `vzljot_migrator`, advanced V14 to V16
+and reapplied role grants. Runtime History/DDL denials, all prior trusted-HTTPS
+workflow checks and three original artifacts passed. Durable inventory checks
+proved queued restart, cancellation/retry with unchanged frozen snapshot, exclusion
+of a subsequent registry change from the original workbook, database/artifact
+recovery and resumed pending generation; two workbooks reconciled. Operational
+history and two deduplicated simulated stale-queue receipts survived both restart
+and recovery. The second pair restore compared all six export/operational table
+hashes before restarting the app. Vendor capture remained disabled.
+
+Retained candidate evidence: `v16-upgrade.json`, SHA-256
+`c98284ae5ba971673e23518c3c6c07052dc0452a7e26343a0c0e413332521744`,
+and `v16-upgrade-cleanup.json`. The tooling manifest SHA-256 is
+`cd534d0af9f342c3bc33d6e108702dd76849deaa12bd6cb727e6073ad4fe6a06`.
+Actual generated prefix `vzljot-restore-cfade43442ee` container/network/volume
+resources and all decrypted exercise directories were verified absent.
+
+Production remains healthy on original image `017ae67`, V14, 168 readings, one
+active device and zero FULL/runtime/control/snapshot rows; monitor reports OK
+without failures or deferred checks. This is same-host PILOT candidate migration
+and durable recovery evidence. Candidate production cutover/new recovery point,
+native FULL four-state rollback and reproducible bootstrap remain open. All real
+images, records, certificates, keys, dumps and workbooks remain on Linux.

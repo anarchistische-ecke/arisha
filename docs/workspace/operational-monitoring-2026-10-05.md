@@ -98,8 +98,9 @@ procedure and introduces no native inventory activation.
 The application database holds history, incidents and receipts, so database/app
 unavailability requires the existing independent Linux host monitor. The new
 HTTP/JVM/job aggregates are not yet integrated into that host collector. Linux
-release/restart/recovery, host history/alert integration, and representative
-failure/load evidence remain open. Real recipient credentials and actual external
+isolated V16 upgrade/restart/database-artifact recovery is verified below.
+Production release/new-backup recovery, host history/alert integration, and
+representative failure/load evidence remain open. Real recipient credentials and actual external
 delivery are external dependencies. Recovery preserves database/artifact pairs
 using the Linux-only storage policy; private captures, backups, keys and real
 images never leave Linux.
@@ -111,3 +112,15 @@ worktree. PostgreSQL tests cover privacy, stale-worker recovery/deduplication,
 HTTP error windows, receipt/acknowledgement loss, lease fencing, destination outage
 bounds, keyset history, retention, revoked access and observation/transaction
 failure. A separate scheduling test physically blocks the other execution lanes.
+
+The 6 October Linux V16 candidate exercise passed actual V14-to-V16 migration,
+repeated app restarts and a second database/artifact restore. A separately aged
+queued export produced one OPENED and one RECOVERED stale-queue transition with
+two unique simulated receipts. History and delivery state survived restart;
+all four operational tables matched the stopped-app recovery pair before restart,
+and receipt count remained unchanged after recovery and resumed generation.
+Anonymous/viewer access was denied. The one-second sampling/simulated settings
+applied only to the disposable app, whose resources/plaintext were removed.
+Production release/new-backup verification, independent host integration and
+representative failure/load remain open; see the
+[Linux recovery evidence](restore-image-validation-2026-10-05.md).

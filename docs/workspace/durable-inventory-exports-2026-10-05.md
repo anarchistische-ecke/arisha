@@ -1,6 +1,7 @@
 # Durable inventory XLSX exports — 5 October 2026
 
-Status: implemented and full-gate verified locally; Linux release/recovery evidence pending.
+Status: implemented and full-gate verified; isolated Linux V16 upgrade/restart and
+database/artifact recovery passed. Production release remains pending.
 This is the inventory export deliverable in the remaining-engineering ledger.
 It does not activate native ingestion or implement later-phase reports/workflows.
 
@@ -69,11 +70,13 @@ hashes and source versions. Long Unicode metadata is split across Excel text cel
 
 ## Deployment and recovery work still required
 
-The implementation is not deployed on homeserver-ts. Build and retain a distinct
-Linux candidate image, apply V15 with the migration role, verify runtime grants,
-exercise trusted HTTPS queue/generation/download and capture an encrypted Linux
-backup. Perform isolated restart and database/artifact recovery with queued,
-interrupted, cancelled and completed jobs. Representative concurrent workbook/load
+The implementation is not deployed on homeserver-ts. The distinct
+Linux candidate is retained and its actual V14-to-V16 migration, runtime grants,
+trusted HTTPS queue/generation/download and queued/cancelled/completed restart
+and database/artifact recovery are verified. Deploy it and capture a new encrypted
+Linux backup, then verify recovery of that production recovery point. Interrupted
+worker recovery has PostgreSQL test evidence; representative Linux failure checks
+remain part of the failure/load deliverable. Representative concurrent workbook/load
 and failure evidence remains part of the wider engineering objective.
 
 Older compatible native images cannot claim these separate jobs or traverse the
@@ -109,3 +112,15 @@ The browser gate disables workers; real XLSX generation and HTTP download are
 exercised by the PostgreSQL integration suite, not inferred from the browser UI.
 Large Unicode provenance and both publication-directory symlink refusal paths
 have additional regression checks.
+
+On 6 October, actual Linux candidate `f3dba0b` migrated an encrypted PILOT backup
+from V14 to V16. A queued export survived restart; cancellation and retry retained
+the original frozen snapshot despite a restored-registry change. Its workbook
+matched all eleven frozen columns and hash/capture-time provenance. The stopped
+app's database/artifact pair was then dumped, the guarded private volume cleared,
+and both members restored. Export/operational table hashes matched before restart;
+the completed workbook downloaded with the same digest and a pending job generated
+a second reconciled workbook. All raw data stayed in the private Linux exercise
+and was removed. See the [recovery evidence](restore-image-validation-2026-10-05.md).
+Production deployment/new backup, representative concurrent generation/load and
+external workbook parity remain open.

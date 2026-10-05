@@ -91,8 +91,8 @@ Full gate `20261005T214917Z-bigwork-verify-6718d88f9162` passed 331 backend test
 without skips, 119 frontend, 14 Chromium, 146 discovery and 86 operations tests;
 the source matched throughout the gate. New synthetic cases cover pinned
 migrations, actual failed container exits, generated-resource isolation, workbook
-value/provenance/formula checks and SIGINT/SIGHUP cleanup. Actual Linux V16
-execution is still required before claiming candidate recovery compatibility.
+value/provenance/formula checks and SIGINT/SIGHUP cleanup. That gate preceded actual Linux V16
+execution; the completed candidate recovery evidence is recorded below.
 
 When installing these tools, include `isolated_upgrade.py`,
 `durable_inventory_restore.py`, `owned_process.py`, both restore entry points and
@@ -141,5 +141,43 @@ backup image identity and member hashes were not changed.
 The actual generated container/network/volume set and all decrypted exercise
 directories were verified absent afterwards. Production stayed healthy on
 `017ae67`; the host monitor returned OK. This proves a same-host PILOT baseline
-upgrade, not native FULL rollback or V16 candidate migration/export/monitoring
-recovery. Those and reproducible isolated bootstrap remain open.
+upgrade. Native FULL rollback and reproducible isolated bootstrap remain open;
+V16 candidate migration/export/monitoring recovery is recorded below.
+
+## Verified V16 Linux exercise — 6 October 2026
+
+Recovery tools `7243390` added pinned migration and durable recovery checks.
+The first Linux attempt correctly failed readiness: `docker cp` replaced the
+settings file with root-owned mode 0600 under the encrypted wrapper's 0077 umask.
+An isolated Linux check confirmed UID 10001 could not read mode 0600 and could
+read mode 0644. Source `57d89c9` makes this secret-free exercise file readable;
+full gate `20261005T220013Z-bigwork-verify-d8404de705a4` again passed 331 backend
+(zero skips), 119 frontend, 14 Chromium, 146 discovery and 86 operations checks
+with MATCH. The original failed log/result remain on Linux as
+`v16-upgrade-attempt1.*`; its resources and plaintext were removed.
+
+The rerun passed against pinned V16 image `f3dba0b` from application source
+`c42aa9e`, with recovery-tool source recorded separately as `57d89c9`. It used
+the unchanged `20261005T124800.705922Z.tar.gz.age` recovery point, 33,401.26 seconds
+old at start, and took 414.13 seconds including decryption/cleanup. Actual
+migration-role execution advanced V14 to V16; the runtime role retained its
+History/DDL denials. All existing trusted-HTTPS workflow checks and three original
+artifacts passed. Two generated inventory workbooks verified frozen values/hash/
+capture-time provenance; queued restart, same-snapshot retry despite a live
+registry change, restored pending generation, six-table database state retention,
+artifact recovery, operational history and two deduplicated simulated receipts
+passed. Source capture remained disabled.
+
+Linux retains `artifacts/releases/operational-readiness-candidate-20261006/`
+`v16-upgrade.json` and `v16-upgrade-cleanup.json`. Report SHA-256 is
+`c98284ae5ba971673e23518c3c6c07052dc0452a7e26343a0c0e413332521744`.
+Seventy-seven operations/discovery/SQL files and their retained gate/Git evidence
+matched the `v16-recovery-tools-20261006-r2` tooling manifest. Generated resource
+prefix `vzljot-restore-cfade43442ee` and all decrypted exercise directories were
+verified absent. Production remains healthy on `017ae67`, V14, 168 readings,
+one active device and zero FULL/runtime/control/snapshot rows; monitor is OK.
+
+This completes the same-host PILOT V16 upgrade/restart/database-artifact exercise.
+Production V16 deployment and its new encrypted recovery point, native FULL
+four-state rollback and reproducible isolated/replacement-host bootstrap remain
+separate requirements.

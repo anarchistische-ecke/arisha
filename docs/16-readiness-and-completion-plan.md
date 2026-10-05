@@ -1349,3 +1349,27 @@ healthy on the original V14 image. V16 migrations/export/monitoring recovery,
 native FULL four-state rollback, representative failure/load, host monitoring
 integration and reproducible bootstrap remain required; the execution goal is
 not complete.
+
+## V16 candidate recovery verification — 6 October 2026
+
+Actual Linux candidate `f3dba0b` passed its isolated encrypted PILOT upgrade in
+414.13 seconds. The pinned migration entry point ran as the migration role and
+advanced V14 to V16. Queued export restart, same-snapshot retry after a registry
+change, two reconciled workbooks, a second database/artifact restore and resumed
+pending generation passed. Operational history, stale-queue OPENED/RECOVERED
+transitions and two simulated receipts survived restart/recovery without duplicate
+delivery. Existing trusted-HTTPS/account/History/jobs/SSE/search/metrics/workbook
+checks and three original artifacts passed. All raw records, dumps and workbook
+bytes stayed on Linux and the generated resources/plaintext were removed.
+
+Recovery tools `57d89c9` passed full gate
+`20261005T220013Z-bigwork-verify-d8404de705a4`: 331 backend tests with zero skips,
+119 frontend, 14 Chromium, 146 discovery and 86 operations checks, MATCH.
+The first attempt's settings-file permission failure was corrected and its
+failure evidence retained. Production remains healthy on V14/image `017ae67`,
+168 readings, one active device and no FULL/runtime/control/snapshot rows; host
+monitor is OK. Production V16 deployment/new-backup verification, native FULL
+four-state rollback, representative failure/load, host monitoring integration,
+bootstrap/release automation and external acceptance still remain. See the
+[recovery contract](workspace/restore-image-validation-2026-10-05.md) and
+[execution ledger](workspace/remaining-engineering-goal-2026-10-05.md).
