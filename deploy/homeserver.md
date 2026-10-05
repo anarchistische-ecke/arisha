@@ -1858,3 +1858,38 @@ removed. Source extraction preserved directory modes. Bounded LAN transport used
 the existing host-key alias and strict verification without SSH configuration
 changes. The application image remains unchanged. The scope/date decision is
 pending; the deferred template does not record owner authorization.
+# Operational readiness candidate and recovery tooling — 6 October 2026
+
+The normal `homeserver-ts` SSH route became reachable again; the old LAN fallback
+still timed out. Source `c42aa9e70aed1358b58ac771ef1fc4a4026b856e` and full gate
+`20261005T205801Z-bigwork-verify-b8bdf1851f8f` are retained on Linux in
+`artifacts/releases/operational-readiness-candidate-20261006/`. Source archive SHA-256
+is `a752dc2c31621fd6f573c0dbe033bd4c868f967b7ae362e04eaa7a129f394ea1`;
+Git bundle SHA-256 is `8e5bd897776fa99b0be92fffd160537c3b33ab73c74ae029330cf8a13c462a64`.
+
+Linux built and saved `vzljot-operations:operational-readiness-candidate-20261006`
+as `sha256:f3dba0be4aa9de68272eaa6966bec052d6d4592e476a689535f31926437fd3c2`.
+Saved image SHA-256 is
+`c17fbad8535e671855a34a4bcbdd452a1b815e5179eaacc0c5f68eb86cce279c`.
+The three static members match the tested manifest; the jar contains native
+permit registration, operational telemetry and V16 migration. Status is
+`BUILT_VERIFIED_NOT_DEPLOYED`. All images, real backups and records remain on Linux.
+
+Eighty-six verified operations/discovery source files were installed under the
+backup/monitor/collector locks, with original code retained in `prior-tools/` and
+per-file hashes in `installed-tools.json`. The initial source-only installation
+missed the shared activation SQL resource; the matching audit/source resources
+were then installed and the monitor returned OK. Their SHA-256 values are
+`41c60e1b9d452af9fa2d819fd324c1fc3bc895a01fcdde55e33e238c5160a1f1` and
+`e9a7f2e9d6924c911828fdc7678a95cf317ce068acc1cbbb4f4bc53de52ee140`.
+The subsequent verified restore-image projection patch is separately recorded
+as `02ebfe32196d87e1b7cb88ed31a62f89d1514e48c48354cb038d57f35f53e389`.
+Its full gate `20261005T211236Z-bigwork-verify-46dd2023ca4e` passed 331 backend
+(zero skips), 119 frontend, 14 Chromium, 146 discovery and 73 operations checks.
+
+Production remains on image `017ae67e87e39d408c9917e013fa5012bdca4247d2cbe298c8957016bab28491`,
+healthy on V14 with 168 readings, one active device, PILOT ownership and zero
+FULL owners/runtime/control/snapshot/UUTE rows. Seven encrypted backups remain
+with verified local status; monitor returned OK. No application cutover or native
+activation occurred. Actual candidate-upgrade recovery and FULL four-state image
+compatibility still require retained completed results and cleanup verification.

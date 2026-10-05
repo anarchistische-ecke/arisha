@@ -128,5 +128,20 @@ class RestoreImageTest(unittest.TestCase):
         self.save(entries=[{'Config': '../private'}])
         with self.assertRaisesRegex(ValueError, 'Invalid saved image member'): archive_config(self.archive)
 
+    def test_exact_config_digest_accepts_docker_inspection_projection_defaults(self):
+        self.inspected['Id'] = self.config_id; self.metadata['image_id'] = self.config_id; self.write_metadata()
+        self.inspected['Config'].update(AttachStdout=False, Hostname='', Cmd=None, Labels=None)
+        self.assertEqual('CANDIDATE_UPGRADE', self.verify(candidate=True)['scope'])
+
+    def test_cross_backend_projection_accepts_only_known_empty_defaults(self):
+        self.inspected['Config'].update(AttachStdout=False, Hostname='', Cmd=None)
+        result = verify_image(self.image, self.config_id, self.archive, inspect=lambda image: self.inspected)
+        self.assertEqual('EXACT_BACKUP_IMAGE', result['scope'])
+        for key, value in [('AttachStdout', True), ('Hostname', 'different'), ('Cmd', ['different']), ('Unknown', None), ('AttachStdin', 0)]:
+            with self.subTest(key=key):
+                loaded = copy.deepcopy(self.inspected); loaded['Config'][key] = value
+                with self.assertRaisesRegex(ValueError, 'Saved/loaded release content differs'):
+                    verify_image(self.image, self.config_id, self.archive, inspect=lambda image: loaded)
+
 
 if __name__ == '__main__': unittest.main()

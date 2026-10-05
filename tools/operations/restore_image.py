@@ -33,6 +33,16 @@ def archive_config(path):
         return json.loads(raw), 'sha256:' + hashlib.sha256(raw).hexdigest()
 
 
+def normalized_config(value):
+    # Docker inspect projects these empty container defaults even when absent in saved OCI config.
+    defaults = {'AttachStderr': False, 'AttachStdin': False, 'AttachStdout': False,
+                'OpenStdin': False, 'StdinOnce': False, 'Tty': False,
+                'Domainname': '', 'Hostname': '', 'Image': '',
+                'Cmd': None, 'Labels': None, 'OnBuild': None, 'Volumes': None}
+    return {key: item for key, item in value.items()
+            if key not in defaults or type(item) is not type(defaults[key]) or item != defaults[key]}
+
+
 def verify_image(image, backup_identity, image_archive=None, candidate_release=None,
                  root=ROOT, inspect=inspect_image):
     if not isinstance(backup_identity, str) or not re.fullmatch(r'sha256:[a-f0-9]{64}', backup_identity):
@@ -73,7 +83,9 @@ def verify_image(image, backup_identity, image_archive=None, candidate_release=N
 
     if image_archive is not None:
         archived, config_identity = archive_config(image_archive)
-        if (archived['config'] != inspected['Config'] or archived['rootfs']['diff_ids'] != inspected['RootFS']['Layers']
+        # The exact saved config digest is authoritative on classic Docker; inspect adds container defaults.
+        config_matches = config_identity == actual or normalized_config(archived['config']) == normalized_config(inspected['Config'])
+        if (not config_matches or archived['rootfs']['diff_ids'] != inspected['RootFS']['Layers']
                 or archived['architecture'] != inspected['Architecture'] or archived['os'] != inspected['Os']):
             raise ValueError('Saved/loaded release content differs')
         if candidate_release is None and actual != backup_identity and config_identity != backup_identity:

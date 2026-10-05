@@ -24,6 +24,15 @@ archive must be the release's archive. Saved config/layers/architecture/OS must
 match the loaded image. This checks retained trusted operator artifacts; it does
 not authenticate a reviewer or create business approval.
 
+Docker inspection may add empty container defaults absent from the saved image
+configuration. An exact config digest equal to the loaded image ID proves the
+configuration bytes directly; layer/architecture/OS checks still apply. When
+comparing a different storage-backend identity, only known empty inspection
+defaults are normalized. Nonempty values, unknown fields and incorrect value
+types remain differences. The Linux baseline exhibited this representation
+difference with matching config and image digest `bccda47`; the check now accepts
+that cryptographic identity without weakening candidate/source/archive binding.
+
 Validation runs before disposable database creation and again immediately before
 starting the application. A changed image/tag/evidence refuses boot. The report's
 `image_validation` records `EXACT_BACKUP_IMAGE` or `CANDIDATE_UPGRADE`, original
@@ -72,11 +81,11 @@ resources were not touched. Subsequent long commands use a live retained SSH
 session handle, not an assumed background job. A missing unit or zero default
 status is not completion evidence.
 
-Fourteen new operations cases use synthetic JSON archive metadata and owned
+Sixteen new operations cases use synthetic JSON archive metadata and owned
 process fixtures: exact/upgrade separation, config/manifest identity, changed
 archive/source evidence, wrong tag/path/status/source identity, symlink refusal,
 unsafe/multiple archive entries, timeout, parent termination and nonzero exit.
-Full gate `20261005T205801Z-bigwork-verify-b8bdf1851f8f` passed 331 backend tests
-with zero skips, 119 frontend, 14 Chromium, 146 discovery and 71 operations tests;
+Full gate `20261005T211236Z-bigwork-verify-46dd2023ca4e` passed 331 backend tests
+with zero skips, 119 frontend, 14 Chromium, 146 discovery and 73 operations tests;
 the tested source matched the worktree. Actual Linux upgrade compatibility remains pending
 until the retained final result and cleanup are verified.
