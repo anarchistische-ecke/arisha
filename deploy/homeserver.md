@@ -1548,3 +1548,44 @@ via the LAN using `ssh -o ProxyCommand=none -o Hostname=192.168.1.4
 `homeserver.taild0c017.ts.net` host-key alias and account. No permanent SSH settings
 or host keys were changed. Live driver/configuration, audited handoff/rollback and
 mapping/scope/date review remain open; wider ingestion stays disabled.
+
+## Audited handoff source retention — 5 October 2026
+
+Source `55e44db13ff7b4349d3c3089bf987bca8eca6b6b` adds a bound fixture descriptor,
+V14 empty activation-control storage and transactional handoff/pause/resume linked
+to immutable History and outbox. Recovery retains FULL ownership and published
+data while advancing epochs to fence older attempts and timer registrations.
+Admission/publication reject altered or missing audit/control binding and capture
+fingerprints outside the descriptor. See the
+[handoff contract](../docs/workspace/audited-inventory-handoff-2026-10-05.md).
+
+The full gate passed 265 backend tests with zero skips, 110 frontend tests and
+12 Chromium scenarios, plus 130 discovery, 36 operations, role, security-builder,
+verification and generated-contract checks. Evidence:
+`artifacts/verification/20261005T104914Z-bigwork-verify-43f9110462cf`.
+The targeted PostgreSQL run passed all 44 tests. Tested implementation hashes
+match; temporary gate containers, volumes and source checkout were removed.
+
+The complete source tar, incremental Git bundle, full-gate archive and sanitized
+`source-verification.json` are retained in the owner-only Linux directory
+`artifacts/releases/audited-handoff-20261005/`. Archive/member hashes and tested
+code hashes were verified at 10:54:43 UTC (13:54:43 Moscow). The tar is complete
+source; the bundle requires the prior retained documentation commit
+`281996f19d2a8fcda4f62bc32d6b3961617b4dbb`. Transfer used the LAN route with the
+existing configured SSH host-key alias and strict verification, with bounded
+connection/transfer timeouts and no SSH configuration changes.
+
+Status is `SOURCE_VERIFIED_NOT_DEPLOYED`. Production remains healthy on
+`vzljot-operations:inventory-diagnostics-20261003`, V13, with 168 selected pilot
+readings, zero FULL owners, zero wider snapshot states and zero runtime rows.
+The activation-control table is absent; V14 was not applied. History UPDATE and
+DELETE remain denied. CA-validated HTTPS readiness returned 200 and anonymous
+inventory-metric access returned 401. Monitor and encrypted-backup integrity checks
+passed without failures or deferred checks. Source retention required no application
+restart or schema migration.
+
+The descriptor is synthetic evidence, not live source approval, running-image
+verification or a production rollback exercise. The governed live driver, reviewed
+scope/date policy, actual image/provenance and compatible rollback evidence,
+legacy-process retirement and production operator/configuration controls remain
+open. Wider ingestion stays disabled; Phase 1 remains unaccepted.

@@ -1080,3 +1080,15 @@ running-image and compatible-rollback binding, legacy-process retirement, produc
 operator authorization/configuration and measured live source outage/reconciliation/
 load remain open. The pause path is refresh recovery, not proof of an application
 image rollback. Wider ingestion remains disabled and Phase 1 remains unaccepted.
+
+Source `55e44db` and full-gate evidence are retained and hash-verified on
+`homeserver-ts` under `artifacts/releases/audited-handoff-20261005/`, status
+`SOURCE_VERIFIED_NOT_DEPLOYED` at 13:54:43 Moscow. The complete source tar is
+independently usable; its incremental bundle requires the prior retained
+documentation commit `281996f`. Trusted HTTPS readiness and anonymous metric
+denial, monitor and encrypted-backup integrity checks passed. The running app
+remains healthy on the inventory-diagnostics image and V13, with 168 selected
+pilot readings, no activation-control table, zero FULL owners/wider snapshots/
+runtime rows and denied History UPDATE/DELETE. No application restart or
+production migration occurred. See the
+[source-retention record](../deploy/homeserver.md#audited-handoff-source-retention--5-october-2026).
