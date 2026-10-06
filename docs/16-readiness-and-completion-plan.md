@@ -1520,3 +1520,26 @@ A fresh saved-image measurement remains required. The production image remains
 verified; this does not satisfy the 31-day successful-reading target. Source
 failure scenarios, representative load completion, bootstrap/release automation
 and external acceptance remain in the full execution ledger.
+
+
+## XLSX startup and reusable release source — 6 October 2026
+
+Saved image `ea932fd` now passes all ten representative route p95 targets over
+2,500 reconciled requests with 25 accounts and the unchanged adverse corpus. Its
+inventory worker still reaches the original sixty-second deadline. A separate
+Linux diagnostic pass retains POI XML schema initialization in the first worker
+while progress stays at zero for over thirty seconds. Startup initialization in
+source `7eb0467` passes the full gate; its Linux build and all-fifty workbook
+verification remain pending because SSH became unavailable during upload. No new
+application deployment has occurred. See the [load record](workspace/representative-load-2026-10-06.md).
+
+The [reusable source preparation](workspace/release-source-2026-10-06.md) command
+now binds a release to the exact committed/tested members and frontend hashes.
+The ordinary gate records source bytes and refuses mutation before declaring
+success. Source `d6d2cc0` passes full gate
+`20261006T141559Z-bigwork-verify-5d7780d2142a`: 340 backend (zero skips),
+119 frontend, 14 Chromium, 146 discovery, 127 operations and six verification
+checks, MATCH. Its real CLI prepared all 487 source members and three static
+hashes. Linux build/deployment/rollback automation, measured bootstrap, source
+failure scenarios, 31-day reading success and export-load completion remain in
+the full execution ledger; the goal and broader acceptance remain open.
