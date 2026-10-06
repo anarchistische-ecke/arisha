@@ -1498,3 +1498,25 @@ This closes actionable host monitoring integration and isolated process-failure
 verification. Representative source/load/concurrent workbook checks, reproducible
 bootstrap/release tooling and external acceptance remain in the full execution
 ledger. No later-phase business notification/workflow module was introduced.
+
+
+## Representative load and contention fixes — 6 October 2026
+
+The [representative Linux load record](workspace/representative-load-2026-10-06.md)
+now binds twice the current captured source volume to adverse multiple/hidden/
+excluded topology, 816 synthetic UUTE rows, 25 trusted-TLS accounts and fifty
+concurrently admitted export jobs. The original deployed image reproduced JDBC
+connection starvation. Read-only repository transactions remove that nested-borrow
+failure; real single-connection PostgreSQL regressions verify the behavior.
+
+The first complete 2,500-request measurement on the saved fixed image still missed
+UUTE detail p95 and hit the inventory worker's 60-second deadline. Independent
+audits verify failures, retained source/image hashes and complete resource cleanup.
+Source `01c63e9` reduces progress-write contention and redundant scheme lookups;
+full gate `20261006T014442Z-bigwork-verify-addc7d77a4ff` passes 340 backend (zero
+skips), 119 frontend, 14 Chromium, 146 discovery and 120 operations checks, MATCH.
+A fresh saved-image measurement remains required. The production image remains
+`f3dba0b`. Seven-day reading pagination/values and longer-period refusals are
+verified; this does not satisfy the 31-day successful-reading target. Source
+failure scenarios, representative load completion, bootstrap/release automation
+and external acceptance remain in the full execution ledger.

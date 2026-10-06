@@ -1,0 +1,131 @@
+# Representative inventory and export load — 6 October 2026
+
+This work exercises the saved production application profile in generated,
+network-confined Linux resources. SQL Server access, native inventory registration,
+automatic pilot refresh, outbox delivery and real alert delivery remain disabled.
+Synthetic UUTE bindings cannot approve actual mappings or wider source activation.
+Real images, retained source captures and generated workbook evidence stay on Linux.
+
+## Workload and oracle
+
+The retained `artifacts/discovery/native-inventory-20261005-handoff-v1` capture is
+validated through its projection, evidence/summary/snapshot hashes, consistent
+read-only transaction and reference/count checks. Its aggregate volume is 2,247
+devices, 386 nodes, 40 addresses, 2,269 attachments and 385 schemes. The attachment
+distribution is 12 unattached, 2,201 singly attached and 34 multiply attached
+devices. These are measured source facts; the adverse cases below are synthetic.
+
+The deterministic fixture contains twice those entity counts: 4,494 devices,
+772 nodes, 80 addresses and 770 schemes, with 816 synthetic UUTE content rows.
+Additional adverse relationships produce 5,561 active attachments and a shared
+node with 544 devices. It includes hidden nodes, excluded schemes, nodes without
+addresses, inactive links, unattached devices and devices with 13/14 attachments.
+The UUTE fixtures include both review states and absent scheme bindings. Names
+and reference strings beginning with `=` exercise XLSX formula safety.
+
+Twenty-five distinct authenticated REPORT_MANAGER sessions each issue ten
+requests for every device/address/node/UUTE list/detail relationship route and
+the supported seven-day reading route: 250 measured requests per route. Each
+request establishes trusted TLS. Results must match the fixture's counts,
+identities, attachment membership, reference values, hidden/excluded flags,
+nullable addresses, hourly timestamps, zero/null/gap values and UNKNOWN quality.
+Success statuses or empty responses alone cannot pass the harness.
+
+Before generation, the same 25 accounts concurrently admit 25 complete filtered
+inventory XLSX requests and 25 seven-day reading XLSX requests. An actual app
+restart enables the ordinary workers; interactive requests then run while the
+jobs generate. Database job start/finish times must prove overlap for both export
+types. Queue sampling observes running jobs and runtime database connections.
+All 50 completed downloads must match their stored SHA-256. Every inventory cell
+in eleven columns and frozen snapshot provenance, and every reading value,
+quality, UTC/Moscow timestamp and source provenance cell, is reconciled.
+
+The inventory/detail/UUTE p95 target is 2,000 ms; the supported reading p95 target
+is 5,000 ms. Exceeding a target produces `PERFORMANCE_TARGET_FAILED`, even if
+workbooks reconcile. No threshold, user count or corpus is reduced to obtain a pass.
+
+## Connection starvation reproduced and fixed
+
+The original unmodified deployed V16 image `f3dba0b` failed concurrent warm-up.
+Composite device, node and UUTE row mappers held an outer JDBC connection while
+borrowing another for their related rows. Concurrent readers exhausted the
+ten-connection pool. Actual Linux application logs retain sixteen
+`SQLTransientConnectionException` occurrences. This is a count of logged
+exceptions, not a completed latency benchmark or a count of distinct requests.
+
+The failed attempt is retained at
+`artifacts/releases/representative-load-tools-20261006/isolated-attempt1/artifacts/releases/representative-load-20261006-attempt1`.
+Independent audit verified all ninety staged source members, unchanged original
+image/archive, healthy production, and absence of generated prefix
+`vzljot-restore-a429ffc253f5`, private roots and the temporary image archive link.
+Application log SHA-256 is
+`2a132f351a6d7f90544d5c6c1c2336d2379740727751e9d6576fca1f973a0bbc`;
+independent failure record SHA-256 is
+`fb4569633792a1f7d9e77c187bd16e596d9083ffc2b385d50ebe316df8f85bdb`.
+
+Source `9c1c888cb52494df0eae284ea175ec5e6fdc11f3` binds repository reads to a
+read-only transaction, so related JDBC queries reuse the connection. Four new
+real PostgreSQL regression cases failed on the original code and passed after
+the fix: device, node and UUTE details with a single application connection, and
+25 concurrent composite readers sharing that same bounded pool. No enclosing
+test transaction hides the nested borrow. Flyway bootstraps with two connections;
+the pool is explicitly reduced to one before the actual reader checks.
+
+Full gate `20261006T012113Z-bigwork-verify-a92e3d98ba01` passed 335 backend tests
+with zero skips, 119 frontend tests, 14 Chromium checks, 146 discovery and 119
+operations tests, plus contract, lint, build, security and runtime-role checks.
+The gate source comparison is MATCH. A Linux-only candidate was built, saved and
+inspected from that commit:
+
+- Tag: `vzljot-operations:inventory-detail-candidate-20261006`.
+- Image: `sha256:e07c581779dc0c10c69c631338989cd9f5bea87dc9feb14747146d037741070f`.
+- Saved archive SHA-256: `da80865d76db30a44be2aa6da35a70a149c5d65ff8512ba1a040b26748071126`.
+- Directory: `artifacts/releases/inventory-detail-candidate-20261006`.
+- All three static files match the full-gate build; the compiled repository
+  retains the transaction annotation and V16 migration.
+
+The candidate is BUILT_VERIFIED_NOT_DEPLOYED. Its first rerun exposed a harness
+filter error: `NONE` was not the API's `UNATTACHED` enum. The corrected harness
+now checks its filters against the Java enum. The following run completed all
+2,500 measured HTTP requests and proved that connection starvation was removed:
+its application log contained zero `SQLTransientConnectionException` occurrences.
+It still failed the required UUTE-detail p95 (2,090.01 ms against 2,000 ms) and an
+inventory job hit the unchanged 60-second `EXPORT_DEADLINE_EXCEEDED` limit. This
+run does not prove that all fifty workbooks completed or reconciled.
+
+The failed runs remain under `isolated-attempt2` and `isolated-attempt3` in the
+Linux tools directory. Independent audits verified all ninety source files,
+resource/private-root removal, temporary image-link removal, unchanged saved
+image archives and healthy production. Attempt-three application log SHA-256 is
+`f89d2d9fcbaa84f9a5fde78368cbacfe22d6998e3f176e8508cf16a87b950e82`;
+independent failure record SHA-256 is
+`8f39e077e36fbdcadd8822f996ae27d30762b657384cba30163e3f38aa2df254`.
+
+Source `01c63e9e6e609ec28ecde4f3d9104a396e445915` reduces export progress database
+writes to at most one per thousand additional rows or two seconds, with a
+mandatory final claim check. The writer still checks the original deadline every
+hundred rows; token fencing, cancellation, snapshot integrity and publication
+checks remain enforced. UUTE detail now reads scheme fields from its existing
+join instead of issuing a redundant lookup. Four progress tests and a fifth real
+single-connection PostgreSQL case verify lost claims, monotonic progress and all
+scheme dates, flags and its own source timestamp. Full gate
+`20261006T014442Z-bigwork-verify-addc7d77a4ff` passed 340 backend tests with zero
+skips, 119 frontend, 14 Chromium, 146 discovery and 120 operations tests, plus
+contract, lint, build, security and runtime-role checks; source comparison MATCH.
+The new Linux build and unchanged representative workload still require measured
+completion evidence. Production remains on `f3dba0b`.
+
+## Reading-period limit
+
+The actual production-profile fixture reconciles 168 hourly readings over five
+cursor pages. It distinguishes missing timestamps, null channel values, zeros
+and UNKNOWN numerical quality. Requests outside seven days, including a 31-day
+request, return `422 PILOT_PERIOD_OUTSIDE_SNAPSHOT`; screen requests over 31 days
+return `413 READING_RANGE_REQUIRES_EXPORT`. Export requests over 366 days return
+`422 EXPORT_RANGE_TOO_LARGE`. An actual isolated PostgreSQL insertion also proves
+the deployed seven-day snapshot CHECK constraint rejects an eight-day snapshot.
+
+These checks establish the current supported limit. They do not meet the plan's
+31-day successful reading-view target. That implementation/load gap and the
+source-specific failure scenarios remain open, as do live reconciliation and
+business approval. This work contains none of the excluded later-phase modules.
