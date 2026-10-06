@@ -204,7 +204,12 @@ class InventoryRepository {
                        n.id node_id, n.external_node_id, n.name node_name, n.node_type,
                        a.id address_id, a.external_address_id, a.canonical_full_path,
                        greatest(n.source_updated_at, a.source_updated_at, ms.source_updated_at) source_updated_at,
-                       ub.measure_scheme_id
+                       ub.measure_scheme_id, ms.external_measure_scheme_id scheme_external_id,
+                       ms.node_id scheme_node_id, ms.external_scheme_definition_id scheme_definition_id,
+                       ms.external_node_equip_id scheme_node_equip_id, ms.name scheme_name,
+                       ms.active_from scheme_active_from, ms.active_to scheme_active_to,
+                       ms.excluded scheme_excluded, ms.active scheme_active,
+                       ms.source_updated_at scheme_source_updated_at
                 FROM uute_binding ub
                 JOIN vz_node_ref n ON n.id = ub.node_id
                 LEFT JOIN vz_address_ref a ON a.id = n.address_id
@@ -219,7 +224,10 @@ class InventoryRepository {
                     rs.getInt("external_address_id"), rs.getString("canonical_full_path"));
             return new UuteDetail(uuid(rs, "id"), rs.getString("review_state"), rs.getString("mapping_source"),
                     instant(rs, "reviewed_at"), rs.getInt("version"), reference, node,
-                    schemeId == null ? null : scheme(schemeId).orElse(null), devicesForUute(id),
+                    schemeId == null ? null : new MeteringSchemeSummary(schemeId,rs.getInt("scheme_external_id"),
+                        uuid(rs,"scheme_node_id"),rs.getInt("scheme_definition_id"),integer(rs,"scheme_node_equip_id"),
+                        rs.getString("scheme_name"),localDate(rs,"scheme_active_from"),localDate(rs,"scheme_active_to"),
+                        rs.getBoolean("scheme_excluded"),rs.getBoolean("scheme_active"),instant(rs,"scheme_source_updated_at")), devicesForUute(id),
                     instant(rs, "source_updated_at"));
         }, id);
         return result.stream().findFirst();

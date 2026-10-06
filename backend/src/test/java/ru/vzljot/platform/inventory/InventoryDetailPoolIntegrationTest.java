@@ -71,6 +71,20 @@ class InventoryDetailPoolIntegrationTest {
         assertThat(value.devices()).isNotEmpty();
     }
 
+    @Test void uuteSchemeKeepsItsOwnSourceTimeDatesAndInactiveExcludedState(){
+        var id=first("uute_binding");
+        var scheme=jdbc.queryForObject("SELECT measure_scheme_id FROM uute_binding WHERE id=?",UUID.class,id);
+        jdbc.update("UPDATE vz_measure_scheme_ref SET name='=Retained scheme',external_scheme_definition_id=3333,external_node_equip_id=4444,"
+            +"active_from=DATE '2020-01-02',active_to=DATE '2021-03-04',excluded=true,active=false,source_updated_at=TIMESTAMPTZ '2020-01-02T03:04:05Z' WHERE id=?",scheme);
+        var value=inventory.uute(id).orElseThrow().meteringScheme();
+        assertThat(value.id()).isEqualTo(scheme);assertThat(value.name()).isEqualTo("=Retained scheme");
+        assertThat(value.vzljotSchemeDefinitionId()).isEqualTo(3333);assertThat(value.vzljotNodeEquipId()).isEqualTo(4444);
+        assertThat(value.activeFrom()).isEqualTo(java.time.LocalDate.parse("2020-01-02"));
+        assertThat(value.activeTo()).isEqualTo(java.time.LocalDate.parse("2021-03-04"));
+        assertThat(value.excluded()).isTrue();assertThat(value.active()).isFalse();
+        assertThat(value.sourceUpdatedAt()).isEqualTo(java.time.Instant.parse("2020-01-02T03:04:05Z"));
+    }
+
     @Test void twentyFiveConcurrentCompositeReadersShareTheBoundedPool() throws Exception {
         var device=first("vz_device_ref");var node=first("vz_node_ref");var uute=first("uute_binding");
         var start=new CountDownLatch(1);

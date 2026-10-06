@@ -15,6 +15,7 @@ from representative_fixture import START, END, VERSION, USERS, device_id, topolo
 from durable_inventory_restore import workbook
 from restore_drill import reading_workbook
 
+ATTACHMENT_STATES=('UNATTACHED','SINGLE','MULTIPLE')
 
 class Session:
     def __init__(self, drill, directory, number, password):
@@ -69,7 +70,7 @@ class Oracle:
 
     def device_page(self,value,state=None):
         selected=[n for n in range(1,self.data['devices']+1) if state is None or
-                  (len(self.device_nodes[n])==0 if state=='NONE' else len(self.device_nodes[n])==1 if state=='SINGLE' else len(self.device_nodes[n])>1)]
+                  (len(self.device_nodes[n])==0 if state=='UNATTACHED' else len(self.device_nodes[n])==1 if state=='SINGLE' else len(self.device_nodes[n])>1)]
         require(value['totalEstimate']==len(selected) and len(value['items'])==min(50,len(selected)), 'Load device page count differs')
         for item in value['items']:
             self.device(item);require(self.by_id[item['id']] in selected,'Attachment filter returned an invalid member')
@@ -119,7 +120,7 @@ def exercise(session,index,repeat,oracle):
     data=oracle.data;timings={}
     def check(key,path,verify):
         value,elapsed=session.request(path);verify(value);timings[key]=elapsed
-    state=(None,'SINGLE','MULTIPLE','NONE')[repeat%4]
+    state=(None,ATTACHMENT_STATES[1],ATTACHMENT_STATES[2],ATTACHMENT_STATES[0])[repeat%4]
     query={'limit':50,'direction':'desc' if repeat%2 else 'asc'}
     if state:query['attachmentState']=state
     check('devices','/api/v1/devices?'+urlencode(query),lambda v:oracle.device_page(v,state))

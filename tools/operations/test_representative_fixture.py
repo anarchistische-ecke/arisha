@@ -1,5 +1,7 @@
 from datetime import timedelta
 import unittest
+from pathlib import Path
+import re
 from representative_fixture import fixture, statistics, seed_sql, expected_device, device_id, reading, START, END
 
 
@@ -9,6 +11,12 @@ def source():
 
 
 class RepresentativeFixtureTest(unittest.TestCase):
+    def test_measured_attachment_filters_match_the_actual_api_enum(self):
+        from representative_requests import ATTACHMENT_STATES
+        source=(Path(__file__).resolve().parents[2]/'backend/src/main/java/ru/vzljot/platform/inventory/AttachmentState.java').read_text()
+        constants=re.search(r'enum AttachmentState\s*\{\s*([A-Z_,\s]+);',source).group(1)
+        self.assertEqual(set(ATTACHMENT_STATES),{value.strip() for value in constants.split(',')})
+
     def test_reconciles_current_measured_volume_and_adds_adverse_relationships(self):
         data=fixture(source())
         self.assertEqual((4494,772,80,770,816),tuple(data[k] for k in ('devices','nodes','addresses','schemes','uutes')))

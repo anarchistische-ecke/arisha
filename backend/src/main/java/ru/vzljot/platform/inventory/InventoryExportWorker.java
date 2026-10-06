@@ -41,10 +41,11 @@ class InventoryExportWorker {
             var snapshot=jobs.snapshot(stored.job().id(),false);
             if(snapshot.devices().size()!=stored.job().progressTotal()||!Sha256.hex(json.writeValueAsString(snapshot)).equals(stored.job().snapshotSha256()))throw InventoryExportService.error(org.springframework.http.HttpStatus.CONFLICT,"EXPORT_SNAPSHOT_CHANGED","Снимок не прошёл проверку целостности.");
             temporary=storage.temporary(stored.job().id(),stored.runToken());
+            var progress=new InventoryExportProgress(snapshot.devices().size(),count->jobs.heartbeat(stored,count),System::nanoTime);
             try(var output=Files.newOutputStream(temporary)){
                 DeviceInventoryWorkbook.write(snapshot.devices(),snapshot.capturedAt(),
                     "Сохранённый локальный снимок на момент запроса. Несколько привязок не означают одну выбранную.",output,
-                    count->{checkDeadline(started);if(!jobs.heartbeat(stored,count))throw new IllegalStateException("Inventory export claim lost");},
+                    count->{checkDeadline(started);progress.accept(count);},
                     Map.of("captured_at_utc",snapshot.capturedAt().toString(),"snapshot_sha256",stored.job().snapshotSha256(),"request_sha256",stored.requestHash(),"source_versions",json.writeValueAsString(snapshot.sources())));
             }
             checkDeadline(started);if(!jobs.heartbeat(stored,stored.job().progressTotal()))throw new IllegalStateException("Inventory export claim lost");
