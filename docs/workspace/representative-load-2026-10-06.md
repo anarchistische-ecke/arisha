@@ -151,8 +151,33 @@ independent failure record SHA-256 is
 
 A separate diagnostic pass retains progress/state timestamps and requests one
 JVM thread dump while generation runs. It uses the same saved image and workload;
-its additional observation is explicitly diagnostic evidence. Production remains
-on `f3dba0b`.
+its additional observation is explicitly diagnostic evidence. The first job stayed
+at zero persisted rows for over thirty seconds, first reached 100 rows at 39.43
+seconds and failed after persisting 1,800 of 4,494 rows. The scheduled thread dump
+shows Apache POI's XMLBeans `SchemaTypeSystemImpl$StringPool.readFrom` during
+`SXSSFWorkbook` construction. This establishes a cold initialization cost in the
+first job; it does not prove that initialization is the only remaining bottleneck.
+
+The diagnostic trace SHA-256 is
+`8d3b99d23ed1d7d3a023c39e68cb4055926991d2e58a700cc3e88b35e6af26c4`.
+Its independent audit verifies ninety sources, all 198 trace entries, the retained
+stack, first-job failure/progress, image preservation and resource removal.
+Audit SHA-256 is
+`ebc8d215b556650b4c5e9e38c552ebd9fdd26f10f1fc3efdb3056d4c90427ab2`.
+This pass had additional observation overhead and is not acceptance evidence for
+route latency; several p95 targets failed.
+
+Source `7eb0467f0db1a1476d780e71b4f55cc1517d8636` initializes the ordinary XLSX
+writer as a Spring singleton before context refresh starts scheduled workers.
+It writes no job/source records, uses an empty workbook and the writer's normal
+temporary-file close/disposal path, and fails startup if initialization fails.
+The original worker deadline remains sixty seconds. Initialization time is logged
+and will count in the measured application startup/recovery scope. Full gate
+`20261006T124211Z-bigwork-verify-2f95719c8e8d` passes 340 backend (zero skips),
+119 frontend, 14 Chromium, 146 discovery and 120 operations checks, plus contract,
+lint, build, security and runtime-role checks, source MATCH. Its new saved-image
+build and unchanged acceptance workload still require Linux evidence. Production
+remains on `f3dba0b`.
 
 ## Reading-period limit
 

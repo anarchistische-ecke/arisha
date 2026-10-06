@@ -14,6 +14,7 @@ import time
 import urllib.request
 import uuid
 import xml.etree.ElementTree as ET
+from source_evidence import freeze, compare, static_files, write_json
 
 ROOT = Path(__file__).resolve().parents[2]
 REQUIRED_DATABASE_SUITES = {'AuthenticationIntegrationTest', 'ReadingExportIntegrationTest',
@@ -52,13 +53,14 @@ def terminate(process):
 def main():
     if os.name != 'posix':
         raise RuntimeError('Run this gate on macOS, Linux or WSL with Docker available')
-    for binary in ('docker', 'java', 'mvn', 'node', 'npm'):
+    for binary in ('docker', 'java', 'mvn', 'node', 'npm', 'git'):
         if not shutil.which(binary):
             raise RuntimeError('Missing prerequisite: ' + binary)
     name = 'bigwork-verify-' + uuid.uuid4().hex[:12]
     directory = ROOT / 'artifacts/verification' / (datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%SZ-') + name)
     directory.mkdir(parents=True, mode=0o700)
     print('Verification evidence: ' + str(directory), flush=True)
+    tested_source = freeze(ROOT, directory)
     # Do not inherit application overrides that might redirect verification to a real database.
     env = {key: value for key, value in os.environ.items()
            if not key.startswith(('SPRING_', 'APP_', 'SERVER_', 'MANAGEMENT_'))}
@@ -117,6 +119,7 @@ def main():
         run('frontend-lint', ['npm', 'run', 'lint'], frontend)
         run('frontend-tests', ['npm', 'test'], frontend)
         run('frontend-build', ['npm', 'run', 'build'], frontend)
+        write_json(directory / 'expected-static.json', static_files(frontend / 'dist'))
         run('chromium-install', ['npm', 'exec', '--no', '--', 'playwright', 'install', '--with-deps', 'chromium'], frontend, timeout=1200)
         with socket.socket() as reservation:
             reservation.bind(('127.0.0.1', 0)); app_port = reservation.getsockname()[1]
@@ -142,6 +145,7 @@ def main():
             if time.monotonic() > deadline: raise RuntimeError('Browser-test application did not become ready')
             time.sleep(.3)
         run('browser-tests', ['npm', 'run', 'test:e2e'], frontend)
+        compare(ROOT, directory, tested_source)
         (directory / 'SUCCESS.txt').write_text(f'Backend: {count} tests, zero skips. All verification stages passed.\n')
         print('Full verification passed. Evidence: ' + str(directory), flush=True)
     finally:
