@@ -7,12 +7,12 @@ import os
 from pathlib import Path
 import subprocess
 import sys
-import tarfile
 import tempfile
 import time
 
 from backup import ROOT, file_sha256
 from owned_process import install_termination_handler, run_owned
+from recovery_preflight import extract_backup
 
 
 def main():
@@ -40,6 +40,8 @@ def main():
     parser.add_argument('--search', action='store_true')
     args = parser.parse_args()
     os.umask(0o077)
+    if not sys.platform.startswith('linux'):
+        raise ValueError('Real recovery material and runtime images must remain on Linux')
     started = time.monotonic()
     started_at = datetime.now(timezone.utc)
     backups = ROOT / 'backups/encrypted'
@@ -58,10 +60,10 @@ def main():
         plaintext = location / 'backup.tar.gz'
         run_owned([str(args.age), '--decrypt', '--identity', str(args.identity_file),
                    '--output', str(plaintext), str(archive)], timeout=120)
-        with tarfile.open(plaintext, 'r:gz') as bundle:
-            bundle.extractall(location, filter='data')
+        contents = location / 'contents'
+        contents.mkdir(mode=0o700)
+        restored, preflight = extract_backup(plaintext, contents, require_https=args.https_workflow)
         plaintext.unlink()
-        restored = location / 'backup'
         command = [sys.executable, str(ROOT / 'tools/operations/restore_drill.py'),
                    str(restored), '--app-image', args.app_image]
         if args.image_archive:
@@ -100,6 +102,7 @@ def main():
             command.append('--inventory-load')
         run_owned(command, timeout=1200, stdout=subprocess.DEVNULL)
         report = json.loads((restored / 'restore-verification.json').read_text())
+        report['recovery_preflight'] = preflight
         report['encrypted_exercise_elapsed_seconds'] = round(time.monotonic() - started, 2)
         report['backup_age_at_exercise_start_seconds'] = round(
             started_at.timestamp() - (restored / 'postgres.dump').stat().st_mtime, 2)

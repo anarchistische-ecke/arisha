@@ -17,12 +17,14 @@ from restore_image import verify_image
 from owned_process import install_termination_handler
 from isolated_upgrade import migrate as migrate_isolated, require_isolated
 from durable_inventory_restore import verify as verify_durable_inventory
+from recovery_preflight import verify_backup
 import json
 from pathlib import Path
 import secrets
 import select
 import socket
 import subprocess
+import sys
 import tempfile
 import time
 import uuid
@@ -650,6 +652,8 @@ def main():
     parser.add_argument('--inventory-load', action='store_true',
                         help='Seed 4,492 devices in the disposable restore and measure 25 users')
     args = parser.parse_args()
+    if not sys.platform.startswith('linux'):
+        raise ValueError('Real recovery material and runtime images must remain on Linux')
     if args.candidate_release and not args.app_image:
         parser.error('--candidate-release requires --app-image')
     if args.durable_inventory and not args.metrics:
@@ -684,16 +688,11 @@ def main():
         parser.error('--inventory-load requires --https-workflow')
     started = time.monotonic()
     started_at = datetime.now(timezone.utc)
-    directory = args.backup.resolve()
+    directory = args.backup.absolute()
+    recovery_preflight = verify_backup(directory, require_https=args.https_workflow)
     manifest = json.loads((directory / 'manifest.json').read_text())
     image_validation = verify_image(args.app_image, manifest['image'], args.image_archive,
                                    args.candidate_release) if args.app_image else None
-    for relative, expected in manifest['files'].items():
-        path = (directory / relative).resolve()
-        if not path.is_relative_to(directory) or not path.is_file():
-            raise RuntimeError('Invalid or missing backup member')
-        if file_sha256(path) != expected:
-            raise RuntimeError('Backup checksum mismatch: ' + relative)
     name = 'vzljot-restore-' + secrets.token_hex(6)
     app_name = name + '-app'
     network = name + '-net'
@@ -863,6 +862,7 @@ def main():
                       (directory / 'postgres.dump').stat().st_mtime, 2),
                   'production_modified': False}
         report['image_validation'] = image_validation
+        report['recovery_preflight'] = recovery_preflight
         report['migration_validation'] = migration_validation
         if args.durable_inventory:
             report['durable_inventory'] = json.loads((directory / 'durable-inventory-verification.json').read_text())
