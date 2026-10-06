@@ -24,3 +24,13 @@ and isolated validation continue while those dependencies remain unavailable.
 Existing owner-review gates remain in the readiness plan. Live wider ingestion
 stays disabled until the required independent decisions and technical evidence
 exist. No excluded later-phase module is part of this execution goal.
+
+Offline continuation on 7 October implements the next CI/release prerequisite:
+the [general isolated rollback drill](release-rollback-2026-10-07.md) verifies
+quiescent database/artifact retention and active durable export/monitoring work
+over candidate restart, fallback and candidate return. The encrypted wrapper
+binds fresh retained evidence to the recovery point and requires successful
+resource cleanup before reporting restore success. Repeatable synthetic probes
+and actual public-PostgreSQL SQL/shell helper checks are local engineering
+evidence only. Application image execution, production deployment/rollback,
+the warmup build/load re-run and all other open deliverables above remain open.

@@ -67,7 +67,7 @@ def workbook(raw, snapshot, snapshot_hash):
                     'Restored inventory workbook provenance differs')
 
 
-def verify(request, sql, csrf, selected_id, restart, restore_pair):
+def verify(request, sql, csrf, selected_id, restart, restore_pair, restore_live_change=False):
     selected_id = str(uuid.UUID(selected_id))
     def checked(path, expected=200, method='GET', payload=None, key=None, binary=False):
         status, raw = request(path, method, payload, csrf, key)
@@ -97,6 +97,10 @@ def verify(request, sql, csrf, selected_id, restart, restore_pair):
         return hashlib.sha256(raw).hexdigest()
 
     restart(False)
+    baseline_queued = checked('/api/v1/administration/operations/current')['jobs']['inventory']['queued']
+    previous_alerts = set(json.loads(sql("SELECT coalesce(jsonb_agg(id::text),'[]'::jsonb)::text FROM operational_alert WHERE code='EXPORT_QUEUE_STALE'")))
+    require(sql("SELECT count(*) FROM operational_incident WHERE code='EXPORT_QUEUE_STALE' AND active") == '0',
+            'Restored queue already has a stale incident; cannot attribute the probe transition')
     first = create('restore-inventory-' + str(uuid.uuid4()))
     require(first['state'] == 'QUEUED' and first['progressTotal'] == 1, 'Restored inventory request was not durably queued')
     frozen = snapshot(first)
@@ -111,11 +115,12 @@ def verify(request, sql, csrf, selected_id, restart, restore_pair):
     def transition(kind):
         result = checked('/api/v1/administration/operations/alerts')
         require(result['destination'] == 'SIMULATED', 'Restored operational delivery is not isolated simulation')
-        found = [x for x in result['items'] if x['code'] == 'EXPORT_QUEUE_STALE' and x['transition'] == kind and x.get('deliveredAt')]
+        found = [x for x in result['items'] if x['id'] not in previous_alerts and
+                 x['code'] == 'EXPORT_QUEUE_STALE' and x['transition'] == kind and x.get('deliveredAt')]
         return found[0] if len(found) == 1 else None
     opened = wait(lambda: transition('OPENED'))
     observation = checked('/api/v1/administration/operations/current')
-    require(observation['jobs']['inventory']['queued'] == 2 and observation['jvm']['heapUsedBytes']['available'],
+    require(observation['jobs']['inventory']['queued'] == baseline_queued + 2 and observation['jvm']['heapUsedBytes']['available'],
             'Restored operational aggregates do not match queue or JVM')
     require(selected_id not in json.dumps(observation), 'Restored operational aggregate leaks a device identity')
     checked('/api/v1/inventory-export-jobs/' + aged + '/cancel', method='POST')
@@ -140,14 +145,19 @@ def verify(request, sql, csrf, selected_id, restart, restore_pair):
     retry = checked('/api/v1/inventory-export-jobs/' + first['id'] + '/retry', 202, 'POST', key='restore-retry-' + str(uuid.uuid4()))
     same(first, retry)
     require(retry['id'] != first['id'] and snapshot(retry) == frozen, 'Restored inventory retry recaptured the source')
-    sql("UPDATE vz_device_ref SET name='RESTORE-ONLY LIVE CHANGE',normalized_name='restore-only live change' WHERE id='" + selected_id + "'")
+    original_source = None
+    live_name = 'RESTORE-ONLY LIVE CHANGE'
+    if restore_live_change:
+        original_source = json.loads(sql("SELECT jsonb_build_object('name',name,'normalized_name',normalized_name)::text FROM vz_device_ref WHERE id='" + selected_id + "'"))
+        live_name += ' ' + str(uuid.uuid4())
+    sql("UPDATE vz_device_ref SET name='" + live_name + "',normalized_name='" + live_name.lower() + "' WHERE id='" + selected_id + "'")
     restart(True)
     succeeded = wait(lambda: completed(retry)); same(retry, succeeded)
     artifact_hash = download(succeeded, frozen)
     restart(False)
     pending = create('restore-pair-' + str(uuid.uuid4()))
     pending_snapshot = snapshot(pending)
-    require(pending_snapshot['devices'][0]['name'] == 'RESTORE-ONLY LIVE CHANGE', 'Restored test registry change was not observable')
+    require(pending_snapshot['devices'][0]['name'] == live_name, 'Restored test registry change was not observable')
     restore_pair()
     persisted = get(pending); same(pending, persisted)
     require(persisted['state'] == 'QUEUED' and snapshot(persisted) == pending_snapshot, 'Restored inventory input did not survive database/artifact recovery')
@@ -156,7 +166,13 @@ def verify(request, sql, csrf, selected_id, restart, restore_pair):
     restart(True)
     final = wait(lambda: completed(pending)); same(pending, final); download(final, pending_snapshot)
     require(snapshot(get(first)) == frozen and receipts() == 2, 'Restored frozen request or deduplication changed')
+    if original_source is not None:
+        def literal(value):
+            return 'NULL' if value is None else "convert_from(decode('" + value.encode('utf-8').hex() + "','hex'),'UTF8')"
+        sql('UPDATE vz_device_ref SET name=' + literal(original_source['name']) + ',normalized_name=' +
+            literal(original_source['normalized_name']) + " WHERE id='" + selected_id + "'")
     return {'result': 'PASS', 'queuedRestart': True, 'immutableRetry': True, 'liveChangeExcludedFromFrozenWorkbook': True,
             'databaseArtifactRecovery': True, 'restoredPendingGeneration': True, 'verifiedWorkbooks': 2,
             'operationalHistoryRecovery': True, 'operationalReceiptDeduplication': True, 'simulatedReceipts': 2,
+            'sourceFixtureRestored': restore_live_change,
             'productionModified': False, 'vendorSourceAccessed': False}

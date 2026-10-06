@@ -1653,3 +1653,15 @@ tested members and three frontend hashes. Deployment/rollback execution, fresh
 backup/upgrade/fallback evidence, actual Linux recovery/build integration and
 hosted CI remain open. No production connection or change was attempted; the
 overall execution objective remains active with its full scope preserved.
+
+The [isolated release rollback drill](workspace/release-rollback-2026-10-07.md)
+now implements candidate restart, saved fallback and candidate return against the
+upgraded recovery database. Each phase compares all durable table/artifact
+fingerprints while quiescent, then runs the current inventory export/monitoring
+workflow and checks retained inputs/files. Repeated probes have independent alert
+generations, source mutations and recovery directories. The encrypted wrapper
+retains fresh failure evidence, binds the encrypted point and publishes restore
+success only after disposable resource cleanup. Synthetic transport/resource
+tests and real SQL/shell helper checks use no production material. Actual Linux
+application image execution and deployment/rollback integration remain open;
+the server remains unavailable and no connection was attempted.

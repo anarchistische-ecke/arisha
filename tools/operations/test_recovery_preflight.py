@@ -305,7 +305,7 @@ class RecoveryPreflightTest(unittest.TestCase):
             restored = Path(command[2])
             report = dict(result='PASS', application='SYNTHETIC COMMAND STUB', trusted_https_workflow=None,
                           verified_artifacts=1, restore_elapsed_seconds=0,
-                          backup_age_at_exercise_start_seconds=0)
+                          backup_age_at_exercise_start_seconds=0, resources_removed=True)
             (restored / 'restore-verification.json').write_text(json.dumps(report))
         with patch.object(run_encrypted_restore, 'ROOT', self.root), \
                 patch.object(run_encrypted_restore.sys, 'platform', 'linux'), \

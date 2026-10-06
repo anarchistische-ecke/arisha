@@ -137,8 +137,21 @@ def read_event(process, expected_name, timeout=10, allow_queued_job_hints=False)
         process.sse_buffer = buffered + chunk
 
 
+def selected_probe_device(request, first, fixture):
+    if fixture is None: return first
+    if not fixture:
+        fixture['id'] = str(uuid.UUID(first['id']))
+        return first
+    identity = str(uuid.UUID(fixture['id']))
+    status, raw = request('/api/v1/devices/' + identity)
+    device = json.loads(raw)
+    if status != 200 or device.get('id') != identity:
+        raise RuntimeError('Pinned restore probe device is no longer available')
+    return device
+
+
 def https_workflow(directory, name, network, username, password, xlsx_export=False,
-                   selected_xlsx_export=False, load_accounts=None, load_dataset=None, metrics_admin=None, reading_config=None, history=False, jobs=False, events=False, search=False, users=False, login_source=False, sql=None, password_policy=False, inventory_metrics=False, durable_inventory=False, pinned_image=None, proxy_image=PROXY_IMAGE, postgres_image=POSTGRES_IMAGE):
+                   selected_xlsx_export=False, load_accounts=None, load_dataset=None, metrics_admin=None, reading_config=None, history=False, jobs=False, events=False, search=False, users=False, login_source=False, sql=None, password_policy=False, inventory_metrics=False, durable_inventory=False, pinned_image=None, proxy_image=PROXY_IMAGE, postgres_image=POSTGRES_IMAGE, selected_fixture=None, restore_probe_source=False):
     proxy = name + '-proxy'
     volume = name + '-caddy'
     loopback_network = name + '-https'
@@ -270,7 +283,7 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
             status, raw = request('/api/v1/devices?limit=1')
             if status != 200 or not json.loads(raw).get('items'):
                 raise RuntimeError('Restored authenticated inventory failed')
-            selected_device = json.loads(raw)['items'][0]
+            selected_device = selected_probe_device(request, json.loads(raw)['items'][0], selected_fixture)
             selected_id = selected_device['id']
             if search:
                 status, raw = request('/api/v1/search?' + urlencode({'q': selected_device['vzljotDeviceId'], 'limit': 1}))
@@ -455,7 +468,8 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
                         def state_hashes():
                             return {table: hashlib.sha256(sql("SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY " + key + "),'[]'::jsonb)::text FROM " + table + " t").encode()).hexdigest() for table, key in tables.items()}
                         before = state_hashes()
-                        pair = directory / 'v16-recovery-pair'; pair.mkdir(mode=0o700)
+                        # Each image phase needs its own pair; never overwrite an earlier dump.
+                        pair = Path(tempfile.mkdtemp(prefix='v16-recovery-pair-', dir=directory))
                         with (pair / 'postgres.dump').open('wb') as output:
                             subprocess.run(['docker', 'exec', name, 'pg_dump', '-U', 'postgres', '-d', 'vzljot_operations', '-Fc'],
                                            check=True, timeout=120, stdout=output)
@@ -479,7 +493,8 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
                         sql('UPDATE change_event SET event_type=event_type WHERE false', 'vzljot_runtime', success=False)
                         sql('CREATE TABLE public.forbidden_v16_restore(id integer)', 'vzljot_runtime', success=False)
                         restart_worker(False)
-                    durable_result = verify_durable_inventory(request, sql, csrf, selected_id, restart_worker, restore_pair)
+                    durable_result = verify_durable_inventory(request, sql, csrf, selected_id, restart_worker, restore_pair,
+                                                             restore_live_change=restore_probe_source)
                     (directory / 'durable-inventory-verification.json').write_text(json.dumps(durable_result, indent=2) + '\n')
                 if events:
                     admin_events, admin_initial = event_stream()
@@ -634,6 +649,8 @@ def main():
     parser.add_argument('--image-archive', type=Path, help='Saved image for config-digest verification across Docker storage backends')
     parser.add_argument('--candidate-release', type=Path,
                         help='Explicitly validate an upgrade using a retained source/evidence/image release; not exact-image recovery')
+    parser.add_argument('--rollback-release', type=Path,
+                        help='Exercise the saved backup image as fallback against the upgraded isolated database')
     parser.add_argument('--https-workflow', action='store_true',
                         help='Exercise restored Caddy CA, login and protected inventory over isolated HTTPS')
     parser.add_argument('--xlsx-export', action='store_true',
@@ -660,6 +677,9 @@ def main():
     immutable_image(args.proxy_image)
     if args.candidate_release and not args.app_image:
         parser.error('--candidate-release requires --app-image')
+    if args.rollback_release and (not args.candidate_release or not args.https_workflow
+                                 or not args.metrics or not args.durable_inventory or args.inventory_load):
+        parser.error('--rollback-release requires candidate, HTTPS, metrics and durable inventory; load must be separate')
     if args.durable_inventory and not args.metrics:
         parser.error('--durable-inventory requires --metrics')
     if args.https_workflow and not args.app_image:
@@ -703,6 +723,8 @@ def main():
     volume = name + '-artifacts'
     app_created = network_created = volume_created = False
     migration_validation = None
+    rollback_validation = None
+    rollback_selection = {} if args.rollback_release else None
     def sql(statement, user='postgres', success=True):
         result = subprocess.run(['docker', 'exec', '-i', name, 'psql', '-X', '-v', 'ON_ERROR_STOP=1',
                                  '-U', user, '-d', 'vzljot_operations', '-At'], input=statement, text=True,
@@ -855,7 +877,19 @@ def main():
             app_health = 'UP; anonymous session endpoint passed; external connections disabled'
             if args.https_workflow:
                 https_health, load_report = https_workflow(directory, name, network, test_username,
-                    test_password, args.xlsx_export, args.selected_xlsx_export, load_accounts, load_dataset, metrics_admin, reading_config, args.history, args.jobs, args.events, args.search, args.users, args.login_source, sql, args.password_policy, args.inventory_metrics, args.durable_inventory, pinned_image, args.proxy_image, args.postgres_image)
+                    test_password, args.xlsx_export, args.selected_xlsx_export, load_accounts, load_dataset, metrics_admin, reading_config, args.history, args.jobs, args.events, args.search, args.users, args.login_source, sql, args.password_policy, args.inventory_metrics, args.durable_inventory, pinned_image, args.proxy_image, args.postgres_image, selected_fixture=rollback_selection, restore_probe_source=bool(args.rollback_release))
+            if args.rollback_release:
+                from release_rollback import run_round_trip
+                def rollback_workflow(image, active):
+                    https_workflow(directory, name, network, test_username, test_password,
+                        xlsx_export=active, selected_xlsx_export=active, metrics_admin=metrics_admin,
+                        sql=sql, durable_inventory=active, pinned_image=image,
+                        proxy_image=args.proxy_image, postgres_image=args.postgres_image,
+                        selected_fixture=rollback_selection, restore_probe_source=True)
+                    return json.loads((directory / 'durable-inventory-verification.json').read_text()) if active else None
+                rollback_validation = run_round_trip(root, directory, args.candidate_release,
+                    args.rollback_release, name, network, sql, (test_username, metrics_admin),
+                    rollback_workflow, args.postgres_image, manifest['image'])
         report = {'result': 'FAIL' if load_report and load_report['result'] != 'PASS' else 'PASS',
                   'tables': counts, 'verified_artifacts': verified,
                   'role_boundary_checks': 'PASS', 'application': app_health,
@@ -868,10 +902,9 @@ def main():
         report['image_validation'] = image_validation
         report['recovery_preflight'] = recovery_preflight
         report['migration_validation'] = migration_validation
+        report['release_rollback'] = rollback_validation
         if args.durable_inventory:
             report['durable_inventory'] = json.loads((directory / 'durable-inventory-verification.json').read_text())
-        (directory / 'restore-verification.json').write_text(json.dumps(report, indent=2) + '\n')
-        print(json.dumps(report, indent=2))
     finally:
         cleanup = []
         if app_created:
@@ -885,6 +918,10 @@ def main():
                     if subprocess.run(command, stdout=subprocess.DEVNULL, timeout=30).returncode]
         if failures:
             raise RuntimeError('Could not clean disposable resources: ' + ', '.join(failures))
+    # Success evidence is published only after every disposable resource is removed.
+    report['resources_removed'] = True
+    (directory / 'restore-verification.json').write_text(json.dumps(report, indent=2) + '\n')
+    print(json.dumps(report, indent=2))
 
 
 
