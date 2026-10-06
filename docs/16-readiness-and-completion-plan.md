@@ -1543,3 +1543,22 @@ checks, MATCH. Its real CLI prepared all 487 source members and three static
 hashes. Linux build/deployment/rollback automation, measured bootstrap, source
 failure scenarios, 31-day reading success and export-load completion remain in
 the full execution ledger; the goal and broader acceptance remain open.
+
+
+## Offline release engineering — 6 October 2026
+
+The owner has said the server will be unavailable for some time. Further work
+uses local code and synthetic fixtures; production connections and actual Linux
+image/load/recovery measurements wait for restored access.
+
+The reusable [Linux release builder](workspace/release-build-2026-10-06.md) now
+independently reconciles prepared source against its pinned Git bundle and gate,
+checks the complete packaged frontend and tested configuration, verifies runtime
+UID/entrypoint/revision and saved image contents, and cleans its never-started
+inspection container on failure. Source `4d29602` passed full gate
+`20261006T203615Z-bigwork-verify-7a0ed55f8117`: 340 backend tests (zero skips),
+119 frontend, 14 Chromium, 146 discovery, 139 operations and six verification
+checks, source MATCH. The actual CLI prepared and independently validated all
+490 committed source members and three frontend hashes locally. Actual Linux
+build/save/inspection is pending; no image was built or deployed on the Mac.
+Deployment/rollback enforcement and bootstrap/recovery remain open in the ledger.

@@ -52,8 +52,17 @@ unsafe/duplicate archive members, frontend/configuration/migration drift, Linux
 UID/entrypoint/revision identity, Mac refusal, concurrent-build refusal and
 cleanup after copy/inspection failure. The validator also reconciles the actual
 487-file `d6d2cc0` source preparation and all three frontend hashes locally.
-All 139 operations tests pass. Full-gate verification of this increment and an
-actual Linux build/inspection still remain required.
+Source `4d29602915de672f94a9243720b79f653b3be43e` passed full gate
+`20261006T203615Z-bigwork-verify-7a0ed55f8117`: 340 backend tests (zero skips),
+119 frontend, 14 Chromium, 146 discovery, 139 operations and six verification
+checks, plus contract/lint/build/security/runtime-role checks, source MATCH.
+The actual source-preparation CLI then packaged all 490 committed members and
+three frontend hashes into `artifacts/deployment/release-build-source-proof-20261006`.
+The builder's independent validator reconciled that actual package against its
+Git bundle and gate. Source archive SHA-256 is
+`c75adaebde2f4a97af571ac547f0bddc76550d8992b0a280786e15f332b8dc68`.
+An actual Linux build/save/inspection remains required while the server is
+unavailable; synthetic Docker/JAR checks do not prove that integration.
 
 The builder is one part of release automation. General deployment/rollback
 enforcement, measured bootstrap, the pending XLSX startup image/load run and
