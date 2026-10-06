@@ -30,7 +30,10 @@ SOURCE_INPUTS = ('source-manifest.json', 'source.tar.gz', 'source.bundle', 'veri
 TOOLS = {'tools/operations/recovery_bundle.py', 'tools/operations/recovery_bootstrap.py',
          'tools/operations/runtime_images.py', 'tools/operations/restore_drill.py',
          'tools/operations/owned_process.py', 'tools/operations/recovery_preflight.py',
-         'deploy/sql/postgres-roles.sql'}
+         'tools/operations/recovery_install.py', 'tools/operations/recovery_jobs.py',
+         'tools/operations/provision_roles.py', 'tools/operations/encrypted_backup.py',
+         'tools/operations/backup.py', 'tools/operations/metrics_collector.py',
+         'tools/operations/monitor.py', 'compose.prod.yml', 'deploy/sql/postgres-roles.sql'}
 DEPENDENCIES = {'postgres': POSTGRES_IMAGE, 'proxy': PROXY_IMAGE}
 ARCHITECTURES = {'amd64': ('x86_64', 62), 'arm64': ('aarch64', 183)}
 

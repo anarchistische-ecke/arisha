@@ -114,9 +114,19 @@ def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--bundle', type=Path, default=Path(__file__).absolute().parent)
-    parser.add_argument('--identity-file', type=Path, required=True)
-    parser.add_argument('--output', type=Path, required=True, help='Fresh Linux directory for the exercise report/log')
+    parser.add_argument('--operation', choices=('exercise', 'prepare-install', 'apply-install'), default='exercise')
+    parser.add_argument('--identity-file', type=Path)
+    parser.add_argument('--output', type=Path, help='Fresh Linux directory for the exercise report/log')
+    parser.add_argument('--target', type=Path, help='Fresh Linux installation root, or its prepared plan for apply')
+    parser.add_argument('--recipient-file', type=Path)
+    parser.add_argument('--bind-ip')
     args = parser.parse_args()
+    if args.operation == 'exercise' and (args.identity_file is None or args.output is None):
+        parser.error('exercise requires --identity-file and --output')
+    if args.operation == 'prepare-install' and any(value is None for value in (args.identity_file, args.recipient_file, args.target, args.bind_ip)):
+        parser.error('prepare-install requires --identity-file, --recipient-file, --target and --bind-ip')
+    if args.operation == 'apply-install' and args.target is None:
+        parser.error('apply-install requires --target')
     directory = private_path(args.bundle)
     verify_files(directory)
     with tempfile.TemporaryDirectory(prefix='.recovery-tools-', dir=directory.parent) as temporary:
@@ -128,9 +138,17 @@ def main():
         sys.path.insert(0, str(operations))
         from owned_process import install_termination_handler, run_owned
         install_termination_handler()
-        run_owned([sys.executable, str(operations / 'recovery_bundle.py'), 'exercise',
-                   '--bundle', str(directory), '--identity-file', str(args.identity_file.absolute()),
-                   '--output', str(args.output.absolute())], timeout=1800)
+        if args.operation == 'exercise':
+            command = [sys.executable, str(operations / 'recovery_bundle.py'), 'exercise',
+                       '--bundle', str(directory), '--identity-file', str(args.identity_file.absolute()),
+                       '--output', str(args.output.absolute())]
+        else:
+            command = [sys.executable, str(operations / 'recovery_install.py'),
+                       'prepare' if args.operation == 'prepare-install' else 'apply', '--target', str(args.target.absolute())]
+            if args.operation == 'prepare-install':
+                command += ['--bundle', str(directory), '--identity-file', str(args.identity_file.absolute()),
+                            '--recipient-file', str(args.recipient_file.absolute()), '--bind-ip', args.bind_ip]
+        run_owned(command, timeout=3600)
 
 
 if __name__ == '__main__':

@@ -58,7 +58,7 @@ def manifest_bytes(raw):
     return value
 
 
-def environment(path):
+def environment_values(path):
     if path.stat().st_size > MAX_METADATA_BYTES:
         raise ValueError('Recovery environment exceeds bounds')
     values = {}
@@ -72,6 +72,11 @@ def environment(path):
         if key in values:
             raise ValueError('Duplicate recovery environment key: ' + key)
         values[key] = value.strip().strip('\"\'')
+    return values
+
+
+def environment(path):
+    values = environment_values(path)
     hostname = values.get('APP_HOSTNAME', '')
     if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9.-]{0,252}', hostname):
         raise ValueError('Recovery hostname is missing or invalid')
