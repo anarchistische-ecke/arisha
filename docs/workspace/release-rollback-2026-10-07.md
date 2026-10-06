@@ -75,3 +75,32 @@ PostgreSQL dependency only. Actual candidate/fallback application execution,
 fresh encrypted production recovery evidence, release execution and Linux
 integration remain open while the server is unavailable. This work does not
 implement the excluded business notifications or other later-phase modules.
+
+Committed source `b1d6b040cf3fc5b437b1ae4da7d9d417c26d8857` passes full gate
+`20261006T223640Z-bigwork-verify-ebbae69375a0`: 340 backend tests with zero skips,
+119 frontend, 14 Chromium, 146 discovery, 254 operations, three security-tool and
+six verification-tool checks, plus contract/lint/build/role checks. All 509 source
+members were independently compared to the frozen gate bytes with exact member
+coverage and source MATCH. Twenty-three added operations cases cover repeated
+durable probes, pinned device selection, duplicate-aware retention, input/file
+loss, release tampering, resource boundaries, owned-reader failures/timeouts,
+fresh evidence, child cleanup acknowledgement and encrypted archive changes.
+
+The real synthetic helper check uses cached public PostgreSQL on the local Linux
+Docker engine. Nine tables/ten synthetic rows prove transaction fingerprints,
+scoped probe-login normalization, owner identity/frozen-input change detection,
+mutable job-state projection, duplicate loss and oversized-input refusal before
+metadata aggregation. The same shell script verifies a read-only network-`none`
+volume, space/newline filenames, referenced checksum mismatch and symlink refusal
+with actual container exit status inspection. Helper bytes and absence of all
+owned containers/networks/volumes were independently rechecked. No application
+image or production material was involved. Evidence is retained under
+`artifacts/deployment/rollback-helper-proof-20261007/` on this checkout.
+
+The actual source CLI packages the exact committed gate source in
+`artifacts/deployment/release-rollback-source-proof-20261007/`. Independent
+Git/archive/gate validation confirms 509 source members, three frontend hashes
+and all eighteen current recovery tool members. Source archive SHA-256 is
+`f5e55bfd7ca1c1dd4e2fd41cb17904a7e87ec067f2ff97c79c7181012e8d26ed`.
+This is code/evidence preparation only; application build, saved-image round trip,
+fresh real encrypted restore and deployment execution have not been performed.

@@ -1665,3 +1665,13 @@ success only after disposable resource cleanup. Synthetic transport/resource
 tests and real SQL/shell helper checks use no production material. Actual Linux
 application image execution and deployment/rollback integration remain open;
 the server remains unavailable and no connection was attempted.
+
+Committed rollback-drill source `b1d6b04` passes full gate
+`20261006T223640Z-bigwork-verify-ebbae69375a0`: 340 backend tests (zero skips),
+119 frontend, 14 Chromium, 146 discovery, 254 operations and all remaining checks,
+source MATCH. The actual code-only source CLI and independent validator reconcile
+all 509 tested members, three frontend hashes and eighteen recovery tool members.
+Actual public-PostgreSQL SQL/shell checks independently verify the new fingerprint
+and refusal paths with all synthetic resources removed. This completes the local
+implementation increment; actual saved-image fallback/return, fresh real restore
+evidence and the general deployment runner/integration are still required.

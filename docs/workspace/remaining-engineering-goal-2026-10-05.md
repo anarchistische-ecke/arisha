@@ -34,3 +34,13 @@ resource cleanup before reporting restore success. Repeatable synthetic probes
 and actual public-PostgreSQL SQL/shell helper checks are local engineering
 evidence only. Application image execution, production deployment/rollback,
 the warmup build/load re-run and all other open deliverables above remain open.
+
+This increment is committed as `b1d6b04` and passes full gate
+`20261006T223640Z-bigwork-verify-ebbae69375a0`: 340 backend tests (zero skips),
+119 frontend, 14 Chromium, 146 discovery, 254 operations and all other checks,
+source MATCH. The actual source CLI and independent validator bind all 509 tested
+members, three frontend hashes and eighteen current recovery tools. Real
+synthetic SQL/shell checks also refuse frozen-input/checksum changes, duplicate
+loss, oversized input and links, with independent byte/resource cleanup checks.
+The full execution objective remains active; this closes local rollback-drill
+engineering, not its Linux application execution or any other open row.
