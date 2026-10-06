@@ -2079,3 +2079,24 @@ source MATCH). Installed tools and original run output remain under
 and [operator procedure](INVENTORY.md) describe repeatable execution and limits.
 Representative failures/load, host integration and bootstrap/release tooling
 remain open; live source-bound approvals and acceptance remain independent.
+
+
+The follow-up source `5a7edcc` makes installation/fingerprint bindings explicit
+validated image-drill inputs and lets complete CLI fixtures inherit them from a
+validated compatibility report. Actual nondefault synthetic binding passed all
+four image phases in 175.49 seconds and all nineteen real CLI checks in 398.15
+seconds. Linux reports are `artifacts/releases/native-full-binding-20261006` and
+`artifacts/releases/native-cli-binding-20261006`. Compatibility SHA-256:
+`f1db4aa8c2bcdd78d5807e01f68a37b6c2fec92da9454ad9294929034565d0e7`;
+integration SHA-256:
+`e84eea4ce16542db8a300b3944d4aefcc00363baf7dbe8792a90a97812869162`;
+independent audit SHA-256:
+`5c606f5de10e8b90e0a0b32f298efa8c4fd8b0d53eec9ec57f07359a7d815a1e`.
+All saved archive/daemon and command/log/state bytes revalidated; both generated
+resource/private-root sets were absent and production remained healthy, narrow
+and default-off with an OK backup-hash monitor. The latest full gate
+`20261006T000440Z-bigwork-verify-86cface301bb` passes 331 backend (zero skips), 119
+frontend, 14 Chromium, 146 discovery and 98 operations checks, source MATCH.
+Prior tools/source and both run logs remain at
+`artifacts/releases/native-cli-tools-20261006/r2`; current-source/owner review and
+wider activation remain separate from technical metadata binding.

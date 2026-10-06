@@ -107,3 +107,13 @@ verified by the [Linux CLI exercise](native-cli-integration-2026-10-06.md). The 
 source-bound independent owner records are still required. Wider activation, representative failure/load,
 host aggregate integration, bootstrap/release automation and external acceptance
 remain in the [full execution ledger](remaining-engineering-goal-2026-10-05.md).
+
+
+The repeatable tool now accepts canonical installation UUID and projection
+fingerprint metadata. A second actual image-pair run used a different synthetic
+binding and passed all four phases in 175.49 seconds; complete CLI preparation/
+preflight against that proof then passed nineteen checks in 398.15 seconds.
+The [explicit binding record](native-cli-integration-2026-10-06.md#explicit-installationfingerprint-binding)
+retains hashes, independent cleanup/production verification and the final full
+98-operations gate. This removes source-constant editing from the operator workflow
+without inferring source approval from a supplied fingerprint.

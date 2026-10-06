@@ -1458,3 +1458,16 @@ source comparison is MATCH. Isolated native runtime/guard integration is now
 verified. Representative failure/load, host telemetry/alert integration and
 bootstrap/release automation remain actionable in the full execution ledger.
 Wider activation and Phase 1 acceptance still require independent real evidence.
+
+
+The repeatable native image drill now accepts validated installation UUID and
+projection fingerprint metadata rather than requiring edits to fixture constants.
+A different synthetic binding passed all four actual image phases in 175.49
+seconds; its complete real CLI pipeline passed nineteen checks in 398.15 seconds.
+The [binding record](workspace/native-cli-integration-2026-10-06.md#explicit-installationfingerprint-binding)
+retains independent archive/log/source/state/cleanup and healthy unchanged
+production checks. Final gate `20261006T000440Z-bigwork-verify-86cface301bb` passes
+331 backend tests (zero skips), 119 frontend, 14 Chromium, 146 discovery and 98
+operations checks, source MATCH. Supplied metadata never approves source mapping
+or retirement. Broader host monitoring/failure/load and bootstrap/release work
+remain in the full goal.

@@ -107,3 +107,47 @@ Live activation still requires the real source-bound review/retirement records
 and compatible proof fingerprint. Representative failures/load, host telemetry/
 alert integration, bootstrap/release automation and external acceptance remain
 in the full execution ledger. Excluded later-phase modules are unchanged.
+
+
+## Explicit installation/fingerprint binding
+
+A follow-up usability check found that fixed fixture constants could not generate
+an image-compatibility report matching another reviewed packet. Source `5a7edcc`
+now accepts validated `--installation-id` and `--projection-fingerprint` inputs
+before image/resource access. Both flow through fixture installation/snapshot SQL,
+native permit/controller requests, actual API fingerprint checks and retained
+state/report metadata. The CLI integration takes the same inputs from its validated
+compatibility report. Defaults preserve the original technical fixture; setting
+metadata does not capture or approve source data.
+
+The actual four-phase image exercise passed with a distinct synthetic UUID
+`12345678-1234-4234-8234-123456789abc` and fingerprint `c` repeated 64 times in
+175.49 seconds, finishing at 2026-10-06 00:07:46 UTC. Its four state hashes match
+`2653335b1249f697d3656468870cbedfec4db708ae2546b5131b5e77509be7da`.
+The complete real CLI pipeline then passed all nineteen checks in 398.15 seconds,
+finishing at 00:14:41 UTC, with actual candidate/rollback/return and authenticated
+resume/pause to epoch four. Its three retained state hashes match
+`5bc445bb30761a8df205c705fbf8db167c705c30e8f5c27f282efc0ca4b58658`.
+
+Linux-only evidence:
+
+- `artifacts/releases/native-full-binding-20261006/compatibility.json`, SHA-256
+  `f1db4aa8c2bcdd78d5807e01f68a37b6c2fec92da9454ad9294929034565d0e7`;
+- `artifacts/releases/native-cli-binding-20261006/integration.json`, SHA-256
+  `e84eea4ce16542db8a300b3944d4aefcc00363baf7dbe8792a90a97812869162`;
+- its `independent-verification.json`, SHA-256
+  `5c606f5de10e8b90e0a0b32f298efa8c4fd8b0d53eec9ec57f07359a7d815a1e`.
+
+Independent verification revalidated the explicit metadata, saved archive/daemon
+identities, full proof and all command-source/log/state bytes. Both exercises'
+resources and private input roots were absent. Production remained healthy on
+V16 with 168 readings, zero FULL/control/active UUTE rows, disabled registration
+and an OK backup-hash monitor. Source revisions, prior tools and both run outputs
+remain under `artifacts/releases/native-cli-tools-20261006/r2` on Linux.
+
+Final gate `20261006T000440Z-bigwork-verify-86cface301bb` passes 331 backend tests
+(zero skips), 119 frontend, 14 Chromium, 146 discovery and 98 operations checks,
+plus all contract/lint/build/security/role stages, with source MATCH. Three new
+checks refuse invalid/injected metadata before image access, check alternate
+metadata propagation and reject retained controls for the wrong installation.
+No live scope, actual owner decision or excluded later-phase implementation changed.

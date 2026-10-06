@@ -36,6 +36,16 @@ and app/DB use an internal bridge. No production Compose mutation or source call
 is performed. The synthetic native-format permit is not an owner decision.
 Do not copy it into the live deployment.
 
+For a proof that will accompany a separately reviewed source packet, also pass
+`--installation-id` with its canonical installation UUID and
+`--projection-fingerprint` with its lowercase 64-character projection SHA-256.
+Defaults use the original synthetic binding. Both inputs are validated before
+image/resource access and are retained in the permit, native controller requests,
+fixture installation/snapshot and compatibility report. A wrong installation in
+retained SQL or a wrong fingerprint from the actual native API fails the exercise.
+These metadata inputs do not perform a source capture or approve mapping, dates
+or retirement. The synthetic dataset, endpoint and process isolation remain.
+
 The report becomes VERIFIED only after owned resources are removed; it retains
 four distinct state files, actual image identities, twelve mandatory checks and
 guard refusal probes. A failed attempt preserves bounded Linux diagnostics and
@@ -70,6 +80,13 @@ no production environment or Compose mutation is involved. Synthetic complete
 packet/decision/retirement fixtures exercise positive and refusal paths without
 creating an actual owner decision. Only the app-loopback synthetic source can
 match their identity. The temporary permit must not be installed live.
+
+The CLI exercise takes installation/fingerprint from its validated compatibility
+report, including an explicitly bound report from the image exercise above.
+It carries them into its technical packet, prepared permit and actual native
+controls. No source constant edit is needed. Continue to use the real independently
+reviewed source packet and retirement record for live preparation; the generated
+technical input records are discarded.
 
 The first Linux run passed nineteen commands in 417.67 seconds, including enabled
 FULL PAUSED candidate/rollback/return checks, thirteen invalid-input refusals and
