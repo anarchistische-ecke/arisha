@@ -2100,3 +2100,35 @@ frontend, 14 Chromium, 146 discovery and 98 operations checks, source MATCH.
 Prior tools/source and both run logs remain at
 `artifacts/releases/native-cli-tools-20261006/r2`; current-source/owner review and
 wider activation remain separate from technical metadata binding.
+
+
+## Independent host application telemetry — 6 October 2026
+
+Host tooling source `168a531` is TOOLS_DEPLOYED_VERIFIED. Six tested Python files
+were installed under backup/monitor/collector locks, with prior code and a consistent
+SQLite snapshot retained in
+`artifacts/releases/host-monitor-tools-20261006/prior-installed/`. The app image
+remains `f3dba0b`; no app restart, environment, role, certificate or cron change
+was needed. Initial collector and backup-hash monitor returned OK.
+
+The unchanged minute cron subsequently stored an OK aggregate at
+00:52:01.955548 UTC and an OK monitor observation at 00:52:01.614686 UTC.
+Independent production verification at 00:52:30.350075 UTC rechecked installed
+hashes, both fresh watchdogs, healthy V16, 168 current pilot readings and zero
+FULL owners/native controls/active UUTE bindings. Actual disabled-registration
+release preflight passed. Wider source registration and external delivery remain
+disabled. Installation/production report hashes and safe operator commands are
+in the [host integration record](../docs/workspace/host-operational-monitoring-2026-10-06.md).
+
+The Linux-only saved-image exercise passed fourteen checks through twenty-six
+actual CLI commands in 289.28 seconds. Database pause detection was 1.04 seconds;
+stopped-app sample detection was 180.48 seconds, with 3.71/33.15-second recovery
+bounds. Native aggregates, missing older-schema tables, retained private history,
+queue incident deduplication, backup deferral and app restart passed. Independent
+verification confirmed every source/log/history hash, original archive/daemon
+identity and generated resource/private-root/image-link cleanup. Evidence is
+`artifacts/releases/host-monitoring-20261006-attempt3/`; real images/records/keys
+remain Linux-only. Final gate `20261006T004434Z-bigwork-verify-6464d6b7ef87` passes
+331 backend (zero skips), 119 frontend, 14 Chromium, 146 discovery and 114
+operations checks with source MATCH. Representative source/load and bootstrap/
+release work remain open.

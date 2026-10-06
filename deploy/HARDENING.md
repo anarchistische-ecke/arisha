@@ -337,12 +337,14 @@ This release requires the existing V10 schema; no new migration is added.
 ## Local metrics collector
 
 Run `python3 tools/operations/metrics_collector.py --summary` to inspect the latest
-pilot/inventory aggregate without touching the vendor source. Enable collection
+pilot/inventory/application aggregate without touching the vendor source. Enable collection
 and its monitor watchdog with `METRICS_COLLECTOR_ENABLED=true` in `.env.production`
 and exactly one `vzljot-metrics-collector` cron entry each minute. The release
 installer preserves the existing backup and monitor cron entries. The private
 SQLite history retains at most fourteen days/20,160 samples, with a 64 MiB database
-cap. Query errors and backup deferrals contain no preceding successful values.
+cap. Capacity pressure transactionally retires oldest samples and can shorten
+history; other write failures preserve the previous transaction. Query errors
+and backup deferrals contain no preceding successful values.
 
 `METRICS_COLLECTOR_FAILED`, `METRICS_COLLECTOR_STALE`,
 `METRICS_COLLECTOR_STATUS_INVALID` and `METRICS_COLLECTOR_CLOCK_INVALID` are durable
@@ -357,14 +359,26 @@ Inventory health includes `INVENTORY_REFRESH_PAUSED` and
 `INVENTORY_ACTIVATION_CONFLICT`. Pause is a retained-data recovery warning;
 control/audit or fingerprint inconsistency requires investigation. Neither is
 fresh inventory. Do not edit control directly to clear a warning. The governed
-production handoff/resume workflow remains pending approval and implementation.
+live handoff/resume remains pending the recorded source-bound scope/date and
+legacy-retirement decisions.
 Older history has null (unknown) `paused`/`activation_conflict` fields; new samples
 include exact counts. Keep the upgraded host tools when reverting the application
 to a saved PILOT-compatible image. Downgrading tools also loses these checks.
 See the [audited diagnostics contract](../docs/workspace/activation-diagnostics-2026-10-05.md).
 
+V16 HTTP/JVM/queue/outbox aggregates and delivery counts now enter the same private
+host history. `APP_TELEMETRY_MISSING`, `APP_TELEMETRY_UNAVAILABLE`,
+`APP_TELEMETRY_STALE` and `APP_TELEMETRY_CLOCK_INVALID` warn about application
+observation; fresh fixed reasons produce `APP_` incident codes. Unknown/stale
+samples preserve prior incidents until observed recovery. For databases without
+V16 tables, inventory/pilot collection continues with null application telemetry.
+Keep `operational_metrics.py`, collector and monitor together when installing or
+restoring tools. See the [host contract and measured exercise](../docs/workspace/host-operational-monitoring-2026-10-06.md).
+
 To roll back this tools-only release, serialize with the monitor lock, restore the
 saved prior tools, `.env.production` and crontab from the private release directory,
 and run the restored monitor. Keep SQLite history for investigation. No application
 image or schema rollback is needed; the installer saves the originals and restores
-them automatically if installation or initial collection fails.
+them if installation fails. If a tools downgrade needs to read the old payload
+shape, restore the consistent prior SQLite snapshot as well; retain the newer
+history separately for investigation. No application rollback is needed.

@@ -67,3 +67,16 @@ This updates the drill's explicit schema review from V12 to additive V13.
 Deployment evidence and scheduled-sample verification are recorded in
 [the homeserver runbook](../../deploy/homeserver.md). Wider ingestion, mapping,
 scope/date semantics and governed scheduling/handoff/rollback remain gated.
+
+## Application aggregate integration — 6 October 2026
+
+The [V16 host integration](host-operational-monitoring-2026-10-06.md) now adds
+HTTP/JVM/job/outbox aggregates, native sample age and bounded delivery counts.
+Older history/recovery schemas preserve application metrics as unknown. Current
+input is capped at 16 KiB, with the same 64 MiB SQLite cap and maximum fourteen
+days/20,160 rows. Capacity pressure transactionally retires oldest samples; other
+failed writes leave the prior transaction intact. Unknown/stale samples preserve
+prior application incidents. Fourteen actual Linux checks/twenty-six CLI commands,
+independent hashes/cleanup and subsequent production minute collection/monitor
+verification passed. The host tools are deployed; real external delivery and
+representative source/load work remain separate.

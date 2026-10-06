@@ -135,3 +135,16 @@ recovery. The simulation and one-second sampling existed only inside the exercis
 The independent host monitor returned OK after final cleanup. Host HTTP/JVM/job
 history integration and representative failure/load still require engineering;
 real external delivery remains a separate dependency.
+
+## Independent Linux host integration — 6 October 2026
+
+The [host integration](host-operational-monitoring-2026-10-06.md) is now
+TOOLS_DEPLOYED_VERIFIED on homeserver-ts. Actual native HTTP/JVM/job/outbox
+aggregates and delivery counts enter bounded independent history and fixed
+local monitor transitions. Fourteen isolated checks through twenty-six physical
+CLI commands passed, including database pause, app stop/restart, 180-second
+stale-sample detection, retained incidents and deduplicated recovery. Independent
+source/log/history/image/cleanup verification passed. Production minute samples
+and monitor are OK; existing V16 image, configuration and disabled external
+delivery are unchanged. This supersedes the earlier open host-integration status.
+Representative source/load work and real destination access remain separate.

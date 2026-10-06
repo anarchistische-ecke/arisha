@@ -1471,3 +1471,30 @@ production checks. Final gate `20261006T000440Z-bigwork-verify-86cface301bb` pas
 operations checks, source MATCH. Supplied metadata never approves source mapping
 or retirement. Broader host monitoring/failure/load and bootstrap/release work
 remain in the full goal.
+
+
+## Independent host application monitoring — 6 October 2026
+
+Source `168a531` integrates native V16 HTTP/JVM/job/outbox aggregates and bounded
+delivery counts into private host history and durable fixed monitor transitions.
+Unknown historical/recovery-schema fields remain null; stale/failed/backup-deferred
+observations preserve incidents until fresh recovery. The complete gate
+`20261006T004434Z-bigwork-verify-6464d6b7ef87` passed 331 backend (zero skips),
+119 frontend, 14 Chromium, 146 discovery and 114 operations checks, source MATCH.
+
+The [actual Linux exercise](workspace/host-operational-monitoring-2026-10-06.md)
+passed fourteen checks through twenty-six physical CLI commands in 289.28 seconds
+against the saved unmodified V16 image. Database pause detection took 1.04 seconds;
+stopped-app telemetry detection took 180.48 seconds. Transition timestamps bound
+recovery at 3.71/33.15 seconds. Queue incidents survived outages, restart and backup
+deferral, with exactly one raised/cleared pair. All source/log/history/image and
+resource/private-root checks passed independent audit.
+
+The tested host tools are deployed on homeserver-ts with prior code/history retained.
+Actual minute collection and monitor returned OK; V16 image, native registration,
+source configuration and external delivery are unchanged. Production still has
+168 current readings and zero FULL owners/native controls/active UUTE bindings.
+This closes actionable host monitoring integration and isolated process-failure
+verification. Representative source/load/concurrent workbook checks, reproducible
+bootstrap/release tooling and external acceptance remain in the full execution
+ledger. No later-phase business notification/workflow module was introduced.
