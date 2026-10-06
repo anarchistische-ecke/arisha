@@ -94,5 +94,20 @@ class EncryptedRestoreEvidenceTest(unittest.TestCase):
         with patch.object(restore.sys, 'argv', self.args+['--inventory-load']), self.assertRaises(SystemExit): restore.main()
         self.assertFalse(self.calls)
 
+    def test_explicit_recovery_point_is_independent_of_latest_pointer(self):
+        (self.backups / 'latest.json').write_text(json.dumps({'status': 'UNRELATED_NEW_POINTER', 'archive': '../other.age'}))
+        self.args += ['--recovery-point', self.archive.name]
+        restore.main()
+        self.assertEqual(self.archive.name, self.report()['recovery_point'])
+        self.assertIn('exercise_finished_at_utc', self.report())
+        self.assertGreaterEqual(self.report()['backup_age_at_exercise_finish_seconds'], 0)
+
+    def test_explicit_point_path_escape_or_symlink_refused_before_decryption(self):
+        arguments = self.args+['--recovery-point', '../elsewhere.tar.gz.age']
+        with patch.object(restore.sys, 'argv', arguments), self.assertRaisesRegex(RuntimeError, 'archive name'): restore.main()
+        self.archive.unlink();self.archive.symlink_to(self.backups / 'latest.json')
+        with patch.object(restore.sys, 'argv', self.args+['--recovery-point', self.archive.name]), self.assertRaisesRegex(ValueError, 'link'): restore.main()
+        self.assertFalse(self.calls)
+
 
 if __name__ == '__main__': unittest.main()

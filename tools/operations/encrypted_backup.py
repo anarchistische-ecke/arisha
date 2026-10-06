@@ -10,7 +10,9 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 from backup import ROOT, COMPOSE, capture, file_sha256
+from owned_process import install_termination_handler
 
 STAMP = re.compile(r'^\d{8}T\d{6}\.\d{6}Z\.tar\.gz\.age$')
 
@@ -96,6 +98,7 @@ def verify_encryption(age, identity, encrypted, expected):
 
 
 def main():
+    install_termination_handler()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--age', required=True)
     parser.add_argument('--recipient-file', required=True, type=Path)
@@ -103,6 +106,8 @@ def main():
     parser.add_argument('--keep', type=int, default=7, help='Maximum daily copies and age in days')
     parser.add_argument('--max-bytes', type=int, default=15_000_000_000)
     args = parser.parse_args()
+    if not sys.platform.startswith('linux'):
+        raise ValueError('Real encrypted recovery material must remain on Linux')
     os.umask(0o077)
     destination = ROOT / 'backups/encrypted'
     destination.mkdir(parents=True, exist_ok=True, mode=0o700)

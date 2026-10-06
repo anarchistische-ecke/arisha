@@ -71,5 +71,16 @@ finally:
             run_owned([sys.executable, '-c', 'raise SystemExit(7)'], timeout=5)
         self.assertEqual(7, failed.exception.returncode)
 
+    def test_caller_can_allow_bounded_service_recovery_after_termination(self):
+        script = Path(self.command[1])
+        script.write_text(script.read_text().replace("finally:\n", "finally:\n    import time; time.sleep(.2)\n"))
+        with self.assertRaises(subprocess.TimeoutExpired): run_owned(self.command, timeout=.2, cleanup_timeout=2)
+        self.assert_cleaned()
+
+    def test_invalid_cleanup_bounds_are_refused_before_launching(self):
+        for value in (0, -1, 601):
+            with self.assertRaises(ValueError): run_owned(self.command, timeout=1, cleanup_timeout=value)
+        self.assertFalse(self.ready.exists())
+
 
 if __name__ == '__main__': unittest.main()

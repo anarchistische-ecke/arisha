@@ -11,7 +11,9 @@ def install_termination_handler():
         if hasattr(signal, name): signal.signal(getattr(signal, name), terminate)
 
 
-def run_owned(command, timeout, **kwargs):
+def run_owned(command, timeout, cleanup_timeout=30, **kwargs):
+    if not isinstance(cleanup_timeout, (int, float)) or not 0 < cleanup_timeout <= 600:
+        raise ValueError('Owned cleanup timeout must be positive and at most ten minutes')
     process = subprocess.Popen(command, start_new_session=True, **kwargs)
     try:
         code = process.wait(timeout=timeout)
@@ -24,7 +26,7 @@ def run_owned(command, timeout, **kwargs):
             except ProcessLookupError:
                 pass
             try:
-                process.wait(timeout=30)
+                process.wait(timeout=cleanup_timeout)
             except subprocess.TimeoutExpired:
                 try:
                     os.killpg(process.pid, signal.SIGKILL)

@@ -15,6 +15,7 @@ from owned_process import install_termination_handler, run_owned
 from recovery_preflight import extract_backup
 from runtime_images import POSTGRES_IMAGE, PROXY_IMAGE, immutable_image
 from release_source import confined
+from recovery_bundle import regular
 
 
 def write_report(target, report):
@@ -39,6 +40,7 @@ def main():
     parser.add_argument('--candidate-release', type=Path)
     parser.add_argument('--rollback-release', type=Path)
     parser.add_argument('--output', type=Path, help='Fresh retained Linux evidence directory for this exercise')
+    parser.add_argument('--recovery-point', help='Explicit retained encrypted archive; independent of the latest pointer')
     parser.add_argument('--https-workflow', action='store_true')
     parser.add_argument('--xlsx-export', action='store_true')
     parser.add_argument('--selected-xlsx-export', action='store_true')
@@ -66,14 +68,17 @@ def main():
     started = time.monotonic()
     started_at = datetime.now(timezone.utc)
     backups = ROOT / 'backups/encrypted'
-    latest = json.loads((backups / 'latest.json').read_text())
-    if latest.get('status') != 'VERIFIED_LOCAL':
-        raise RuntimeError('Latest recovery point was not verified')
-    name = latest['archive']
+    if args.recovery_point:
+        name = args.recovery_point
+    else:
+        latest = json.loads((backups / 'latest.json').read_text())
+        if latest.get('status') != 'VERIFIED_LOCAL':
+            raise RuntimeError('Latest recovery point was not verified')
+        name = latest['archive']
     if Path(name).name != name or not name.endswith('.tar.gz.age'):
         raise RuntimeError('Invalid recovery archive name')
-    archive = backups / name
-    checksum = (backups / (name + '.sha256')).read_text().strip()
+    archive = regular(backups / name)
+    checksum = regular(backups / (name + '.sha256'), 1024).read_text().strip()
     if checksum != file_sha256(archive) + '  ' + name:
         raise RuntimeError('Encrypted recovery archive checksum failed')
     if args.output:
@@ -153,9 +158,12 @@ def main():
             raise
         report['recovery_preflight'] = preflight
         report['encrypted_exercise_elapsed_seconds'] = round(time.monotonic() - started, 2)
+        report['exercise_finished_at_utc'] = datetime.now(timezone.utc).isoformat()
         report['backup_age_at_exercise_start_seconds'] = round(
             started_at.timestamp() - (restored / 'postgres.dump').stat().st_mtime, 2)
         report['recovery_point'] = name
+        report['backup_age_at_exercise_finish_seconds'] = round(
+            datetime.now(timezone.utc).timestamp() - (restored / 'postgres.dump').stat().st_mtime, 2)
         report['encrypted_archive_sha256'] = checksum.split()[0]
         write_report(target, report)
         summary = {key: report[key] for key in ('result', 'application',

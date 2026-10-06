@@ -1675,3 +1675,14 @@ Actual public-PostgreSQL SQL/shell checks independently verify the new fingerpri
 and refusal paths with all synthetic resources removed. This completes the local
 implementation increment; actual saved-image fallback/return, fresh real restore
 evidence and the general deployment runner/integration are still required.
+
+[Verified release preparation](workspace/release-preparation-2026-10-07.md) now
+connects the input preflight to owned new encrypted backups, selected-point
+candidate/fallback verification, a subsequent fresh exact restore and unchanged
+production migration/configuration/runtime/native checks. An expiring prepared
+gate independently revalidates all input and proof bindings before future use.
+The existing 24-hour RPO/four-hour RTO targets remain intact. Backup interruption
+cleanup now receives time for the existing application health recovery wait.
+Synthetic preparation/guard/process checks and real public-PostgreSQL metadata
+checks exercise the local implementation; actual Linux execution and production
+deployment/rollback remain open. The overall engineering objective remains active.

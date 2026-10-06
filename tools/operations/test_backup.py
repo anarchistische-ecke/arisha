@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 import backup
+import encrypted_backup
 
 
 class BackupRecoveryTest(unittest.TestCase):
@@ -33,6 +34,28 @@ class BackupRecoveryTest(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, 'running application'):
                     backup.main()
                 self.assertEqual(run.call_count, 1)
+
+    def test_termination_during_owned_capture_still_restarts_the_original_application(self):
+        calls = []
+        def run(*args, **kwargs):
+            calls.append(args)
+            if args[0] == 'ps': return subprocess.CompletedProcess([], 0, stdout='owned-container\n')
+            if args[0] == 'exec': raise SystemExit(143)
+            return subprocess.CompletedProcess([], 0)
+        with tempfile.TemporaryDirectory() as temporary, patch.object(backup, 'ROOT', Path(temporary)), \
+                patch.object(backup, 'run', side_effect=run), \
+                patch.object(backup.subprocess, 'check_output', side_effect=['sha256:synthetic\n', 'healthy\n']):
+            with self.assertRaises(SystemExit): backup.main()
+        self.assertIn(('start', 'app'), calls)
+
+    def test_encrypted_backup_installs_termination_cleanup_and_refuses_nonlinux_before_files(self):
+        arguments = ['encrypted_backup.py', '--age', '/synthetic/age', '--recipient-file', '/synthetic/recipient',
+                     '--identity-file', '/synthetic/identity']
+        with patch.object(encrypted_backup.sys, 'argv', arguments), patch.object(encrypted_backup.sys, 'platform', 'darwin'), \
+                patch.object(encrypted_backup, 'install_termination_handler') as handler, \
+                patch.object(encrypted_backup, 'capture') as capture:
+            with self.assertRaisesRegex(ValueError, 'Linux'): encrypted_backup.main()
+            handler.assert_called_once();capture.assert_not_called()
 
 
 if __name__ == '__main__':

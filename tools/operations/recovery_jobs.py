@@ -41,6 +41,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__);parser.add_argument('job', choices=JOBS)
     args = parser.parse_args()
     run_owned(command(args.job), timeout=1200 if args.job == 'backup' else 60,
+              cleanup_timeout=240 if args.job == 'backup' else 30,
               stdout=sys.stdout, stderr=subprocess.STDOUT)
 
 

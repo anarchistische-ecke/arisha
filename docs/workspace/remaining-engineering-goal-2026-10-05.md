@@ -44,3 +44,13 @@ synthetic SQL/shell checks also refuse frozen-input/checksum changes, duplicate
 loss, oversized input and links, with independent byte/resource cleanup checks.
 The full execution objective remains active; this closes local rollback-drill
 engineering, not its Linux application execution or any other open row.
+
+The next offline increment connects those prerequisites through
+[verified release preparation](release-preparation-2026-10-07.md): owned new
+encrypted points, an explicit selected-point candidate/fallback round trip,
+another fresh exact restore, versioned migration contract comparison, final
+unchanged-runtime/native/configuration checks and an expiring reusable prepared
+gate. Preparation performs no production migration/image switch. Backup
+termination now allows the existing application recovery cleanup to finish.
+Actual Linux preparation and the deployment runner/integration remain open,
+alongside every other open deliverable in the table.

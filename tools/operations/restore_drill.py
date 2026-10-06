@@ -19,6 +19,7 @@ from isolated_upgrade import migrate as migrate_isolated, require_isolated
 from durable_inventory_restore import verify as verify_durable_inventory
 from recovery_preflight import verify_backup
 from runtime_images import POSTGRES_IMAGE, PROXY_IMAGE, immutable_image
+from release_schema import capture as schema_contract
 import json
 from pathlib import Path
 import secrets
@@ -724,6 +725,7 @@ def main():
     app_created = network_created = volume_created = False
     migration_validation = None
     rollback_validation = None
+    schema_before = schema_after = None
     rollback_selection = {} if args.rollback_release else None
     def sql(statement, user='postgres', success=True):
         result = subprocess.run(['docker', 'exec', '-i', name, 'psql', '-X', '-v', 'ON_ERROR_STOP=1',
@@ -780,6 +782,7 @@ def main():
                           'CREATE TEMP TABLE forbidden(id integer)'):
             sql(forbidden, 'vzljot_runtime', success=False)
         sql('DROP TABLE public.permission_probe', 'vzljot_migrator')
+        schema_before = schema_contract(sql)
         if args.candidate_release:
             migration_validation = migrate_isolated(name, network, image_validation['loadedImageId'], sql,
                 (root / 'deploy/sql/postgres-roles.sql').read_text(), postgres_image=args.postgres_image)
@@ -902,7 +905,13 @@ def main():
         report['image_validation'] = image_validation
         report['recovery_preflight'] = recovery_preflight
         report['migration_validation'] = migration_validation
+        schema_after = schema_contract(sql)
+        report['migration_history_before'] = schema_before
+        report['migration_history_after'] = schema_after
         report['release_rollback'] = rollback_validation
+        report['restore_checks'] = {'trustedHttps': args.https_workflow, 'administratorMetrics': args.metrics,
+            'durableInventory': args.durable_inventory, 'candidateUpgrade': bool(args.candidate_release),
+            'applicationRollback': bool(args.rollback_release)}
         if args.durable_inventory:
             report['durable_inventory'] = json.loads((directory / 'durable-inventory-verification.json').read_text())
     finally:
