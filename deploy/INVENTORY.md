@@ -50,6 +50,36 @@ Its synthetic fingerprint does not bind a current-source review packet. Live
 permit preparation still requires every independent record below and a compatible
 proof with matching installation/fingerprint/images.
 
+## Isolated complete-packet CLI exercise
+
+The enabled CLI integration can be repeated on Linux with a new report directory:
+
+```sh
+python3 -u tools/operations/native_release_guard_drill.py \
+  --candidate artifacts/releases/operational-readiness-candidate-20261006 \
+  --rollback artifacts/releases/native-runtime-baseline-20261005 \
+  --obsolete artifacts/releases/activation-diagnostics-20261005 \
+  --compatibility artifacts/releases/native-full-rollback-20261006-attempt4/compatibility.json \
+  --report-directory artifacts/releases/NEW-NATIVE-CLI-DRILL
+```
+
+This uses a private source/configuration root and generated Compose project, real
+CLI prepare/preflight subprocesses, actual saved images and authenticated native
+application controls. Docker Compose reads that project's actual controls/config;
+no production environment or Compose mutation is involved. Synthetic complete
+packet/decision/retirement fixtures exercise positive and refusal paths without
+creating an actual owner decision. Only the app-loopback synthetic source can
+match their identity. The temporary permit must not be installed live.
+
+The first Linux run passed nineteen commands in 417.67 seconds, including enabled
+FULL PAUSED candidate/rollback/return checks, thirteen invalid-input refusals and
+authenticated resume/pause to epoch four. Original archive bytes remained intact
+after temporary hard links were removed. Private input/configuration roots and
+all owned resources were removed; retained output logs/state and independent
+verification are described in the [CLI integration record](../docs/workspace/native-cli-integration-2026-10-06.md).
+Retain stdout on Linux, use a fresh report directory and inspect the actual process
+before retrying after an interrupted observation.
+
 ## Required evidence
 
 1. A current native capture packet made by `inventory_handoff_review.py`, with its

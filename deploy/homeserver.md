@@ -2045,3 +2045,37 @@ and [operator procedure](INVENTORY.md) document repeatable execution and fixture
 limits. Enabled full-packet prepare/preflight, representative failure/load, host
 integration and bootstrap/release automation remain open; wider activation and
 acceptance still require their independent evidence.
+
+
+## Enabled native CLI integration — 6 October 2026
+
+An isolated real CLI integration passed nineteen commands in 417.67 seconds.
+Source/configuration lived in a private root; actual Docker Compose config/exec
+read only generated project `vzljot-restore-8998edc23617`. Real saved image archives
+were temporarily hard-linked on Linux without writes/chmods and left unchanged.
+Complete technical capture/decision/retirement fixtures prepared a read-only
+native permit; authenticated app controls created native FULL PAUSED audit.
+Candidate, compatible rollback and candidate-return preflights passed; thirteen
+invalid-input/control/image cases were refused. Both actual images served matching
+protected inventory/History/selected XLSX and retained identical state bytes.
+Native authenticated resume/pause reached epoch four with correct ACTIVE refusal
+and PAUSED preflight. No actual source/owner/retirement decision changed.
+
+Retained Linux evidence:
+`artifacts/releases/native-cli-guard-20261006-attempt1/integration.json`, SHA-256
+`1261a8134a9224e4124acc1de1be0c509289f612284e035c700fd63620654de0`,
+and `independent-verification.json`, SHA-256
+`8cca9a6f84a532a309f0a0df07b6b08723a9d5380617c299d0ec3cd88c1bab75`.
+Actual saved archives/daemon IDs, prior FULL proof, nineteen command logs and copied
+source/state bytes were revalidated. All generated containers/networks/volumes,
+private root and temporary image links were removed. Production stayed healthy on
+`f3dba0b`, with 168 readings and zero FULL owners/control/active UUTE bindings.
+Actual disabled-registration production preflight and backup-hash monitor are OK.
+
+Tool source `5e62658` passed full gate `20261005T234746Z-bigwork-verify-a9c05a3aa84a`
+(331 backend, zero skips; 119 frontend; 14 Chromium; 146 discovery; 95 operations;
+source MATCH). Installed tools and original run output remain under
+`artifacts/releases/native-cli-tools-20261006`. The [CLI integration record](../docs/workspace/native-cli-integration-2026-10-06.md)
+and [operator procedure](INVENTORY.md) describe repeatable execution and limits.
+Representative failures/load, host integration and bootstrap/release tooling
+remain open; live source-bound approvals and acceptance remain independent.

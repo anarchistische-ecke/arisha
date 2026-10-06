@@ -102,7 +102,8 @@ links/audit/outbox/readings, missing retained state and cleanup after a lost Doc
 creation acknowledgement. The immediate workbook verifier keeps the durable
 format's formula/archive/value checks without inventing a provenance sheet.
 
-Enabled permit preparation/preflight against the complete reviewed packet remains
-separate Linux integration work. Wider activation, representative failure/load,
+Enabled permit preparation/preflight against a complete technical packet is now
+verified by the [Linux CLI exercise](native-cli-integration-2026-10-06.md). The actual
+source-bound independent owner records are still required. Wider activation, representative failure/load,
 host aggregate integration, bootstrap/release automation and external acceptance
 remain in the [full execution ledger](remaining-engineering-goal-2026-10-05.md).

@@ -1425,3 +1425,36 @@ failure/load, host aggregate integration and bootstrap/release tooling remain in
 the [execution ledger](workspace/remaining-engineering-goal-2026-10-05.md).
 Wider ingestion and Phase 1 acceptance remain deferred. The synthetic compatibility
 fingerprint must not substitute for the current reviewed source packet.
+
+
+## Enabled complete-packet CLI integration — 6 October 2026
+
+The [actual Linux CLI exercise](workspace/native-cli-integration-2026-10-06.md)
+passed nineteen commands in 417.67 seconds. Real complete-packet permit preparation
+and enabled preflight read an isolated generated Compose project and actual native
+FULL PAUSED audit/control through PostgreSQL. Six successful commands covered
+prepare, candidate validation/restoration, compatible rollback, candidate return
+and final epoch-four pause. Thirteen expected refusals covered ACTIVE controls,
+deferred decisions, capture/proof/source/trust drift, unsafe mounts/files, stale
+control epochs, invalid native audit links and the obsolete saved image.
+
+The actual baseline and V16 candidate both booted unchanged and served reconciled
+protected inventory/source History/selected XLSX. Their three retained state-file
+hashes match. Actual authenticated resume/pause advanced epoch two→three→four;
+ACTIVE preflight failed and PAUSED epoch-four preflight passed. The source endpoint
+was synthetic app loopback with an internal app/DB network. Technical approval/
+retirement fixtures did not change any actual owner decision or live source scope.
+
+Independent verification rechecked nineteen logs, all command source/state bytes,
+actual saved archive/daemon identities and the earlier four-phase FULL proof.
+All generated resources, private configuration/records and temporary image links
+were absent. Production remains healthy on V16 with 168 readings, no FULL/control/
+active UUTE rows and native registration disabled; backup-hash monitor is OK.
+Linux integration report SHA-256:
+`1261a8134a9224e4124acc1de1be0c509289f612284e035c700fd63620654de0`.
+Full gate `20261005T234746Z-bigwork-verify-a9c05a3aa84a` passed 331 backend tests
+with zero skips, 119 frontend, 14 Chromium, 146 discovery and 95 operations checks;
+source comparison is MATCH. Isolated native runtime/guard integration is now
+verified. Representative failure/load, host telemetry/alert integration and
+bootstrap/release automation remain actionable in the full execution ledger.
+Wider activation and Phase 1 acceptance still require independent real evidence.

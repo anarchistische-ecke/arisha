@@ -115,7 +115,8 @@ late publication fencing and retained topology/counters/reading pointer after fa
 Six permit tests cover changed bytes, writable/symlinked/duplicate/oversized inputs,
 candidate/rollback identity and source truststore binding. No production credentials
 or live handoff are used. Enabled full-packet Linux prepare/preflight integration
-remains open in the
+is now verified by the [actual CLI exercise](native-cli-integration-2026-10-06.md);
+broader requirements remain in the
 [engineering execution ledger](remaining-engineering-goal-2026-10-05.md).
 Deployment now runs the verified operational V16 image `f3dba0b`, with native
 registration disabled; see the [recovery record](restore-image-validation-2026-10-05.md).
@@ -143,3 +144,12 @@ reading pointer and selected workbook verification in 176.70 seconds. It also
 executes Linux source/image/file guard refusals and the actual running permit
 tamper guard. All exercise resources were removed and healthy narrow production
 was independently reconfirmed. These synthetic controls do not approve the source.
+
+The separate complete-packet CLI integration now passes nineteen real Linux
+commands in 417.67 seconds: prepare, enabled candidate/rollback/return/epoch-four
+preflight and thirteen expected refusals. Actual Compose/SQL/native controls were
+used, including authenticated resume/pause. All copied-command sources, log/state
+bytes, unchanged saved archives and resource/private-root cleanup were independently
+verified. Production remains healthy with native registration disabled. The new
+full gate passes 331 backend (zero skips), 119 frontend, 14 Chromium, 146 discovery
+and 95 operations checks; source comparison is MATCH.
