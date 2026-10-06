@@ -98,3 +98,20 @@ resource collisions, OS service prerequisites, scheduler preservation/rollback,
 private settings and plaintext cleanup. Their `PASS` result proves these code
 paths against fixtures. Actual Docker restore, HTTPS and backup execution and
 their elapsed times require the pending Linux exercise.
+
+Source `d07299c9fe99a2a55c29434f22fc406112cbbb69` passes full gate
+`20261006T214508Z-bigwork-verify-dc447ef2da1f`: 340 backend tests (zero skips),
+119 frontend, 14 Chromium, 146 discovery, 210 operations, three security-tool
+and six verification-tool checks, plus contract/lint/build/runtime-role checks,
+source MATCH. Twenty-three new recovery installation/job/host-guard cases pass.
+The exact tested source was committed before evidence records were updated.
+
+The actual preparation CLI packages all 502 tested source members and three
+frontend hashes into `artifacts/deployment/recovery-install-source-proof-20261007`.
+The recovery source-contract validator independently reconciles the package,
+pinned Git commit, gate and current tool bytes. Source archive SHA-256 is
+`04e67a0e1586127958e7259649da8ab682010d06d664cbd5bdab315344a1f6b6`.
+This package contains code/evidence only. No actual Linux image, backup, retained
+key, workbook or installation was used on the Mac, and no server connection was
+attempted. The full-host recovery row remains open for actual Linux integration
+and the external replacement-host exercise.

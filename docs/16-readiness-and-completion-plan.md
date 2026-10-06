@@ -1602,3 +1602,26 @@ CLI prepares/independently validates all 498 tested source members locally.
 Actual Linux save/load/bundle recovery and CA renewal are pending server access.
 Clean-host service/configuration/schedule installation and measured bootstrap
 remain open; no full-host replacement or production change is claimed.
+
+## Replacement-host recovery tooling — 7 October 2026
+
+The [recovery installer](workspace/recovery-install-2026-10-07.md) now prepares a
+private, source-disabled plan and applies it only to an unused Linux project.
+It restores tested configuration/roles, the original HTTPS authority and durable
+volumes; verifies UID 10001, role boundaries, service health and trusted HTTPS;
+then runs a verified encrypted backup and monitoring probes before installing
+managed schedules. Changed plans/configuration, occupied projects, different CA
+roots and changed scheduler state are refused. Failed startup stops the new
+project and preserves recovered volumes; interrupted schedule writes restore the
+original crontab only when no intervening operator change occurred.
+
+Source `d07299c` passes full gate
+`20261006T214508Z-bigwork-verify-dc447ef2da1f`: 340 backend tests (zero skips),
+119 frontend, 14 Chromium, 146 discovery, 210 operations, three security-tool and
+six verification-tool checks, source MATCH. Twenty-three new synthetic recovery
+cases pass; the actual source CLI packages and independently validates all 502
+tested members and three frontend hashes. This closes local installation-tool
+implementation, with actual Linux integration, CA renewal, measured recovery and
+the replacement-host exercise still open. Production remains unavailable; no
+server connection or deployment was attempted. Source activation and excluded
+later-phase business modules remain disabled/outside this increment.

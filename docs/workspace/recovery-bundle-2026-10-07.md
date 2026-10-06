@@ -76,8 +76,10 @@ The launcher also accepts `--bundle` for an explicitly located bundle. It verifi
 payload hashes/private permissions before extracting tools, then executes the
 archived runner. The runner validates source/gate/image/architecture bindings and
 rechecks the bundle after success. Reports distinguish isolated bundle bootstrap
-from full-host replacement. General clean-host service/configuration installation,
-managed backup/monitor schedules and measured Linux bootstrap remain open.
+from full-host replacement. Clean-host service/configuration installation and
+managed backup/monitor schedules now have [local installer tooling](recovery-install-2026-10-07.md),
+with separate prepare/apply launcher operations. Their actual Linux integration
+and measured bootstrap remain open.
 
 Twenty-five tests exercise real synthetic Git bundles, actual ephemeral test
 CA/key/chain checks, synthetic image/ELF metadata, source/launcher/backup/image
