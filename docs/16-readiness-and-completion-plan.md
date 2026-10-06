@@ -1562,3 +1562,22 @@ checks, source MATCH. The actual CLI prepared and independently validated all
 490 committed source members and three frontend hashes locally. Actual Linux
 build/save/inspection is pending; no image was built or deployed on the Mac.
 Deployment/rollback enforcement and bootstrap/recovery remain open in the ledger.
+
+
+## Offline recovery content checks — 6 October 2026
+
+The [recovery preflight](workspace/recovery-preflight-2026-10-06.md) now reconciles
+all backup members and hashes, checks bounded private extraction and original
+capture timestamps, and validates separate database credentials and retained
+HTTPS CA/key/chain material before Docker can start. Expired intermediates are
+classified for renewal under the retained valid root; future certificates,
+expired roots and mismatched keys are refused. Encrypted recovery retains this
+preflight report and removes plaintext on failed preflight.
+
+Source `0e1effa` passed full gate
+`20261006T205503Z-bigwork-verify-ec701761167e`: 340 backend tests (zero skips),
+119 frontend, 14 Chromium, 146 discovery, 162 operations and six verification
+checks, source MATCH. Twenty-three synthetic recovery cases and the actual
+493-member source preparation/independent validation pass locally. Actual Linux
+integration/renewal and measured bootstrap remain open; previous recovery timings
+do not validate this new increment. No production access or deployment occurred.

@@ -40,7 +40,7 @@ describes its separate root/intermediate lifetimes and
 intermediate maintenance. Actual renewal in the isolated Linux restore remains
 required; the preflight does not modify certificate material. Diagnostics are captured privately;
 errors/report fields contain no credential or private-key contents. Successful
-reports retain checked file/byte counts, image identity, database-credential check
+reports retain checked file/byte counts, image identity, database-credential check,
 certificate-pair count and intermediate-renewal requirement. Native/source writes are not enabled by the check.
 
 The encrypted wrapper extracts under its own temporary private directory and
@@ -56,7 +56,14 @@ synthetic CA/key/chain verification, wrong keys/untrusted chains, expired-root/f
 private OpenSSL diagnostics, Linux-only entrypoints, refusal before Docker and
 plaintext cleanup on failed encrypted preflight. Encrypted-wrapper command stubs
 exercise reporting/cleanup and are not actual database recovery evidence.
-Full-project verification and actual Linux recovery integration remain required.
+Source `0e1effa17aa4f5fc95adfe9e4e3a233a56539ce8` passed full gate
+`20261006T205503Z-bigwork-verify-ec701761167e`: 340 backend tests (zero skips),
+119 frontend, 14 Chromium, 146 discovery, 162 operations and six verification
+checks, plus contract/lint/build/security/runtime-role checks, source MATCH.
+The actual source CLI prepared all 493 committed members and three frontend
+hashes into `artifacts/deployment/recovery-preflight-source-proof-20261006`;
+the release builder independently reconciled that package against its Git bundle
+and full gate. Actual Linux recovery integration remains required.
 The server is unavailable by the owner's report; no production connection,
 backup, certificate/key transfer, runtime image build or deployment occurred.
 
