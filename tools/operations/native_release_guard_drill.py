@@ -159,8 +159,6 @@ class Commands:
 def execute(candidate,rollback,obsolete,proof_path,report_relative):
     require(sys.platform.startswith('linux'),'Native CLI integration evidence stays on Linux')
     proof=compatibility(ROOT,proof_path,candidate,rollback)
-    require(proof['installationId']==INSTALLATION and proof['projectionFingerprint']==FINGERPRINT,
-            'This technical fixture requires the retained synthetic installation/fingerprint')
     obsolete_id=saved_release(ROOT,obsolete)
     require(obsolete_id not in (proof['candidateImageSha256'],proof['rollbackImageSha256']), 'Obsolete image must be distinct')
     report=ROOT/report_relative
@@ -173,7 +171,7 @@ def execute(candidate,rollback,obsolete,proof_path,report_relative):
             sources=copy_inputs(private,candidate,rollback,obsolete,proof_path,proof)
             for child in ('deploy/inventory-permit','deploy/certs'):(private/child).mkdir(parents=True,mode=0o755)
             trust=private/'deploy/certs/trust.fixture';trust.write_bytes(b'SYNTHETIC TRUST BYTES; NEVER VENDOR CERTIFICATE\n')
-            drill=CliDrill(private,report);env=synthetic_environment(drill)
+            drill=CliDrill(private,report,proof['installationId'],proof['projectionFingerprint']);env=synthetic_environment(drill)
             identity=source_identity_fields(private,env)
             current=Path('artifacts/discovery/guard/current');previous=Path('artifacts/discovery/guard/previous')
             capture_fixture(private,previous,'2026-01-01T00:00:00Z',proof,identity)
@@ -211,12 +209,13 @@ def execute(candidate,rollback,obsolete,proof_path,report_relative):
             drill.sql('CREATE ROLE vzljot_app LOGIN NOSUPERUSER; GRANT CONNECT ON DATABASE vzljot_operations TO vzljot_app; '
                 'GRANT USAGE ON SCHEMA public TO vzljot_app; GRANT SELECT ON ALL TABLES IN SCHEMA public TO vzljot_app;')
             password='Synthetic-CLI-'+secrets.token_hex(16)
-            drill.sql(identity_sql(str(uuid.uuid4()),test_password_hash(password)))
+            drill.sql(identity_sql(str(uuid.uuid4()),test_password_hash(password),proof['installationId'],proof['projectionFingerprint']))
             drill.app(proof['candidateImageSha256'],env);drill.proxy();drill.login(password)
             drill.transition('handoff',0,prepared['policySha256'],password)
             commands.cli('activeControlRefused',candidate_args,False)
-            drill.transition('pause',1,prepared['policySha256'],password);drill.sql(retained_sql())
-            before=frozen_state(drill.sql)
+            drill.transition('pause',1,prepared['policySha256'],password)
+            drill.sql(retained_sql(proof['installationId'],proof['projectionFingerprint']))
+            before=frozen_state(drill.sql,proof['installationId'])
             value=commands.cli('candidatePaused',candidate_args,True)
             require(value['fullInstallationsChecked']==1 and value['nativeRegistrationEnabled'] is True
                 and value['permitVerified'] is True,'Enabled CLI did not verify actual native FULL controls')
@@ -250,7 +249,7 @@ def execute(candidate,rollback,obsolete,proof_path,report_relative):
             finally:drill.sql("UPDATE inventory_activation_control SET last_event_id='"+str(uuid.UUID(last_event))+"'")
             commands.cli('obsoleteImageRefused',['preflight','--release',str(obsolete),*common],False)
             commands.cli('candidateAfterRefusals',candidate_args,True)
-            require(before==frozen_state(drill.sql),'Read-only CLI probes changed retained native/source state')
+            require(before==frozen_state(drill.sql,proof['installationId']),'Read-only CLI probes changed retained native/source state')
             phases={'before':drill.verify_phase('before',proof['candidateImageSha256'],password)}
             for phase,image,args in [('rollback',proof['rollbackImageSha256'],rollback_args),
                                      ('candidateReturn',proof['candidateImageSha256'],candidate_args)]:

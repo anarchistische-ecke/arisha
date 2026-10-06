@@ -25,7 +25,7 @@ from inventory_production_release import (ROOT, POLICY, COMPATIBILITY_VERSION, C
 from inventory_source_identity import source_identity_fields
 from inventory_activation import audited_sql
 from native_full_fixture import (INSTALLATION, DEVICE, NODE, HIDDEN_NODE, EVENT, CHANGED,
-    POINTER, FINGERPRINT, EXPECTED_DEVICE, identity_sql, retained_sql)
+    POINTER, FINGERPRINT, EXPECTED_DEVICE, identity_sql, retained_sql, fixture_binding)
 from durable_inventory_restore import workbook
 from isolated_upgrade import inspect, require_isolated
 from restore_drill import PROXY_IMAGE, local_port, test_password_hash
@@ -70,7 +70,7 @@ def json_write(path, value):
     path.chmod(0o444)
 
 
-def frozen_state(sql):
+def frozen_state(sql, installation=INSTALLATION):
     """Hash complete rows, including inactive links and every native audit event.
 
     User logins/downloads are new personal operations, not source history. Hash
@@ -83,7 +83,8 @@ def frozen_state(sql):
       'nativeAuditValid',(__ACTIVATION_VALID__) AND (__ACTIVATION_SOURCE_VALID__))
       FROM inventory_publication_owner o JOIN inventory_activation_control c USING(installation_id)
       JOIN vzljot_installation i ON i.id=o.installation_id JOIN change_event e ON e.id=c.last_event_id""")))
-    require(control['owner'] == 'FULL' and control['ownerEpoch'] == 2 and control['controlState'] == 'PAUSED'
+    require(control['installationId'] == installation and control['owner'] == 'FULL'
+            and control['ownerEpoch'] == 2 and control['controlState'] == 'PAUSED'
             and control['nativeAuditValid'] is True, 'Native FULL PAUSED audit is invalid')
     def rows(table, condition='true'):
         return json.loads(sql('SELECT coalesce(json_agg(t ORDER BY t.id),\'[]\'::json) FROM '
@@ -174,8 +175,9 @@ def guard_probes(root, config, candidate, permit, obsolete):
 
 
 class Drill:
-    def __init__(self, temporary, report):
+    def __init__(self, temporary, report, installation=INSTALLATION, fingerprint=FINGERPRINT):
         self.root, self.report = temporary, report
+        self.installation,self.fingerprint=fixture_binding(installation,fingerprint)
         self.name = 'vzljot-restore-' + secrets.token_hex(6)
         self.net = self.name + '-net'
         self.port = local_port()
@@ -289,7 +291,7 @@ class Drill:
             except (RuntimeError,KeyError,ValueError):return False
         wait(ready,100)
         for path in ('/api/v1/devices?limit=1','/api/v1/history',
-                     '/api/v1/administration/inventory/'+INSTALLATION):
+                     '/api/v1/administration/inventory/'+self.installation):
             require(self.request(path)[0]==401,'Isolated native anonymous request was not denied')
         require(self.checked('/api/v1/session')['authenticated'] is False,'Anonymous session differs')
         self.csrf=next((line.split('\t')[6] for line in self.cookies.read_text().splitlines()
@@ -300,16 +302,17 @@ class Drill:
 
     def transition(self,action,epoch,policy,password):
         proof=self.checked('/api/v1/session/reauthenticate','POST',{'password':password,'action':'inventory.'+action})
-        value=self.checked('/api/v1/administration/inventory/'+INSTALLATION+'/'+action,'POST',
+        value=self.checked('/api/v1/administration/inventory/'+self.installation+'/'+action,'POST',
             {'expectedEpoch':epoch,'expectedPolicyHash':policy,'reauthenticationProof':proof['proof'],
              'reason':'Synthetic isolated FULL rollback exercise; no source approval'})
         require(value['ownerEpoch']==epoch+1,'Authenticated native transition epoch differs')
 
     def verify_phase(self,phase,image,password):
         self.login(password)
-        status=self.checked('/api/v1/administration/inventory/'+INSTALLATION)
+        status=self.checked('/api/v1/administration/inventory/'+self.installation)
         require(status['status']['state']=='PAUSED' and status['status']['owner']=='FULL'
-                and status['status']['ownerEpoch']==2 and status['status']['generation']==2,
+                and status['status']['ownerEpoch']==2 and status['status']['generation']==2
+                and status['projectionFingerprint']==self.fingerprint,
                 'Actual native runtime did not retain paused FULL state')
         result=self.checked('/api/v1/devices?limit=100')
         require(len(result['items'])==2,'Authenticated retained inventory row count differs')
@@ -323,9 +326,9 @@ class Drill:
         require({x['id'] for x in history['items']}=={EVENT,CHANGED},'Authenticated device history lost source events')
         raw=self.checked('/api/v1/devices/export.xlsx','POST',{'deviceIds':[DEVICE]},binary=True)
         workbook(raw,{'devices':[EXPECTED_DEVICE]},None)
-        before=frozen_state(self.sql)
+        before=frozen_state(self.sql,self.installation)
         time.sleep(2.5)  # Native scheduler interval is one second; PAUSED must prevent any capture/attempt.
-        after=frozen_state(self.sql)
+        after=frozen_state(self.sql,self.installation)
         require(before==after,'Native paused scheduler changed retained state')
         require_isolated(self.name,self.net,app=True,volume=True,image_id='sha256:'+image)
         file=self.report/(phase+'.json');json_write(file,after)
@@ -352,8 +355,10 @@ class Drill:
         require(not errors,'Isolated cleanup failed: '+'; '.join(errors))
 
 
-def execute(candidate_release,rollback_release,obsolete_release,report_directory):
+def execute(candidate_release,rollback_release,obsolete_release,report_directory,
+            installation=INSTALLATION,fingerprint=FINGERPRINT):
     require(sys.platform.startswith('linux'),'Native FULL image evidence must stay on Linux')
+    installation,fingerprint=fixture_binding(installation,fingerprint)
     # Validate archive bytes and actual daemon identities before any resource mutation.
     candidate=saved_release(ROOT,candidate_release);rollback=saved_release(ROOT,rollback_release)
     obsolete=saved_release(ROOT,obsolete_release)
@@ -377,8 +382,8 @@ def execute(candidate_release,rollback_release,obsolete_release,report_directory
                 'VZLJOT_SQL_PASSWORD':'synthetic-only','VZLJOT_SQL_TRUST_STORE':'/app/certs/trust.fixture',
                 'VZLJOT_SQL_TRUST_STORE_PASSWORD':'synthetic-only','VZLJOT_INVENTORY_ENABLED':'true',
                 'VZLJOT_INVENTORY_SCHEDULE_ENABLED':'false','VZLJOT_INVENTORY_PERMIT_FILE':'/app/inventory-permit/permit.json'}
-            permit={'version':'inventory-production-permit-v1',**POLICY,'installationId':INSTALLATION,
-                'projectionFingerprint':FINGERPRINT,'applicationImageSha256':candidate,
+            permit={'version':'inventory-production-permit-v1',**POLICY,'installationId':installation,
+                'projectionFingerprint':fingerprint,'applicationImageSha256':candidate,
                 'compatibleRollbackImageSha256':rollback,'sourceIdentitySha256':source_identity_fields(temporary,env),
                 'scopeDateDecision':'APPROVE_SCOPE_AND_DATE_PROJECTION','compatibilityScope':'FULL',
                 'legacyProcessStatus':'RETIRED','fixtureOnly':False,
@@ -389,20 +394,20 @@ def execute(candidate_release,rollback_release,obsolete_release,report_directory
             env['VZLJOT_INVENTORY_RUNNING_IMAGE_SHA256']=candidate
             policy=production_policy(permit,sha(permit_file))
             probes=guard_probes(temporary,configuration(temporary,'sha256:'+candidate,env),candidate,permit,obsolete)
-            drill=Drill(temporary,report);drill.database(candidate)
+            drill=Drill(temporary,report,installation,fingerprint);drill.database(candidate)
             env['POSTGRES_URL']='jdbc:postgresql://'+drill.name+':5432/vzljot_operations'
             password='Synthetic-FULL-'+secrets.token_hex(16)
-            drill.sql(identity_sql(str(uuid.uuid4()),test_password_hash(password)))
+            drill.sql(identity_sql(str(uuid.uuid4()),test_password_hash(password),installation,fingerprint))
             drill.app(candidate,env);drill.proxy();drill.login(password)
-            initial=drill.checked('/api/v1/administration/inventory/'+INSTALLATION)
+            initial=drill.checked('/api/v1/administration/inventory/'+installation)
             require(initial['policyHash']==policy,'Actual native policy hash differs from host guard')
             drill.transition('handoff',0,policy,password);drill.transition('pause',1,policy,password)
-            drill.sql(retained_sql())
+            drill.sql(retained_sql(installation,fingerprint))
             # File replacement must be rejected by the actual running native permit guard.
             original=permit_file.read_bytes()
             try:
                 permit_file.chmod(0o644);permit_file.write_bytes(original+b' ');permit_file.chmod(0o444)
-                code,body=drill.request('/api/v1/administration/inventory/'+INSTALLATION)
+                code,body=drill.request('/api/v1/administration/inventory/'+installation)
                 require(code==503 and b'INVENTORY_PRODUCTION_PERMIT_INVALID' in body,
                         'Actual native runtime accepted changed permit bytes')
                 probes['runtimeChangedPermitRefused']=True
@@ -423,7 +428,7 @@ def execute(candidate_release,rollback_release,obsolete_release,report_directory
         proof={'version':COMPATIBILITY_VERSION,'status':'VERIFIED','scope':'FULL','validationData':'SYNTHETIC',
             'productionModified':False,'vendorSourceAccessed':False,'resourcesRemoved':True,'fixtureCanApproveSource':False,
             'candidateImageSha256':candidate,'rollbackImageSha256':rollback,'candidateRelease':str(candidate_release),
-            'rollbackRelease':str(rollback_release),'installationId':INSTALLATION,'projectionFingerprint':FINGERPRINT,
+            'rollbackRelease':str(rollback_release),'installationId':installation,'projectionFingerprint':fingerprint,
             'policy':POLICY,'checks':{key:True for key in CHECKS},'guardProbes':probes,
             'stateFiles':{k:v['stateFile'] for k,v in phases.items()},
             'stateSha256':{k:v['stateSha256'] for k,v in phases.items()},
@@ -457,9 +462,14 @@ def main():
     parser.add_argument('--rollback-release',required=True,type=Path)
     parser.add_argument('--obsolete-release',required=True,type=Path)
     parser.add_argument('--report-directory',required=True,type=Path)
+    parser.add_argument('--installation-id',default=INSTALLATION,
+                        help='Canonical installation UUID from the independently reviewed packet; synthetic data stays isolated')
+    parser.add_argument('--projection-fingerprint',default=FINGERPRINT,
+                        help='Lowercase SHA-256 metadata binding; setting it does not approve source mapping')
     args=parser.parse_args()
     install_termination_handler()
-    print(json.dumps(execute(args.candidate_release,args.rollback_release,args.obsolete_release,args.report_directory)))
+    print(json.dumps(execute(args.candidate_release,args.rollback_release,args.obsolete_release,args.report_directory,
+                            args.installation_id,args.projection_fingerprint)))
 
 
 if __name__=='__main__':main()

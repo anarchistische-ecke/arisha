@@ -49,6 +49,28 @@ class NativeFullRetentionTest(unittest.TestCase):
         with patch.object(full.sys,'platform','darwin'),patch.object(full,'saved_release') as image:
             with self.assertRaisesRegex(RuntimeError,'Linux'):full.execute(None,None,None,None)
             image.assert_not_called()
+    def test_retained_control_must_match_requested_installation(self):
+        other='12345678-1234-4234-8234-123456789abc'
+        with self.assertRaisesRegex(RuntimeError,'audit'):full.frozen_state(self.sql,other)
+        self.data['control']['installationId']=other
+        self.assertEqual(full.frozen_state(self.sql,other)['installationId'],other)
+
+
+class NativeFixtureBindingTest(unittest.TestCase):
+    def test_alternate_binding_reaches_identity_topology_and_snapshot_sql(self):
+        other='12345678-1234-4234-8234-123456789abc';fingerprint='c'*64
+        identity=full.identity_sql(other,'$argon2id$synthetic',other,fingerprint)
+        topology=full.retained_sql(other,fingerprint)
+        self.assertIn(other,identity);self.assertIn(other,topology)
+        self.assertIn(fingerprint,identity);self.assertIn(fingerprint,topology)
+        self.assertNotIn(full.INSTALLATION,identity+topology)
+        self.assertNotIn(full.FINGERPRINT,identity+topology)
+    def test_invalid_metadata_is_refused_before_image_or_resource_access(self):
+        for installation,fingerprint in [(full.INSTALLATION,'C'*64),(full.INSTALLATION,True),
+                                         ("x';DROP TABLE app_user;",'c'*64)]:
+            with self.subTest(installation=installation,fingerprint=fingerprint),patch.object(full.sys,'platform','linux'),patch.object(full,'saved_release') as image:
+                with self.assertRaises(ValueError):full.execute(None,None,None,None,installation,fingerprint)
+                image.assert_not_called()
 
 
 class NativeFullResourceTest(unittest.TestCase):
