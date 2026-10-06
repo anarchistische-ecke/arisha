@@ -14,11 +14,13 @@ import time
 
 from backup import ROOT, COMPOSE
 from inventory_activation import audited_sql
+import operational_metrics
 
 DIRECTORY = ROOT / 'artifacts/operations/metrics'
 MAX_SAMPLES = 20160
 RETENTION_SECONDS = 14 * 86400
 MAX_PAGES = 16384  # 64 MiB at SQLite's explicit 4096-byte page size.
+MAX_PAYLOAD_BYTES = 16384
 COUNTS = frozenset('monitored full_owners owner_conflict epoch_mismatch never_refreshed '
                    'clock_invalid failed snapshot_invalid stale fresh activation_conflict paused runtime_missing '
                    'runtime_epoch_mismatch runtime_clock_invalid leased lease_expired '
@@ -52,10 +54,11 @@ def age(value):
 
 
 def parse_payload(raw, historical=False):
-    if len(raw) > 8192:
+    if len(raw.encode('utf-8')) > MAX_PAYLOAD_BYTES:
         raise ValueError('Oversized aggregate')
     data = json.loads(raw, object_pairs_hook=unique_object)
-    if not isinstance(data, dict) or set(data) != {'inventory', 'pilot'}:
+    old_operations = historical and isinstance(data, dict) and set(data) == {'inventory', 'pilot'}
+    if not isinstance(data, dict) or not old_operations and set(data) != {'inventory', 'pilot', 'operations'}:
         raise ValueError('Invalid aggregate')
     inventory, pilot = data['inventory'], data['pilot']
     legacy = historical and isinstance(inventory, dict) and set(inventory) == (COUNTS - {'activation_conflict', 'paused'}) | {'snapshot_age'}
@@ -71,20 +74,23 @@ def parse_payload(raw, historical=False):
         raise ValueError('Invalid pilot value')
     if legacy:
         inventory.update(activation_conflict=None, paused=None)  # Unknown historical fields, never fabricated zeros.
+    if old_operations:
+        data['operations'] = None
+    elif data['operations'] is not None:
+        operational_metrics.parse(data['operations'])
     return data
 
 
 def query_sql():
     inventory = audited_sql(Path(__file__).with_name('inventory_metrics.sql').read_text())
-    return """BEGIN READ ONLY;
-SET LOCAL ROLE vzljot_runtime;
-SET LOCAL jit=off;
-SET LOCAL statement_timeout='5s';
-SET LOCAL lock_timeout='2s';
-WITH inventory AS (
+    def aggregate(operations):
+        return """WITH inventory AS (
 """ + inventory + """
+), operations AS (
+""" + operations + """
 )
 SELECT json_build_object('inventory',(SELECT row_to_json(inventory) FROM inventory),
+  'operations',(SELECT * FROM operations),
   'pilot',coalesce((SELECT json_build_object(
     'success_age_seconds',CASE WHEN last_success_at<=CURRENT_TIMESTAMP
       THEN extract(epoch FROM CURRENT_TIMESTAMP-last_success_at) ELSE NULL END,
@@ -92,6 +98,21 @@ SELECT json_build_object('inventory',(SELECT row_to_json(inventory) FROM invento
     'clock_invalid',coalesce(last_success_at>CURRENT_TIMESTAMP+interval '30 seconds',false))
     FROM pilot_refresh_status WHERE id=1),
     '{"success_age_seconds":null,"failed":false,"clock_invalid":false}'::json));
+"""
+    # psql chooses a literal query branch before PostgreSQL resolves table names.
+    # The saved V14 rollback image/database has no V16 telemetry tables. Continue
+    # observing inventory/pilot there while explicitly marking application metrics
+    # unknown, rather than breaking all host collection or fabricating zeros.
+    return """BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SET LOCAL ROLE vzljot_runtime;
+SET LOCAL jit=off;
+SET LOCAL statement_timeout='5s';
+SET LOCAL lock_timeout='2s';
+SELECT to_regclass('public.operational_telemetry') IS NOT NULL
+   AND to_regclass('public.operational_alert') IS NOT NULL AS has_operational_tables \\gset
+\\if :has_operational_tables
+""" + aggregate(operational_metrics.SQL) + """\\else
+""" + aggregate('SELECT NULL::json') + """\\endif
 ROLLBACK;
 """
 
@@ -174,15 +195,33 @@ def append(directory, now, state, duration, payload):
         raise ValueError('Invalid observation time')
     db = connect(directory)
     try:
-        with db:
-            db.execute('BEGIN IMMEDIATE')
-            latest = db.execute('SELECT max(at) FROM samples').fetchone()[0]
-            if latest is not None and at <= latest:
-                raise ValueError('Non-increasing observation time')
-            db.execute('DELETE FROM samples WHERE at<=?', (at - RETENTION_SECONDS,))
-            db.execute('DELETE FROM samples WHERE at IN (SELECT at FROM samples ORDER BY at DESC LIMIT -1 OFFSET ?)',
-                       (MAX_SAMPLES - 1,))
-            db.execute('INSERT INTO samples VALUES (?,?,?,?)', (at, state, duration, serialized))
+        prune = 0
+        while True:
+            try:
+                with db:
+                    db.execute('BEGIN IMMEDIATE')
+                    latest = db.execute('SELECT max(at) FROM samples').fetchone()[0]
+                    if latest is not None and at <= latest:
+                        raise ValueError('Non-increasing observation time')
+                    db.execute('DELETE FROM samples WHERE at<=?', (at - RETENTION_SECONDS,))
+                    db.execute('DELETE FROM samples WHERE at IN (SELECT at FROM samples ORDER BY at DESC LIMIT -1 OFFSET ?)',
+                               (MAX_SAMPLES - 1,))
+                    if prune:
+                        db.execute('DELETE FROM samples WHERE at IN (SELECT at FROM samples ORDER BY at LIMIT ?)', (prune,))
+                    db.execute('INSERT INTO samples VALUES (?,?,?,?)', (at, state, duration, serialized))
+                break
+            except sqlite3.OperationalError as failure:
+                # SQLITE_FULL rolls back the entire transaction, including pruning.
+                # Retry by retiring oldest samples, preserving the hard 64 MiB cap.
+                # Other failures must never erase history or pretend to collect.
+                # Python 3.9 lacks SQLite's named error attributes/constants.
+                code = getattr(failure, 'sqlite_errorcode', None)
+                if not (code == 13 or code is None and str(failure) == 'database or disk is full'):
+                    raise
+                count = db.execute('SELECT count(*) FROM samples').fetchone()[0]
+                if not count or prune >= count:
+                    raise
+                prune = min(count, max(1, count // 8, prune * 2))
     finally:
         db.close()
 
@@ -224,6 +263,16 @@ def assess_collector(now, directory=DIRECTORY):
         return (['METRICS_COLLECTOR_FAILED'] if latest['state'] == 'UNAVAILABLE' else []), False
     except (OSError, ValueError, TypeError, OverflowError, sqlite3.Error):
         return ['METRICS_COLLECTOR_STATUS_INVALID'], False
+
+
+def assess_operations(now, directory=DIRECTORY):
+    try:
+        latest = read_latest(directory)
+        elapsed = (now - datetime.fromisoformat(latest['collectedAtUtc'])).total_seconds()
+        values = latest['values']
+        return operational_metrics.assess(values['operations'] if values else None, elapsed)
+    except (OSError, ValueError, TypeError, OverflowError, sqlite3.Error):
+        return ['APP_TELEMETRY_UNAVAILABLE'], True
 
 
 def collect(directory=DIRECTORY, capture=probe, is_backup_active=backup_active, now=None):

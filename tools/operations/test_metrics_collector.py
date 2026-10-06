@@ -16,7 +16,9 @@ import monitor
 
 def payload():
     return {'inventory': dict.fromkeys(metrics.COUNTS, 0) | {'snapshot_age': None},
-            'pilot': {'success_age_seconds': None, 'failed': False, 'clock_invalid': False}}
+            'pilot': {'success_age_seconds': None, 'failed': False, 'clock_invalid': False},
+            'operations': {'sampledAt': None, 'sampleAgeSeconds': None, 'snapshot': None,
+                           'delivery': {'pending': 0, 'retrying': 0, 'due': 0, 'oldestPendingAgeSeconds': None}}}
 
 
 class MetricsCollectorTest(unittest.TestCase):
@@ -34,7 +36,7 @@ class MetricsCollectorTest(unittest.TestCase):
         sql = textwrap.dedent(java.split('static final String SQL="""')[1].split('"""')[0]).strip()
         stored = Path(metrics.__file__).with_name('inventory_metrics.sql').read_text().split('\n', 1)[1].strip()
         self.assertEqual(sql.replace('?::timestamptz', 'CURRENT_TIMESTAMP'), stored)
-        self.assertIn('BEGIN READ ONLY;', metrics.query_sql())
+        self.assertIn('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;', metrics.query_sql())
         self.assertIn('SET LOCAL ROLE vzljot_runtime;', metrics.query_sql())
 
     def test_parser_rejects_unknown_private_fields_and_invalid_numbers(self):
@@ -47,12 +49,13 @@ class MetricsCollectorTest(unittest.TestCase):
             invalid['inventory'][key] = value
             with self.assertRaises(ValueError):
                 metrics.parse_payload(json.dumps(invalid))
-        for raw in ('{"inventory":{},"inventory":{},"pilot":{}}', 'null', 'x' * 8193):
+        for raw in ('{"inventory":{},"inventory":{},"pilot":{}}', 'null', 'x' * (metrics.MAX_PAYLOAD_BYTES + 1)):
             with self.assertRaises(ValueError):
                 metrics.parse_payload(raw)
 
     def test_old_history_keeps_new_activation_fields_unknown_and_cannot_be_written_as_current(self):
         legacy = payload()
+        del legacy['operations']
         del legacy['inventory']['paused']
         del legacy['inventory']['activation_conflict']
         with self.assertRaises(ValueError):
@@ -63,6 +66,7 @@ class MetricsCollectorTest(unittest.TestCase):
         current = metrics.read_latest(self.directory)['values']
         self.assertIsNone(current['inventory']['paused'])
         self.assertIsNone(current['inventory']['activation_conflict'])
+        self.assertIsNone(current['operations'])
         with self.assertRaises(ValueError):
             metrics.parse_payload(json.dumps(current))
         self.assertEqual('OK', self.collect(self.now + timedelta(seconds=60)))
@@ -160,12 +164,14 @@ class MetricsCollectorTest(unittest.TestCase):
         monitor.record(self.now, ['METRICS_COLLECTOR_FAILED'], status, events, emit=False)
         with patch.object(metrics, 'enabled', return_value=True), \
              patch.object(monitor, 'collect_services', return_value=monitor.CheckResult([])), \
+             patch.object(metrics, 'assess_operations', return_value=([], False)), \
              patch.object(metrics, 'assess_collector', return_value=([], True)):
             result = monitor.collect(self.now)
             monitor.record(self.now, result.failures, status, events, emit=False, deferred_checks=result.deferred_checks)
         self.assertEqual(['METRICS_COLLECTOR_FAILED'], json.loads(status.read_text())['failures'])
         with patch.object(metrics, 'enabled', return_value=True), \
              patch.object(monitor, 'collect_services', return_value=monitor.CheckResult([])), \
+             patch.object(metrics, 'assess_operations', return_value=([], False)), \
              patch.object(metrics, 'assess_collector', return_value=([], False)):
             result = monitor.collect(self.now)
             monitor.record(self.now, result.failures, status, events, emit=False, deferred_checks=result.deferred_checks)
@@ -174,6 +180,7 @@ class MetricsCollectorTest(unittest.TestCase):
     def test_monitor_raises_collector_failure_without_changing_source_results(self):
         with patch.object(metrics, 'enabled', return_value=True), \
              patch.object(monitor, 'collect_services', return_value=monitor.CheckResult(['PILOT_REFRESH_FAILED'])), \
+             patch.object(metrics, 'assess_operations', return_value=([], False)), \
              patch.object(metrics, 'assess_collector', return_value=(['METRICS_COLLECTOR_STALE'], False)):
             self.assertEqual(['METRICS_COLLECTOR_STALE', 'PILOT_REFRESH_FAILED'], monitor.collect(self.now).failures)
 

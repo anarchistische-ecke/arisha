@@ -14,6 +14,7 @@ import sys
 
 from backup import ROOT, COMPOSE
 import metrics_collector
+import operational_metrics
 from inventory_activation import audited_sql
 
 STATUS = ROOT / 'artifacts/operations/monitor-status.json'
@@ -30,6 +31,8 @@ INVENTORY_CODES = frozenset({
     'INVENTORY_SNAPSHOT_INVALID', 'INVENTORY_STATUS_INVALID',
     'INVENTORY_ACTIVATION_CONFLICT', 'INVENTORY_REFRESH_PAUSED'})
 DEFERRED_CODES = {
+    'APPLICATION_HEALTH': operational_metrics.INCIDENT_CODES,
+    'APPLICATION_TELEMETRY': operational_metrics.OBSERVATION_CODES,
     'METRICS_COLLECTION': metrics_collector.CODES,
     'SERVICE_HEALTH': frozenset(name + suffix for name in ('APP', 'POSTGRES', 'PROXY')
                                for suffix in ('_DOWN', '_UNHEALTHY')),
@@ -235,8 +238,16 @@ def collect(now):
     if not metrics_collector.enabled() or 'METRICS_COLLECTION' in result.deferred_checks:
         return result
     failures, deferred = metrics_collector.assess_collector(now)
-    return CheckResult(sorted(set(result.failures + failures)), result.deferred_checks +
-                       (('METRICS_COLLECTION',) if deferred else ()))
+    app_failures, app_deferred = metrics_collector.assess_operations(now)
+    checks = result.deferred_checks + (('METRICS_COLLECTION',) if deferred else ())
+    if app_deferred:
+        checks += ('APPLICATION_HEALTH',)
+    if deferred:
+        # A deliberate backup suspension is neither a new application failure
+        # nor evidence that earlier application observations recovered.
+        app_failures = []
+        checks += ('APPLICATION_TELEMETRY',)
+    return CheckResult(sorted(set(result.failures + failures + app_failures)), checks)
 
 
 def pilot_auto_refresh_enabled():
