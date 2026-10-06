@@ -112,8 +112,47 @@ scheme dates, flags and its own source timestamp. Full gate
 `20261006T014442Z-bigwork-verify-addc7d77a4ff` passed 340 backend tests with zero
 skips, 119 frontend, 14 Chromium, 146 discovery and 120 operations tests, plus
 contract, lint, build, security and runtime-role checks; source comparison MATCH.
-The new Linux build and unchanged representative workload still require measured
-completion evidence. Production remains on `f3dba0b`.
+The new Linux-only candidate was built, saved and inspected successfully:
+
+- Tag: `vzljot-operations:inventory-throughput-candidate-20261006`.
+- Image: `sha256:ea932fde5a36a66633ef6c8c3735f7b134c1896f7855a8c156cd0c00382e8661`.
+- Archive SHA-256: `eb39f8ce96f27cb0c5b5450b7db4114a06c76220cd21e88b01eabfd36c60bb77`.
+- Source: `01c63e9e6e609ec28ecde4f3d9104a396e445915`.
+- Directory: `artifacts/releases/inventory-throughput-candidate-20261006`.
+
+Its three static files match the full-gate build, and inspection confirms the
+compiled progress helper, repository transaction and V16 migration. Status is
+BUILT_VERIFIED_NOT_DEPLOYED. The unchanged attempt-four workload completed all 2,500 reconciled HTTP requests
+in 102.59 seconds. All ten p95 targets passed:
+
+| Route | Requests | p95 ms | Target ms |
+| --- | ---: | ---: | ---: |
+| Devices | 250 | 1736.04 | 2000 |
+| Device detail | 250 | 1239.52 | 2000 |
+| Addresses | 250 | 1386.44 | 2000 |
+| Address detail | 250 | 1066.20 | 2000 |
+| Address nodes | 250 | 1340.92 | 2000 |
+| Node detail | 250 | 1258.03 | 2000 |
+| UUTE list | 250 | 1436.53 | 2000 |
+| UUTE detail | 250 | 1890.17 | 2000 |
+| UUTE devices | 250 | 1788.71 | 2000 |
+| Seven-day readings | 250 | 1788.87 | 5000 |
+
+An inventory export nevertheless hit the original 60-second deadline. This run
+proves interactive route performance under the admitted/generated export load;
+it does not prove that all fifty workbooks completed or reconciled. The export
+item remains open. Attempt four is retained under `isolated-attempt4` in the Linux
+tools directory. Its independent audit confirms all ninety source hashes,
+zero connection-timeout exceptions, resource/private-root/image-link removal,
+unchanged retained images and healthy production. Application log SHA-256 is
+`f5479fca0916576c292786f53e4cda411a214f5b19308f8e88d2ef8f1e9cb4ad`;
+independent failure record SHA-256 is
+`f27155864422231c87dea838a91576dcad18061ecece71b72d547dde2cfa0a00`.
+
+A separate diagnostic pass retains progress/state timestamps and requests one
+JVM thread dump while generation runs. It uses the same saved image and workload;
+its additional observation is explicitly diagnostic evidence. Production remains
+on `f3dba0b`.
 
 ## Reading-period limit
 
