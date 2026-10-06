@@ -85,5 +85,14 @@ mutation refusals, pin/architecture/tag/private-permission guards, disk and cryp
 prerequisites, Mac/remote-engine refusals, standalone archived-code dispatch,
 failed-decryption/failed-restore cleanup, and retained failure reports. Docker,
 `age` and restore command stubs contain no real runtime material and do not prove
-actual Docker save/load or database/HTTPS recovery. Full gate and actual Linux
-integration remain required; earlier recovery timings do not validate this increment.
+actual Docker save/load or database/HTTPS recovery. Source `fd0a430d9f5af1b383e131fc7547a883c772f627` passed full gate
+`20261006T211346Z-bigwork-verify-80b95ae9f994`: 340 backend tests (zero skips),
+119 frontend, 14 Chromium, 146 discovery, 187 operations and six verification
+checks, plus contract/lint/build/security/runtime-role checks, source MATCH.
+The actual preparation CLI packaged all 498 committed members and three frontend
+hashes into `artifacts/deployment/recovery-bundle-source-proof-20261007`.
+The recovery source-contract validator independently reconciled that real code
+preparation with its Git bundle/gate and current tool bytes. No actual recovery
+bundle, executable/image save/load or runtime restore was performed on the Mac.
+Actual Linux integration remains required; earlier recovery timings do not
+validate this increment.

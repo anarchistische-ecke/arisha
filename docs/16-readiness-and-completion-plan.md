@@ -1581,3 +1581,24 @@ checks, source MATCH. Twenty-three synthetic recovery cases and the actual
 493-member source preparation/independent validation pass locally. Actual Linux
 integration/renewal and measured bootstrap remain open; previous recovery timings
 do not validate this new increment. No production access or deployment occurred.
+
+
+## Standalone recovery bundle tooling — 7 October 2026
+
+The [Linux recovery bundle](workspace/recovery-bundle-2026-10-07.md) now combines
+full-gate-bound tools/source, a verified encrypted backup, exact application and
+pinned PostgreSQL/Caddy images, and an architecture-bound age executable. A
+standalone launcher verifies private payload bytes and dispatches the archived
+runner. Recovery identity custody remains separate. Saved dependencies contain
+no repository tags; isolated restore uses verified loaded IDs and refuses image
+pulls. Failed packaging/exercises remove temporary plaintext and retain a private
+failure report without changing a packaged status into recovery success.
+
+Source `fd0a430` passed full gate
+`20261006T211346Z-bigwork-verify-80b95ae9f994`: 340 backend tests (zero skips),
+119 frontend, 14 Chromium, 146 discovery, 187 operations and six verification
+checks, source MATCH. Twenty-five synthetic bundle cases pass, and the actual
+CLI prepares/independently validates all 498 tested source members locally.
+Actual Linux save/load/bundle recovery and CA renewal are pending server access.
+Clean-host service/configuration/schedule installation and measured bootstrap
+remain open; no full-host replacement or production change is claimed.

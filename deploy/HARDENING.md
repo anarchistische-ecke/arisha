@@ -384,3 +384,17 @@ older parsers cannot read its application fields. Release the locks before runni
 the restored collector and monitor, then verify scheduled collection. No application
 image or schema rollback is needed. For an earlier collector release that changed
 environment or cron, use that release's saved configuration copies as well.
+
+
+## Standalone recovery bundle tooling — 7 October 2026
+
+See the [bundle operator contract](../docs/workspace/recovery-bundle-2026-10-07.md)
+for Linux packaging, independent content verification and the standalone isolated
+exercise command. It requires an exact saved application image, a current tested
+source preparation, the verified encrypted recovery point, matching Linux age
+binary and separately retained private identity. PostgreSQL/Caddy dependencies
+match the pinned production Compose images. Archives saved by exact ID must be
+tag-free, and the restore refuses image pulls. Cache-independent save/load and
+measured recovery are not yet proven on Linux while homeserver-ts is unavailable.
+This tool does not install or replace live services, cron, firewall/client trust,
+or approve source activation. Clean-host installation remains a separate step.
