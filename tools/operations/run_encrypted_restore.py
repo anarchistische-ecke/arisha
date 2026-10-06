@@ -13,6 +13,7 @@ import time
 from backup import ROOT, file_sha256
 from owned_process import install_termination_handler, run_owned
 from recovery_preflight import extract_backup
+from runtime_images import POSTGRES_IMAGE, PROXY_IMAGE, immutable_image
 
 
 def main():
@@ -21,6 +22,8 @@ def main():
     parser.add_argument('--age', required=True, type=Path)
     parser.add_argument('--identity-file', required=True, type=Path)
     parser.add_argument('--app-image', required=True)
+    parser.add_argument('--postgres-image', default=POSTGRES_IMAGE)
+    parser.add_argument('--proxy-image', default=PROXY_IMAGE)
     parser.add_argument('--image-archive', type=Path)
     parser.add_argument('--candidate-release', type=Path)
     parser.add_argument('--https-workflow', action='store_true')
@@ -42,6 +45,8 @@ def main():
     os.umask(0o077)
     if not sys.platform.startswith('linux'):
         raise ValueError('Real recovery material and runtime images must remain on Linux')
+    immutable_image(args.postgres_image)
+    immutable_image(args.proxy_image)
     started = time.monotonic()
     started_at = datetime.now(timezone.utc)
     backups = ROOT / 'backups/encrypted'
@@ -65,7 +70,8 @@ def main():
         restored, preflight = extract_backup(plaintext, contents, require_https=args.https_workflow)
         plaintext.unlink()
         command = [sys.executable, str(ROOT / 'tools/operations/restore_drill.py'),
-                   str(restored), '--app-image', args.app_image]
+                   str(restored), '--app-image', args.app_image,
+                   '--postgres-image', args.postgres_image, '--proxy-image', args.proxy_image]
         if args.image_archive:
             command += ['--image-archive', str(args.image_archive)]
         if args.candidate_release:

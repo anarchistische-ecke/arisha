@@ -18,6 +18,7 @@ from owned_process import install_termination_handler
 from isolated_upgrade import migrate as migrate_isolated, require_isolated
 from durable_inventory_restore import verify as verify_durable_inventory
 from recovery_preflight import verify_backup
+from runtime_images import POSTGRES_IMAGE, PROXY_IMAGE, immutable_image
 import json
 from pathlib import Path
 import secrets
@@ -31,7 +32,6 @@ import uuid
 import xml.etree.ElementTree as ET
 import zipfile
 
-PROXY_IMAGE = 'caddy:2-alpine@sha256:6aeddd44c3078b0f9a35206472a11420648a79c184603ef95957d0a20044cb2b'
 
 
 def test_password_hash(password):
@@ -138,7 +138,7 @@ def read_event(process, expected_name, timeout=10, allow_queued_job_hints=False)
 
 
 def https_workflow(directory, name, network, username, password, xlsx_export=False,
-                   selected_xlsx_export=False, load_accounts=None, load_dataset=None, metrics_admin=None, reading_config=None, history=False, jobs=False, events=False, search=False, users=False, login_source=False, sql=None, password_policy=False, inventory_metrics=False, durable_inventory=False, pinned_image=None):
+                   selected_xlsx_export=False, load_accounts=None, load_dataset=None, metrics_admin=None, reading_config=None, history=False, jobs=False, events=False, search=False, users=False, login_source=False, sql=None, password_policy=False, inventory_metrics=False, durable_inventory=False, pinned_image=None, proxy_image=PROXY_IMAGE):
     proxy = name + '-proxy'
     volume = name + '-caddy'
     loopback_network = name + '-https'
@@ -157,11 +157,11 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
         loopback_network_created = True
         subprocess.run(['docker', 'volume', 'create', volume], check=True, stdout=subprocess.DEVNULL)
         volume_created = True
-        subprocess.run(['docker', 'create', '--name', proxy, '--network', loopback_network,
+        subprocess.run(['docker', 'create', '--pull=never', '--name', proxy, '--network', loopback_network,
                         '-p', f'127.0.0.1:{port}:443', '-e', 'APP_HOSTNAME=' + hostname,
                         '-v', volume + ':/data',
                         '-v', str(directory / 'configuration/deploy/Caddyfile') + ':/etc/caddy/Caddyfile:ro',
-                        PROXY_IMAGE], check=True, stdout=subprocess.DEVNULL)
+                        proxy_image], check=True, stdout=subprocess.DEVNULL)
         proxy_created = True
         subprocess.run(['docker', 'cp', str(directory / 'caddy-data') + '/.', proxy + ':/data'], check=True)
         subprocess.run(['docker', 'network', 'connect', network, proxy], check=True)
@@ -462,7 +462,7 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
                         subprocess.run(['docker', 'cp', name + '-app:/app/artifacts', str(pair / 'artifacts')], check=True, timeout=120)
                         require_isolated(name, network, app=True, volume=True, image_id=pinned_image)
                         # Erase only this guarded exercise's private artifact volume before restoring the pair.
-                        subprocess.run(['docker', 'run', '--rm', '--network', 'none', '--user', '0',
+                        subprocess.run(['docker', 'run', '--pull=never', '--rm', '--network', 'none', '--user', '0',
                             '-v', name + '-artifacts:/data', '--entrypoint', 'sh', pinned_image,
                             '-c', 'find /data -mindepth 1 -delete'], check=True, timeout=60, stdout=subprocess.DEVNULL)
                         with (pair / 'postgres.dump').open('rb') as dump:
@@ -471,7 +471,7 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
                                 check=True, timeout=120, stdin=dump, stdout=subprocess.DEVNULL)
                         sql((Path(__file__).resolve().parents[2] / 'deploy/sql/postgres-roles.sql').read_text())
                         subprocess.run(['docker', 'cp', str(pair / 'artifacts') + '/.', name + '-app:/app/artifacts'], check=True, timeout=120)
-                        subprocess.run(['docker', 'run', '--rm', '--network', 'none', '--user', '0',
+                        subprocess.run(['docker', 'run', '--pull=never', '--rm', '--network', 'none', '--user', '0',
                             '-v', name + '-artifacts:/data', '--entrypoint', 'sh', pinned_image,
                             '-c', 'chown -R 10001 /data'], check=True, timeout=60, stdout=subprocess.DEVNULL)
                         if state_hashes() != before:
@@ -629,6 +629,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('backup', type=Path, help='Extracted directory containing manifest.json')
     parser.add_argument('--app-image', help='Also boot this saved release image on an internal Docker network')
+    parser.add_argument('--postgres-image', default=POSTGRES_IMAGE, help='Pinned digest or verified bundle-loaded image ID')
+    parser.add_argument('--proxy-image', default=PROXY_IMAGE, help='Pinned digest or verified bundle-loaded image ID')
     parser.add_argument('--image-archive', type=Path, help='Saved image for config-digest verification across Docker storage backends')
     parser.add_argument('--candidate-release', type=Path,
                         help='Explicitly validate an upgrade using a retained source/evidence/image release; not exact-image recovery')
@@ -654,6 +656,8 @@ def main():
     args = parser.parse_args()
     if not sys.platform.startswith('linux'):
         raise ValueError('Real recovery material and runtime images must remain on Linux')
+    immutable_image(args.postgres_image)
+    immutable_image(args.proxy_image)
     if args.candidate_release and not args.app_image:
         parser.error('--candidate-release requires --app-image')
     if args.durable_inventory and not args.metrics:
@@ -710,9 +714,9 @@ def main():
         if args.app_image:
             subprocess.run(['docker', 'network', 'create', '--internal', network], check=True, stdout=subprocess.DEVNULL)
             network_created = True
-        subprocess.run(['docker', 'run', '-d', '--name', name, '--network', network if args.app_image else 'none',
+        subprocess.run(['docker', 'run', '--pull=never', '-d', '--name', name, '--network', network if args.app_image else 'none',
                         '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', '-e', 'POSTGRES_DB=vzljot_operations',
-                        'postgres:18.6-alpine3.23'], check=True, stdout=subprocess.DEVNULL)
+                        args.postgres_image], check=True, stdout=subprocess.DEVNULL)
         for _ in range(120):
             if subprocess.run(['docker', 'exec', name, 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres'],
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
@@ -818,7 +822,7 @@ def main():
                 worker_arguments = ['-e', 'SPRING_CONFIG_ADDITIONAL_LOCATION=file:/app/artifacts/restore-worker.properties']
                 (directory / 'restore-worker.properties').write_text('app.exports.worker-enabled=true\napp.operations.sample-delay-ms=1000\napp.operations.alert-poll-delay-ms=1000\napp.operations.alert-destination=SIMULATED\n')
             pinned_image = image_validation['loadedImageId']
-            subprocess.run(['docker', 'create', '--name', app_name, '--network', network,
+            subprocess.run(['docker', 'create', '--pull=never', '--name', app_name, '--network', network,
                             '--network-alias', 'app',
                             '-v', volume + ':/app/artifacts',
                             '-e', 'SPRING_PROFILES_ACTIVE=production',
@@ -832,7 +836,7 @@ def main():
             subprocess.run(['docker', 'cp', str(directory / 'artifacts') + '/.', app_name + ':/app/artifacts'], check=True)
             if args.durable_inventory:
                 subprocess.run(['docker', 'cp', str(directory / 'restore-worker.properties'), app_name + ':/app/artifacts/restore-worker.properties'], check=True)
-            subprocess.run(['docker', 'run', '--rm', '--network', 'none', '--user', '0',
+            subprocess.run(['docker', 'run', '--pull=never', '--rm', '--network', 'none', '--user', '0',
                             '-v', volume + ':/data', '--entrypoint', 'sh', pinned_image,
                             '-c', 'chown -R 10001 /data'], check=True)
             subprocess.run(['docker', 'start', app_name], check=True, stdout=subprocess.DEVNULL)
@@ -851,7 +855,7 @@ def main():
             app_health = 'UP; anonymous session endpoint passed; external connections disabled'
             if args.https_workflow:
                 https_health, load_report = https_workflow(directory, name, network, test_username,
-                    test_password, args.xlsx_export, args.selected_xlsx_export, load_accounts, load_dataset, metrics_admin, reading_config, args.history, args.jobs, args.events, args.search, args.users, args.login_source, sql, args.password_policy, args.inventory_metrics, args.durable_inventory, pinned_image)
+                    test_password, args.xlsx_export, args.selected_xlsx_export, load_accounts, load_dataset, metrics_admin, reading_config, args.history, args.jobs, args.events, args.search, args.users, args.login_source, sql, args.password_policy, args.inventory_metrics, args.durable_inventory, pinned_image, args.proxy_image)
         report = {'result': 'FAIL' if load_report and load_report['result'] != 'PASS' else 'PASS',
                   'tables': counts, 'verified_artifacts': verified,
                   'role_boundary_checks': 'PASS', 'application': app_health,
