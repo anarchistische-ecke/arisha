@@ -1,0 +1,203 @@
+#!/usr/bin/env python3
+"""Linux-only representative inventory/UUTE/readings and concurrent XLSX exercise.
+
+Uses the unmodified saved production image/profile with source calls disabled,
+fresh V16 migrations and generated confined Docker resources. Private source
+captures remain on Linux; only validated counts and hashes enter the fixture.
+Seven-day reading success cannot prove the outstanding 31-day target.
+"""
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
+import json
+import os
+from pathlib import Path
+import secrets
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import uuid
+from urllib.parse import urlencode
+
+from inventory_production_release import ROOT, saved_release, sha
+from inventory_handoff_review import capture, read
+from host_monitoring_drill import HostDrill, prepare
+from native_release_guard_drill import compose_fixture, write_environment
+from native_full_rollback import require, identity_sql, test_password_hash, json_write
+from isolated_upgrade import inspect, require_isolated
+from owned_process import install_termination_handler
+from restore_drill import PROXY_IMAGE
+from representative_fixture import fixture, statistics, seed_sql, START, END, VERSION, FINGERPRINT, USERS, device_id
+from representative_requests import Session, Oracle, warm_and_admit, run_interactive, reconcile_exports
+
+
+def measured_source(root,directory):
+    evidence=read(root/directory/'evidence.json')
+    paths,rows,facts,summary=capture(root,directory,evidence['projectionFingerprint'])
+    require(evidence.get('validationData')!='SYNTHETIC' and summary.get('validationData')!='SYNTHETIC',
+            'Representative load must measure retained real-source volume')
+    volume=statistics({k:list(v.values()) for k,v in rows.items()})
+    require(volume['counts']==facts['counts'],'Source volume counts differ')
+    return {**volume,'captureDirectory':str(directory),'captureCompletedAtUtc':facts['captureCompletedAtUtc'],
+            'sourceSha256':{k:sha(v) for k,v in paths.items()},'projectionFingerprint':evidence['projectionFingerprint']}
+
+
+def configure(private,drill,env,image):
+    write_environment(private,env,image);compose_fixture(private,drill,env)
+    value=json.loads((private/'compose.prod.yml').read_text())
+    value['services']['proxy']={'image':PROXY_IMAGE,'container_name':drill.name+'-proxy'}
+    (private/'compose.prod.yml').write_text(json.dumps(value))
+
+
+def reading_limits(session,oracle,drill):
+    path='/api/v1/devices/'+device_id(1)+'/readings?'
+    query={'start':START.isoformat(),'end':END.isoformat(),'channels':'t1,t2','limit':37}
+    items=[];pages=0
+    while True:
+        value,_=session.request(path+urlencode(query));oracle.readings(value,1,len(items),min(37,168-len(items)))
+        items.extend(value['items']);pages+=1
+        if not value.get('nextCursor'):break
+        query['cursor']=value['nextCursor']
+    require(len(items)==168 and pages==5,'Reading pagination lost/duplicated hours')
+    probes=[]
+    for label,days,status,code in [('outsideSevenDays',7+1/24,422,'PILOT_PERIOD_OUTSIDE_SNAPSHOT'),
+                                   ('thirtyOneDaysUnsupported',31,422,'PILOT_PERIOD_OUTSIDE_SNAPSHOT'),
+                                   ('screenOverThirtyOneDays',32,413,'READING_RANGE_REQUIRES_EXPORT')]:
+        value,_=session.request(path+urlencode({'start':START.isoformat(),'end':(START+timedelta(days=days)).isoformat()}),status=status)
+        require(value['code']==code,'Reading period refusal differs');probes.append({'check':label,'httpStatus':status,'code':code})
+    value,_=session.request('/api/v1/devices/'+device_id(1)+'/reading-exports','POST',{
+        'start':START.isoformat(),'end':(START+timedelta(days=367)).isoformat(),'channels':['t1','t2'],
+        'resolution':'RAW_HOURLY','format':'XLSX'},status=422,key='over-limit-probe')
+    require(value['code']=='EXPORT_RANGE_TOO_LARGE','Export range limit differs')
+    # An actual deployed database constraint is stronger evidence than a copied
+    # Java constant. The isolated transaction must reject oversized snapshots.
+    refused=drill.sql("""DO $$ BEGIN
+      BEGIN
+        INSERT INTO pilot_snapshot(version,installation_id,schema_fingerprint,period_start,period_end,captured_at)
+        SELECT 'oversized-fixture-refused',installation_id,schema_fingerprint,period_start,period_start+interval '8 days',captured_at
+        FROM pilot_snapshot WHERE version='"""+VERSION+"""';
+        RAISE EXCEPTION 'Oversized pilot snapshot accepted';
+      EXCEPTION WHEN check_violation THEN RAISE NOTICE 'EXPECTED period CHECK refusal'; END;
+      END $$; SELECT count(*)=0 FROM pilot_snapshot WHERE version='oversized-fixture-refused';""")
+    require(refused=='t','Database did not refuse oversized period')
+    return {'supportedDays':7,'paginationPages':pages,'reconciledHours':168,'probes':probes,
+            'exportOver366DaysRefused':True,'databaseSevenDayConstraintVerified':True,'thirtyOneDayTargetMet':False}
+
+
+def observe_queues(drill,stop,samples):
+    while not stop.is_set():
+        value=json.loads(drill.sql("""SELECT json_build_object(
+          'atEpoch',extract(epoch FROM clock_timestamp()),
+          'inventoryRunning',(SELECT count(*) FROM inventory_export_job WHERE state='RUNNING'),
+          'readingsRunning',(SELECT count(*) FROM reading_export_job WHERE state='RUNNING'),
+          'inventoryQueued',(SELECT count(*) FROM inventory_export_job WHERE state='QUEUED'),
+          'readingsQueued',(SELECT count(*) FROM reading_export_job WHERE state='QUEUED'),
+          'runtimeConnections',(SELECT count(*) FROM pg_stat_activity WHERE usename='vzljot_runtime' AND backend_type='client backend'),
+          'runtimeActiveQueries',(SELECT count(*) FROM pg_stat_activity WHERE usename='vzljot_runtime' AND state='active'))"""))
+        samples.append(value)
+        require(value['inventoryRunning']<=2 and value['readingsRunning']<=2,'Export worker concurrency cap exceeded')
+        stop.wait(.5)
+
+
+def generation_overlap(sql,interactive):
+    begin,end=interactive['startedEpoch'],interactive['finishedEpoch']
+    result={}
+    for key,table in [('inventory','inventory_export_job'),('readings','reading_export_job')]:
+        result[key]=json.loads(sql("SELECT json_build_object('jobs',count(*),'succeeded',count(*) FILTER(WHERE state='SUCCEEDED'),"
+            "'overlappedInteractive',count(*) FILTER(WHERE started_at<to_timestamp("+str(end)+") AND finished_at>to_timestamp("+str(begin)+")),"
+            "'maxQueueToFinishSeconds',max(extract(epoch FROM finished_at-queued_at))) FROM "+table))
+        require(result[key]['jobs']==USERS and result[key]['succeeded']==USERS and result[key]['overlappedInteractive']>0,
+                'Real '+key+' generation did not overlap interactive load')
+    return result
+
+
+def execute(release,source_root,capture_directory,report_relative):
+    require(sys.platform.startswith('linux'),'Real image, capture and workbook evidence stays on Linux')
+    image=saved_release(ROOT,release);volume=measured_source(source_root,capture_directory);data=fixture(volume)
+    require(data['devices']>=999 and data['nodes']>=772 and data['addresses']>=50 and data['uutes']>=816,
+            'Measured corpus cannot support the fixed adverse route cases')
+    report=ROOT/report_relative
+    require(report.is_relative_to(ROOT/'artifacts/releases') and '..' not in report.parts,'Invalid representative report path')
+    for part in (report,*report.parents):require(not part.is_symlink(),'Representative report uses a symlink')
+    report.mkdir(mode=0o700);drill=None;started=time.monotonic();stop=threading.Event()
+    try:
+        with tempfile.TemporaryDirectory(prefix='private-load-',dir=report) as temporary:
+            private=Path(temporary);drill=HostDrill(private,report);prefix=drill.name
+            sources,env=prepare(private,drill,image)
+            env.update({'VZLJOT_PILOT_ENABLED':'true','VZLJOT_PILOT_DEVICE_IDS':'9401,9402,9403',
+                'VZLJOT_PILOT_START':START.isoformat(),'VZLJOT_PILOT_END':END.isoformat(),
+                'VZLJOT_PILOT_AUTO_REFRESH_ENABLED':'false','APP_EXPORTS_WORKER_ENABLED':'false'})
+            configure(private,drill,env,image);drill.database(image)
+            password='Synthetic-Load-'+secrets.token_hex(16);password_hash=test_password_hash(password)
+            drill.sql(identity_sql(str(uuid.uuid4()),password_hash));drill.sql(seed_sql(data,password_hash))
+            require(int(drill.sql('SELECT count(*) FROM vz_device_ref WHERE active'))==data['devices'],'Seeded device corpus differs')
+            require(int(drill.sql('SELECT count(*) FROM vz_node_equip_ref WHERE active'))==len(data['links']),'Seeded relationship corpus differs')
+            drill.app(image,env);drill.proxy();drill.login(password)
+            oracle=Oracle(data)
+            sessions=[Session(drill,private,i,password) for i in range(1,USERS+1)]
+            limits=reading_limits(sessions[0],oracle,drill)
+            print(json.dumps({'check':'readingLimits','result':'PASS','supportedDays':7,'thirtyOneDayTargetMet':False}),flush=True)
+            jobs=warm_and_admit(sessions,oracle)
+            require(int(drill.sql("SELECT count(*) FROM inventory_export_job WHERE state='QUEUED'"))==USERS
+                    and int(drill.sql("SELECT count(*) FROM reading_export_job WHERE state='QUEUED'"))==USERS,'Concurrent queued admission cardinality differs')
+            print(json.dumps({'check':'concurrentAdmission','queuedInventory':USERS,'queuedReadings':USERS,'result':'PASS'}),flush=True)
+            env['APP_EXPORTS_WORKER_ENABLED']='true';configure(private,drill,env,image);drill.app(image,env)
+            drill.login(password)
+            samples=[]
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                monitor=pool.submit(observe_queues,drill,stop,samples)
+                try:
+                    interactive=run_interactive(sessions,oracle)
+                    print(json.dumps({'check':'interactiveLoad','metrics':interactive}),flush=True)
+                    verified=reconcile_exports(sessions,jobs,oracle,drill.sql,report)
+                finally:stop.set()
+                monitor.result(timeout=20)
+            overlaps=generation_overlap(drill.sql,interactive)
+            require(samples and any(s['inventoryRunning'] or s['readingsRunning'] for s in samples),'No actual running export observation')
+            require(max(s['runtimeConnections'] for s in samples)<=10,'Default interactive JDBC pool bound exceeded')
+            json_write(report/'queue-samples.json',{'samples':samples})
+            json_write(report/'verified-jobs.json',{'jobs':verified})
+            app=inspect('container',drill.name+'-app')
+            require_isolated(drill.name,drill.net,app=True,volume=True,image_id='sha256:'+image)
+            require(all(app['Config']['Env'].count(k+'='+env[k])==1 for k in ('SPRING_PROFILES_ACTIVE','VZLJOT_SQL_ENABLED',
+                'VZLJOT_INVENTORY_ENABLED','VZLJOT_PILOT_AUTO_REFRESH_ENABLED','APP_EXPORTS_WORKER_ENABLED')),'Runtime confinement/worker settings differ')
+            require(saved_release(ROOT,release)==image,'Saved production image changed during load')
+            drill.cleanup();drill=None
+        result={'status':'VERIFIED' if interactive['passed'] else 'PERFORMANCE_TARGET_FAILED','validationData':'SYNTHETIC',
+            'productionModified':False,'vendorSourceAccessed':False,'liveMappingApproved':False,
+            'resourcesRemoved':True,'imageSha256':image,'release':str(release),'resourcePrefix':prefix,
+            'sourceVolume':volume,'fixture':{k:v for k,v in data.items() if k!='links'},'activeAttachments':len(data['links']),
+            'concurrentAuthenticatedAccounts':USERS,'interactive':interactive,'readingLimits':limits,
+            'generation':overlaps,'verifiedInventoryWorkbooks':USERS,'verifiedReadingWorkbooks':USERS,
+            'reconciledInventoryRows':USERS*data['devices'],'reconciledReadingRows':USERS*168,
+            'queueSamples':len(samples),'maximumRuntimeConnections':max(s['runtimeConnections'] for s in samples),
+            'sourceSha256':sources,'queueSamplesSha256':sha(report/'queue-samples.json'),
+            'verifiedJobsSha256':sha(report/'verified-jobs.json'),'elapsedSeconds':round(time.monotonic()-started,2),
+            'completedAtUtc':datetime.now(timezone.utc).isoformat()}
+        json_write(report/'representative-load.json',result);print(json.dumps(result),flush=True)
+        require(interactive['passed'],'Representative load exceeded readiness performance targets')
+        return result
+    finally:
+        stop.set()
+        if drill is not None:
+            # Preserve generated-container diagnostics on failed verification;
+            # production container names never enter this path.
+            for name in (drill.name,drill.name+'-app'):
+                output=subprocess.run(['docker','logs',name],text=True,capture_output=True,timeout=15)
+                (report/(name+'.log')).write_text(output.stdout+output.stderr)
+            drill.cleanup()
+
+
+def main():
+    os.umask(0o077);install_termination_handler()
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--release',type=Path,required=True)
+    parser.add_argument('--source-root',type=Path,required=True)
+    parser.add_argument('--capture-directory',type=Path,required=True)
+    parser.add_argument('--report-directory',type=Path,required=True)
+    args=parser.parse_args();execute(args.release,args.source_root,args.capture_directory,args.report_directory)
+
+
+if __name__=='__main__':main()

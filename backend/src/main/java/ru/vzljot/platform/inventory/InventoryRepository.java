@@ -12,8 +12,13 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 @Repository
+// Composite row mappers fetch related rows through this JdbcTemplate. Bind one
+// connection to the whole read so nested queries cannot exhaust the pool while
+// every concurrent reader holds its outer result-set connection.
+@Transactional(readOnly = true)
 class InventoryRepository {
     private final JdbcTemplate jdbc;
 
