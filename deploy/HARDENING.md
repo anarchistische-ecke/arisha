@@ -375,10 +375,12 @@ V16 tables, inventory/pilot collection continues with null application telemetry
 Keep `operational_metrics.py`, collector and monitor together when installing or
 restoring tools. See the [host contract and measured exercise](../docs/workspace/host-operational-monitoring-2026-10-06.md).
 
-To roll back this tools-only release, serialize with the monitor lock, restore the
-saved prior tools, `.env.production` and crontab from the private release directory,
-and run the restored monitor. Keep SQLite history for investigation. No application
-image or schema rollback is needed; the installer saves the originals and restores
-them if installation fails. If a tools downgrade needs to read the old payload
-shape, restore the consistent prior SQLite snapshot as well; retain the newer
-history separately for investigation. No application rollback is needed.
+For the 6 October host integration, hold backup/monitor/collector locks and restore
+collector and monitor together from
+`artifacts/releases/host-monitor-tools-20261006/prior-installed/`.
+Environment and cron were unchanged by that installation. Preserve the newer
+SQLite history separately before restoring the consistent prior snapshot, because
+older parsers cannot read its application fields. Release the locks before running
+the restored collector and monitor, then verify scheduled collection. No application
+image or schema rollback is needed. For an earlier collector release that changed
+environment or cron, use that release's saved configuration copies as well.
