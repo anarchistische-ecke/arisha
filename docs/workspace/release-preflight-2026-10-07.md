@@ -88,3 +88,26 @@ only. It is not enabled in their service start commands. Real Compose rendering
 passes both native-off/native-on target preservation, and the recovery installer
 graph guard accepts the real source-disabled rendering. No image was loaded or
 started, and no production material or connection was used in this proof.
+
+The isolation guard also passes against actual Docker metadata for the cached
+public PostgreSQL dependency on the local Linux engine, once by the pinned digest
+and once by its loaded ID. Both synthetic containers were never started and all
+created containers, anonymous volumes and networks were removed. This proves
+metadata/ref matching only; no application image, migration, backup or restore
+was used in that check.
+
+Source `056da22ed40ce0ff0a915dbbfa59262792508454` passes full gate
+`20261006T220642Z-bigwork-verify-050ab43bdac4`: 340 backend tests (zero skips),
+119 frontend, 14 Chromium, 146 discovery, 231 operations, three security-tool and
+six verification-tool checks, plus contract/lint/build/runtime-role checks,
+source MATCH. Nineteen release-preflight cases and nine isolated-upgrade cases
+pass; the 23 recovery-installer cases also pass with explicit profile checks.
+
+The actual source preparation CLI packages all 505 tested members and three
+frontend hashes into `artifacts/deployment/release-preflight-source-proof-20261007`.
+The preflight source validator independently reconciles it with the pinned Git
+bundle and gate, and all 16 current recovery tool members match that source.
+Source archive SHA-256 is
+`cb0fd632f4dbfc504b9bbc5d3bd2e2e36325d109c2ab01ab78fd39b7086b8d02`.
+This is a code/evidence preparation. No Linux deployment or actual application
+rollback has been executed, and the full release automation row remains open.

@@ -1625,3 +1625,31 @@ implementation, with actual Linux integration, CA renewal, measured recovery and
 the replacement-host exercise still open. Production remains unavailable; no
 server connection or deployment was attempted. Source activation and excluded
 later-phase business modules remain disabled/outside this increment.
+
+## Retained release inputs and recovery integration guards — 7 October 2026
+
+The [release preflight](workspace/release-preflight-2026-10-07.md) now independently
+reconciles candidate/fallback source, full gates, Git bundles, saved image bodies
+and packaged JAR assets/configuration with the healthy current deployment.
+Actual app environment/UID/entrypoint matching prevents a restart from silently
+changing source flags. Target rendering preserves existing settings; both native
+images pass the established owner/permit/source guards. The private plan has
+status `INPUTS_VERIFIED_NOT_DEPLOYED`; it does not establish post-upgrade fallback
+compatibility or perform a deployment.
+
+Offline CLI checks also exposed and corrected two recovery integration errors:
+maintenance services require an explicit profile for configuration rendering,
+and isolation guards need the actual pinned/bundle-loaded PostgreSQL identity
+rather than the obsolete floating tag. Synthetic real Compose rendering passes
+native-off/native-on preservation and recovery graph checks. Cached public-image
+Docker metadata passes both dependency-reference forms with never-started
+containers and verified resource removal; no production material was used.
+
+Source `056da22` passes full gate
+`20261006T220642Z-bigwork-verify-050ab43bdac4`: 340 backend tests (zero skips),
+119 frontend, 14 Chromium, 146 discovery, 231 operations and all remaining checks,
+source MATCH. The actual source CLI packages and independently validates all 505
+tested members and three frontend hashes. Deployment/rollback execution, fresh
+backup/upgrade/fallback evidence, actual Linux recovery/build integration and
+hosted CI remain open. No production connection or change was attempted; the
+overall execution objective remains active with its full scope preserved.

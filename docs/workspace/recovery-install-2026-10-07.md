@@ -115,3 +115,12 @@ This package contains code/evidence only. No actual Linux image, backup, retaine
 key, workbook or installation was used on the Mac, and no server connection was
 attempted. The full-host recovery row remains open for actual Linux integration
 and the external replacement-host exercise.
+
+Follow-up source `056da22` corrects two integration mismatches found offline:
+configuration rendering now explicitly includes the maintenance profile, and
+isolated upgrade/durable-pair guards receive the pinned or verified loaded
+PostgreSQL identity. Real synthetic Compose rendering passes this installer's
+graph guard; the dependency guard also accepts actual cached public-image Docker
+metadata without starting a container. The [release preflight record](release-preflight-2026-10-07.md)
+binds the new full-gate/source evidence. These checks do not replace the pending
+actual Linux installation, CA renewal or measured replacement-host recovery.
