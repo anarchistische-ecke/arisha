@@ -2,6 +2,7 @@
 import json
 import re
 import subprocess
+from runtime_images import POSTGRES_IMAGE, immutable_image
 
 
 def inspect(kind, name):
@@ -9,7 +10,9 @@ def inspect(kind, name):
     return json.loads(subprocess.check_output(command, timeout=15, stderr=subprocess.DEVNULL))[0]
 
 
-def require_isolated(name, network, read=inspect, app=False, volume=False, image_id=None):
+def require_isolated(name, network, read=inspect, app=False, volume=False, image_id=None,
+                     postgres_image=POSTGRES_IMAGE):
+    immutable_image(postgres_image)
     if not re.fullmatch(r'vzljot-restore-[a-f0-9]{12}', name) or network != name + '-net':
         raise ValueError('Only generated restore resources may be changed')
     data = read('network', network)
@@ -19,7 +22,8 @@ def require_isolated(name, network, read=inspect, app=False, volume=False, image
         raise ValueError('Restore network isolation differs')
     database = read('container', name)
     if (database.get('Name') != '/' + name or set(database['NetworkSettings']['Networks']) != {network}
-            or database['Config']['Image'] != 'postgres:18.6-alpine3.23'):
+            or database['Config']['Image'] != postgres_image
+            or postgres_image.startswith('sha256:') and database.get('Image') != postgres_image):
         raise ValueError('Restore database identity differs')
     if app:
         application = read('container', name + '-app')
@@ -32,8 +36,9 @@ def require_isolated(name, network, read=inspect, app=False, volume=False, image
             raise ValueError('Restore artifact volume differs')
 
 
-def migrate(name, network, image_id, sql, role_sql, read=inspect, run=subprocess.run):
-    require_isolated(name, network, read)
+def migrate(name, network, image_id, sql, role_sql, read=inspect, run=subprocess.run,
+            postgres_image=POSTGRES_IMAGE):
+    require_isolated(name, network, read, postgres_image=postgres_image)
     if not re.fullmatch(r'sha256:[a-f0-9]{64}', image_id):
         raise ValueError('Migration requires a pinned image ID')
     def version():
@@ -42,7 +47,7 @@ def migrate(name, network, image_id, sql, role_sql, read=inspect, run=subprocess
     migration = name + '-migrate'
     created = False
     try:
-        run(['docker', 'create', '--name', migration, '--network', network,
+        run(['docker', 'create', '--pull=never', '--name', migration, '--network', network,
              '-e', 'MIGRATION_ONLY=true', '-e', 'POSTGRES_URL=jdbc:postgresql://' + name + ':5432/vzljot_operations',
              '-e', 'POSTGRES_USER=vzljot_migrator', '-e', 'POSTGRES_PASSWORD=isolated-trust-only', image_id],
             check=True, timeout=30, stdout=subprocess.DEVNULL)

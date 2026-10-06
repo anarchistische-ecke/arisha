@@ -44,6 +44,11 @@ def compose(root):
             '-f', str(root / 'deploy/compose.homeserver.yml')]
 
 
+def configured_graph(root):
+    return json.loads(subprocess.check_output([*compose(root), '--profile', 'maintenance', 'config', '--format', 'json'],
+                      text=True, stderr=subprocess.DEVNULL, timeout=30))
+
+
 def current_cron():
     result = subprocess.run(['crontab', '-l'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=15)
     if result.returncode == 0:
@@ -274,8 +279,7 @@ def prepare(bundle, identity, recipient, target, bind_ip):
             override['services']['app']['environment'] = {key: 'false' for key in DISABLED}
             override['services']['app']['environment']['OPERATIONS_ALERT_DESTINATION'] = 'DISABLED'
             write_private(target / 'deploy/compose.homeserver.yml', json.dumps(override, indent=2) + '\n')
-            graph = json.loads(subprocess.check_output([*compose(target), 'config', '--format', 'json'],
-                               text=True, stderr=subprocess.DEVNULL, timeout=30))
+            graph = configured_graph(target)
             graph_guard(graph, target, ids, bind_ip)
             (target / 'artifacts/operations').mkdir(parents=True, exist_ok=True, mode=0o700)
             write_private(target / 'artifacts/recovery-install/managed-cron.txt', new_cron(target, previous))
@@ -319,8 +323,7 @@ def apply(target):
     generated = (target / 'artifacts/recovery-install/managed-cron.txt').read_text()
     if generated != new_cron(target, previous):
         raise ValueError('Managed recovery schedules differ')
-    graph = json.loads(subprocess.check_output([*compose(target), 'config', '--format', 'json'], text=True,
-                                             stderr=subprocess.DEVNULL, timeout=30))
+    graph = configured_graph(target)
     graph_guard(graph, target, plan['images'], plan['bindIp'])
     frozen_runtime = {name: value for name, value in plan['files'].items() if critical_path(name)}
     if critical_files(target) != frozen_runtime:
@@ -339,8 +342,7 @@ def apply(target):
                     service['image'] = loaded['application'] if name in ('app', 'migrate') else loaded[name]
                 write_private(target / 'deploy/compose.homeserver.yml', json.dumps(override, indent=2) + '\n')
                 frozen_runtime['deploy/compose.homeserver.yml'] = sha(target / 'deploy/compose.homeserver.yml')
-            graph = json.loads(subprocess.check_output([*compose(target), 'config', '--format', 'json'], text=True,
-                                                     stderr=subprocess.DEVNULL, timeout=30))
+            graph = configured_graph(target)
             graph_guard(graph, target, loaded, plan['bindIp']);unused_project()
             def unchanged_runtime():
                 if critical_files(target) != frozen_runtime:

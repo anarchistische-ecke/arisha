@@ -138,7 +138,7 @@ def read_event(process, expected_name, timeout=10, allow_queued_job_hints=False)
 
 
 def https_workflow(directory, name, network, username, password, xlsx_export=False,
-                   selected_xlsx_export=False, load_accounts=None, load_dataset=None, metrics_admin=None, reading_config=None, history=False, jobs=False, events=False, search=False, users=False, login_source=False, sql=None, password_policy=False, inventory_metrics=False, durable_inventory=False, pinned_image=None, proxy_image=PROXY_IMAGE):
+                   selected_xlsx_export=False, load_accounts=None, load_dataset=None, metrics_admin=None, reading_config=None, history=False, jobs=False, events=False, search=False, users=False, login_source=False, sql=None, password_policy=False, inventory_metrics=False, durable_inventory=False, pinned_image=None, proxy_image=PROXY_IMAGE, postgres_image=POSTGRES_IMAGE):
     proxy = name + '-proxy'
     volume = name + '-caddy'
     loopback_network = name + '-https'
@@ -428,7 +428,7 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
                     verify_inventory_metrics(request, sql, restart_inventory)
                 if durable_inventory:
                     def restart_worker(enabled):
-                        require_isolated(name, network, app=True, volume=True, image_id=pinned_image)
+                        require_isolated(name, network, app=True, volume=True, image_id=pinned_image, postgres_image=postgres_image)
                         properties = directory / 'restore-worker.properties'
                         properties.write_text('app.exports.worker-enabled=' + ('true' if enabled else 'false') +
                             '\napp.operations.sample-delay-ms=1000\napp.operations.alert-poll-delay-ms=1000\napp.operations.alert-destination=SIMULATED\n')
@@ -447,7 +447,7 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
                         raise RuntimeError('Restored durable worker restart failed readiness')
 
                     def restore_pair():
-                        require_isolated(name, network, app=True, volume=True, image_id=pinned_image)
+                        require_isolated(name, network, app=True, volume=True, image_id=pinned_image, postgres_image=postgres_image)
                         subprocess.run(['docker', 'stop', '--time', '30', name + '-app'], check=True, timeout=45, stdout=subprocess.DEVNULL)
                         tables = {'inventory_export_job': 'id', 'inventory_export_artifact': 'id',
                                   'operational_telemetry': 'sampled_at', 'operational_incident': 'code',
@@ -460,7 +460,7 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
                             subprocess.run(['docker', 'exec', name, 'pg_dump', '-U', 'postgres', '-d', 'vzljot_operations', '-Fc'],
                                            check=True, timeout=120, stdout=output)
                         subprocess.run(['docker', 'cp', name + '-app:/app/artifacts', str(pair / 'artifacts')], check=True, timeout=120)
-                        require_isolated(name, network, app=True, volume=True, image_id=pinned_image)
+                        require_isolated(name, network, app=True, volume=True, image_id=pinned_image, postgres_image=postgres_image)
                         # Erase only this guarded exercise's private artifact volume before restoring the pair.
                         subprocess.run(['docker', 'run', '--pull=never', '--rm', '--network', 'none', '--user', '0',
                             '-v', name + '-artifacts:/data', '--entrypoint', 'sh', pinned_image,
@@ -760,7 +760,7 @@ def main():
         sql('DROP TABLE public.permission_probe', 'vzljot_migrator')
         if args.candidate_release:
             migration_validation = migrate_isolated(name, network, image_validation['loadedImageId'], sql,
-                (root / 'deploy/sql/postgres-roles.sql').read_text())
+                (root / 'deploy/sql/postgres-roles.sql').read_text(), postgres_image=args.postgres_image)
         if args.durable_inventory:
             version = migration_validation['afterVersion'] if migration_validation else int(sql("SELECT max(version::integer) FROM flyway_schema_history WHERE version~'^[0-9]+$'"))
             if version < 16:
@@ -855,7 +855,7 @@ def main():
             app_health = 'UP; anonymous session endpoint passed; external connections disabled'
             if args.https_workflow:
                 https_health, load_report = https_workflow(directory, name, network, test_username,
-                    test_password, args.xlsx_export, args.selected_xlsx_export, load_accounts, load_dataset, metrics_admin, reading_config, args.history, args.jobs, args.events, args.search, args.users, args.login_source, sql, args.password_policy, args.inventory_metrics, args.durable_inventory, pinned_image, args.proxy_image)
+                    test_password, args.xlsx_export, args.selected_xlsx_export, load_accounts, load_dataset, metrics_admin, reading_config, args.history, args.jobs, args.events, args.search, args.users, args.login_source, sql, args.password_policy, args.inventory_metrics, args.durable_inventory, pinned_image, args.proxy_image, args.postgres_image)
         report = {'result': 'FAIL' if load_report and load_report['result'] != 'PASS' else 'PASS',
                   'tables': counts, 'verified_artifacts': verified,
                   'role_boundary_checks': 'PASS', 'application': app_health,

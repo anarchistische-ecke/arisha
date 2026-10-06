@@ -3,6 +3,7 @@ import subprocess
 import unittest
 
 from isolated_upgrade import migrate, require_isolated
+from runtime_images import POSTGRES_IMAGE
 
 
 class IsolatedUpgradeTest(unittest.TestCase):
@@ -11,7 +12,7 @@ class IsolatedUpgradeTest(unittest.TestCase):
         self.image = 'sha256:' + 'a' * 64
         self.resources = {
             ('network', self.network): {'Name': self.network, 'Internal': True, 'Containers': {'db': {'Name': self.name}}},
-            ('container', self.name): {'Name': '/' + self.name, 'Config': {'Image': 'postgres:18.6-alpine3.23'}, 'NetworkSettings': {'Networks': {self.network: {}}}},
+            ('container', self.name): {'Name': '/' + self.name, 'Config': {'Image': POSTGRES_IMAGE}, 'NetworkSettings': {'Networks': {self.network: {}}}},
             ('container', self.name + '-app'): {'Name': '/' + self.name + '-app', 'Image': self.image,
                 'NetworkSettings': {'Networks': {self.network: {}}}, 'Mounts': [{'Type': 'volume', 'Name': self.name+'-artifacts', 'Destination': '/app/artifacts'}]},
             ('container', self.name + '-migrate'): {'State': {'Running': False, 'ExitCode': 0}}}
@@ -53,6 +54,25 @@ class IsolatedUpgradeTest(unittest.TestCase):
         result = migrate(self.name, self.network, self.image, sql, 'ROLES', self.read, self.fake_run)
         self.assertEqual((14, 16, 'PASS'), (result['beforeVersion'], result['afterVersion'], result['result']))
         self.assertEqual(self.image, self.calls[0][-1]); self.assertEqual(['docker', 'rm', '-f', self.name+'-migrate'], self.calls[-1])
+        self.assertIn('--pull=never', self.calls[0])
+
+    def test_verified_bundle_database_id_is_accepted_and_wrong_body_is_refused(self):
+        database = self.resources[('container', self.name)]
+        loaded = 'sha256:' + 'b' * 64
+        database['Config']['Image'] = loaded;database['Image'] = loaded
+        require_isolated(self.name, self.network, self.read, postgres_image=loaded)
+        result = migrate(self.name, self.network, self.image,
+                         lambda statement: '0' if 'NOT success' in statement else '16', '',
+                         self.read, self.fake_run, postgres_image=loaded)
+        self.assertEqual('PASS', result['result'])
+        database['Image'] = 'sha256:' + 'c' * 64
+        with self.assertRaisesRegex(ValueError, 'database identity'):
+            require_isolated(self.name, self.network, self.read, postgres_image=loaded)
+
+    def test_floating_database_alias_is_refused_before_inspection(self):
+        with self.assertRaisesRegex(ValueError, 'immutable'):
+            require_isolated(self.name, self.network, lambda *args: self.fail('Unexpected inspection'),
+                             postgres_image='postgres:18.6-alpine3.23')
 
     def test_container_failure_is_refused_even_if_docker_start_returns_zero(self):
         self.resources[('container', self.name+'-migrate')]['State']['ExitCode'] = 1

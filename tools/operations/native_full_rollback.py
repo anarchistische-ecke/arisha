@@ -30,8 +30,8 @@ from durable_inventory_restore import workbook
 from isolated_upgrade import inspect, require_isolated
 from restore_drill import PROXY_IMAGE, local_port, test_password_hash
 from owned_process import install_termination_handler
+from runtime_images import POSTGRES_IMAGE
 
-POSTGRES_IMAGE = 'postgres:18.6-alpine3.23'
 HOSTNAME = 'native-full.fixture.invalid'
 SQL_HOST = 'native-source.fixture.invalid'
 PHASES = ('before', 'candidateRestart', 'rollback', 'candidateReturn')
@@ -192,7 +192,7 @@ class Drill:
     def create(self, kind, name, args):
         self.owned.append((kind, name))
         return run(['docker', kind, 'create', *args] if kind != 'container'
-                   else ['docker', 'create', '--name', name, *args])
+                   else ['docker', 'create', '--pull=never', '--name', name, *args])
 
     def sql(self, text):
         require_isolated(self.name, self.net)

@@ -21,7 +21,7 @@ class RecoveryInstallTest(unittest.TestCase):
         self.bundle = self.fixture.output;self.identity = self.fixture.identity
         self.recipient = self.root / 'recipients.txt';self.recipient.write_text('SYNTHETIC RECIPIENT STUB')
         self.target = self.root / 'restored-application';self.commands = [];self.cron = '# Keep unrelated work\n0 2 * * * /synthetic/unrelated-job\n'
-        self.initial_cron = self.cron;self.bad_ca = False;self.fail_command = None;self.graph_change = None
+        self.initial_cron = self.cron;self.bad_ca = False;self.fail_command = None;self.graph_change = None;self.graph_commands = []
         patch.object(install, 'host_tools').start();patch.object(install, 'local_engine').start()
         patch.object(install, 'host_services').start();patch.object(install, 'unused_project').start()
         patch.object(install, 'current_cron', side_effect=lambda: self.cron).start()
@@ -53,7 +53,8 @@ class RecoveryInstallTest(unittest.TestCase):
     def check_output(self, command, **kwargs):
         if command[:2] == ['docker', 'compose']:
             root = Path(command[command.index('--env-file') + 1]).parent
-            if 'config' in command: return json.dumps(self.graph(root))
+            if 'config' in command:
+                self.graph_commands.append(command);return json.dumps(self.graph(root))
             if 'ps' in command:
                 return json.dumps([{'Service': name, 'State': 'running', 'Health': 'healthy' if name != 'proxy' else ''}
                                    for name in ('postgres', 'app', 'proxy')])
@@ -101,6 +102,8 @@ class RecoveryInstallTest(unittest.TestCase):
         self.assertEqual((self.root / 'deploy/sql/postgres-roles.sql').read_bytes(),
                          (self.target / 'deploy/sql/postgres-roles.sql').read_bytes())
         self.assertFalse(any(command[:2] == ['docker', 'compose'] for command in self.commands))
+        self.assertTrue(self.graph_commands)
+        self.assertTrue(all(command[command.index('--profile') + 1] == 'maintenance' for command in self.graph_commands))
         self.assertFalse(list(self.target.parent.glob('.recovery-install-prepare-*')))
         self.assertFalse(list(self.target.rglob('postgres.dump')))
         self.assertFalse(any('SYNTHETIC_PRIVATE_IDENTITY_SENTINEL' in path.read_text(errors='ignore')

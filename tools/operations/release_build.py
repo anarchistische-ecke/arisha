@@ -144,7 +144,7 @@ def inspect_application(image, jar, static, config_sha256):
     if not sys.platform.startswith('linux'):
         raise ValueError('Runtime image inspection must remain on Linux')
     name = 'vzljot-release-inspect-' + uuid.uuid4().hex[:12]
-    container = subprocess.check_output(['docker', 'create', '--network', 'none', '--name', name,
+    container = subprocess.check_output(['docker', 'create', '--pull=never', '--network', 'none', '--name', name,
                                         '--label', 'vzljot.release.inspection=true', image], text=True).strip()
     try:
         subprocess.run(['docker', 'cp', container + ':/app/app.jar', str(jar)],
