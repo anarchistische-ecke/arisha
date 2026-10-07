@@ -1754,3 +1754,23 @@ and live source-period acceptance remain required. The detailed
 [reading-capacity evidence](workspace/thirty-one-day-readings-2026-10-07.md) and
 [full execution ledger](workspace/remaining-engineering-goal-2026-10-05.md) preserve
 those dependencies and all other open deliverables.
+
+
+## Offline bounded pilot capture — 7 October 2026
+
+The [pilot failure rehearsal](workspace/bounded-pilot-capture-2026-10-07.md)
+closes a total source-capture wait gap left by the individual JDBC statement
+limits. A single capture worker returns to its caller after sixty seconds and
+retains its slot until physical source return; discarded late results cannot
+publish. Status/metrics and transactional publication remain on the caller,
+with old readings available through failure and a new successful capture required
+for recovery. Thirty-three focused checks cover the real default deadline,
+PostgreSQL/host health-parser outcomes, rollback, interruption/cleanup and actual
+Microsoft JDBC loopback refused/silent prelogin faults. A short-fraction timestamp
+normalization fixes false malformed-state classification on valid PostgreSQL JSON.
+
+The observed synthetic timeout/recovery is 60,017/144 ms. These are local values,
+not saved-image/real-source/host cron performance evidence. Linux source-specific
+failure/cadence recovery, month-sized load/workbook completion, image/release/recovery
+integration and other open ledger rows remain required. Configuration and source
+activation gates are unchanged; no production connection was attempted.

@@ -14,14 +14,15 @@ import java.util.concurrent.Semaphore;
 public class PilotService {
     private final PilotProperties properties;
     private final PilotGateway gateway;
+    private final PilotCaptureExecutor capture;
     private final PilotSnapshotStore store;
     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
     private final MeterRegistry metrics;
     private final AtomicInteger consecutiveFailures = new AtomicInteger();
     private final AtomicReference<Instant> lastSuccess = new AtomicReference<>();
     private final Semaphore admission = new Semaphore(1);
-    public PilotService(PilotProperties properties, PilotGateway gateway, PilotSnapshotStore store, org.springframework.jdbc.core.JdbcTemplate jdbc, MeterRegistry metrics, Clock clock) {
-        this.properties=properties; this.gateway=gateway; this.store=store; this.jdbc=jdbc;
+    public PilotService(PilotProperties properties, PilotGateway gateway, PilotSnapshotStore store, org.springframework.jdbc.core.JdbcTemplate jdbc, MeterRegistry metrics, Clock clock, PilotCaptureExecutor capture) {
+        this.properties=properties; this.gateway=gateway; this.store=store; this.jdbc=jdbc;this.capture=capture;
         this.metrics=metrics;
         metrics.gauge("vzljot.pilot.refresh.consecutive.failures", consecutiveFailures);
         metrics.gauge("vzljot.pilot.refresh.snapshot.age", lastSuccess, success -> {
@@ -42,7 +43,7 @@ public class PilotService {
         try {
             jdbc.update("INSERT INTO pilot_refresh_status(id,last_attempt_at) VALUES(1,now()) ON CONFLICT(id) DO UPDATE SET last_attempt_at=excluded.last_attempt_at");
             // No PostgreSQL transaction is held open while querying Windows SQL Server.
-            var snapshot=gateway.capture(properties);
+            var snapshot=capture.capture(()->gateway.capture(properties));
             var result=store.save(snapshot,properties);
             lastSuccess.set(result.observedAt());
             consecutiveFailures.set(0);

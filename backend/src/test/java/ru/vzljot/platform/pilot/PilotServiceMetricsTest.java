@@ -19,7 +19,9 @@ class PilotServiceMetricsTest {
     private final PilotSnapshotStore store = mock(PilotSnapshotStore.class);
     private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
     private final SimpleMeterRegistry metrics = new SimpleMeterRegistry();
-    private final PilotService service = new PilotService(properties, gateway, store, jdbc, metrics, Clock.fixed(NOW, ZoneOffset.UTC));
+    private final PilotCaptureExecutor capture = new PilotCaptureExecutor();
+    @org.junit.jupiter.api.AfterEach void cleanup() { capture.close(); }
+    private final PilotService service = new PilotService(properties, gateway, store, jdbc, metrics, Clock.fixed(NOW, ZoneOffset.UTC), capture);
 
     @Test void failuresRetainSnapshotAgeAndSuccessfulPublicationResetsFailureStreak() {
         assertTrue(Double.isNaN(age()));
@@ -29,8 +31,8 @@ class PilotServiceMetricsTest {
         service.refresh();
         var failure = new IllegalStateException("private source detail");
         when(gateway.capture(properties)).thenThrow(failure);
-        assertSame(failure, assertThrows(IllegalStateException.class, service::refresh));
-        assertThrows(IllegalStateException.class, service::refresh);
+        assertEquals("PILOT_CAPTURE_FAILED",assertThrows(ApiException.class, service::refresh).code());
+        assertEquals("PILOT_CAPTURE_FAILED",assertThrows(ApiException.class, service::refresh).code());
         assertEquals(240, age());
         assertEquals(2, metrics.get("vzljot.pilot.refresh.consecutive.failures").gauge().value());
         doReturn(snapshot).when(gateway).capture(properties);

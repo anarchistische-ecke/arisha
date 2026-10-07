@@ -74,6 +74,16 @@ class MonitorTest(unittest.TestCase):
         for invalid in ('[]', 'null', '{"success":42}', '{"success":"2026-09-30T02:00:00"}'):
             self.assertEqual('PILOT_STATUS_INVALID', assess_pilot(invalid, self.now))
 
+    def test_postgres_short_fractions_remain_valid_across_offsets_and_preserve_age(self):
+        for fraction in ('1','12','123','1234','12345','123456'):
+            expected=self.now.replace(microsecond=int(fraction.ljust(6,'0')))
+            for stamp in ('2026-09-30T02:00:00.'+fraction+'+00:00',
+                          '2026-09-30T02:00:00.'+fraction+'Z',
+                          '2026-09-30T05:00:00.'+fraction+'+03:00'):
+                self.assertEqual(0,monitor.age_seconds(stamp,expected))
+                self.assertIsNone(assess_pilot(json.dumps({'success':stamp}),expected))
+                self.assertEqual('PILOT_REFRESH_STALE',assess_pilot(json.dumps({'success':stamp}),expected+timedelta(seconds=180)))
+
     def test_pause_and_activation_conflict_raise_persist_and_clear_only_on_observed_recovery(self):
         for code in ('INVENTORY_REFRESH_PAUSED','INVENTORY_ACTIVATION_CONFLICT'):
             raw=json.dumps({'pilot': None,'inventory': {code: 1}})

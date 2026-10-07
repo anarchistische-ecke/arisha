@@ -19,7 +19,11 @@ Connection, setup, operation and cleanup failures release the slot on return.
 The existing login (5 seconds), statement (5 seconds), lock (3 seconds) and
 socket (10 seconds) settings remain. These driver settings are not an end-to-end
 deadline; an admitted call can still stall. The fixture coordinator's separate
-bounded wait and occupied-worker fence remain necessary.
+bounded wait and occupied-worker fence remain necessary. The offline
+[bounded pilot capture](bounded-pilot-capture-2026-10-07.md) now adds the same
+sixty-second caller wait/physical-return fence to pilot capture; publication
+stays outside that deadline. Actual saved-image/source-failure measurements
+remain required.
 
 Pilot refresh returns HTTP 503 `PILOT_REFRESH_BUSY` while capture or publication
 is active. `PILOT_REFRESH_INTERRUPTED` rejects an already interrupted caller.

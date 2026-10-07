@@ -7,6 +7,7 @@ import fcntl
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -100,7 +101,11 @@ def utc_now():
 
 
 def age_seconds(value, now):
-    parsed = datetime.fromisoformat(value.replace('Z', '+00:00'))
+    # PostgreSQL JSON omits trailing fractional-second zeros. Python 3.9
+    # accepts only three/six digits; pad without changing the actual instant.
+    normalized = re.sub(r'\.(\d{1,6})(?=[+-]\d{2}:\d{2}$)',
+                        lambda match: '.' + match.group(1).ljust(6, '0'), value.replace('Z', '+00:00'))
+    parsed = datetime.fromisoformat(normalized)
     if parsed.tzinfo is None:
         raise ValueError('Timestamp has no offset')
     return (now - parsed).total_seconds()
