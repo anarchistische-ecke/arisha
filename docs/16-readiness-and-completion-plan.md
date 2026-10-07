@@ -1774,3 +1774,14 @@ not saved-image/real-source/host cron performance evidence. Linux source-specifi
 failure/cadence recovery, month-sized load/workbook completion, image/release/recovery
 integration and other open ledger rows remain required. Configuration and source
 activation gates are unchanged; no production connection was attempted.
+
+
+Bounded capture source `38f7a98` passes final full gate
+`20261007T103216Z-bigwork-verify-f6ca3c642b24`: 364 backend tests (zero skips),
+307 operations, 119 frontend, 14 Chromium, 146 discovery and all remaining checks,
+source MATCH. Default-deadline/host-parser recovery in that gate is 60,011/151 ms;
+changed-registry/History/outbox/reading rollback passes. The completed source CLI
+and independent validator bind all 528 tested members, three frontend hashes and
+twenty recovery tools. See [scoped failure evidence](workspace/bounded-pilot-capture-2026-10-07.md).
+Linux source-specific saved-image/driver/cadence recovery and all other open
+execution/acceptance requirements remain pending; no production connection occurred.

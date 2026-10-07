@@ -130,3 +130,18 @@ fractional timestamps without changing time or stale thresholds. The final full
 gate includes stronger changed-registry/history/outbox publication rollback.
 Actual Linux saved-image/source/cadence failure evidence and all other outstanding
 rows remain required; the full objective stays active with production unavailable.
+
+
+Bounded pilot capture source `38f7a98` passes final full gate
+`20261007T103216Z-bigwork-verify-f6ca3c642b24`: 364 backend tests (zero skips),
+307 operations, 119 frontend, 14 Chromium, 146 discovery, three security and six
+verification checks, source MATCH. The actual default-deadline/monitor rehearsal
+in the final gate measures 60,011 ms timeout and 151 ms fresh-capture recovery;
+changed registry/History/outbox/reading publication rollback also passes. Complete
+workspace comparison and the terminal actual source CLI/independent Git/gate/archive
+validator match 528 tested members, three frontend hashes and twenty recovery
+tools. Synthetic resources are independently confirmed absent. This closes local
+bounded-capture engineering, with the exact scopes/hashes in the
+[failure record](bounded-pilot-capture-2026-10-07.md). Actual Linux saved-image,
+source/driver/cadence recovery and every other open deliverable remain required;
+the full objective stays active while the server is unavailable.

@@ -89,3 +89,35 @@ measurements, five-minute host detection over its real cadence, the pending warm
 build and all-fifty month-sized workbooks, release/recovery installation integration
 and external owner/host/remote dependencies remain open in the execution ledger.
 No SSH or production connection is part of this increment.
+
+
+## Final committed evidence
+
+Implementation `38f7a98cb57150365d729cfc3861eb9f4ceb5d2c` passes final full gate
+`20261007T103216Z-bigwork-verify-f6ca3c642b24`: 364 backend tests (zero skips),
+307 operations, 119 frontend, 14 Chromium, 146 discovery, three security and six
+verification checks, plus actual PostgreSQL role boundaries, OpenAPI generation,
+lint and build. Independent workspace comparison matches every tested name and
+hash: 528 source files and three served frontend files, with no source mutation
+during the gate. The stronger changed-device/History/outbox/reading rollback case
+passes in this final gate. Its default-deadline measurement is 60,011 ms and
+new-capture/host-parser recovery 151 ms.
+
+The actual source CLI completed before independent Git/gate/archive validation.
+`artifacts/deployment/pilot-capture-source-proof-20261007` reconciles all 528
+committed members, three frontend hashes and twenty current recovery tools,
+including the updated monitor. Source archive SHA-256:
+`616d2f03e06d5af19090b65305a4f438aae49fa92541bf7fd0523696d0de34cf`;
+Git bundle SHA-256:
+`7beb8ccc6fa681704deced463e5e17d9ddfaaae4ccdac233a9ecbd8b9644b253`;
+verification archive SHA-256:
+`46f12d9a759ffe80f103ec83fc09141a0b61e406257bbfbe37e49058ed1cd4bf`.
+The independently audited focused-report SHA-256 is
+`cbbbe67f542a47826c033bd50eefababd097c1317ae67d5e000f99b7af8842d9`.
+Focused/full-gate synthetic PostgreSQL containers are independently confirmed absent.
+
+This closes the local bounded pilot-capture implementation and failure rehearsal.
+It does not close actual Linux saved-image/driver/SQL Server recovery, measured
+host cadence, pending representative workbooks, release/recovery integration or
+external acceptance. Those and all other open ledger rows remain required; the
+full goal remains active and no production connection was attempted.
