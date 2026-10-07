@@ -1813,3 +1813,17 @@ The [package evidence](workspace/runtime-package-contract-2026-10-07.md) retains
 and archive/JAR hashes. This closes local package-contract engineering; actual
 Linux image/release/recovery/load execution and every other outstanding ledger
 row remain required. The full objective stays active without production contact.
+
+
+## Offline month-sized export rehearsal — 7 October 2026
+
+The [local workload record](workspace/offline-export-workload-2026-10-07.md)
+now proves all fifty synthetic exports against a freshly source-compiled JAR:
+25 accounts, 2,500 reconciled interactive requests, 112,350 inventory and 18,600
+reading workbook rows. All ten unchanged local latency targets pass, both export
+types overlap requests, individual inventory generation remains below sixty
+seconds, and independent full-cell/hash/source/process/resource cleanup audit
+passes. This is Mac/source-JAR/native-TLS evidence on unchanged full-gate-tested
+application code. It does not close the actual Linux saved-image/Caddy performance,
+month-sized workbook/load run, source/cadence compatibility or other open
+execution/acceptance rows. Production was not contacted.

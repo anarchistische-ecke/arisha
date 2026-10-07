@@ -208,3 +208,12 @@ volume, all fifty workbooks, original deadlines and p95 thresholds are unchanged
 The measurements above still describe seven-day runs. No thirty-one-day Linux
 performance or all-fifty workbook success is claimed until the unavailable server
 returns and the saved candidate runs the full workload.
+
+
+The [offline source-JAR rehearsal](offline-export-workload-2026-10-07.md) now
+reconciles the full month and all fifty workbooks on synthetic PostgreSQL with
+25 accounts and 2,500 interactive requests. Independent full-cell/hash/timing/
+source/process/resource audit passes. Those local Mac/standalone-Java-TLS results
+are separate from the Linux saved-image/Caddy/hardware/resource-limited acceptance
+run above, which remains required when the server becomes available. No Linux
+performance or production readiness claim is changed by the offline evidence.
