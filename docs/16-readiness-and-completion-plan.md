@@ -1840,3 +1840,16 @@ All owned resources/generated private keys are removed. This closes a local
 renewal prerequisite, with no application source change or production contact.
 Actual retained-material Linux restore/installation/release, full-host timing,
 client trust and all other open readiness requirements remain pending.
+
+
+## Offline execution audit and resume order — 7 October 2026
+
+The [full audit](workspace/offline-readiness-audit-2026-10-07.md) maps all seven
+engineering-ledger deliverables to current local code/evidence and missing Linux/
+external proofs. Current non-document code matches the actual independently
+validated source package at `057d4ee`; complete gate XML/logs and retained export/
+CA evidence still reconcile. No additional local implementation gap was identified.
+The result remains `AUDITED_NOT_COMPLETE`. It records the pinned package and
+Linux build/load/source-failure/preparation/release/recovery sequence for resuming
+when the server is available, without claiming current production health, live
+approval or completed phases. Production was not contacted.
