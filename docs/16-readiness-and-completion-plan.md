@@ -1827,3 +1827,16 @@ passes. This is Mac/source-JAR/native-TLS evidence on unchanged full-gate-tested
 application code. It does not close the actual Linux saved-image/Caddy performance,
 month-sized workbook/load run, source/cadence compatibility or other open
 execution/acceptance rows. Production was not contacted.
+
+
+## Offline synthetic HTTPS CA renewal — 7 October 2026
+
+The [local renewal proof](workspace/offline-ca-renewal-2026-10-07.md) now exercises
+the pinned public Caddy process after actual synthetic recovery preflight: an
+expired intermediate renews while retaining the original valid root/key, and
+original-root HTTPS trust survives a proxy restart. Wrong hostname and valid
+foreign root refuse; independent public-chain/log/source/resource audit passes.
+All owned resources/generated private keys are removed. This closes a local
+renewal prerequisite, with no application source change or production contact.
+Actual retained-material Linux restore/installation/release, full-host timing,
+client trust and all other open readiness requirements remain pending.

@@ -70,3 +70,13 @@ backup, certificate/key transfer, runtime image build or deployment occurred.
 Reproducible bootstrap-bundle assembly and measured isolated bootstrap remain
 open in the execution ledger. Previous Linux recovery timings describe the prior
 verified tools; they are not evidence for this offline increment.
+
+
+The [7 October offline renewal proof](offline-ca-renewal-2026-10-07.md) now
+validates actual synthetic extraction/preflight followed by the pinned public
+Caddy process. An expired intermediate renews under the unchanged valid root;
+original-root trusted HTTPS survives restart, and wrong-hostname/valid unrelated
+root probes refuse. Independent public-chain/log/source/resource verification
+passes with complete owned-resource/private-key cleanup. This establishes the
+local public-proxy renewal behavior only; actual retained-material Linux recovery,
+application restore and replacement-host installation remain required.

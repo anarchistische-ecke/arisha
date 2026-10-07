@@ -183,3 +183,16 @@ This closes the local fifty-workbook rehearsal only. The Mac/source-JAR/native-T
 scope does not prove Linux saved-image/Caddy/container performance, real-source
 compatibility or any other remaining requirement. All Linux and external rows
 remain open while the server is unavailable; the full objective stays active.
+
+
+The [offline synthetic CA renewal](offline-ca-renewal-2026-10-07.md) now passes
+actual private preflight extraction followed by the pinned public Caddy process:
+an expired intermediate renews under the unchanged valid root, original-root
+trusted HTTPS works before/after restart, and wrong-hostname/valid foreign-root
+probes refuse. An independent public-certificate-chain/log/source/resource audit
+passes; all owned resources and private generated keys are removed. This closes
+the local public-proxy renewal prerequisite only. Actual retained-material Linux
+bundle/restore/install/release integration, application/full-host timing, browser
+trust and every other remaining requirement stay open. Application code is
+unchanged from the latest full gate; production was not contacted and the complete
+objective remains active.
