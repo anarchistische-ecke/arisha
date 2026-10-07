@@ -59,3 +59,33 @@ once terminal and independently reconciled. Actual Linux build/save/JAR inspecti
 saved-image migration/rollback/load, release/recovery installation integration and
 external owner/host/remote acceptance remain open in the full ledger. The server
 remains unavailable and no SSH or production connection is attempted.
+
+## Final retained evidence
+
+Implementation `057d4eed993cae66f9a4307816535de1fc6fa4d3` passes final full gate
+`20261007T105154Z-bigwork-verify-b24f6c709261`: 364 backend tests (zero skips),
+314 operations, 119 frontend, 14 Chromium, 146 discovery, three security and eight
+verification checks. Independent complete-name/hash comparison confirms source
+MATCH for all 531 members and three built frontend files. The actual gate JAR
+passes all twenty-six resource hashes and 128 top-level class memberships, with
+zero packaged static files and no runtime-image access; its SHA-256 is
+`530fff4915f42d8777e917d14a19409cfb3aeba397b4c86f212b628e9a802f3f`.
+The existing default-deadline recovery regression also passes (60,016 ms timeout,
+144 ms recovery). The owned gate PostgreSQL container is independently absent.
+
+The actual terminal source CLI and subsequent independent Git/gate/archive
+validator bind the committed source, all 531 members, three frontend hashes and
+twenty current recovery tools. Retained package:
+`artifacts/deployment/runtime-package-source-proof-20261007`.
+
+- Source archive SHA-256: `10f4c57bb67e84a6a7e3141e48985b4f759f48890570b2487156bb818b0a7fa9`.
+- Git bundle SHA-256: `83d1002ff48e8dce71b1af0ba0e4f67a9ca40d4f69401d322e617f08bde59994`.
+- Gate archive SHA-256: `969c94a12d2558146c08c63e86a5dcc1dca23a905ea4f311b72db897948bb3af`.
+
+Independent full-gate and resource audits are retained in
+`artifacts/deployment/runtime-package-proof-20261007`; the package retains its
+independent source verification. This closes local runtime-package contract
+engineering only. Actual Linux build/save/image inspection, migration/rollback,
+month-sized performance/workbook completion, release/recovery integration and
+external acceptance remain required. No SSH or production connection occurred,
+and the full execution objective remains active.

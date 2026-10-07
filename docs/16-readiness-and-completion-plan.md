@@ -1800,3 +1800,16 @@ frontend is separately built/served in that gate; Linux image inspection still
 requires the complete packaged frontend map. No application image or production
 connection is part of the local verification, and all pending Linux execution
 and external acceptance requirements remain open.
+
+
+Runtime package implementation `057d4ee` passes final full gate
+`20261007T105154Z-bigwork-verify-b24f6c709261`: 364 backend tests (zero skips),
+314 operations, 119 frontend, 14 Chromium, 146 discovery, three security and eight
+verification checks, source MATCH. Its actual backend-only JAR reconciles all
+26 runtime resource hashes and 128 top-level source classes. The terminal actual
+source CLI and independent validator bind all 531 tested members, three frontend
+hashes and twenty recovery tools; owned gate resources are independently absent.
+The [package evidence](workspace/runtime-package-contract-2026-10-07.md) retains exact scopes
+and archive/JAR hashes. This closes local package-contract engineering; actual
+Linux image/release/recovery/load execution and every other outstanding ledger
+row remain required. The full objective stays active without production contact.
