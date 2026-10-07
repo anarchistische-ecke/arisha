@@ -81,3 +81,27 @@ process cleanup and a real public-PostgreSQL migration metadata query. Actual
 application-image/backup preparation on Linux, production-scale recovery evidence,
 the deployment runner and its integration remain open while the server is
 unavailable. No excluded later-phase module is implemented by this work.
+
+Implementation source `c06afc4d5baffd56630105363f94211063bd2450` passes full gate
+`20261006T230337Z-bigwork-verify-5211cd752d4c`: 340 backend tests (zero skips),
+119 frontend, 14 Chromium, 146 discovery, 277 operations, three security and six
+verification checks. An independent comparison reconciles the complete 514-file
+workspace member set and every tested hash, with three frontend asset hashes and
+source MATCH. The actual code-only source CLI completed, and a separate validator
+reconciled its pinned Git bundle/archive/full-gate evidence and all nineteen
+current recovery tool members. Retained source archive SHA-256:
+`7833ee7e44f525f25d2176959627f9bcadc95a020f3d728e85b612548a4a8f26`.
+
+The public PostgreSQL helper exercise ran the actual bounded migration query:
+execution bookkeeping changes preserve the contract, checksum changes alter it,
+and failed or 513-member histories are refused. Its helper bytes and synthetic
+container removal were independently checked. A subsequent report-shape audit
+exposed Boolean HTTPS evidence and negative exercise duration acceptance; both
+were fixed and independently refused before the final full gate. Thirteen
+preparation tests include those refusals, malformed rollback/state evidence,
+changed tools/keys/proofs/schema/runtime and expiry, child failure preservation,
+fresh recovery point selection and serialization. These are synthetic
+orchestration and actual metadata/process checks, not saved application-image
+execution or measured production recovery. Ignored local evidence is retained in
+`artifacts/deployment/release-prepare-proof-20261007/` and the code-only package in
+`artifacts/deployment/release-prepare-source-proof-20261007/`.
