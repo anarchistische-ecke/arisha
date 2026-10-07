@@ -1708,3 +1708,15 @@ retain stopped recovery-required state. Replacement-host tooling prevents a prio
 release override from superseding its source-disabled configuration. Actual Linux
 saved-image integration and production execution remain open while the server is
 unavailable; the full engineering objective remains active.
+
+Committed release application source `ef5ab58` passes final full gate
+`20261007T085626Z-bigwork-verify-a013db95d047`: 340 backend tests (zero skips),
+119 frontend, 14 Chromium, 146 discovery, 302 operations and all remaining checks,
+source MATCH. Independent source-package validation reconciles all 519 tested
+members, three frontend hashes and twenty recovery tools. Actual synthetic public
+proxy TLS/static checks and exact Compose target rendering pass with independent
+byte/resource cleanup verification. Failed/interrupted migrations now require
+stopped recovery even when Flyway history matches; automatic application fallback
+requires the fully verified migration contract or no migration attempt. These are
+local implementation/helper proofs. Actual Linux saved-image execution and every
+other open readiness deliverable remain required; production was not contacted.

@@ -75,3 +75,18 @@ checks, unchanged source/native/storage guards and verified saved-image fallback
 Failures with unknown schema or incomplete cleanup/guards retain stopped recovery
 state. Local engineering does not prove Linux saved-image integration or a
 production deployment; those and every other outstanding row remain open.
+
+Release application source `ef5ab58` passes final full gate
+`20261007T085626Z-bigwork-verify-a013db95d047`: 340 backend tests (zero skips),
+119 frontend, 14 Chromium, 146 discovery, 302 operations and all remaining checks,
+source MATCH. The actual source CLI and independent Git/gate/archive validator
+reconcile 519 tested members, three frontend hashes and twenty recovery tools.
+Actual synthetic public-Caddy HTTPS and Compose rendering verify served bytes,
+trust/name/asset refusals, exact target graphs and preserved source flags, with
+independent helper-byte/resource cleanup checks. Twenty-one application/guard
+tests include strict stopped recovery after failed/interrupted migrations and
+verified fallback after a successful tested migration. The migration failure
+audit was corrected before this final gate. This closes local runner engineering;
+actual Linux saved-image integration, production execution, the other open rows
+and external owner/host/remote dependencies remain required. The full execution
+objective stays active and no production connection was attempted.

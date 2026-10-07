@@ -85,3 +85,36 @@ production deployment remain open, together with the other outstanding
 readiness deliverables and hosted CI/branch protection. The excluded later-phase
 issue, notification, Sheet conflict and report orchestration work remains outside
 this increment.
+
+Implementation `ef5ab58e0868bce006ca6ed3e2d954dbca7d790f` passes final full gate
+`20261007T085626Z-bigwork-verify-a013db95d047`: 340 backend tests (zero skips),
+119 frontend, 14 Chromium, 146 discovery, 302 operations, three security and six
+verification checks. Independent complete-workspace comparison verifies all 519
+source members and hashes, three frontend hashes and source MATCH. The actual
+code-only source CLI completed; a separate validator reconciles the pinned Git
+bundle/commit/archive/full-gate evidence and all twenty current recovery tool
+members. Source archive SHA-256:
+`1b20a2335ac7a11090855c80b538fdd10dbcecbcf3814a419954d259fb5452d8`.
+
+Twenty-one runner/web/ownership tests cover verified switching and fallback,
+nonzero exit and timeout refusal despite matching original/upgraded history,
+unknown migration, cleanup failure, interruption, failed fallback, changed
+configuration/ownership/override/CA/storage/dependency identity, expiry, a falsely
+successful stop, private diagnostic retention and diagnostic failure cleanup.
+Additional tests cover the shared resolver, recovered override removal and
+missing/changed recovery trust. An independent migration failure audit exposed
+the original history-only fallback assumption; the final implementation refuses
+both ambiguous cases, confirms cleanup and retains app/proxy stopped.
+
+Actual public-Caddy HTTPS and Docker Compose rendering checks use only synthetic
+assets, configuration and TLS material. The real client verifies all three assets,
+entrypoint, readiness and anonymous session, and refuses changed CSS, an untrusted
+CA and a wrong hostname. Actual rendering exactly matches both persistent and
+native-image target graphs with existing source flags preserved. Helper source
+bytes and container/network/volume removal were independently checked. The actual
+macOS CLI refuses before files or Docker. These are local helper and synthetic
+orchestration checks; no application runtime image or production material was
+executed/transferred on the Mac, and production was not contacted. Evidence is
+retained under `artifacts/deployment/release-apply-proof-20261007/`; the code-only
+package is `artifacts/deployment/release-apply-source-proof-20261007/`. Linux
+saved-image integration and every other outstanding readiness row remain open.
