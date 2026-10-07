@@ -85,3 +85,30 @@ remain historical evidence; they are not relabeled as a thirty-one-day pass.
 Linux candidate build, saved-image V16-to-V17 upgrade/rollback compatibility,
 actual 25-account load, all-fifty workbook completion, source-specific failure
 recovery and live source-period review remain open while the server is unavailable.
+
+
+## Final committed evidence
+
+Implementation source `017eb6e5feefd35fb0795d0dadfc1ecb37a43175` passes final
+full gate `20261007T092702Z-bigwork-verify-d51cae60c597`: 351 backend tests with
+zero skips, 306 operations, 119 frontend, 14 Chromium, 146 discovery, three
+security and six verification checks. PostgreSQL runtime/migration role boundaries,
+OpenAPI generation, lint and build also pass. Independent complete-workspace
+comparison reconciles all 523 tested names and hashes and three frontend files,
+with no tracked source changes during the gate.
+
+The actual source CLI completed successfully before independent Git/gate/archive
+validation. Package `artifacts/deployment/reading-capacity-source-proof-20261007`
+reconciles all 523 committed source members, three frontend hashes and all twenty
+current recovery tools. Its source archive SHA-256 is
+`78e674e72ecfacfaa2460c91701d611d9473494c1425522f452f2d6ce9557761`;
+Git bundle SHA-256 is
+`dc0a0a4db032c248007e8f996dc75b2bb90c92c007535e245d2c8543b79acef9`;
+verification archive SHA-256 is
+`cdd383ae57b0ba830450882758559dd74b397a783c284f84010e2b80898c14dc`.
+The independently audited focused report SHA-256 is
+`607b2af7ba6b32aab0a59a54684dff9e6d289a03a033e73f24e6207b8e6903e9`.
+These are code/synthetic correctness scopes. No real application image,
+production/vendor connection, retained Linux source material or deployment is
+part of this Mac proof. Linux image/migration/rollback/load and live period
+acceptance remain required, alongside all other open ledger rows.

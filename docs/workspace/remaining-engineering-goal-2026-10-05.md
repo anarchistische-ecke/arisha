@@ -103,3 +103,17 @@ and preserves all original volume/accounts/workbooks/deadlines/latency targets.
 Actual Linux image/upgrade/rollback/load execution and every other open row remain
 required. This is local engineering correctness evidence, with no production
 contact or live source-period expansion; the full objective remains active.
+
+
+Thirty-one-day implementation `017eb6e` passes final full gate
+`20261007T092702Z-bigwork-verify-d51cae60c597`: 351 backend tests (zero skips),
+306 operations, 119 frontend, 14 Chromium, 146 discovery, three security and six
+verification checks, source MATCH. The V17 inventory health/collector regression
+also passes on actual synthetic PostgreSQL. Independent complete-source comparison
+and the terminal actual source CLI/Git/gate/archive validator reconcile 523 tested
+members, three frontend hashes and twenty recovery tools. Evidence and archive
+hashes are retained in the [reading-capacity record](thirty-one-day-readings-2026-10-07.md).
+This closes the local bounded-capacity engineering increment; actual Linux image,
+upgrade/rollback, month-sized performance/workbook completion, source-period review
+and every other outstanding deliverable remain open. The full objective stays
+active, and production was not contacted.

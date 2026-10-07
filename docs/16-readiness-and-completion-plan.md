@@ -1742,3 +1742,15 @@ fifty exports, performance targets and worker deadlines remain required. Actual
 Linux candidate build/upgrade/rollback/load, all-fifty workbook completion and the
 other open execution rows remain pending. The deployed pilot configuration and
 live source scope are unchanged, and no production connection was attempted.
+
+
+Source `017eb6e` passes full gate
+`20261007T092702Z-bigwork-verify-d51cae60c597`: 351 backend tests (zero skips),
+306 operations, 119 frontend, 14 Chromium, 146 discovery and all remaining checks,
+source MATCH. The completed source CLI and independent validator bind 523 tested
+members, three frontend hashes and twenty recovery tools. This closes local
+reading-capacity implementation correctness only; Linux image/load/upgrade/rollback
+and live source-period acceptance remain required. The detailed
+[reading-capacity evidence](workspace/thirty-one-day-readings-2026-10-07.md) and
+[full execution ledger](workspace/remaining-engineering-goal-2026-10-05.md) preserve
+those dependencies and all other open deliverables.
