@@ -134,6 +134,9 @@ def restored_evidence(root, path, point, initial, upgrade, now):
             ('CANDIDATE_UPGRADE' if upgrade else 'EXACT_BACKUP_IMAGE'), 'Restore image scope/identity differs')
     require(report.get('recovery_preflight', {}).get('status') == 'VERIFIED_CONTENTS'
             and report['recovery_preflight'].get('image') == fallback['imageId'], 'Recovery content/image preflight differs')
+    ca = report['recovery_preflight'].get('webCaRootSha256')
+    require(report['recovery_preflight'].get('certificateKeyPairsChecked') == 2
+            and isinstance(ca, str) and re.fullmatch(r'[a-f0-9]{64}', ca), 'Recovery HTTPS trust binding is missing')
     durable(report.get('durable_inventory'), restored_source=upgrade)
     finished = timestamp(report['exercise_finished_at_utc'])
     elapsed_since = (now - finished).total_seconds()
@@ -183,6 +186,7 @@ def restored_evidence(root, path, point, initial, upgrade, now):
             fingerprint(phase.get('retainedInputs'), ('tables', 'rows'))
     return {'path': str(path.relative_to(root)), 'sha256': sha(regular(path)), 'point': point,
             'schemaBefore': before, 'schemaAfter': after,
+            'webCaRootSha256': ca,
             'finishedAtUtc': finished.isoformat(), 'ageAtValidationSeconds': round(age, 2)}
 
 
@@ -223,6 +227,7 @@ def validate_prepared(root, output, collect_schema=current_schema, now=lambda: d
         evidence = restored_evidence(root, confined(root, record['path']), record['point'], initial, upgrade, now())
         require(evidence['schemaBefore'] == plan['productionSchema'] and evidence['schemaAfter'] ==
                 (plan['candidateSchema'] if upgrade else plan['productionSchema']), 'Prepared migration contract changed')
+        require(evidence['webCaRootSha256'] == plan['webCaRootSha256'], 'Prepared HTTPS trust binding changed')
     require(schema.validate(plan['productionSchema']) == collect_schema(root), 'Production schema changed after release preparation')
     require(schema.validate(plan['candidateSchema']) == plan['proofs']['upgrade']['schemaAfter'], 'Prepared candidate contract changed')
     graph = preflight.render(root)
@@ -297,6 +302,8 @@ def prepare(root, candidate, fallback, output, age, recipient, identity, decisio
             plan['proofs']['exact'] = exercise(point, False);save()
             require(plan['proofs']['exact']['schemaBefore'] == baseline and collect_schema(root) == baseline,
                     'Production migration contract changed during release preparation')
+            require(plan['proofs']['exact']['webCaRootSha256'] == plan['proofs']['upgrade']['webCaRootSha256'],
+                    'Production HTTPS trust root changed between recovery points')
             plan['stage'] = 'FINAL_PREFLIGHT';save()
             preflight.prepare(root, candidate, fallback, output / 'final', decisions)
             final = read(output / 'final/preflight.json')
@@ -312,6 +319,7 @@ def prepare(root, candidate, fallback, output, age, recipient, identity, decisio
             plan.update(status='PREPARED_NOT_DEPLOYED', stage='COMPLETE', completedAtUtc=now().isoformat(),
                 validUntilUtc=expiry.isoformat(), productionSchema=baseline,
                 candidateSchema=plan['proofs']['upgrade']['schemaAfter'],
+                webCaRootSha256=plan['proofs']['exact']['webCaRootSha256'],
                 requiredNextEvidence=['production-migration-and-image-switch', 'trusted-https-and-all-static-assets',
                                       'verified-application-fallback-on-failed-health'])
             save();return plan

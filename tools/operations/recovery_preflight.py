@@ -122,7 +122,8 @@ def certificates(directory):
     # Caddy can renew an expired intermediate using the retained valid root/key.
     # Validate its original chain at issuance rather than rejecting an older backup.
     openssl('verify', '-attime', str(int(start.timestamp()) + 1), '-CAfile', root / 'root.crt', root / 'intermediate.crt')
-    return {'certificateKeyPairsChecked': 2, 'intermediateRenewalRequired': end <= now}
+    return {'certificateKeyPairsChecked': 2, 'intermediateRenewalRequired': end <= now,
+            'webCaRootSha256': file_sha256(root / 'root.crt')}
 
 
 def verify_backup(directory, require_https=False):

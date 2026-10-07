@@ -66,3 +66,12 @@ history bounds; independent report-shape refusals and resource cleanup pass.
 This closes the local preparation implementation increment. Actual Linux
 application preparation, production deployment/rollback execution and every
 other outstanding row remain required; the full goal stays active.
+
+The next offline increment implements [release application](release-application-2026-10-07.md):
+revalidated expiring preparation, current trust binding to both recovery points,
+owned migrator cleanup and exact tested schema comparison, persistent immutable
+Compose configuration shared by operational tools, complete served frontend/HTTPS
+checks, unchanged source/native/storage guards and verified saved-image fallback.
+Failures with unknown schema or incomplete cleanup/guards retain stopped recovery
+state. Local engineering does not prove Linux saved-image integration or a
+production deployment; those and every other outstanding row remain open.

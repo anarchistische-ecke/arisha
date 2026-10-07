@@ -23,8 +23,8 @@ from restore_image import inspect_image, verify_image
 from inventory_production_release import (full_controls, native_configuration,
     preflight as native_preflight, prepare as native_permit)
 from runtime_images import immutable_image
+from compose_runtime import PROJECT, compose
 
-PROJECT = 'vzljot-operations'
 
 
 def canonical(value):
@@ -33,14 +33,6 @@ def canonical(value):
 
 def digest(value):
     return hashlib.sha256(canonical(value)).hexdigest()
-
-
-def compose(root):
-    result = ['docker', 'compose', '--project-name', PROJECT, '--env-file', str(root / '.env.production'),
-              '-f', str(root / 'compose.prod.yml')]
-    if (root / 'deploy/compose.homeserver.yml').exists():
-        result += ['-f', str(root / 'deploy/compose.homeserver.yml')]
-    return result
 
 
 def render(root, override=None):

@@ -10,11 +10,10 @@ import subprocess
 import tarfile
 import shutil
 import time
+from compose_runtime import compose
 
 ROOT = Path(__file__).resolve().parents[2]
-COMPOSE = ['docker', 'compose', '--env-file', str(ROOT / '.env.production'), '-f', str(ROOT / 'compose.prod.yml')]
-if (ROOT / 'deploy/compose.homeserver.yml').exists():
-    COMPOSE += ['-f', str(ROOT / 'deploy/compose.homeserver.yml')]
+COMPOSE = compose(ROOT)
 
 
 def run(*args, **kwargs):

@@ -5,6 +5,8 @@ import shutil
 import subprocess
 import sys
 import unittest
+import io
+import tarfile
 from unittest.mock import patch
 
 import recovery_install as install
@@ -103,6 +105,23 @@ class RecoveryInstallTest(unittest.TestCase):
                          (self.target / 'deploy/sql/postgres-roles.sql').read_bytes())
         self.assertFalse(any(command[:2] == ['docker', 'compose'] for command in self.commands))
         self.assertTrue(self.graph_commands)
+
+    def test_previous_release_override_is_retained_for_reference_but_cannot_override_disabled_recovery(self):
+        with tarfile.open(self.fixture.plaintext, 'r:gz') as archive:
+            members = {item.name:archive.extractfile(item).read() for item in archive.getmembers() if item.isfile()}
+        relative = install.RELEASE_OVERLAY
+        value = b'{"services":{"app":{"image":"UNREVIEWED_PRIOR_IMAGE","environment":{"VZLJOT_SQL_ENABLED":"true"}}}}'
+        members['backup/configuration/'+relative] = value
+        manifest = json.loads(members['backup/manifest.json'])
+        manifest['files']['configuration/'+relative] = install.hashlib.sha256(value).hexdigest()
+        members['backup/manifest.json'] = json.dumps(manifest).encode()
+        with tarfile.open(self.fixture.plaintext,'w:gz') as archive:
+            for name,content in members.items():
+                item = tarfile.TarInfo(name);item.size=len(content);archive.addfile(item,io.BytesIO(content))
+        self.prepare()
+        self.assertFalse((self.target/relative).exists())
+        self.assertEqual(value,(self.target/'backups/recovered-configuration'/relative).read_bytes())
+        self.assertTrue(all(self.graph(self.target)['services']['app']['environment'][key]=='false' for key in install.DISABLED))
         self.assertTrue(all(command[command.index('--profile') + 1] == 'maintenance' for command in self.graph_commands))
         self.assertFalse(list(self.target.parent.glob('.recovery-install-prepare-*')))
         self.assertFalse(list(self.target.rglob('postgres.dump')))

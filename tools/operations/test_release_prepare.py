@@ -2,6 +2,7 @@ import copy
 from datetime import datetime, timedelta, timezone
 import fcntl
 import json
+import hashlib
 from pathlib import Path
 import subprocess
 import struct
@@ -79,7 +80,8 @@ class ReleasePreparationTest(unittest.TestCase):
             image_validation=dict(backupImageId=self.records['fallback']['imageId'], loadedImageId=image['imageId'],
                 scope='CANDIDATE_UPGRADE' if upgrade else 'EXACT_BACKUP_IMAGE', sourceCommit=image['sourceCommit'],
                 imageArchiveSha256=image['files']['image.tar']),
-            recovery_preflight=dict(status='VERIFIED_CONTENTS', image=self.records['fallback']['imageId']),
+            recovery_preflight=dict(status='VERIFIED_CONTENTS', image=self.records['fallback']['imageId'],
+                certificateKeyPairsChecked=2, webCaRootSha256=hashlib.sha256(b'SYNTHETIC PUBLIC CA').hexdigest()),
             durable_inventory=copy.deepcopy(self.durable), exercise_finished_at_utc=self.now.isoformat(),
             backup_age_at_exercise_finish_seconds=100, encrypted_exercise_elapsed_seconds=100,
             migration_validation=None, release_rollback=None)
@@ -184,6 +186,13 @@ class ReleasePreparationTest(unittest.TestCase):
     def test_metadata_contract_mismatch_or_changed_checksum_refuses_readiness(self):
         self.mutate_report = lambda r,u:r['migration_validation'].update(afterVersion=16) if u else None
         with self.assertRaisesRegex(ValueError, 'versions differ'): self.exercise()
+
+    def test_changed_or_missing_https_root_between_recovery_points_is_refused(self):
+        self.mutate_report = lambda r,u:r['recovery_preflight'].update(webCaRootSha256='f'*64) if not u else None
+        with self.assertRaisesRegex(ValueError,'trust root changed'): self.exercise()
+        self.output = self.root/'artifacts/releases/missing-trust'
+        self.mutate_report = lambda r,u:r['recovery_preflight'].pop('webCaRootSha256')
+        with self.assertRaisesRegex(ValueError,'trust binding is missing'): self.exercise()
 
     def test_boolean_https_negative_duration_and_empty_database_fingerprint_are_refused(self):
         mutations = [lambda r,u:r.update(trusted_https_workflow=False),

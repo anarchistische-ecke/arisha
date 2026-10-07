@@ -1697,3 +1697,14 @@ owned cleanup checks pass; synthetic orchestration refuses malformed or changed
 proofs and inputs. This is local preparation engineering evidence. Actual Linux
 application-image integration, production migration/image switching with HTTPS
 and all static assets checked, and verified fallback remain open.
+
+[Release application](workspace/release-application-2026-10-07.md) now implements
+the local execution path: unexpired independently revalidated preparation,
+trusted recovery/current HTTPS root binding, owned candidate migrations and exact
+tested schema comparison, persistent immutable Compose override shared by
+operational tools, complete HTTPS/static/runtime/storage checks and verified
+application fallback. Unknown migration or failed cleanup/unchanged-input guards
+retain stopped recovery-required state. Replacement-host tooling prevents a prior
+release override from superseding its source-disabled configuration. Actual Linux
+saved-image integration and production execution remain open while the server is
+unavailable; the full engineering objective remains active.

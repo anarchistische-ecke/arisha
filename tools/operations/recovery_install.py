@@ -23,6 +23,7 @@ from recovery_bundle import (ARCHITECTURES, copy_private, host_tools, identity_f
 from recovery_preflight import extract_backup, environment_values
 from restore_image import archive_config
 from owned_process import install_termination_handler, run_owned
+from compose_runtime import compose, RELEASE_OVERLAY
 
 PROJECT = 'vzljot-operations'
 DISABLED = ('VZLJOT_SQL_ENABLED', 'VZLJOT_INVENTORY_ENABLED', 'VZLJOT_INVENTORY_SCHEDULE_ENABLED',
@@ -37,11 +38,6 @@ PLAN = 'artifacts/recovery-install/plan.json'
 def write_private(path, value):
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     path.write_text(value);path.chmod(0o600)
-
-
-def compose(root):
-    return ['docker', 'compose', '--project-name', PROJECT, '--env-file', str(root / '.env.production'), '-f', str(root / 'compose.prod.yml'),
-            '-f', str(root / 'deploy/compose.homeserver.yml')]
 
 
 def configured_graph(root):
@@ -257,6 +253,9 @@ def prepare(bundle, identity, recipient, target, bind_ip):
             tested_roles = (target / 'deploy/sql/postgres-roles.sql').read_bytes()
             shutil.copytree(config, target / 'backups/recovered-configuration')
             shutil.copytree(config / 'deploy', target / 'deploy', dirs_exist_ok=True)
+            # Preserve the recovered file in recovered-configuration, but never
+            # let a prior release overlay supersede this source-disabled recovery.
+            (target / RELEASE_OVERLAY).unlink(missing_ok=True)
             (target / 'deploy/sql/postgres-roles.sql').write_bytes(tested_roles)
             for path in (target / 'backups/recovered-configuration').rglob('*'):
                 path.chmod(0o700 if path.is_dir() else 0o600)

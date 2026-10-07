@@ -25,3 +25,6 @@ frontend/playwright-report/
 # Reviewed production permits remain on Linux and are mounted read-only.
 deploy/inventory-permit/*
 !deploy/inventory-permit/.gitkeep
+
+# The verified release runner's private, host-specific immutable image selection.
+deploy/compose.release.json
