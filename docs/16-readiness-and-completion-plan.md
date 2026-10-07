@@ -165,7 +165,10 @@ on the production host measured 250 requests each for device list/detail,
 address list/detail, nodes at an address and node detail against 4,492 active
 devices, 774 addresses and 773 nodes. All six p95 latencies met the two-second
 target. The fixtures are synthetic. UUTE and 31-day readings load targets
-remain open; the current pilot snapshot has a seven-day schema limit.
+remain open; the deployed V16 pilot snapshot has a seven-day schema limit.
+The offline [V17 capacity implementation](workspace/thirty-one-day-readings-2026-10-07.md)
+now supports thirty-one-day synthetic snapshots; Linux performance and reviewed
+live source-period evidence remain required.
 
 ## Observed pilot inventory changes — 30 September 2026
 
@@ -1720,3 +1723,22 @@ stopped recovery even when Flyway history matches; automatic application fallbac
 requires the fully verified migration contract or no migration attempt. These are
 local implementation/helper proofs. Actual Linux saved-image execution and every
 other open readiness deliverable remain required; production was not contacted.
+
+
+## Offline thirty-one-day reading capacity — 7 October 2026
+
+The [bounded reading-capacity implementation](workspace/thirty-one-day-readings-2026-10-07.md)
+adds a preserving V17 migration, scope-sized source queries and independent
+publication guards. Twenty-five focused synthetic checks on actual PostgreSQL
+pass, including all 744 hourly positions, six complete CSV/XLSX downloads,
+permission/cursor/refusal behavior, 25 concurrent readers and preservation of the
+seven-day snapshot/pointer over V16-to-V17 migration. This proves local correctness;
+it does not establish real source coverage, trusted-TLS load latency or deployment.
+
+The representative Linux harness now defaults to thirty-one days and retains an
+explicit seven-day historical option. Full month pagination, export totals and
+workbook reconciliation share the selected bounds; original corpus, 25 accounts,
+fifty exports, performance targets and worker deadlines remain required. Actual
+Linux candidate build/upgrade/rollback/load, all-fifty workbook completion and the
+other open execution rows remain pending. The deployed pilot configuration and
+live source scope are unchanged, and no production connection was attempted.

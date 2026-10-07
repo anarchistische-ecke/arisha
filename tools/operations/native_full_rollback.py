@@ -223,8 +223,11 @@ class Drill:
         require(state['Running'] is False and state['ExitCode'] == 0, 'Fresh native migration failed')
         run(['docker','rm',migration])
         self.sql((ROOT/'deploy/sql/postgres-roles.sql').read_text())
-        require(int(self.sql("SELECT max(version::int) FROM flyway_schema_history WHERE success")) == 16,
-                'Fresh candidate did not migrate through V16')
+        # V17 only extends the reading period CHECK; all ownership, monitoring,
+        # queue and retained-data fixtures remain valid through this revision.
+        # Refuse later unreviewed schemas rather than accepting any newer image.
+        require(int(self.sql("SELECT max(version::int) FROM flyway_schema_history WHERE success")) in (16,17),
+                'Fresh candidate did not migrate through reviewed V16/V17')
         self.create('volume',self.name+'-artifacts',[self.name+'-artifacts'])
 
     def app(self, image, env):

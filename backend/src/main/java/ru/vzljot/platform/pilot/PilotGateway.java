@@ -59,19 +59,24 @@ public class PilotGateway {
                         }
                     }
                 }
-                // Read the entire configured (<=168-hour) pilot period before pagination.
+                // Read the entire explicitly configured (<=744-hour) period before pagination.
                 // A duplicate or off-hour source timestamp fails closed, never gets rounded.
-                try (var s = prepare(c, "SELECT TOP (169) TimeStamp,SourceTime,t1,t2 FROM " + TABLE + " WHERE EquipId=? AND SourceTime>=? AND SourceTime<? ORDER BY SourceTime,TimeStamp")) {
+                int hours = p.hours();
+                try (var s = prepare(c, "SELECT TOP (" + (hours + 1) + ") TimeStamp,SourceTime,t1,t2 FROM " + TABLE + " WHERE EquipId=? AND SourceTime>=? AND SourceTime<? ORDER BY SourceTime,TimeStamp")) {
                     s.setInt(1, id);
                     s.setObject(2, LocalDateTime.ofInstant(p.start(), MOSCOW));
                     s.setObject(3, LocalDateTime.ofInstant(p.end(), MOSCOW));
                     try (var r = s.executeQuery()) {
                         var times = new HashSet<Instant>();
+                        var keys = new HashSet<Integer>();
                         while (r.next()) {
                             var time = r.getObject(2, LocalDateTime.class).atZone(MOSCOW).toInstant();
-                            if (!time.equals(time.truncatedTo(java.time.temporal.ChronoUnit.HOURS)) || !times.add(time) || times.size() > 168)
+                            int key = r.getInt(1);
+                            if (!time.equals(time.truncatedTo(java.time.temporal.ChronoUnit.HOURS))
+                                    || time.isBefore(p.start()) || !time.isBefore(p.end())
+                                    || !times.add(time) || !keys.add(key) || times.size() > hours)
                                 throw invalid("PILOT_TIMESTAMP_UNSUPPORTED", "Дубли или нечасовые SourceTime: требуется проверка архива, данные не импортированы.");
-                            readings.add(new Reading(id, r.getInt(1), time, r.getBigDecimal(3), r.getBigDecimal(4)));
+                            readings.add(new Reading(id, key, time, r.getBigDecimal(3), r.getBigDecimal(4)));
                         }
                         if (times.isEmpty()) throw invalid("PILOT_ARCHIVE_EMPTY", "В выбранном периоде нет строк для одного из приборов.");
                     }

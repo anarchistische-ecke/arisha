@@ -32,6 +32,15 @@ public class PilotSnapshotStore {
                 || source.devices().size()!=p.deviceIds().size()
                 || source.readings().stream().anyMatch(r->!p.deviceIds().contains(r.deviceId()) || r.time().isBefore(p.start()) || !r.time().isBefore(p.end())))
             throw PilotGateway.invalid("PILOT_SCOPE_INVALID","Снимок не соответствует разрешённому пилоту.");
+        var times = new HashMap<Integer,Set<java.time.Instant>>();
+        var keys = new HashMap<Integer,Set<Integer>>();
+        for (var reading : source.readings()) {
+            var deviceTimes = times.computeIfAbsent(reading.deviceId(), ignored -> new HashSet<>());
+            if (!reading.time().equals(reading.time().truncatedTo(java.time.temporal.ChronoUnit.HOURS))
+                    || !deviceTimes.add(reading.time()) || deviceTimes.size() > p.hours()
+                    || !keys.computeIfAbsent(reading.deviceId(), ignored -> new HashSet<>()).add(reading.sourceKey()))
+                throw PilotGateway.invalid("PILOT_TIMESTAMP_UNSUPPORTED","Архив не соответствует часовым границам и уникальным ключам снимка.");
+        }
         var version="pilot-spt940-v1-"+Sha256.hex(source.toString()+"|"+p.start()+"|"+p.end());
         // Serializes refresh publication even if more than one app process is running.
         jdbc.execute("SELECT pg_advisory_xact_lock(7400940)");

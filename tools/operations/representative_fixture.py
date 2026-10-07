@@ -7,7 +7,7 @@ import uuid
 from native_full_fixture import INSTALLATION, fixture_binding
 
 START = datetime(2026, 9, 1, tzinfo=timezone.utc)
-END = START + timedelta(days=7)
+END = START + timedelta(days=31)
 VERSION = 'synthetic-representative-spt940-v1'
 FINGERPRINT = 'b' * 64
 USERS = 25
@@ -40,7 +40,9 @@ def statistics(snapshot):
             'maximumDevicesPerNode':max(Counter(row['nodeId'] for row in snapshot['attachments']).values())}
 
 
-def fixture(source):
+def fixture(source, reading_days=31):
+    if type(reading_days) is not int or reading_days not in (7,31):
+        raise ValueError("Reading fixture must select seven or thirty-one days")
     counts=source['counts']
     if any(type(counts.get(key)) is not int or not 1<=counts[key]<=100000
            for key in ('addresses','nodes','devices','attachments','schemes')):
@@ -73,6 +75,7 @@ def fixture(source):
         raise ValueError('Fixture fell below twice measured attachments')
     return {'devices':devices,'nodes':nodes,'addresses':addresses,'schemes':schemes,
         'uutes':max(UUTES,schemes),'links':links,'baseAttachmentHistogram':{str(k):2*v for k,v in histogram.items()},
+        'readingDays':reading_days,'readingHours':reading_days*24,
         'sourceCounts':counts,'validationData':'SYNTHETIC','fixtureCanApproveSource':False}
 
 
@@ -98,7 +101,15 @@ def reading(hour, channel):
     return {'value':value,'quality':'UNKNOWN'}
 
 
+def reading_period(data):
+    days=data.get("readingDays")
+    if type(days) is not int or days not in (7,31) or type(data.get("readingHours")) is not int or data["readingHours"]!=days*24:
+        raise ValueError("Invalid reading fixture period")
+    return START+timedelta(days=days),days*24
+
+
 def seed_sql(data, password_hash):
+    end,hours=reading_period(data)
     fixture_binding(INSTALLATION,FINGERPRINT)
     if not isinstance(password_hash,str) or not password_hash.startswith('$argon2id$') or "'" in password_hash:
         raise ValueError('Invalid synthetic account hash')
@@ -152,11 +163,11 @@ def seed_sql(data, password_hash):
     INSERT INTO user_role(user_id,role_code,granted_at)
     SELECT {ident('user')},'REPORT_MANAGER',now() FROM generate_series(1,{USERS}) i;
     INSERT INTO pilot_snapshot(version,installation_id,schema_fingerprint,period_start,period_end,captured_at)
-    VALUES ('{VERSION}','{INSTALLATION}','{FINGERPRINT}','{START.isoformat()}','{END.isoformat()}',now());
+    VALUES ('{VERSION}','{INSTALLATION}','{FINGERPRINT}','{START.isoformat()}','{end.isoformat()}',now());
     INSERT INTO pilot_reading(snapshot_version,device_id,source_key,source_time,t1,t2)
     SELECT '{VERSION}',d.id,h+1,'{START.isoformat()}'::timestamptz+h*interval '1 hour',
       CASE WHEN h%17=5 THEN NULL WHEN h%23=7 THEN 0 ELSE (h%40)::numeric/4 END,(h%30)::numeric/2
-    FROM vz_device_ref d CROSS JOIN generate_series(0,167) h
+    FROM vz_device_ref d CROSS JOIN generate_series(0,{hours-1}) h
     WHERE d.external_device_id IN (9401,9402,9403) AND h%29<>3;
     INSERT INTO pilot_refresh_status(id,last_attempt_at,last_success_at,current_snapshot_version)
     VALUES (1,now(),now(),'{VERSION}');

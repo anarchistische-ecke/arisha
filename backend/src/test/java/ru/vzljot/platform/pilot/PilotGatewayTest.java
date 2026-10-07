@@ -29,7 +29,7 @@ class PilotGatewayTest {
         when(connection.prepareStatement(startsWith("SELECT tf.Name"))).thenReturn(units);
         when(connection.prepareStatement(startsWith("SELECT e.Id"))).thenReturn(device);
         when(connection.prepareStatement(startsWith("SELECT TOP (51)"))).thenReturn(attachments);
-        when(connection.prepareStatement(startsWith("SELECT TOP (169)"))).thenReturn(values);
+        when(connection.prepareStatement(contains("WHERE EquipId=? AND SourceTime>=?"))).thenReturn(values);
         when(archive.executeQuery()).thenReturn(archiveRows); when(units.executeQuery()).thenReturn(unitRows);
         when(device.executeQuery()).thenReturn(deviceRows); when(attachments.executeQuery()).thenReturn(attachmentRows);
         when(values.executeQuery()).thenReturn(valuesRows);
@@ -63,5 +63,33 @@ class PilotGatewayTest {
     @Test void emptyArchiveCannotBePublishedAsSuccess() throws Exception {
         when(valuesRows.next()).thenReturn(false);
         assertEquals("PILOT_ARCHIVE_EMPTY",assertThrows(ApiException.class,()->gateway.capture(properties)).code());
+    }
+    @Test void thirtyOneDayCaptureReadsEveryHourIncludingTheLastAndKeepsExactMoscowBounds() throws Exception {
+        var start=properties.start();var end=start.plusSeconds(31*86400);
+        var scope=new PilotProperties(true,List.of(9401),start,end);
+        var row=new java.util.concurrent.atomic.AtomicInteger(-1);
+        when(valuesRows.next()).thenAnswer(ignored->row.incrementAndGet()<744);
+        when(valuesRows.getObject(2,LocalDateTime.class)).thenAnswer(ignored->LocalDateTime.ofInstant(start.plusSeconds(row.get()*3600L),ZoneId.of("Europe/Moscow")));
+        when(valuesRows.getInt(1)).thenAnswer(ignored->row.get()+1);
+        when(valuesRows.getBigDecimal(3)).thenAnswer(ignored->row.get()==743?java.math.BigDecimal.ZERO:java.math.BigDecimal.TEN);
+        var snapshot=gateway.capture(scope);
+        assertEquals(744,snapshot.readings().size());
+        assertEquals(end.minusSeconds(3600),snapshot.readings().getLast().time());
+        assertEquals(java.math.BigDecimal.ZERO,snapshot.readings().getLast().t1());
+        verify(connection).prepareStatement("SELECT TOP (745) TimeStamp,SourceTime,t1,t2 FROM "+PilotGateway.TABLE+" WHERE EquipId=? AND SourceTime>=? AND SourceTime<? ORDER BY SourceTime,TimeStamp");
+        verify(values).setObject(3,LocalDateTime.ofInstant(end,ZoneId.of("Europe/Moscow")));
+        verify(values).setQueryTimeout(5);
+    }
+    @Test void repeatedSourceKeysFailClosed() throws Exception {
+        when(valuesRows.next()).thenReturn(true,true,false);
+        when(valuesRows.getObject(2,LocalDateTime.class)).thenReturn(LocalDateTime.parse("2026-09-20T03:00:00"),LocalDateTime.parse("2026-09-20T04:00:00"));
+        when(valuesRows.getInt(1)).thenReturn(1);
+        assertEquals("PILOT_TIMESTAMP_UNSUPPORTED",assertThrows(ApiException.class,()->gateway.capture(properties)).code());
+    }
+    @Test void rowsAtTheExclusiveEndFailClosed() throws Exception {
+        when(valuesRows.next()).thenReturn(true,false);
+        when(valuesRows.getObject(2,LocalDateTime.class)).thenReturn(LocalDateTime.parse("2026-09-20T06:00:00"));
+        assertEquals("PILOT_TIMESTAMP_UNSUPPORTED",assertThrows(ApiException.class,()->gateway.capture(properties)).code());
+        verify(connection,atLeastOnce()).prepareStatement("SELECT TOP (4) TimeStamp,SourceTime,t1,t2 FROM "+PilotGateway.TABLE+" WHERE EquipId=? AND SourceTime>=? AND SourceTime<? ORDER BY SourceTime,TimeStamp");
     }
 }

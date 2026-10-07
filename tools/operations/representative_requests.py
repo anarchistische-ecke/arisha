@@ -11,7 +11,7 @@ import time
 from urllib.parse import urlencode, unquote
 
 from native_full_rollback import HOSTNAME, require
-from representative_fixture import START, END, VERSION, USERS, device_id, topology_id, node_address, expected_device, reading
+from representative_fixture import START, reading_period, VERSION, USERS, device_id, topology_id, node_address, expected_device, reading
 from durable_inventory_restore import workbook
 from restore_drill import reading_workbook
 
@@ -53,6 +53,8 @@ class Session:
 class Oracle:
     def __init__(self,data):
         self.data=data
+        self.end,self.hours=reading_period(data)
+        self.days=data["readingDays"]
         self.device_nodes=defaultdict(list);self.node_devices=defaultdict(list)
         for device,node in data['links']:
             self.device_nodes[device].append(node);self.node_devices[node].append(device)
@@ -94,8 +96,9 @@ class Oracle:
                 'UUTE device membership differs')
         for v in items:self.device(v,False)
 
-    def readings(self,value,number,start_hour=0,expected_rows=168):
-        require(value['totalEstimate']==168 and len(value['items'])==expected_rows,'Reading page row count differs')
+    def readings(self,value,number,start_hour=0,expected_rows=None):
+        if expected_rows is None:expected_rows=min(200,self.hours-start_hour)
+        require(value['totalEstimate']==self.hours and len(value['items'])==expected_rows,'Reading page row count differs')
         require(value['source']['mappingVersion']==VERSION and value['source']['kind']=='VZLJOT'
                 and value['source']['table']=='dbo.Table_SPT940_Present_Hour' and value['source']['timeZone']=='Europe/Moscow',
                 'Reading source binding differs')
@@ -166,8 +169,8 @@ def exercise(session,index,repeat,oracle):
         require(v['totalEstimate']==len(oracle.node_devices[node]),'UUTE devices total differs');oracle.uute_devices(v['items'],node)
     check('uuteDevices','/api/v1/uutes/'+topology_id('uute',uute)+'/devices',devices)
     reading_number=(index%3)+1
-    check('readings7Days','/api/v1/devices/'+device_id(reading_number)+'/readings?'+urlencode({
-        'start':START.isoformat(),'end':END.isoformat(),'limit':200,'channels':'t1,t2'}),lambda v:oracle.readings(v,reading_number))
+    check('readings'+str(oracle.days)+'Days','/api/v1/devices/'+device_id(reading_number)+'/readings?'+urlencode({
+        'start':START.isoformat(),'end':oracle.end.isoformat(),'limit':200,'channels':'t1,t2'}),lambda v:oracle.readings(v,reading_number))
     return timings
 
 
@@ -184,8 +187,8 @@ def warm_and_admit(sessions,oracle):
         require(inventory['state']=='QUEUED' and inventory['progressTotal']==oracle.data['devices'],'Full inventory export was not queued')
         number=index%3+1
         readings,reading_ms=s.request('/api/v1/devices/'+device_id(number)+'/reading-exports','POST',{
-            'start':START.isoformat(),'end':END.isoformat(),'channels':['t1','t2'],'resolution':'RAW_HOURLY','format':'XLSX'},202,key=f'load-readings-{index}')
-        require(readings['state']=='QUEUED' and readings['progressTotal']==168,'Reading export was not queued')
+            'start':START.isoformat(),'end':oracle.end.isoformat(),'channels':['t1','t2'],'resolution':'RAW_HOURLY','format':'XLSX'},202,key=f'load-readings-{index}')
+        require(readings['state']=='QUEUED' and readings['progressTotal']==oracle.hours,'Reading export was not queued')
         return {'inventory':inventory,'readings':readings,'inventoryAdmissionMs':inventory_ms,'readingAdmissionMs':reading_ms,'readingDevice':number}
     with ThreadPoolExecutor(max_workers=USERS) as pool:return list(pool.map(work,range(USERS)))
 
@@ -200,15 +203,15 @@ def run_interactive(sessions,oracle):
     started=time.time()
     with ThreadPoolExecutor(max_workers=USERS) as pool:results=list(pool.map(work,range(USERS)))
     finished=time.time()
-    metrics={key:summary([v for user in results for v in user[key]],5000 if key=='readings7Days' else 2000) for key in results[0]}
+    metrics={key:summary([v for user in results for v in user[key]],5000 if key=='readings'+str(oracle.days)+'Days' else 2000) for key in results[0]}
     require(all(v['requests']==250 for v in metrics.values()),'Load sample cardinality differs')
     return {'startedEpoch':started,'finishedEpoch':finished,'elapsedSeconds':round(finished-started,2),'routes':metrics,
             'requestMix':'25 distinct TLS sessions; ten requests per route per account; new TLS connection per request',
             'passed':all(v['passed'] for v in metrics.values())}
 
 
-def verify_reading_book(raw,job,number):
-    rows=reading_workbook(raw);require(len(rows)==168,'Reading workbook row count differs')
+def verify_reading_book(raw,job,number,oracle):
+    rows=reading_workbook(raw);require(len(rows)==oracle.hours,'Reading workbook row count differs')
     for hour,row in enumerate(rows):
         instant=START+timedelta(hours=hour)
         require(row['A']==instant.isoformat().replace('+00:00','Z') and row['B']==instant.astimezone(timezone(timedelta(hours=3))).isoformat(),
@@ -240,7 +243,7 @@ def reconcile_exports(sessions,jobs,oracle,sql,report):
             (report/f'inventory-{index+1}.xlsx').write_bytes(raw)
             reading_raw,_=s.request('/api/v1/artifacts/'+readings['artifact']['id']+'/download',binary=True)
             require(hashlib.sha256(reading_raw).hexdigest()==readings['artifact']['sha256'],'Reading download hash differs')
-            verify_reading_book(reading_raw,readings,pair['readingDevice'])
+            verify_reading_book(reading_raw,readings,pair['readingDevice'],oracle)
             (report/f'readings-{index+1}.xlsx').write_bytes(reading_raw)
             verified.append({'account':index+1,'inventory':inventory,'readings':readings,
                              'inventoryAdmissionMs':pair['inventoryAdmissionMs'],'readingAdmissionMs':pair['readingAdmissionMs']})

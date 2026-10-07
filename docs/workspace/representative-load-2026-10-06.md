@@ -193,3 +193,18 @@ These checks establish the current supported limit. They do not meet the plan's
 31-day successful reading-view target. That implementation/load gap and the
 source-specific failure scenarios remain open, as do live reconciliation and
 business approval. This work contains none of the excluded later-phase modules.
+
+
+## Offline month-sized harness — 7 October 2026
+
+The [V17 reading-capacity implementation](thirty-one-day-readings-2026-10-07.md)
+removes the local seven-day engineering limit. The representative harness now
+defaults to `--reading-days 31`; explicit `--reading-days 7` preserves historical
+V16 reproduction. Selected fixture bounds drive source configuration, SQL seed,
+request totals, twenty-one complete pagination pages and every 744-row reading
+workbook. Timed requests read the first 200 rows of the full month; independent
+pagination reconciles the entire period. Twenty-five accounts, twice measured
+volume, all fifty workbooks, original deadlines and p95 thresholds are unchanged.
+The measurements above still describe seven-day runs. No thirty-one-day Linux
+performance or all-fifty workbook success is claimed until the unavailable server
+returns and the saved candidate runs the full workload.

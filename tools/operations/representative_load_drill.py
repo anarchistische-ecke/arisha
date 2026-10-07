@@ -2,9 +2,10 @@
 """Linux-only representative inventory/UUTE/readings and concurrent XLSX exercise.
 
 Uses the unmodified saved production image/profile with source calls disabled,
-fresh V16 migrations and generated confined Docker resources. Private source
+fresh migrations and generated confined Docker resources. Private source
 captures remain on Linux; only validated counts and hashes enter the fixture.
-Seven-day reading success cannot prove the outstanding 31-day target.
+The default exercises 31 days; explicit seven-day mode preserves historical
+baseline reproduction and cannot prove the 31-day target.
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -29,7 +30,7 @@ from native_full_rollback import require, identity_sql, test_password_hash, json
 from isolated_upgrade import inspect, require_isolated
 from owned_process import install_termination_handler
 from restore_drill import PROXY_IMAGE
-from representative_fixture import fixture, statistics, seed_sql, START, END, VERSION, FINGERPRINT, USERS, device_id
+from representative_fixture import fixture, statistics, seed_sql, START, VERSION, FINGERPRINT, USERS, device_id
 from representative_requests import Session, Oracle, warm_and_admit, run_interactive, reconcile_exports
 
 
@@ -53,37 +54,44 @@ def configure(private,drill,env,image):
 
 def reading_limits(session,oracle,drill):
     path='/api/v1/devices/'+device_id(1)+'/readings?'
-    query={'start':START.isoformat(),'end':END.isoformat(),'channels':'t1,t2','limit':37}
-    items=[];pages=0
+    query={'start':START.isoformat(),'end':oracle.end.isoformat(),'channels':'t1,t2','limit':37}
+    items=[];pages=0;cursors=set()
     while True:
-        value,_=session.request(path+urlencode(query));oracle.readings(value,1,len(items),min(37,168-len(items)))
+        value,_=session.request(path+urlencode(query));oracle.readings(value,1,len(items),min(37,oracle.hours-len(items)))
         items.extend(value['items']);pages+=1
-        if not value.get('nextCursor'):break
-        query['cursor']=value['nextCursor']
-    require(len(items)==168 and pages==5,'Reading pagination lost/duplicated hours')
+        cursor=value.get('nextCursor')
+        if not cursor:break
+        require(cursor not in cursors and len(items)<oracle.hours,'Reading cursor repeated or exceeded the period')
+        cursors.add(cursor);query['cursor']=cursor
+    require(len(items)==oracle.hours and pages==(oracle.hours+36)//37,'Reading pagination lost/duplicated hours')
     probes=[]
-    for label,days,status,code in [('outsideSevenDays',7+1/24,422,'PILOT_PERIOD_OUTSIDE_SNAPSHOT'),
-                                   ('thirtyOneDaysUnsupported',31,422,'PILOT_PERIOD_OUTSIDE_SNAPSHOT'),
-                                   ('screenOverThirtyOneDays',32,413,'READING_RANGE_REQUIRES_EXPORT')]:
-        value,_=session.request(path+urlencode({'start':START.isoformat(),'end':(START+timedelta(days=days)).isoformat()}),status=status)
+    cases=[('shiftedOutsideSnapshot',START+timedelta(hours=1),oracle.end+timedelta(hours=1),422,'PILOT_PERIOD_OUTSIDE_SNAPSHOT'),
+           ('screenOverThirtyOneDays',START,START+timedelta(days=32),413,'READING_RANGE_REQUIRES_EXPORT')]
+    if oracle.days==7:cases.append(('thirtyOneDaysOutsideSevenDaySnapshot',START,START+timedelta(days=31),422,'PILOT_PERIOD_OUTSIDE_SNAPSHOT'))
+    for label,start,end,status,code in cases:
+        value,_=session.request(path+urlencode({'start':start.isoformat(),'end':end.isoformat()}),status=status)
         require(value['code']==code,'Reading period refusal differs');probes.append({'check':label,'httpStatus':status,'code':code})
     value,_=session.request('/api/v1/devices/'+device_id(1)+'/reading-exports','POST',{
         'start':START.isoformat(),'end':(START+timedelta(days=367)).isoformat(),'channels':['t1','t2'],
         'resolution':'RAW_HOURLY','format':'XLSX'},status=422,key='over-limit-probe')
     require(value['code']=='EXPORT_RANGE_TOO_LARGE','Export range limit differs')
-    # An actual deployed database constraint is stronger evidence than a copied
-    # Java constant. The isolated transaction must reject oversized snapshots.
+    # Historical seven-day mode can run the saved V16 image. New V17 images
+    # support 31 days even when this particular fixture selects seven days.
+    expanded=drill.sql("SELECT EXISTS(SELECT 1 FROM flyway_schema_history WHERE version='17' AND success)")=='t'
+    capacity=31 if expanded else 7
+    require(oracle.days<=capacity,'Selected reading fixture exceeds actual migrated capacity')
     refused=drill.sql("""DO $$ BEGIN
       BEGIN
         INSERT INTO pilot_snapshot(version,installation_id,schema_fingerprint,period_start,period_end,captured_at)
-        SELECT 'oversized-fixture-refused',installation_id,schema_fingerprint,period_start,period_start+interval '8 days',captured_at
+        SELECT 'oversized-fixture-refused',installation_id,schema_fingerprint,period_start,period_start+interval '"""+str(capacity+1)+""" days',captured_at
         FROM pilot_snapshot WHERE version='"""+VERSION+"""';
         RAISE EXCEPTION 'Oversized pilot snapshot accepted';
       EXCEPTION WHEN check_violation THEN RAISE NOTICE 'EXPECTED period CHECK refusal'; END;
       END $$; SELECT count(*)=0 FROM pilot_snapshot WHERE version='oversized-fixture-refused';""")
     require(refused=='t','Database did not refuse oversized period')
-    return {'supportedDays':7,'paginationPages':pages,'reconciledHours':168,'probes':probes,
-            'exportOver366DaysRefused':True,'databaseSevenDayConstraintVerified':True,'thirtyOneDayTargetMet':False}
+    return {'supportedDays':oracle.days,'paginationPages':pages,'reconciledHours':oracle.hours,'probes':probes,
+            'exportOver366DaysRefused':True,'databaseMaximumDays':capacity,'databasePeriodConstraintVerified':True,
+            'thirtyOneDayTargetMet':oracle.days==31}
 
 
 def observe_queues(drill,stop,samples):
@@ -113,9 +121,10 @@ def generation_overlap(sql,interactive):
     return result
 
 
-def execute(release,source_root,capture_directory,report_relative):
+def execute(release,source_root,capture_directory,report_relative,reading_days=31):
     require(sys.platform.startswith('linux'),'Real image, capture and workbook evidence stays on Linux')
-    image=saved_release(ROOT,release);volume=measured_source(source_root,capture_directory);data=fixture(volume)
+    image=saved_release(ROOT,release);volume=measured_source(source_root,capture_directory);data=fixture(volume,reading_days)
+    oracle=Oracle(data)
     require(data['devices']>=999 and data['nodes']>=772 and data['addresses']>=50 and data['uutes']>=816,
             'Measured corpus cannot support the fixed adverse route cases')
     report=ROOT/report_relative
@@ -127,18 +136,20 @@ def execute(release,source_root,capture_directory,report_relative):
             private=Path(temporary);drill=HostDrill(private,report);prefix=drill.name
             sources,env=prepare(private,drill,image)
             env.update({'VZLJOT_PILOT_ENABLED':'true','VZLJOT_PILOT_DEVICE_IDS':'9401,9402,9403',
-                'VZLJOT_PILOT_START':START.isoformat(),'VZLJOT_PILOT_END':END.isoformat(),
+                'VZLJOT_PILOT_START':START.isoformat(),'VZLJOT_PILOT_END':oracle.end.isoformat(),
                 'VZLJOT_PILOT_AUTO_REFRESH_ENABLED':'false','APP_EXPORTS_WORKER_ENABLED':'false'})
             configure(private,drill,env,image);drill.database(image)
+            if reading_days==31:
+                require(int(drill.sql("SELECT max(version::int) FROM flyway_schema_history WHERE success"))==17,
+                        'Thirty-one-day load requires the reviewed V17 candidate')
             password='Synthetic-Load-'+secrets.token_hex(16);password_hash=test_password_hash(password)
             drill.sql(identity_sql(str(uuid.uuid4()),password_hash));drill.sql(seed_sql(data,password_hash))
             require(int(drill.sql('SELECT count(*) FROM vz_device_ref WHERE active'))==data['devices'],'Seeded device corpus differs')
             require(int(drill.sql('SELECT count(*) FROM vz_node_equip_ref WHERE active'))==len(data['links']),'Seeded relationship corpus differs')
             drill.app(image,env);drill.proxy();drill.login(password)
-            oracle=Oracle(data)
             sessions=[Session(drill,private,i,password) for i in range(1,USERS+1)]
             limits=reading_limits(sessions[0],oracle,drill)
-            print(json.dumps({'check':'readingLimits','result':'PASS','supportedDays':7,'thirtyOneDayTargetMet':False}),flush=True)
+            print(json.dumps({'check':'readingLimits','result':'PASS','supportedDays':limits['supportedDays'],'thirtyOneDayTargetMet':limits['thirtyOneDayTargetMet']}),flush=True)
             jobs=warm_and_admit(sessions,oracle)
             require(int(drill.sql("SELECT count(*) FROM inventory_export_job WHERE state='QUEUED'"))==USERS
                     and int(drill.sql("SELECT count(*) FROM reading_export_job WHERE state='QUEUED'"))==USERS,'Concurrent queued admission cardinality differs')
@@ -171,7 +182,7 @@ def execute(release,source_root,capture_directory,report_relative):
             'sourceVolume':volume,'fixture':{k:v for k,v in data.items() if k!='links'},'activeAttachments':len(data['links']),
             'concurrentAuthenticatedAccounts':USERS,'interactive':interactive,'readingLimits':limits,
             'generation':overlaps,'verifiedInventoryWorkbooks':USERS,'verifiedReadingWorkbooks':USERS,
-            'reconciledInventoryRows':USERS*data['devices'],'reconciledReadingRows':USERS*168,
+            'reconciledInventoryRows':USERS*data['devices'],'reconciledReadingRows':USERS*oracle.hours,
             'queueSamples':len(samples),'maximumRuntimeConnections':max(s['runtimeConnections'] for s in samples),
             'sourceSha256':sources,'queueSamplesSha256':sha(report/'queue-samples.json'),
             'verifiedJobsSha256':sha(report/'verified-jobs.json'),'elapsedSeconds':round(time.monotonic()-started,2),
@@ -197,7 +208,8 @@ def main():
     parser.add_argument('--source-root',type=Path,required=True)
     parser.add_argument('--capture-directory',type=Path,required=True)
     parser.add_argument('--report-directory',type=Path,required=True)
-    args=parser.parse_args();execute(args.release,args.source_root,args.capture_directory,args.report_directory)
+    parser.add_argument('--reading-days',type=int,choices=(7,31),default=31,help='31-day readiness target; seven-day historical baseline')
+    args=parser.parse_args();execute(args.release,args.source_root,args.capture_directory,args.report_directory,args.reading_days)
 
 
 if __name__=='__main__':main()

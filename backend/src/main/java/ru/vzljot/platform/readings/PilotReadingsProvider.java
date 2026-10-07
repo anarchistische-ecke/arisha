@@ -49,7 +49,7 @@ public class PilotReadingsProvider implements ReadingsProvider {
     @Override public List<Row> read(DeviceSource device, Query query, Instant after, int limit) {
         var metadata=channels(device);
         if(query.start().isBefore(metadata.availableStart()) || query.end().isAfter(metadata.availableEnd()))
-            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY,"PILOT_PERIOD_OUTSIDE_SNAPSHOT","Выберите период внутри подготовленного пилотного снимка (не более 7 дней).");
+            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY,"PILOT_PERIOD_OUTSIDE_SNAPSHOT","Выберите период внутри подготовленного пилотного снимка.");
         if(limit<1 || limit>501 || !query.deviceId().equals(device.id()) || query.channels().isEmpty()
                 || !List.of("t1","t2").containsAll(query.channels())) throw new IllegalArgumentException("Invalid pilot query");
         var first=query.start().truncatedTo(ChronoUnit.HOURS);
