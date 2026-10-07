@@ -104,24 +104,62 @@ def validate(directory):
     return manifest, static, source
 
 
-def inspect_jar(path, expected, config_sha256):
-    prefix = 'BOOT-INF/classes/'
+def runtime_contract(source):
+    if not isinstance(source,dict) or not source:
+        raise ValueError('Missing tested runtime source contract')
+    resources={};classes=set()
+    for name,digest in source.items():
+        if not isinstance(name,str): raise ValueError('Invalid tested runtime source member')
+        path=Path(name)
+        if (path.is_absolute() or '..' in path.parts
+                or str(path)!=name or '\\' in name or not re.fullmatch(r'[a-f0-9]{64}',str(digest))):
+            raise ValueError('Invalid tested runtime source member')
+        resource='backend/src/main/resources/'
+        java='backend/src/main/java/'
+        if name.startswith(resource):
+            relative=name[len(resource):]
+            if not relative or relative.endswith('.class') or relative.startswith('static/'):
+                raise ValueError('Unsupported tracked runtime resource')
+            resources[relative]=digest
+        elif name.startswith(java) and name.endswith('.java'):
+            classes.add(name[len(java):-5]+'.class')
+    if 'application.yml' not in resources or not classes:
+        raise ValueError('Missing tested runtime configuration/classes')
+    return resources,classes
+
+
+def inspect_jar(path, expected, source):
+    resources,classes=runtime_contract(source)
+    prefix='BOOT-INF/classes/'
     with zipfile.ZipFile(path) as jar:
-        names = jar.namelist()
-        if len(names) != len(set(names)):
+        names=jar.namelist()
+        if len(names)!=len(set(names)):
             raise ValueError('Duplicate packaged application member')
-        static = {name[len(prefix + 'static/'):]: hashlib.sha256(jar.read(name)).hexdigest()
-                  for name in names if name.startswith(prefix + 'static/') and not name.endswith('/')}
-        if static != expected:
+        total=0
+        for member in jar.infolist():
+            relative=Path(member.filename)
+            if (relative.is_absolute() or '..' in relative.parts or '\\' in member.filename
+                    or str(relative)!=member.filename.rstrip('/')):
+                raise ValueError('Unsafe packaged application member')
+            total+=member.file_size
+            if member.file_size>256*1024*1024 or total>2*1024**3:
+                raise ValueError('Packaged application exceeds bounds')
+        static={name[len(prefix+'static/'):]:hashlib.sha256(jar.read(name)).hexdigest()
+                for name in names if name.startswith(prefix+'static/') and not name.endswith('/')}
+        if static!=expected:
             raise ValueError('Packaged frontend differs from full gate')
-        required = ('db/migration/V16__operational_telemetry.sql',
-                    'ru/vzljot/platform/inventory/InventoryProductionPermit.class',
-                    'ru/vzljot/platform/administration/OperationalTelemetry.class')
-        if any(prefix + name not in names for name in required):
-            raise ValueError('Required runtime migration/control missing')
-        config = jar.read(prefix + 'application.yml')
-        if hashlib.sha256(config).hexdigest() != config_sha256:
+        actual_resources={name[len(prefix):]:hashlib.sha256(jar.read(name)).hexdigest()
+            for name in names if name.startswith(prefix) and not name.endswith(('/','.class'))
+            and not name.startswith(prefix+'static/')}
+        if actual_resources.get('application.yml')!=resources['application.yml']:
             raise ValueError('Packaged configuration differs from tested source')
+        if actual_resources!=resources:
+            raise ValueError('Packaged runtime resources differ from tested source')
+        packaged_classes={name[len(prefix):] for name in names if name.startswith(prefix) and name.endswith('.class')}
+        outer_classes={name.split('$',1)[0]+'.class' if '$' in name else name for name in packaged_classes}
+        if outer_classes!=classes or not classes<=packaged_classes:
+            raise ValueError('Packaged application classes differ from tested source membership')
+        config=jar.read(prefix+'application.yml')
         for value in (b'enabled: ${VZLJOT_INVENTORY_ENABLED:false}', b'enabled: ${OUTBOX_DISPATCH_ENABLED:false}',
                       b'enabled: ${VZLJOT_SQL_ENABLED:false}', b'vzljot-write-enabled: false'):
             if value not in config:
@@ -140,7 +178,7 @@ def runtime_identity(value, commit):
     return value['Id']
 
 
-def inspect_application(image, jar, static, config_sha256):
+def inspect_application(image, jar, static, source):
     if not sys.platform.startswith('linux'):
         raise ValueError('Runtime image inspection must remain on Linux')
     name = 'vzljot-release-inspect-' + uuid.uuid4().hex[:12]
@@ -149,7 +187,7 @@ def inspect_application(image, jar, static, config_sha256):
     try:
         subprocess.run(['docker', 'cp', container + ':/app/app.jar', str(jar)],
                        check=True, stdout=subprocess.DEVNULL, timeout=60)
-        return inspect_jar(jar, static, config_sha256)
+        return inspect_jar(jar, static, source)
     finally:
         subprocess.run(['docker', 'rm', '--volumes', container], check=True, stdout=subprocess.DEVNULL, timeout=30)
 
@@ -193,7 +231,7 @@ def _build_locked(directory, image):
         inspected = json.loads(subprocess.check_output(['docker', 'image', 'inspect', image], text=True))[0]
         identity = runtime_identity(inspected, manifest['source_commit'])
         jar_sha = inspect_application(image, private / 'app.jar', static,
-                                     source_hashes['backend/src/main/resources/application.yml'])
+                                     source_hashes)
         # Revalidate retained inputs before publishing any successful release record.
         if validate(directory)[0] != manifest:
             raise ValueError('Source release changed during build')

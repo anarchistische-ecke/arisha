@@ -80,9 +80,9 @@ class ReleasePreflightTest(unittest.TestCase):
         record = {'Id': identity, 'Os': 'linux', 'Architecture': 'amd64', 'Config': config, 'RootFS': {'Layers': body['rootfs']['diff_ids']}}
         self.images[identity] = record;self.images[value['image']] = record
 
-    def inspect_jar(self, image, path, static, configuration):
+    def inspect_jar(self, image, path, static, source):
         self.jar_calls.append(image)
-        return inspect_jar(self.fixture.jar, static, configuration)
+        return inspect_jar(self.fixture.jar, static, source)
 
     def render(self, root, override=None):
         graph = copy.deepcopy(self.graph)
@@ -146,6 +146,14 @@ class ReleasePreflightTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Dependency runtime'): self.prepare()
         self.runtime = original;self.images[PROXY_IMAGE]['Architecture'] = 'arm64'
         with self.assertRaisesRegex(ValueError, 'architecture'): self.prepare()
+
+    def test_candidate_and_fallback_runtime_resource_drift_cannot_publish_preflight(self):
+        self.fixture.write_jar(missing='db/migration/V17__thirty_one_day_reading_snapshots.sql')
+        for directory,candidate in ((self.candidate,True),(self.fallback,False)):
+            with self.subTest(candidate=candidate),self.assertRaisesRegex(ValueError,'runtime resources differ'):
+                preflight.release(self.root,directory.relative_to(self.root),candidate=candidate)
+        with self.assertRaisesRegex(ValueError,'runtime resources differ'):self.prepare()
+        self.assertFalse(self.output.exists())
 
     def test_configuration_change_during_inspection_does_not_publish_plan(self):
         original = self.inspect_jar

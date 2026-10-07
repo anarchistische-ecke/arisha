@@ -1785,3 +1785,18 @@ and independent validator bind all 528 tested members, three frontend hashes and
 twenty recovery tools. See [scoped failure evidence](workspace/bounded-pilot-capture-2026-10-07.md).
 Linux source-specific saved-image/driver/cadence recovery and all other open
 execution/acceptance requirements remain pending; no production connection occurred.
+
+
+## Complete source-bound runtime package inspection — 7 October 2026
+
+The [runtime package contract](workspace/runtime-package-contract-2026-10-07.md)
+replaces the release builder/preflight's fixed V16/control presence list with
+exact source-derived runtime resources and top-level class membership. Each
+candidate/fallback must match its own validated source, including all migrations,
+profiles, activation predicates and password policy files; missing/changed/extra
+resources and untracked top-level classes refuse. The ordinary full gate now
+checks its newly compiled backend-only JAR before browser startup. The existing
+frontend is separately built/served in that gate; Linux image inspection still
+requires the complete packaged frontend map. No application image or production
+connection is part of the local verification, and all pending Linux execution
+and external acceptance requirements remain open.

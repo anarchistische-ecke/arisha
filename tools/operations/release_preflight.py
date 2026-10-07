@@ -91,7 +91,7 @@ def release(root, relative, candidate=False):
         raise ValueError('Legacy fallback runtime user/entrypoint differs')
     with tempfile.TemporaryDirectory(prefix='.preflight-jar-', dir=directory) as temporary:
         jar_hash = inspect_application(identity, Path(temporary) / 'app.jar', static,
-                                       files['backend/src/main/resources/application.yml'])
+                                       files)
     if candidate and jar_hash != metadata.get('applicationJarSha256'):
         raise ValueError('Retained application JAR differs from verified build')
     if any(sha(regular(directory / name)) != value for name, value in initial.items()):

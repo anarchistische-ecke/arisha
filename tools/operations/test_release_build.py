@@ -35,7 +35,22 @@ class ReleaseBuildTest(unittest.TestCase):
         (self.root / 'Dockerfile').write_text('FROM scratch\n# SYNTHETIC, NEVER BUILT\n')
         config = self.root / 'backend/src/main/resources/application.yml';config.parent.mkdir(parents=True)
         config.write_bytes(CONFIG)
-        self.files = {str(p.relative_to(self.root)): sha(p) for p in (self.root / '.gitignore', self.root / 'Dockerfile', config)}
+        self.resources={'application.yml':CONFIG,
+            'application-production.yml':b'SYNTHETIC PROFILE',
+            'db/migration/V16__operational_telemetry.sql':b'SYNTHETIC V16 SQL',
+            'db/migration/V17__thirty_one_day_reading_snapshots.sql':b'SYNTHETIC V17 SQL',
+            'inventory/activation-audit.sql':b'SYNTHETIC AUDIT SQL',
+            'security/passwords/blocked-sha256.bin':b'SYNTHETIC CORPUS',
+            'security/passwords/manifest.json':b'SYNTHETIC CORPUS MANIFEST'}
+        self.classes={'ru/vzljot/platform/inventory/InventoryProductionPermit.class',
+            'ru/vzljot/platform/administration/OperationalTelemetry.class',
+            'ru/vzljot/platform/pilot/PilotCaptureExecutor.class'}
+        for name,data in self.resources.items():
+            path=self.root/'backend/src/main/resources'/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(data)
+        for name in self.classes:
+            path=self.root/'backend/src/main/java'/name.replace('.class','.java');path.parent.mkdir(parents=True,exist_ok=True)
+            path.write_text('SYNTHETIC JAVA SOURCE ONLY')
+        self.files = {str(p.relative_to(self.root)): sha(p) for p in self.root.rglob('*') if p.is_file() and '.git' not in p.parts}
         self.git('add', '.');self.git('-c', 'user.name=Build Fixture', '-c', 'user.email=fixture@invalid', 'commit', '-qm', 'Synthetic source')
         self.commit = self.git('rev-parse', 'HEAD').strip()
         self.gate = self.root / 'artifacts/verification/synthetic-gate';self.gate.mkdir(parents=True)
@@ -58,11 +73,9 @@ class ReleaseBuildTest(unittest.TestCase):
     def write_jar(self, static=None, config=CONFIG, missing=None):
         prefix = 'BOOT-INF/classes/'
         entries = {prefix + 'static/' + name: value for name, value in (self.static_bytes if static is None else static).items()}
-        entries.update({prefix + name: b'SYNTHETIC BYTECODE/SQL ONLY' for name in
-            ('db/migration/V16__operational_telemetry.sql',
-             'ru/vzljot/platform/inventory/InventoryProductionPermit.class',
-             'ru/vzljot/platform/administration/OperationalTelemetry.class')})
-        entries[prefix + 'application.yml'] = config
+        entries.update({prefix+name:value for name,value in self.resources.items()})
+        entries.update({prefix+name:b'SYNTHETIC BYTECODE ONLY' for name in self.classes})
+        entries[prefix+'application.yml']=config
         if missing: entries.pop(prefix + missing)
         with zipfile.ZipFile(self.jar, 'w') as jar:
             for name, value in entries.items(): jar.writestr(name, value)
@@ -131,15 +144,72 @@ class ReleaseBuildTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'Unsafe or duplicate'): archive_hashes(path)
 
     def test_packaged_all_static_files_config_and_required_migrations_are_bound(self):
-        config_sha = hashlib.sha256(CONFIG).hexdigest()
-        self.assertEqual(sha(self.jar), inspect_jar(self.jar, self.static, config_sha))
+        self.assertEqual(sha(self.jar), inspect_jar(self.jar, self.static, self.files))
         for static in (self.static_bytes | {'assets/extra.js': b'extra'}, {'index.html': b'changed'}):
             self.write_jar(static=static)
-            with self.assertRaisesRegex(ValueError, 'frontend differs'): inspect_jar(self.jar, self.static, config_sha)
+            with self.assertRaisesRegex(ValueError, 'frontend differs'): inspect_jar(self.jar, self.static, self.files)
         self.write_jar(config=CONFIG + b'# changed\n')
-        with self.assertRaisesRegex(ValueError, 'configuration differs'): inspect_jar(self.jar, self.static, config_sha)
+        with self.assertRaisesRegex(ValueError, 'configuration differs'): inspect_jar(self.jar, self.static, self.files)
         self.write_jar(missing='db/migration/V16__operational_telemetry.sql')
-        with self.assertRaisesRegex(ValueError, 'migration/control missing'): inspect_jar(self.jar, self.static, config_sha)
+        with self.assertRaisesRegex(ValueError, 'runtime resources differ'): inspect_jar(self.jar, self.static, self.files)
+
+    def test_all_migrations_profiles_audit_and_password_policy_resources_are_exactly_bound(self):
+        for name in self.resources:
+            if name=='application.yml':continue
+            with self.subTest(resource=name):
+                self.write_jar()
+                with zipfile.ZipFile(self.jar) as jar:entries={n:jar.read(n) for n in jar.namelist()}
+                entries['BOOT-INF/classes/'+name]+=b'changed'
+                with zipfile.ZipFile(self.jar,'w') as jar:
+                    for n,data in entries.items():jar.writestr(n,data)
+                with self.assertRaisesRegex(ValueError,'runtime resources differ'):inspect_jar(self.jar,self.static,self.files)
+        self.write_jar(missing='db/migration/V17__thirty_one_day_reading_snapshots.sql')
+        with self.assertRaisesRegex(ValueError,'runtime resources differ'):inspect_jar(self.jar,self.static,self.files)
+
+    def test_untracked_runtime_resources_and_removed_or_extra_source_classes_refuse(self):
+        for extra in ('db/migration/V18__unreviewed.sql','application-secret.yml',
+                      'ru/vzljot/platform/Unreviewed.class','ru/vzljot/platform/Unreviewed$Nested.class'):
+            self.write_jar()
+            with zipfile.ZipFile(self.jar,'a') as jar:jar.writestr('BOOT-INF/classes/'+extra,b'SYNTHETIC EXTRA')
+            with self.subTest(extra=extra),self.assertRaises(ValueError):inspect_jar(self.jar,self.static,self.files)
+        self.write_jar(missing='ru/vzljot/platform/pilot/PilotCaptureExecutor.class')
+        with self.assertRaisesRegex(ValueError,'classes differ'):inspect_jar(self.jar,self.static,self.files)
+
+    def test_compiler_nested_classes_are_allowed_only_with_their_source_outer_class(self):
+        self.write_jar()
+        with zipfile.ZipFile(self.jar,'a') as jar:
+            jar.writestr('BOOT-INF/classes/ru/vzljot/platform/pilot/PilotCaptureExecutor$Job.class',b'SYNTHETIC NESTED')
+        self.assertEqual(sha(self.jar),inspect_jar(self.jar,self.static,self.files))
+        self.write_jar(missing='ru/vzljot/platform/pilot/PilotCaptureExecutor.class')
+        with zipfile.ZipFile(self.jar,'a') as jar:
+            jar.writestr('BOOT-INF/classes/ru/vzljot/platform/pilot/PilotCaptureExecutor$Job.class',b'SYNTHETIC NESTED')
+        with self.assertRaisesRegex(ValueError,'classes differ'):inspect_jar(self.jar,self.static,self.files)
+
+    def test_unsafe_and_duplicate_jar_members_are_refused_before_validation(self):
+        for name in ('../outside','/absolute','BOOT-INF/classes/../application.yml',
+                     'BOOT-INF/classes//application.yml','BOOT-INF/classes/application.yml'):
+            self.write_jar()
+            with zipfile.ZipFile(self.jar,'a') as jar:jar.writestr(name,b'SYNTHETIC')
+            with self.subTest(name=name),self.assertRaises(ValueError):inspect_jar(self.jar,self.static,self.files)
+
+    def test_runtime_contract_requires_real_source_resources_and_classes(self):
+        from release_build import runtime_contract
+        for source in ({},[],self.files|{'../escape':'a'*64},self.files|{'bad':'not-a-hash'},
+                       {n:d for n,d in self.files.items() if not n.endswith('.java')},
+                       self.files|{'backend/src/main/resources/forged.class':'a'*64}):
+            with self.assertRaises(ValueError):runtime_contract(source)
+
+    def test_each_release_uses_its_own_migration_and_class_set_including_legacy_fallback(self):
+        # Older saved source must prove its own exact contents. It cannot be
+        # forced to include migrations/classes introduced only by the candidate.
+        resources=dict(self.resources);classes=set(self.classes)
+        try:
+            self.resources.pop('db/migration/V17__thirty_one_day_reading_snapshots.sql')
+            self.classes.remove('ru/vzljot/platform/pilot/PilotCaptureExecutor.class');self.write_jar()
+            legacy={n:d for n,d in self.files.items() if not n.endswith(('V17__thirty_one_day_reading_snapshots.sql','PilotCaptureExecutor.java'))}
+            self.assertEqual(sha(self.jar),inspect_jar(self.jar,self.static,legacy))
+            with self.assertRaises(ValueError):inspect_jar(self.jar,self.static,self.files)
+        finally:self.resources=resources;self.classes=classes
 
     def test_runtime_identity_requires_linux_unmodified_java_uid_and_commit_label(self):
         value = {'Id': 'sha256:' + 'f' * 64, 'Os': 'linux', 'Config': {'User': '10001',
@@ -170,7 +240,7 @@ class ReleaseBuildTest(unittest.TestCase):
              patch('release_build.subprocess.run', side_effect=[subprocess.CalledProcessError(1, 'synthetic copy'),
                     subprocess.CompletedProcess('synthetic cleanup', 0)]) as run:
             with self.assertRaises(subprocess.CalledProcessError):
-                inspect_application('synthetic:image', self.jar, self.static, hashlib.sha256(CONFIG).hexdigest())
+                inspect_application('synthetic:image', self.jar, self.static, self.files)
             self.assertIn('none', create.call_args.args[0])
             self.assertEqual(['docker', 'rm', '--volumes', 'synthetic-container'], run.call_args_list[-1].args[0])
 
@@ -180,5 +250,5 @@ class ReleaseBuildTest(unittest.TestCase):
              patch('release_build.subprocess.check_output', return_value='synthetic-container\n'), \
              patch('release_build.subprocess.run') as run:
             with self.assertRaisesRegex(ValueError, 'configuration differs'):
-                inspect_application('synthetic:image', self.jar, self.static, hashlib.sha256(CONFIG).hexdigest())
+                inspect_application('synthetic:image', self.jar, self.static, self.files)
             self.assertEqual(['docker', 'rm', '--volumes', 'synthetic-container'], run.call_args_list[-1].args[0])

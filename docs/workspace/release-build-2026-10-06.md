@@ -67,3 +67,17 @@ unavailable; synthetic Docker/JAR checks do not prove that integration.
 The builder is one part of release automation. General deployment/rollback
 enforcement, measured bootstrap, the pending XLSX startup image/load run and
 hosted CI/branch protection remain separate requirements in the execution ledger.
+
+
+## Complete source runtime contract — 7 October 2026
+
+The [runtime package contract](runtime-package-contract-2026-10-07.md) replaces
+the fixed V16/two-class presence list with each release's independently verified
+source resource/class sets. All twenty-six current runtime resource hashes and
+128 top-level class names are required; unreviewed resources/top-level classes,
+missing members, unsafe names and changed migration/profile/policy files refuse.
+Candidate and fallback each prove their own source, so newer resources are not
+forced into an older reviewed fallback. Full packaged frontend and existing
+configuration/image/revision/default-off guards remain required. The ordinary
+full gate now inspects its actual backend-only JAR; Linux image inspection and
+integration remain pending while the server is unavailable.

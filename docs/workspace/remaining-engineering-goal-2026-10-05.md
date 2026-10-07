@@ -145,3 +145,14 @@ bounded-capture engineering, with the exact scopes/hashes in the
 [failure record](bounded-pilot-capture-2026-10-07.md). Actual Linux saved-image,
 source/driver/cadence recovery and every other open deliverable remain required;
 the full objective stays active while the server is unavailable.
+
+
+The next offline increment strengthens [source-bound runtime package inspection](runtime-package-contract-2026-10-07.md).
+The former fixed V16/two-class check could miss V17 or other packaged runtime
+resources/classes. Build and preflight now reconcile every runtime resource hash
+and top-level source class against that individual candidate/fallback's validated
+Git/gate/archive map. The ordinary gate also inspects its actual compiled backend
+JAR before browser startup, with explicit backend-only frontend scope. Synthetic
+Git/JAR cases cover drift/omission/addition and independent legacy membership.
+Actual Linux build/image/release/recovery/load execution and every other open row
+remain required; the full objective is active and production is not contacted.

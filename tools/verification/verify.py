@@ -129,6 +129,8 @@ def main():
                    E2E_BASE_URL=f'http://127.0.0.1:{app_port}')
         jars = list((ROOT / 'backend/target').glob('operations-platform-*.jar'))
         if len(jars) != 1: raise RuntimeError('Expected exactly one freshly built application jar')
+        run('packaged-runtime-contract', [sys.executable, 'tools/verification/check_package.py',
+            '--jar',str(jars[0]),'--source-evidence',str(directory/'tested-source-hashes.json')])
         app_log = (directory / 'application.log').open('w')
         app = subprocess.Popen(['java', '-jar', str(jars[0]), '--server.address=127.0.0.1', f'--server.port={app_port}',
                                 '--app.exports.worker-enabled=false', '--spring.flyway.locations=classpath:db/migration,classpath:db/devmigration',
