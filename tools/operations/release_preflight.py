@@ -131,8 +131,11 @@ def running(root, expected_environment=None):
         if (labels.get('com.docker.compose.project') != PROJECT
                 or labels.get('com.docker.compose.service') != name):
             raise ValueError('Current container belongs to a different project/service')
+        identity = container.get('Id', '')
+        if not isinstance(identity, str) or not re.fullmatch(r'[a-f0-9]{64}', identity) or not identity.startswith(row['ID']):
+            raise ValueError('Inspected container identity differs from Compose')
         immutable_image(container['Image'])
-        result[name] = {'containerId': row['ID'], 'imageId': container['Image']}
+        result[name] = {'containerId': identity, 'imageId': container['Image']}
         if name == 'app' and expected_environment is not None:
             config = container['Config'];values = {}
             for entry in config.get('Env', []):

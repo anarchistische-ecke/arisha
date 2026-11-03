@@ -264,7 +264,7 @@ class ReleaseRuntimeTest(unittest.TestCase):
     def read(self, command, **kwargs):
         if command[:2] == ['docker', 'compose']: return json.dumps(self.rows())
         name = {'a': 'app', 'b': 'postgres', 'c': 'proxy'}[command[-1][0]]
-        return json.dumps([{'Image': 'sha256:' + 'd' * 64,
+        return json.dumps([{'Id': command[-1][0] * 64, 'Image': 'sha256:' + 'd' * 64,
             'Config': {'Labels': {'com.docker.compose.project': preflight.PROJECT, 'com.docker.compose.service': name}}}])
 
     def test_healthy_runtime_is_bound_to_explicit_project_and_service_container_ids(self):
@@ -273,6 +273,24 @@ class ReleaseRuntimeTest(unittest.TestCase):
             self.assertEqual({'app', 'postgres', 'proxy'}, set(value))
             self.assertIn('--project-name', query.call_args_list[0].args[0])
             self.assertTrue(all(item['imageId'] == 'sha256:' + 'd' * 64 for item in value.values()))
+
+    def test_short_compose_ids_are_retained_as_full_inspected_ids(self):
+        rows=self.rows()
+        for row in rows:row['ID']=row['ID'][:12]
+        with patch.object(self,'rows',return_value=rows),patch.object(preflight.subprocess,'check_output',side_effect=self.read):
+            result=preflight.running(Path('/synthetic/root'))
+        self.assertEqual({name:code*64 for name,code in [('app','a'),('postgres','b'),('proxy','c')]},
+                         {name:value['containerId'] for name,value in result.items()})
+
+    def test_inspected_identity_must_be_full_and_match_compose_prefix(self):
+        for identity in (None,'a'*12,'f'*64):
+            def changed(command,**kwargs):
+                raw=self.read(command,**kwargs)
+                if command[:2]!=['docker','compose']:
+                    values=json.loads(raw);values[0]['Id']=identity;return json.dumps(values)
+                return raw
+            with patch.object(preflight.subprocess,'check_output',side_effect=changed):
+                with self.assertRaisesRegex(ValueError,'identity'):preflight.running(Path('/synthetic/root'))
 
     def test_unhealthy_or_extra_service_and_foreign_container_project_are_refused(self):
         for change in ('unhealthy', 'extra', 'invalid-id'):
