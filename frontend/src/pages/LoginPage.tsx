@@ -14,6 +14,8 @@ export function LoginPage({ initialProblem, onAuthenticated }: Props) {
   const [problem, setProblem] = useState<Problem | null>(initialProblem)
   const [submitting, setSubmitting] = useState(false)
   const serviceAvailable = useServiceAvailability()
+  const serviceStatusText = serviceAvailable === null ? 'Проверяем доступность сервиса…'
+    : serviceAvailable ? 'Сервис доступен' : 'Сервис временно недоступен'
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -78,12 +80,11 @@ export function LoginPage({ initialProblem, onAuthenticated }: Props) {
             </button>
           </form>
 
-          <a href="/status/" className={`service-status ${serviceAvailable === false ? 'down' : ''}`}>
+          <a href="/status/" aria-label={`${serviceStatusText}. Открыть историю доступности`}
+             className={`service-status ${serviceAvailable === false ? 'down' : ''}`}>
             <span className="status-dot" aria-hidden="true" />
             <span role="status">
-            {serviceAvailable === null && 'Проверяем доступность сервиса…'}
-            {serviceAvailable === true && 'Сервис доступен'}
-            {serviceAvailable === false && 'Сервис временно недоступен'}
+            {serviceStatusText}
             </span><span aria-hidden="true">↗</span>
           </a>
         </div>
