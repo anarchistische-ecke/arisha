@@ -2179,3 +2179,24 @@ Manual Compose commands include `-f deploy/compose.release.json` last (after
 `compose.prod.yml` and `deploy/compose.homeserver.yml`) to retain the verified
 immutable image pins. Operational tools resolve these files through
 `tools/operations/compose_runtime.py`.
+
+## Public hostname — 3 November 2026
+
+Public access is **https://arisha.188-143-156-30.sslip.io/**. The existing
+`https://192.168.1.4/` LAN site and original internal CA remain intact. The user
+added TCP 80/443 forwarding; established router rules were not changed by this
+work. Caddy imports `/data/caddy/public-access/*.caddy`; the actual public site
+is `arisha.caddy` in that persistent directory. Its public Let's Encrypt
+certificate renews automatically, independently of the retained internal CA.
+
+Public system-trusted HTTPS, all three frontend hashes, anonymous/protected API
+boundaries, forwarded-header protection, preserved containers/configuration and
+post-backup health/monitoring pass. Fresh encrypted point
+`20261103T202123.963388Z.tar.gz.age` includes the imported site and matching
+certificate/key, checked by private decrypt/preflight on Linux. The IP-embedded
+hostname must be updated if the ISP changes the public address.
+
+The [public-access record](../docs/workspace/public-access-arisha-2026-11-03.md)
+retains the exact scope, verification and recovery limitations. The previous V17
+bundle predates this public-site configuration; full-host/reboot and human
+outside-network/browser acceptance remain separate.

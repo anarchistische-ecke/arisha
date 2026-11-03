@@ -7,6 +7,14 @@ summary does not substitute for owner or technical approval.
 
 ## Current position
 
+Public access is configured at
+[arisha.188-143-156-30.sslip.io](https://arisha.188-143-156-30.sslip.io/), preserving
+LAN access and established forwarding rules. The
+[public-access record](workspace/public-access-arisha-2026-11-03.md) covers trusted
+HTTPS, authentication boundaries and the fresh encrypted configuration/certificate
+backup. Its IP-based hostname changes if the ISP address changes; public access
+does not close source/business, departmental or full-host acceptance gates.
+
 The [3 November Linux execution](workspace/linux-readiness-resume-2026-11-03.md)
 is complete within the approved engineering scope: V17 is deployed with verified
 migration, saved-image fallback/return, current-image 31-day load and all fifty

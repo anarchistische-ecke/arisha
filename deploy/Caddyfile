@@ -11,3 +11,6 @@
 		header_up -Forwarded
 	}
 }
+
+# Optional public sites are stored with persistent Caddy state.
+import /data/caddy/public-access/*.caddy
