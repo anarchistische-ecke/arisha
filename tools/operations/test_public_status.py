@@ -1,4 +1,5 @@
 import json
+import subprocess
 from pathlib import Path
 import tempfile
 import unittest
@@ -77,6 +78,18 @@ class PublicStatusTest(unittest.TestCase):
         self.assertIn(status.DESTINATION + '/summary.json.tmp', command[-1])
         self.assertNotIn('history.sqlite3', command[-1])
         self.assertEqual(json.loads(run.call_args.kwargs['input']), {'safe': True})
+
+    def test_timed_out_database_probe_still_reports_other_components(self):
+        with patch.object(status, 'observe_health', return_value='up'), \
+             patch.object(status, 'refresh_enabled', return_value=False), \
+             patch.object(status.metrics, 'probe', side_effect=ValueError('unavailable')), \
+             patch.object(status.subprocess, 'run', side_effect=subprocess.TimeoutExpired('probe', 8)):
+            observed = status.capture()
+        self.assertEqual(observed['database'], 'down')
+        self.assertEqual(observed['application'], 'up')
+        self.assertEqual(observed['storage'], 'up')
+        self.assertEqual(observed['exports'], 'unknown')
+        self.assertEqual(status.overall(observed), 'down')
 
 class StatusBackupTest(unittest.TestCase):
     def test_snapshot_and_restore_keep_observations_but_not_private_metrics(self):

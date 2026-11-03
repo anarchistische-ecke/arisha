@@ -90,10 +90,13 @@ def capture():
                 states.update(from_metrics(metrics.probe(), scheduled))
             except (OSError, ValueError, TypeError, subprocess.SubprocessError):
                 # Missing telemetry is not proof that PostgreSQL is unavailable.
-                result = subprocess.run([*COMPOSE, 'exec', '-T', 'postgres', 'psql', '-X', '-qAt',
-                                         '-U', 'vzljot_app', '-d', 'vzljot_operations', '-c', 'SELECT 1'],
-                                        capture_output=True, timeout=8)
-                states['database'] = 'up' if result.returncode == 0 and result.stdout.strip() == b'1' else 'down'
+                try:
+                    result = subprocess.run([*COMPOSE, 'exec', '-T', 'postgres', 'psql', '-X', '-qAt',
+                                             '-U', 'vzljot_app', '-d', 'vzljot_operations', '-c', 'SELECT 1'],
+                                            capture_output=True, timeout=8)
+                    states['database'] = 'up' if result.returncode == 0 and result.stdout.strip() == b'1' else 'down'
+                except (OSError, subprocess.SubprocessError):
+                    states['database'] = 'down'
         finally:
             states.update(application=app.result(), storage=storage.result())
     # Failed liveness means queues/storage cannot be verified, not separately proven failed.
@@ -228,10 +231,12 @@ def install_assets():
                        input=data, capture_output=True, check=True, timeout=10)
 
 
-def collect(directory=DIRECTORY, probe=capture, writer=publish, now=None):
+def collect(directory=DIRECTORY, probe=capture, writer=publish, now=None, recover=False):
     with metrics.locked(directory) as acquired:
         if not acquired:
             return 'ALREADY_RUNNING'
+        if recover:
+            restore_history(directory)
         states = validate(probe())
         seconds = time.time() if now is None else now
         db = connect(directory)
@@ -252,8 +257,7 @@ def main():
     try:
         if args.install_assets:
             install_assets()
-        restore_history(DIRECTORY)
-        state = collect()
+        state = collect(recover=True)
         print(json.dumps({'state': state}))
         return 0
     except (OSError, ValueError, TypeError, sqlite3.Error, subprocess.SubprocessError):
