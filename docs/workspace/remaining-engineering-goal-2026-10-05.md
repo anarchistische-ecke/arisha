@@ -208,3 +208,36 @@ actual Linux current-image/load/source/release/recovery integration and explicit
 owner/reference/recipient/host/remote requirements remain missing. The pinned
 package and concrete resume order are recorded without contacting production;
 the full objective remains active, and excluded later-phase modules stay excluded.
+
+
+## Linux execution completed within approved engineering scope — 3 November 2026
+
+The server is available again. The [current execution record](linux-readiness-resume-2026-11-03.md)
+supersedes the earlier server-unavailable assumptions. Tested source `f394ced`
+(364 backend tests, zero skips; 318 operations checks; all remaining full-gate
+stages and source MATCH) is deployed as image `02bad1b`, schema V17.
+Current Linux load passes 25 accounts, 2,500 requests and all fifty complete
+month-sized workbooks under the original targets/deadlines. Current-image FULL
+rollback, actual SQL/cron detection/recovery, broader host failure monitoring,
+selected-point migration/fallback/return, fresh exact recovery and archived-source
+bundle bootstrap all pass with independent source/hash/resource audits.
+The actual V17 recovery-bundle exercise took 423.79 seconds. Live collector and
+backup-hash monitoring are OK without failures/deferrals. Source/native/storage
+and the existing seven-day/168-row pilot guards remain preserved; FULL owners=0.
+
+Two actual tooling defects were fixed and full-gate verified: isolated CLI
+project binding and short-vs-full Docker IDs. A task-local checksum-verified
+Compose 2.39.4 supplies the migration command capability missing from system
+Compose 2.26. Failed attempts, verified V16 recovery and original artifacts are
+retained; no gate was weakened. All real images/backups/keys/certificates/captures
+and workbook evidence remain on Linux. The Mac preview remains healthy.
+
+Remaining evidence is external or approval-bound: current scope/date/business
+mapping and ownership/legacy-retirement decisions; reviewed wider source/channel
+and distribution reconciliation; actual alert recipient delivery/escalation;
+reference-workbook/report parity; hosted CI/required branch protection; and clean
+replacement-host/reboot/browser-trust/support acceptance. A fresh deployed-image
+review packet is ready on Linux with a deferred template. Later-phase issue,
+additional-module notification, Sheets-conflict and fixture report-orchestration
+work remains excluded. Departmental readiness and full-plan acceptance are not
+claimed.

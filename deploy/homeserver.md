@@ -2132,3 +2132,50 @@ remain Linux-only. Final gate `20261006T004434Z-bigwork-verify-6464d6b7ef87` pas
 331 backend (zero skips), 119 frontend, 14 Chromium, 146 discovery and 114
 operations checks with source MATCH. Representative source/load and bootstrap/
 release work remain open.
+
+
+## Verified V17 deployment and recovery — 3 November 2026
+
+V17 is `DEPLOYED_VERIFIED` at `https://192.168.1.4`, completed at 19:26:51 UTC.
+Source `f394ced060153af9c81894a3f3ec89ea56e38756` passes full gate
+`20261103T181644Z-bigwork-verify-7dde166008b2` (364 backend, zero skips; 318
+operations; all other stages and source MATCH). Active immutable image:
+`sha256:02bad1ba9900e69e7f15f0df812da1fe27cbcbb1174175353b734ad9db65edd9`.
+The persistent `deploy/compose.release.json` pins the application and dependency
+images. Migration role/schema, original-root HTTPS, all three served frontend
+assets, runtime role/storage/source/owner guards and dependency identities pass.
+The original four managed schedules remain; native registration is false and
+FULL owners=0. Equip 413 retains its original seven-day/168-row pilot.
+
+Current saved-image Linux 31-day load/all fifty workbook checks, native FULL
+rollback, actual SQL/cron failures, host monitoring and selected-point
+upgrade/fallback/return pass. The new encrypted point
+`20261103T192652.405960Z.tar.gz.age` is packaged in
+`backups/recovery-bundles/readiness-v17-20261103-r2`. The bundle's own archived
+bootstrap exercised exact V17 database/artifact/application recovery in 423.79
+seconds with trusted HTTPS and the full selected API/export/identity workflow.
+Live collector and backup-hash monitor are OK, no failures/deferrals; independent
+final audit passes. Real runtime/evidence/secret material stays on Linux.
+
+Release commands use a task-local official Compose 2.39.4 client because system
+2.26 rejects `compose run --pull`. Set `DOCKER_CONFIG` to
+`/home/appserver/vzljot-operations/artifacts/releases/linux-resume-20261103/compose-cli-v2.39.4`
+and `DOCKER_HOST=unix:///var/run/docker.sock` for release/bootstrap commands.
+Its official binary checksum and unchanged prepared graph were verified. The
+ordinary backup/monitor schedules retain the system client. Earlier failed
+application attempts and schema-verified V16 recovery are retained.
+
+The [detailed execution record](../docs/workspace/linux-readiness-resume-2026-11-03.md)
+contains exact proof paths/hashes, timelines and limits. A fresh deployed-image
+scope/date review packet is ready at
+`artifacts/discovery/native-handoff-review-20261103-v17r2/packet.json`; the decision
+template remains deferred and grants no activation. Broader source/business and
+legacy-retirement approval, real alert delivery, reference/report parity, hosted
+CI protection and clean-host/reboot/browser/support acceptance remain open.
+The boot-time LAN bind race requires a host startup-ordering/reboot exercise;
+current manual proxy recovery does not certify cold boot.
+
+Manual Compose commands include `-f deploy/compose.release.json` last (after
+`compose.prod.yml` and `deploy/compose.homeserver.yml`) to retain the verified
+immutable image pins. Operational tools resolve these files through
+`tools/operations/compose_runtime.py`.
