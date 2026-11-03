@@ -1,4 +1,7 @@
 import json
+import hashlib
+import subprocess
+import sys
 from pathlib import Path
 import shutil
 import tempfile
@@ -9,6 +12,42 @@ import native_release_guard_drill as guard
 
 
 class NativeCliIsolationTest(unittest.TestCase):
+    def test_real_cli_child_binds_fixture_without_changing_source_or_production_default(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            production=Path(temporary).resolve()/'production'
+            private=production/'artifacts/releases/rehearsal/private';private.mkdir(parents=True)
+            operations=private/'tools/operations';operations.mkdir(parents=True)
+            for name in ('backup.py','compose_runtime.py'):
+                shutil.copyfile(Path(__file__).with_name(name),operations/name)
+            (private/'.env.production').write_text('')
+            (private/'compose.prod.yml').write_text(json.dumps({'name':'vzljot-restore-012345abcdef'}))
+            (operations/'probe.py').write_text("import argparse,json;from backup import COMPOSE;parser=argparse.ArgumentParser();parser.add_argument('--label',required=True);value=parser.parse_args();print(json.dumps({'compose':COMPOSE,'label':value.label}))")
+            before={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in operations.glob('*.py')}
+            with patch.object(guard,'ROOT',production):
+                command=guard.isolated_cli(private,'probe.py','--label','two words')
+                value=json.loads(subprocess.check_output(command,text=True))
+            self.assertEqual(value['compose'][value['compose'].index('--project-name')+1],'vzljot-restore-012345abcdef')
+            self.assertEqual(value['label'],'two words')
+            default=json.loads(subprocess.check_output([sys.executable,'-c',
+                "import sys,json;sys.path.insert(0,sys.argv[1]);from backup import COMPOSE;print(json.dumps(COMPOSE))",str(operations)],text=True))
+            self.assertEqual(default[default.index('--project-name')+1],'vzljot-operations')
+            self.assertEqual(before,{p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in operations.glob('*.py')})
+
+    def test_isolated_cli_refuses_production_project_escaping_root_and_linked_source(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            production=Path(temporary).resolve()/'production'
+            private=production/'artifacts/releases/rehearsal/private';private.mkdir(parents=True)
+            operations=private/'tools/operations';operations.mkdir(parents=True)
+            module=operations/'probe.py';module.write_text('raise SystemExit(99)')
+            config=private/'compose.prod.yml';config.write_text(json.dumps({'name':'vzljot-operations'}))
+            with patch.object(guard,'ROOT',production):
+                with self.assertRaisesRegex(RuntimeError,'generated restore'):guard.isolated_cli(private,'probe.py')
+                config.write_text(json.dumps({'name':'vzljot-restore-012345abcdef'}))
+                with self.assertRaisesRegex(RuntimeError,'outside generated'):guard.isolated_cli(production,'probe.py')
+                with self.assertRaisesRegex(RuntimeError,'arguments'):guard.isolated_cli(private,'../probe.py')
+                module.unlink();module.symlink_to(Path(__file__).resolve())
+                with self.assertRaisesRegex(RuntimeError,'linked'):guard.isolated_cli(private,'probe.py')
+
     def test_linux_boundary_precedes_any_saved_image_or_production_access(self):
         with patch.object(guard.sys,'platform','darwin'),patch.object(guard,'compatibility') as proof:
             with self.assertRaisesRegex(RuntimeError,'Linux'):guard.execute(None,None,None,None,None)

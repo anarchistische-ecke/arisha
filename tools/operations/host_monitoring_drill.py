@@ -21,7 +21,7 @@ import uuid
 
 from inventory_production_release import ROOT, saved_release, sha
 from native_full_rollback import Drill, require, run, wait, identity_sql, test_password_hash, json_write
-from native_release_guard_drill import CliDrill, compose_fixture, write_environment
+from native_release_guard_drill import CliDrill, compose_fixture, write_environment, isolated_cli
 from isolated_upgrade import require_isolated, inspect
 from restore_drill import PROXY_IMAGE
 from owned_process import install_termination_handler
@@ -53,7 +53,7 @@ class Evidence:
         self.private,self.report,self.commands=private,report,[]
 
     def cli(self, module, success=True):
-        result=subprocess.run([sys.executable,str(self.private/'tools/operations'/module)],
+        result=subprocess.run(isolated_cli(self.private, module),
                               cwd=self.private,text=True,capture_output=True,timeout=60)
         name=f'{len(self.commands)+1:03d}-{module.removesuffix(".py")}.log'
         path=self.report/name;path.write_text(result.stdout+result.stderr);path.chmod(0o600)

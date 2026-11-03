@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import secrets
 import shutil
@@ -134,11 +135,36 @@ def compose_fixture(root, drill, env):
     (root/'compose.prod.yml').write_bytes(canonical(config)+b'\n')
 
 
+def isolated_cli(root, module, *arguments):
+    """Bind an unchanged CLI to its generated fixture before backup.COMPOSE imports."""
+    root = Path(root)
+    require(root.is_absolute() and root == root.resolve() and root.is_relative_to(ROOT / 'artifacts/releases')
+            and all(not part.is_symlink() for part in (root, *root.parents)),
+            'CLI root is outside generated release fixtures')
+    require((root / 'compose.prod.yml').is_file() and not (root / 'compose.prod.yml').is_symlink(),
+            'Fixture Compose configuration is missing or linked')
+    config = json.loads((root / 'compose.prod.yml').read_text())
+    project = config.get('name')
+    require(isinstance(project, str) and re.fullmatch(r'vzljot-restore-[a-f0-9]{12}', project),
+            'CLI project is not a generated restore fixture')
+    require(isinstance(module, str) and re.fullmatch(r'[a-z_]+\.py', module)
+            and all(isinstance(value, str) for value in arguments), 'Invalid isolated CLI arguments')
+    script = root / 'tools/operations' / module
+    require(script.is_file() and all(not part.is_symlink() for part in (script, *script.parents)),
+            'Isolated CLI source is missing or linked')
+    # The production resolver deliberately fixes its project name. Change only
+    # this child interpreter's fixture binding, before any operational import.
+    launch = ("import sys,runpy;sys.path.insert(0,sys.argv[1]);import compose_runtime;"
+              "compose_runtime.PROJECT=sys.argv[2];target=sys.argv[3];"
+              "sys.argv=[target,*sys.argv[4:]];runpy.run_path(target,run_name='__main__')")
+    return [sys.executable, '-c', launch, str(root / 'tools/operations'), project, str(script), *arguments]
+
+
 class Commands:
     def __init__(self, root, report):
         self.root,self.report,self.results=root,report,{}
     def cli(self, name, arguments, success):
-        result=subprocess.run([sys.executable,str(self.root/'tools/operations/inventory_production_release.py'),*arguments],
+        result=subprocess.run(isolated_cli(self.root, 'inventory_production_release.py', *arguments),
             cwd=self.root,text=True,capture_output=True,timeout=120)
         log=self.report/(name+'.log');log.write_text(result.stdout+result.stderr);log.chmod(0o600)
         require((result.returncode==0)==success,'Native CLI outcome differs: '+name+': '+result.stderr[:400])
