@@ -9,6 +9,7 @@ from pathlib import Path
 import subprocess
 import tarfile
 import shutil
+import sqlite3
 import time
 from compose_runtime import compose
 
@@ -26,6 +27,21 @@ def file_sha256(path):
         for chunk in iter(lambda: stream.read(1024 * 1024), b''):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def snapshot_public_status(directory):
+    """Include a consistent optional status history in the existing artifact restore path."""
+    source = ROOT / 'artifacts/operations/public-status/history.sqlite3'
+    if not source.exists():
+        return
+    if source.is_symlink() or source.stat().st_mode & 0o077 or source.stat().st_size > 64 * 1024 * 1024:
+        raise ValueError('Invalid private status history')
+    destination = directory / 'artifacts/public-status'
+    destination.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with sqlite3.connect(source.as_uri() + '?mode=ro', uri=True, timeout=2) as original:
+        with sqlite3.connect(destination / 'history.sqlite3', timeout=2) as snapshot:
+            original.backup(snapshot)
+    (destination / 'history.sqlite3').chmod(0o600)
 
 
 def main():
@@ -48,6 +64,7 @@ def capture(directory=None):
         with (directory / 'postgres.dump').open('wb') as dump:
             run('exec', '-T', 'postgres', 'pg_dump', '-U', 'vzljot_app', '-d', 'vzljot_operations', '-Fc', stdout=dump)
         run('cp', 'app:/app/artifacts', str(directory / 'artifacts'), stdout=subprocess.DEVNULL)
+        snapshot_public_status(directory)
         run('cp', 'proxy:/data', str(directory / 'caddy-data'), stdout=subprocess.DEVNULL)
         config = directory / 'configuration'
         config.mkdir(mode=0o700)

@@ -12,6 +12,17 @@ async function login(page: Page, value = password) {
 }
 
 test.describe.serial('real backend authentication', () => {
+  test('opens public status from login and treats absent history as unknown', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('link', { name: /Сервис доступен/ }).click()
+    await expect(page.getByRole('heading', { name: 'Всё под наблюдением.' })).toBeVisible()
+    await expect(page.getByText('Нет свежих данных о состоянии')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Хранилище отчётов' })).toBeVisible()
+    await page.getByRole('button', { name: '7 дней', exact: true }).click()
+    await expect(page.getByRole('button', { name: '7 дней', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    expect((await page.request.get('/api/v1/devices')).status()).toBe(401)
+  })
+
   test('rejects incorrect credentials', async ({ page }) => {
     await login(page, 'deliberately-incorrect-password')
     await expect(page.getByRole('alert')).toContainText('Неверный логин или пароль.')

@@ -13,7 +13,7 @@ from recovery_bundle import identity_file, linux, regular
 
 
 JOBS = {'backup': 'encrypted_backup.py', 'collect': 'metrics_collector.py',
-        'monitor': 'monitor.py', 'hash': 'monitor.py'}
+        'monitor': 'monitor.py', 'hash': 'monitor.py', 'status': 'public_status.py'}
 
 
 def command(job, root=ROOT):
@@ -33,6 +33,8 @@ def command(job, root=ROOT):
                    '--identity-file', str(identity), '--keep', '7', '--max-bytes', '15000000000']
     elif job == 'hash':
         result.append('--check-backup-hash')
+    elif job == 'status':
+        result.append('--install-assets')
     return result
 
 

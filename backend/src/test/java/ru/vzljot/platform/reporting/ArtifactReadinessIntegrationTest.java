@@ -44,6 +44,7 @@ class ArtifactReadinessIntegrationTest {
         try (var client = HttpClient.newHttpClient()) {
             var base = "http://127.0.0.1:" + environment.getProperty("local.server.port") + "/actuator/health/";
             assertThat(get(client, base + "readiness").statusCode()).isEqualTo(200);
+            assertThat(get(client, base + "storage").body()).isEqualTo("{\"status\":\"UP\"}");
             var publications = DIRECTORY.resolve("readings");
             var held = DIRECTORY.resolve("readings-held");
             Files.move(publications, held);
@@ -53,11 +54,17 @@ class ArtifactReadinessIntegrationTest {
                 assertThat(failed.statusCode()).isEqualTo(503);
                 assertThat(failed.body()).contains("DOWN").doesNotContain(DIRECTORY.toString(), "exception", "details");
                 assertThat(get(client, base + "liveness").statusCode()).isEqualTo(200);
+                var storage = get(client, base + "storage");
+                assertThat(storage.statusCode()).isEqualTo(503);
+                assertThat(storage.body()).isEqualTo("{\"status\":\"DOWN\"}");
             } finally {
                 Files.deleteIfExists(publications);
                 Files.move(held, publications);
             }
             assertThat(get(client, base + "readiness").statusCode()).isEqualTo(200);
+            var root = base.substring(0, base.indexOf("/actuator"));
+            assertThat(get(client, root + "/status/").statusCode()).isEqualTo(302);
+            assertThat(get(client, root + "/api/v1/devices").statusCode()).isEqualTo(401);
         }
     }
 

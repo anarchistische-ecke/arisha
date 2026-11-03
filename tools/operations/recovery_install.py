@@ -31,7 +31,7 @@ DISABLED = ('VZLJOT_SQL_ENABLED', 'VZLJOT_INVENTORY_ENABLED', 'VZLJOT_INVENTORY_
             'BOOTSTRAP_ADMIN_ENABLED')
 TAG_PREFIX = 'vzljot-recovery-job-'
 SCHEDULES = {'backup': '30 3 * * *', 'collect': '* * * * *',
-             'monitor': '* * * * *', 'hash': '3 5 * * *'}
+             'monitor': '* * * * *', 'hash': '3 5 * * *', 'status': '* * * * *'}
 PLAN = 'artifacts/recovery-install/plan.json'
 
 
@@ -56,7 +56,7 @@ def current_cron():
 
 def new_cron(root, previous):
     # Existing project jobs indicate that this is not a clean recovery target.
-    markers = (TAG_PREFIX, 'vzljot-operations-monitor', 'vzljot-metrics-collector', 'encrypted_backup.py')
+    markers = (TAG_PREFIX, 'vzljot-operations-monitor', 'vzljot-metrics-collector', 'vzljot-public-status', 'encrypted_backup.py')
     if any(marker in line for line in previous.splitlines() if not line.lstrip().startswith('#') for marker in markers):
         raise ValueError('Existing application schedules require separate operator review')
     if any(ch in str(root) for ch in ('\n', '\r', '\x00')):
@@ -404,6 +404,8 @@ def apply(target):
             run_owned([sys.executable, str(target / 'tools/operations/recovery_jobs.py'), 'backup'], timeout=1200,
                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             run_owned([sys.executable, str(target / 'tools/operations/recovery_jobs.py'), 'collect'], timeout=60,
+                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            run_owned([sys.executable, str(target / 'tools/operations/recovery_jobs.py'), 'status'], timeout=60,
                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             run_owned([sys.executable, str(target / 'tools/operations/recovery_jobs.py'), 'hash'], timeout=60,
                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

@@ -63,6 +63,9 @@ select { min-height: 38px; padding: 8px 30px 8px 10px; color: var(--ink); border
 .primary:hover:not(:disabled) { background: #22503f; }
 .full { width: 100%; }
 .service-status { display: flex; align-items: center; justify-content: center; gap: 9px; margin-top: 32px; color: #62706a; font-size: 12px; }
+.service-status { text-decoration: none; border-radius: 6px; padding: 8px 0; }
+.service-status:hover { color: #234d3c; text-decoration: underline; text-underline-offset: 4px; }
+.service-status:focus-visible { outline: 2px solid #234d3c; outline-offset: 4px; }
 .status-dot { display: inline-block; flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; background: #4f946e; box-shadow: 0 0 0 3px rgba(79,148,110,.12); }
 .status-dot.warning { background: var(--amber); box-shadow: 0 0 0 3px rgba(212,154,58,.13); }
 .status-dot.error { background: var(--rust); box-shadow: 0 0 0 3px rgba(171,79,57,.13); }

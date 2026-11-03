@@ -71,6 +71,7 @@ class SecurityConfig {
                                     .anyMatch(authority -> authority.getAuthority().equals("integrations.manage")));
                         })
                         .requestMatchers("/", "/index.html", "/assets/**", "/favicon.svg").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/status", "/status/", "/status/index.html", "/status/status.css", "/status/status.js").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint((request, response, exception) ->

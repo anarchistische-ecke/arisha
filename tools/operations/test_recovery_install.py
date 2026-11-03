@@ -253,7 +253,7 @@ class RecoveryInstallTest(unittest.TestCase):
         self.assertTrue(rendered.startswith(self.initial_cron));self.assertIn(r'\%', rendered)
         self.assertIn('SHELL=/bin/sh', rendered);self.assertIn('CRON_TZ=Europe/Moscow', rendered)
         self.assertEqual(1, rendered.count('30 3 * * *'))
-        for marker in ('encrypted_backup.py', 'vzljot-operations-monitor', 'vzljot-metrics-collector', install.TAG_PREFIX):
+        for marker in ('encrypted_backup.py', 'vzljot-operations-monitor', 'vzljot-metrics-collector', 'vzljot-public-status', install.TAG_PREFIX):
             with self.assertRaisesRegex(ValueError, 'Existing application'):
                 install.new_cron(root, '* * * * * /synthetic/' + marker + '\n')
 

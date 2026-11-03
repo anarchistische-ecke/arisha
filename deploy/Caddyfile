@@ -3,8 +3,24 @@
 	default_sni {$APP_HOSTNAME}
 }
 
+(service_status) {
+	@status_entry path /status
+	redir @status_entry /status/ 308
+	handle_path /status/* {
+		root * /data/caddy/service-status
+		header {
+			Cache-Control "no-store"
+			X-Content-Type-Options "nosniff"
+			Referrer-Policy "same-origin"
+			Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'"
+		}
+		file_server
+	}
+}
+
 {$APP_HOSTNAME} {
 	tls internal
+	import service_status
 	reverse_proxy app:8080 {
 		# Spring prefers RFC Forwarded over X-Forwarded-For. Discard the client
 		# header and let Caddy generate X-Forwarded-For from the transport peer.

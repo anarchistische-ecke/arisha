@@ -8,6 +8,7 @@ export default [
   { ignores: ['dist', 'src/api/generated.ts', 'test-results', 'playwright-report'] },
   { files: ['playwright.config.ts', 'e2e/**/*.ts'], languageOptions: { globals: globals.node } },
   js.configs.recommended,
+  { files: ['public/status/*.js', 'src/**/*.test.js'], languageOptions: { globals: globals.browser } },
   ...tseslint.configs.recommended,
   reactHooks.configs.flat.recommended,
   reactRefresh.configs.vite,

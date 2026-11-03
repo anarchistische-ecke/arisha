@@ -35,6 +35,9 @@ management:
       group:
         readiness:
           include: readinessState,db,artifactStorage
+        storage:
+          include: artifactStorage
+          show-details: never
 
 app:
   inventory:

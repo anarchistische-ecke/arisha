@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light" />
+    <meta name="robots" content="noindex" />
+    <title>Состояние сервисов · УУТЭ</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/status/status.css" />
+    <script type="module" src="/status/status.js"></script>
+  </head>
+  <body>
+    <div class="status-shell">
+      <header class="page-header"><a href="/" class="wordmark" aria-label="УУТЭ — перейти в приложение"><span class="brand-icon" aria-hidden="true">У</span>УУТЭ <span class="header-divider">/</span> <span class="header-label">Состояние сервисов</span></a><a href="/" class="back-link">В приложение <span aria-hidden="true">↗</span></a></header>
+      <main>
+        <section class="headline" aria-labelledby="headline-title">
+          <p class="eyebrow">СОСТОЯНИЕ ПЛАТФОРМЫ</p>
+          <h1 id="headline-title">Всё под наблюдением.</h1>
+          <p class="lead">Доступность приложения, данных и фоновых процессов — в одном месте.</p>
+          <div id="banner" class="banner unknown" role="status" aria-live="polite"><span class="signal" aria-hidden="true"></span><span id="banner-text">Проверяем состояние…</span></div>
+          <div class="update-row"><span id="updated">Автоматическое обновление каждые 30 секунд</span><button id="refresh" type="button">Обновить сейчас <span aria-hidden="true">↻</span></button></div>
+        </section>
+        <section class="system-section" aria-labelledby="system-title">
+          <div class="section-heading"><div><h2 id="system-title">Доступность системы</h2><p>История проверок и состояние компонентов</p></div><div class="periods" role="group" aria-label="Период истории"><button data-period="7" aria-pressed="false">7 дней</button><button data-period="30" aria-pressed="true">30 дней</button><button data-period="90" aria-pressed="false">90 дней</button></div></div>
+          <div id="components" aria-busy="true"><p class="loading">Загружаем историю наблюдений…</p></div>
+          <div class="legend"><span><i class="up"></i>Доступен</span><span><i class="degraded"></i>Частичные неполадки</span><span><i class="down"></i>Недоступен</span><span><i class="unknown"></i>Нет данных</span></div>
+        </section>
+        <section class="method" aria-labelledby="method-title"><h2 id="method-title">Как рассчитывается доступность</h2><p>Проверки выполняются раз в минуту. Процент показывает долю успешных проверок среди известных результатов за выбранный период; частичные неполадки уменьшают этот показатель. Покрытие показывает, для какой части периода есть наблюдения. Серые участки и отключённые функции не считаются успешными проверками.</p><p>Дни истории указаны по UTC, время последней проверки — по Москве. Страница работает отдельно от приложения на том же сервере. При отключении всего сервера или его сети она тоже может быть недоступна; пропуски наблюдений останутся неизвестными.</p><p id="history-start">История появится после начала мониторинга. Данные за прошлое не восстанавливаются задним числом.</p></section>
+      </main>
+      <footer><span>УУТЭ · Операционная платформа</span><span>Наблюдаем. Обновляем. Остаёмся на связи.</span></footer>
+    </div>
+    <noscript>Для автоматического обновления состояния включите JavaScript.</noscript>
+  </body>
+</html>

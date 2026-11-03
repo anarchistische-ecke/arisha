@@ -36,7 +36,7 @@ TOOLS = {'tools/operations/recovery_bundle.py', 'tools/operations/recovery_boots
          'tools/operations/compose_runtime.py',
          'tools/operations/recovery_install.py', 'tools/operations/recovery_jobs.py',
          'tools/operations/provision_roles.py', 'tools/operations/encrypted_backup.py',
-         'tools/operations/backup.py', 'tools/operations/metrics_collector.py',
+         'tools/operations/backup.py', 'tools/operations/metrics_collector.py', 'tools/operations/public_status.py',
          'tools/operations/monitor.py', 'compose.prod.yml', 'deploy/sql/postgres-roles.sql'}
 DEPENDENCIES = {'postgres': POSTGRES_IMAGE, 'proxy': PROXY_IMAGE}
 ARCHITECTURES = {'amd64': ('x86_64', 62), 'arm64': ('aarch64', 183)}
