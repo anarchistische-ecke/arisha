@@ -34,8 +34,9 @@ independent host collector it correctly displays unknown status and no history.
 Core application/database/storage failures make the aggregate unavailable.
 Refresh/report queue failures make it degraded. An unknown required observation
 prevents a healthy aggregate. Disabled components are excluded. Storage and queues
-become unknown when the application itself is down, rather than inventing
-independent failures.
+become unknown when they cannot be observed through the failed application,
+rather than inventing independent failures. A successful direct storage check
+is retained when only the HTTPS gateway is unavailable.
 
 Minute observations are retained for 90 UTC calendar days in a private SQLite
 history under `artifacts/operations/public-status`, capped at 64 MiB. The public

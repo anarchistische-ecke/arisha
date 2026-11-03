@@ -107,6 +107,15 @@ class PublicStatusTest(unittest.TestCase):
             with patch.object(status, 'ROOT', root), patch.object(status.subprocess, 'run', side_effect=subprocess.CalledProcessError(1, 'proxy')):
                 self.assertEqual(status.observe_health('liveness'), 'down')
 
+    def test_gateway_outage_preserves_successfully_observed_storage(self):
+        with patch.object(status, 'observe_health', side_effect=lambda group: 'down' if group == 'liveness' else 'up'), \
+             patch.object(status, 'refresh_enabled', return_value=False), \
+             patch.object(status.metrics, 'probe', return_value=payload()):
+            observed = status.capture()
+        self.assertEqual(observed['storage'], 'up')
+        self.assertEqual(observed['application'], 'down')
+        self.assertEqual(status.overall(observed), 'down')
+
 class StatusBackupTest(unittest.TestCase):
     def test_snapshot_and_restore_keep_observations_but_not_private_metrics(self):
         import backup

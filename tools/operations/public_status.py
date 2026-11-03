@@ -119,9 +119,11 @@ def capture():
                     states['database'] = 'down'
         finally:
             states.update(application=app.result(), storage=storage.result())
-    # Failed liveness means queues/storage cannot be verified, not separately proven failed.
+    # A failed application path cannot prove a separate storage failure. Keep
+    # successful direct storage evidence when only the gateway is unavailable.
     if states['application'] == 'down':
-        states['storage'] = 'unknown'
+        if states['storage'] == 'down':
+            states['storage'] = 'unknown'
         states['exports'] = 'unknown'
     return states
 
