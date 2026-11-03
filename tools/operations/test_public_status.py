@@ -91,6 +91,22 @@ class PublicStatusTest(unittest.TestCase):
         self.assertEqual(observed['exports'], 'unknown')
         self.assertEqual(status.overall(observed), 'down')
 
+    def test_application_observation_includes_the_trusted_https_gateway(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / '.env.production').write_text('APP_HOSTNAME=status.test\nAPP_BIND_IP=192.0.2.1\n')
+            ca = subprocess.CompletedProcess([], 0, b'test certificate', b'')
+            up = subprocess.CompletedProcess([], 0, b'{"status":"UP"}', b'')
+            with patch.object(status, 'ROOT', root), patch.object(status.subprocess, 'run', side_effect=[ca, up]) as run:
+                self.assertEqual(status.observe_health('liveness'), 'up')
+            args = run.call_args.args[0]
+            self.assertIn('--cacert', args)
+            self.assertIn('status.test:443:192.0.2.1', args)
+            self.assertNotIn('--insecure', args)
+            self.assertFalse(Path(args[args.index('--cacert') + 1]).exists())
+            with patch.object(status, 'ROOT', root), patch.object(status.subprocess, 'run', side_effect=subprocess.CalledProcessError(1, 'proxy')):
+                self.assertEqual(status.observe_health('liveness'), 'down')
+
 class StatusBackupTest(unittest.TestCase):
     def test_snapshot_and_restore_keep_observations_but_not_private_metrics(self):
         import backup

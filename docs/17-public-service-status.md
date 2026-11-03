@@ -15,7 +15,10 @@ independent host collector it correctly displays unknown status and no history.
 
 `tools/operations/public_status.py` runs independently once per minute. It records:
 
-- Application: the anonymous liveness probe.
+- Application: the anonymous liveness probe through the actual LAN HTTPS gateway,
+  with the existing internal CA and an explicit host/IP resolution. A stopped
+  Caddy therefore records a service failure, even when Java is still running.
+  The public Internet path remains outside this host-local measurement.
 - Database: a successful read of local aggregate metrics, or a separate `SELECT 1`
   when those metrics cannot be read.
 - Report storage: the status-only storage health group, which actually checks

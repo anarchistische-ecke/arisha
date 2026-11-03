@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 import sqlite3
 import subprocess
+import tempfile
 import time
 
 from backup import ROOT, COMPOSE
@@ -44,11 +45,30 @@ def overall(states):
 
 def observe_health(group):
     try:
+        if group == 'liveness':
+            # Traverse the real HTTPS gateway as well as the application. A
+            # stopped proxy must never leave whole-service history green.
+            settings = {}
+            for line in (ROOT / '.env.production').read_text().splitlines():
+                key, _, value = line.partition('=')
+                if key in ('APP_HOSTNAME', 'APP_BIND_IP'):
+                    settings[key] = value.strip().strip('\"\'')
+            host, address = settings['APP_HOSTNAME'], settings['APP_BIND_IP']
+            certificate = subprocess.run([*COMPOSE, 'exec', '-T', 'proxy', 'cat',
+                '/data/caddy/pki/authorities/local/root.crt'], capture_output=True, timeout=5, check=True).stdout
+            if not 0 < len(certificate) <= 65536:
+                return 'down'
+            with tempfile.TemporaryDirectory(prefix='vzljot-status-ca-') as temporary:
+                ca = Path(temporary) / 'root.crt';ca.write_bytes(certificate)
+                result = subprocess.run(['curl', '--fail', '--silent', '--show-error', '--noproxy', '*',
+                    '--max-time', '6', '--cacert', str(ca), '--resolve', host + ':443:' + address,
+                    'https://' + host + '/actuator/health/liveness'], capture_output=True, timeout=8, check=True)
+            return 'up' if json.loads(result.stdout).get('status') == 'UP' else 'down'
         result = subprocess.run([*COMPOSE, 'exec', '-T', 'app', 'wget', '-q', '-T', '6', '-O', '-',
                                  'http://127.0.0.1:8080/actuator/health/' + group],
                                 capture_output=True, timeout=9, check=True)
         return 'up' if json.loads(result.stdout).get('status') == 'UP' else 'down'
-    except (OSError, ValueError, subprocess.SubprocessError):
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError):
         return 'down'
 
 
