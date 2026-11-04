@@ -666,7 +666,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Bounded local-snapshot search, grouped by active address, reviewed UUTE and device. Literal case-insensitive substrings or exact source/UUID identity. Each group returns at most limit matches in stable title/UUID order; hasMore asks the user to refine the query. Does not contact external sources or search unimplemented issues. */
+        /** @description Bounded local search grouped by active address, reviewed UUTE, active device and persisted issue. Literal case-insensitive substrings or exact source/UUID/INC identity. Reference groups use title/UUID order; issues use updatedAt/UUID descending and remain discoverable after closure or source inactivity. Each group returns at most limit matches with explicit hasMore. For ISSUE, observedAt carries the application update time. Does not contact external sources or infer issues from retained Sheet cells. */
         get: operations["searchInventory"];
         put?: never;
         post?: never;
@@ -2134,7 +2134,7 @@ export interface components {
         };
         InventorySearchGroup: {
             /** @enum {string} */
-            kind: "ADDRESS" | "UUTE" | "DEVICE";
+            kind: "ADDRESS" | "UUTE" | "DEVICE" | "ISSUE";
             hasMore: boolean;
             items: components["schemas"]["InventorySearchMatch"][];
         };

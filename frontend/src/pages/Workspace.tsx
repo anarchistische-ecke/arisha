@@ -51,7 +51,7 @@ export function Workspace({ session, onSignedOut }: { session: Session; onSigned
       <header className="topbar">
         <div className="brand top-brand"><Mark /><span>УУТЭ</span><small>Operations</small></div>
         {session.permissions.includes('inventory.read') && <GlobalSearch onOpen={target => {
-          navigate(target.kind === 'DEVICE' ? 'devices' : 'uutes', target)
+          navigate(target.kind === 'ISSUE' ? 'issues' : target.kind === 'DEVICE' ? 'devices' : 'uutes', target)
         }} />}
         <div className="top-actions">
           {session.permissions.includes('readings.read') && <button ref={jobsButton} className="icon-button" aria-label="Фоновые задания" title="Фоновые задания"
@@ -91,7 +91,7 @@ export function Workspace({ session, onSignedOut }: { session: Session; onSigned
           : <UuteRegistry key={searchTarget ? `${searchTarget.id}:${searchTarget.revision}` : 'registry'} session={session} initialDetailId={searchTarget?.kind === 'UUTE' ? searchTarget.id : undefined} />)}
         {page === 'devices' && <DeviceRegistry key={searchTarget ? `${searchTarget.id}:${searchTarget.revision}` : 'registry'} session={session} initialDetailId={searchTarget?.kind === 'DEVICE' ? searchTarget.id : undefined} />}
         {page === 'history' && <HistoryPage />}
-        {page === 'issues' && <IssuesPage session={session} onUute={id => navigate('uutes', { kind: 'UUTE', id })} onDevice={id => navigate('devices', { kind: 'DEVICE', id })} />}
+        {page === 'issues' && <IssuesPage key={searchTarget ? `${searchTarget.id}:${searchTarget.revision}` : 'issues'} initialDetailId={searchTarget?.kind === 'ISSUE' ? searchTarget.id : undefined} session={session} onUute={id => navigate('uutes', { kind: 'UUTE', id })} onDevice={id => navigate('devices', { kind: 'DEVICE', id })} />}
         {page === 'reports' && <ModulePage page={page} />}
         {page === 'admin' && <AdminPage session={session} />}
       </main>

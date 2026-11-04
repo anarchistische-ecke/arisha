@@ -66,6 +66,20 @@ class InventorySearchService {
                             coalesce(d.type_name,'')) LIKE ? ESCAPE '!'
                         OR d.external_device_id::text = ? OR d.id::text = ?)
                     ORDER BY lower(d.name), d.id LIMIT ?
+                    """, pattern, q, limit),
+                group("ISSUE", """
+                    SELECT issue.id, 'INC-' || issue.sequence_number || ' · ' ||
+                           left(issue.field_values->>'description',160) title,
+                           concat_ws(' · ',a.canonical_full_path,n.name,d.name,d.serial) subtitle,
+                           issue.updated_at observed_at,n.installation_id
+                    FROM issue JOIN uute_binding b ON b.id=issue.uute_binding_id
+                    JOIN vz_node_ref n ON n.id=b.node_id
+                    LEFT JOIN vz_address_ref a ON a.id=n.address_id
+                    LEFT JOIN vz_device_ref d ON d.id=issue.device_id
+                    WHERE lower(concat_ws(' ','INC-' || issue.sequence_number,
+                        issue.field_values->>'description',a.canonical_full_path,n.name,d.name,d.serial)) LIKE ? ESCAPE '!'
+                        OR issue.id::text=? OR issue.sequence_number::text=?
+                    ORDER BY issue.updated_at DESC,issue.id DESC LIMIT ?
                     """, pattern, q, limit)));
     }
 

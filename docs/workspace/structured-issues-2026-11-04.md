@@ -108,8 +108,17 @@ full gate on the final issue source.
 
 ## Remaining delivery work
 
-Registry rollups/global search integration, representative load checks and full
-release verification remain.
+Global search now has a bounded ISSUE group using persisted UUID/INC identity,
+description and linked address/device context. Closed issues and inactive historical
+relations remain discoverable. Results carry application update time, labelled
+«Изменено»; selecting a result opens/reopens the issue card by UUID on the same page.
+Literal wildcard behavior, bounded results, stable tie-breakers and exclusion of
+work-log/command payloads are covered by actual PostgreSQL tests. The updated
+focused suite passes **51 backend tests with zero skips** and all **149 frontend
+tests** pass. The browser flow now additionally opens the same issue by INC and UUID.
+A new complete gate is required for this final search source.
+
+Registry rollups, representative load checks and full release verification remain.
 The source workbook's historical issue fields are still retained provenance;
 their reviewed baseline import/normalization, Sheet bridge, event consumption,
 shadow projection and conflict reconciliation remain part of the readiness plan.

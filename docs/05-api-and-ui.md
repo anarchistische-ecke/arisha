@@ -549,18 +549,24 @@ read capability is enabled.
 The workspace header searches the local read model under `inventory.read`.
 `GET /search` accepts 1–120 non-control characters and at most ten results per
 group (default five). It returns active addresses, active reviewed UUTE bindings
-whose source node/address/scheme are active, and active devices. Names, address
+whose source node/address/scheme are active, active devices and persisted structured
+issues (including closed issues and historical source relations). Names, address
 paths, serials/contracts and exact UUID/source IDs are searchable within their
 corresponding groups. SQL wildcard characters are literal text; results have
-stable title/UUID order, explicit per-group `hasMore`, observation timestamps
-and synthetic provenance. The three bounded queries share a read-only repeatable
+stable title/UUID order for references and updated-time/UUID order for issues,
+explicit per-group `hasMore`, timestamps and synthetic provenance. Issue results
+include their INC number, bounded description and linked address/device context;
+private command bodies and work-log text are not search payloads. The four bounded
+queries share a read-only repeatable
 snapshot and have individual three-second query timeouts. No external connector
-is called. Unimported approvals and unimplemented issues create no search results.
+is called. Unimported approvals and uncreated historical issue cells create no
+search results. Issue `observedAt` carries application updatedAt and is labelled
+«Изменено» in the SPA; it is not presented as a Vzljot observation.
 
 The Russian result panel debounces input, aborts superseded/closed requests,
 ignores late responses and provides retry/empty/truncated feedback. Ctrl/Command+K
 focuses search; Tab/Enter activate results and Escape closes the panel and returns
-focus. Device/UUTE results open existing authoritative cards by UUID, including
+focus. Device/UUTE/issue results open existing authoritative cards by UUID, including
 reopening the same card. Address results open an address detail page with paged
 active nodes, clearly distinguishing nodes from reviewed business UUTEs.
 

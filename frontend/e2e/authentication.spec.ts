@@ -699,5 +699,15 @@ test.describe.serial('real backend authentication', () => {
     await detail.getByRole('button', { name: 'Закрыть карточку', exact: true }).click()
     await expect(blocked).toContainText('Browser draft must survive')
     await page.screenshot({ path: testInfo.outputPath('issue-board.png'), fullPage: true })
+    for (const query of [number, issueId]) {
+      await page.getByRole('textbox', { name: 'Глобальный поиск', exact: true }).fill(query)
+      const search=page.getByRole('region', { name: 'Результаты глобального поиска', exact: true })
+      const matches=search.getByRole('region', { name: 'Неисправности', exact: true })
+      await expect(matches).toContainText('Изменено:')
+      await matches.getByRole('button', { name: new RegExp(number+' · Browser draft must survive') }).click()
+      await expect(detail.getByRole('heading', { name: number, exact: true })).toBeVisible()
+      await detail.getByRole('button', { name: 'Закрыть карточку', exact: true }).click()
+    }
+
   })
 })

@@ -11,11 +11,11 @@ import { useInventoryPage } from './useInventoryPage'
 import './issues.css'
 
 const emptyFilters = { q: '', uuteId: '', deviceId: '', assigneeId: '', priority: '', state: '', category: '', zhes: '', rso: '', due: '', dueFrom: '', dueTo: '' }
-export function IssuesPage({ session, onUute, onDevice }: { session: Session; onUute: (id: string) => void; onDevice: (id: string) => void }) {
+export function IssuesPage({ session, onUute, onDevice, initialDetailId }: { initialDetailId?: string; session: Session; onUute: (id: string) => void; onDevice: (id: string) => void }) {
   const [draft, setDraft] = useState(emptyFilters)
   const [filters, setFilters] = useState(emptyFilters)
   const [view, setView] = useState<'list' | 'board'>('list')
-  const [selected, setSelected] = useState<{ id: string; target?: IssueState } | null>(null)
+  const [selected, setSelected] = useState<{ id: string; target?: IssueState } | null>(initialDetailId ? { id: initialDetailId } : null)
   const [creating, setCreating] = useState(false)
   const [problem, setProblem] = useState('')
   const lastFocus = useRef<HTMLElement | null>(null)
