@@ -28,3 +28,4 @@ deploy/inventory-permit/*
 
 # The verified release runner's private, host-specific immutable image selection.
 deploy/compose.release.json
+deploy/private-baselines/

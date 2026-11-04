@@ -16,6 +16,8 @@ from revalidate_bindings import binding_context, compare_approved, reconcile_ret
 
 SHEET = 'Текущее состояние УУТЭ'
 COLUMNS = [chr(64 + n) if n <= 26 else 'A' + chr(64 + n - 26) for n in range(1, 45)]
+INPUT_ROLES = ('old_report', 'old_identity', 'old_packet', 'decisions', 'current_identity',
+               'current_report', 'current_packet', 'revalidation', 'workbook', 'inventory', 'field_map')
 
 
 def build_plan(report, current_packet, decisions, continuity, inventory, evidence, identity=None):
@@ -138,6 +140,10 @@ def prepare(args):
     write_new(args.output / 'plan.json', plan)
     summary['planFileSha256'] = sha(args.output / 'plan.json')
     write_new(args.output / 'summary.json', summary)
+    write_new(args.output / 'inputs.json', {
+        'version': 'uute-baseline-inputs-v1', 'planFileSha256': summary['planFileSha256'],
+        'files': {role: {'path': str(getattr(args, role).absolute()), 'sha256': sha(getattr(args, role))}
+                  for role in INPUT_ROLES}})
     return summary
 
 

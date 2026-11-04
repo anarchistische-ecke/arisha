@@ -33,6 +33,7 @@ TOOLS = {'tools/operations/recovery_bundle.py', 'tools/operations/recovery_boots
          'tools/operations/isolated_upgrade.py',
          'tools/operations/release_rollback.py', 'tools/operations/release_preflight.py',
          'tools/operations/release_schema.py',
+         'tools/operations/stage_uute_baseline.py', 'tools/discovery/prepare_uute_import.py',
          'tools/operations/compose_runtime.py',
          'tools/operations/recovery_install.py', 'tools/operations/recovery_jobs.py',
          'tools/operations/provision_roles.py', 'tools/operations/encrypted_backup.py',

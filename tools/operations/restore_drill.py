@@ -20,6 +20,7 @@ from durable_inventory_restore import verify as verify_durable_inventory
 from recovery_preflight import verify_backup
 from runtime_images import POSTGRES_IMAGE, PROXY_IMAGE, immutable_image
 from release_schema import capture as schema_contract
+from stage_uute_baseline import verify_imported as verify_imported_baselines
 import json
 from pathlib import Path
 import secrets
@@ -757,6 +758,7 @@ def main():
         for table in sql("SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename").splitlines():
             quoted = '"' + table.replace('"', '""') + '"'
             counts[table] = int(sql('SELECT count(*) FROM public.' + quoted))
+        baseline_preservation=verify_imported_baselines(directory/'configuration',sql)
         # Check all non-expired artifacts against the database, not just the archive manifest.
         artifacts = sql("SELECT relative_path || '|' || sha256 || '|' || size_bytes FROM artifact WHERE expired_at IS NULL")
         verified = 0
@@ -904,6 +906,7 @@ def main():
                   'production_modified': False}
         report['image_validation'] = image_validation
         report['recovery_preflight'] = recovery_preflight
+        report['baseline_preservation'] = baseline_preservation
         report['migration_validation'] = migration_validation
         schema_after = schema_contract(sql)
         report['migration_history_before'] = schema_before
