@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise the health query through V19 in an isolated synthetic PostgreSQL instance."""
+"""Exercise the health query through V20 in an isolated synthetic PostgreSQL instance."""
 import argparse
 from datetime import datetime, timezone
 import hashlib
@@ -33,9 +33,11 @@ def exercise(directory, realtime=False):
     scenarios = []
     migrations = ROOT / 'backend/src/main/resources/db/migration'
     files = sorted(migrations.glob('V*__*.sql'), key=lambda path: int(path.name.split('__')[0][1:]))
-    # V18/V19 add independent import/profile tables; the health query still reads the
-    # same publication/control/runtime contracts. Exercise all current migrations.
-    if not files or int(files[-1].name.split('__')[0][1:]) != 19:
+    # V18/V19 add import/profile tables and V20 adds application-owned issue tables
+    # and issue-only triggers. None modifies the publication/control/runtime tables
+    # read by the monitor or collector. Apply every reviewed migration, including
+    # V20, and refuse a new or missing schema revision until separately reviewed.
+    if [int(path.name.split('__')[0][1:]) for path in files] != list(range(1,21)):
         raise RuntimeError('INVENTORY_HEALTH_DRILL_SCHEMA_REVIEW_REQUIRED')
     created = False
     env = {key: value for key, value in os.environ.items() if not key.startswith(('POSTGRES_', 'PG'))}

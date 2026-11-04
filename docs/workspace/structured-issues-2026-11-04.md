@@ -86,7 +86,15 @@ The 42-test PostgreSQL regression also passes after the assignee-name projection
 A new real-backend Chromium workflow covers creation, assignment, decimal quantities,
 comments, blocking/resuming, verified resolution, reopening, concurrent editing,
 draft-close protection, board drag confirmation and narrow-screen screenshots.
-The full gate and that new browser workflow are pending execution at this commit.
+The first full gate passes all **425 backend tests with zero skips**, the real
+runtime-role boundary and discovery checks. It stops at the monitor's deliberate
+V19 schema-review guard. V20 creates only application-owned issue tables/functions
+and issue-only triggers; it does not change the publication/control/runtime tables
+read by health queries. The synthetic monitor/collector rehearsal is now reviewed
+through V20 and refuses missing or newer migrations. Its actual-PostgreSQL check
+must include V20. The first failure evidence is retained under
+`artifacts/verification/20261104T200659Z-bigwork-verify-263e1ad4ab3c/`.
+The new full gate and real-browser workflow remain pending at this commit.
 
 ## Remaining delivery work
 

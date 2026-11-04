@@ -31,6 +31,7 @@ class InventoryActivationTest(unittest.TestCase):
             self.assertEqual('VERIFIED',report['status'])
             self.assertFalse(report['productionModified'])
             self.assertFalse(report['vendorSourceAccessed'])
+            self.assertIn('V20__structured_issues.sql',report['schemaMigrations'])
             self.assertTrue(report['containerRemoved'])
             cases={case['case'] for case in report['scenarios']}
             self.assertTrue({'audited-active-current','paused-over-obsolete-publication',
