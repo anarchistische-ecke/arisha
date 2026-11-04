@@ -23,7 +23,8 @@ export function IssueDetail({ id, target, session, dictionaries, onClose, onSave
   function closeAction() { if (confirmIssueClose(dirty)) { setDirty(false); setAction(null); detail.retry() } }
   function saved() { setDirty(false); setAction(null); setNotice('Изменение сохранено.'); detail.retry(); setRevision(value => value + 1); onSaved() }
   return <InventoryInspector label="Карточка неисправности" onClose={() => { if (confirmIssueClose(dirty)) onClose() }}>
-    <div className="panel-heading"><h2>{issue ? `INC-${issue.number}` : 'Неисправность'}</h2><button type="button" className="secondary" data-inspector-close onClick={() => { if (confirmIssueClose(dirty)) onClose() }}>Закрыть карточку</button></div>
+    <header className="inspector-header"><h2>{issue ? `INC-${issue.number}` : 'Неисправность'}</h2><button type="button" className="secondary" data-inspector-close onClick={() => { if (confirmIssueClose(dirty)) onClose() }}>Закрыть карточку</button></header>
+    <div className="inspector-body issue-inspector-body">
     {detail.loading && <p role="status">Загрузка неисправности…</p>}
     {detail.error && <p role="alert">{detail.error} <button type="button" onClick={detail.retry}>Повторить загрузку неисправности</button></p>}
     {notice && <p role="status">{notice}</p>}
@@ -46,6 +47,7 @@ export function IssueDetail({ id, target, session, dictionaries, onClose, onSave
       {action === 'comment' && canEdit && <IssueCommentForm issue={issue} onDirty={setDirty} onCancel={closeAction} onSaved={saved} />}
       <IssueJournal key={`${id}:${revision}`} id={id} />
     </>}
+    </div>
   </InventoryInspector>
 }
 function IssueRelations({ issue, disabled, onUute, onDevice }: { issue: Issue; disabled: boolean; onUute: (id: string) => void; onDevice: (id: string) => void }) {

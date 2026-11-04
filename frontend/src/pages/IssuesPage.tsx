@@ -79,5 +79,5 @@ function CreateIssue({ session, dictionaries, onClose, onSaved }: { session: Ses
   const [dirty, setDirty] = useState(false)
   useIssueDraftGuard(dirty)
   const close = () => { if (confirmIssueClose(dirty)) onClose() }
-  return <InventoryInspector label="Новая неисправность" onClose={close}><div className="panel-heading"><h2>Создать неисправность</h2><button className="secondary" data-inspector-close onClick={close}>Закрыть карточку</button></div><IssueEditor session={session} dictionaries={dictionaries} onSaved={onSaved} onCancel={close} onDirty={setDirty} /></InventoryInspector>
+  return <InventoryInspector label="Новая неисправность" onClose={close}><header className="inspector-header"><h2>Создать неисправность</h2><button className="secondary" data-inspector-close onClick={close}>Закрыть карточку</button></header><div className="inspector-body issue-inspector-body"><IssueEditor session={session} dictionaries={dictionaries} onSaved={onSaved} onCancel={close} onDirty={setDirty} /></div></InventoryInspector>
 }

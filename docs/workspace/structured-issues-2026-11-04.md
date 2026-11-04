@@ -94,12 +94,22 @@ read by health queries. The synthetic monitor/collector rehearsal is now reviewe
 through V20 and refuses missing or newer migrations. Its actual-PostgreSQL check
 must include V20. The first failure evidence is retained under
 `artifacts/verification/20261104T200659Z-bigwork-verify-263e1ad4ab3c/`.
-The new full gate and real-browser workflow remain pending at this commit.
+The next gate passes the backend, operator, frontend and first 16 browser checks.
+The issue browser first exposed exact-label lookups that included existing control
+text. Those locators now use textbox/combobox roles with accessible names. No
+application data was changed to satisfy the test. The issue inspector now uses
+the established padded header/body layout and readable labels on narrow screens.
+All **17 real-backend Chromium workflows pass** in the fresh synthetic environment
+`artifacts/verification/issue-browser-eee539971b/` (26.5 seconds), including the
+complete issue lifecycle, concurrent change recovery, original-key retries through
+API regressions, work log, assignment and drag confirmation. Desktop and 390px
+screenshots were inspected. This browser-only run does not substitute for a fresh
+full gate on the final issue source.
 
 ## Remaining delivery work
 
-Registry rollups/global search integration, representative load checks, browser
-visual review and full release verification remain.
+Registry rollups/global search integration, representative load checks and full
+release verification remain.
 The source workbook's historical issue fields are still retained provenance;
 their reviewed baseline import/normalization, Sheet bridge, event consumption,
 shadow projection and conflict reconciliation remain part of the readiness plan.
