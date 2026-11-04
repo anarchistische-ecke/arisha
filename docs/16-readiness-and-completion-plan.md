@@ -15,13 +15,24 @@ image and retained-data import/operational fallback rehearsal pass. It is deploy
 and verified on V19 following encrypted upgrade/fallback and exact recovery
 preparation. Live administrator login, initial-import explanation, dictionaries,
 History filter and six public assets pass; production remains zero business УУТЭ
-and one pilot device. A fresh deployed-image encrypted backup is verified and the
-actual archived-bundle exercise is running. The
+and one pilot device. A fresh deployed-image encrypted backup and actual archived
+bootstrap exercise pass (441.05 seconds). The exact V19/V18 FULL compatibility
+drill also passes (177.82 seconds). The
 [original-source preservation step](workspace/baseline-source-preservation-2026-11-04.md)
 retains the whole reviewed workbook and input evidence in the encrypted-backup
 scope, and recovery rejects a committed import whose originals are missing.
 These changes do not resolve pending business mappings or complete the issue,
 Sheet coexistence, guarded source-write or reporting work.
+
+The [concrete live data rollout](workspace/native-data-rollout-2026-11-04.md)
+uses a fresh V19 consistent source capture and full identity revalidation:
+40 addresses, 386 nodes, 2,247 devices, 2,269 attachments and 385 schemes;
+182 prior bindings remain unchanged and one still needs review. Its separate
+scope/date decision has been requested from the owner and is not yet recorded.
+The structured issue backend is implemented in isolated branch
+`codex/readiness-issues-20261104`, with 42 targeted backend tests and actual runtime
+role checks passing. API documentation/generated types and the issues UI remain
+in development; no V20 code or issue records have been deployed.
 
 The [reviewed УУТЭ baseline importer](workspace/reviewed-uute-baseline-import-2026-11-04.md)
 passes its full gate and a Linux retained-data rehearsal of all 182 eligible

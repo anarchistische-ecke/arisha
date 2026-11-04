@@ -73,8 +73,10 @@ an actual published pointer with `installationId`, `generation`, `ownerEpoch`,
 The input arguments are `--old-report`, `--old-identity`, `--old-packet`,
 `--decisions`, `--current-identity`, `--current-report`, `--current-packet`,
 `--revalidation`, `--workbook`, `--inventory`, `--output` and optionally
-`--field-map`. Outputs are a new private directory containing `plan.json` and
-`summary.json`. Existing evidence is never overwritten.
+`--field-map`. Outputs are a new private directory containing `plan.json`,
+`summary.json` and private `inputs.json` with original input paths/hashes for the
+[source-preservation step](baseline-source-preservation-2026-11-04.md).
+Existing evidence is never overwritten.
 
 The administrator previews the plan with
 `POST /api/v1/administration/uute-imports/preview`. Applying it uses
@@ -86,8 +88,10 @@ the actual account/session under the shared account-management lock.
 
 An import requires existing FULL ownership and the exact publication generation,
 epoch, schema fingerprint and content hash. It rechecks the selected active
-device/node/attachment/scheme relationships and calculator serials under the
-shared publication lock. It cannot turn PILOT ownership into FULL, overwrite an
+device/node/attachment/scheme relationships, calculator serials and exact reviewed
+node/device/type/address-ancestry/scheme context under the shared publication
+lock. A newer generation pointer cannot authorize changed reviewed context.
+It cannot turn PILOT ownership into FULL, overwrite an
 existing business binding, or import only the successful half of a blocked batch.
 
 Business IDs derive from installation/node/scheme identity. Workbook coordinates

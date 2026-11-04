@@ -122,8 +122,11 @@ VERIFIED_LOCAL. The deployed alias is
 `artifacts/releases/operational-profiles-deployed-20261104/`; the original
 BUILT_VERIFIED_NOT_DEPLOYED build record remains unchanged. The fresh standalone
 recovery bundle is packaged under `backups/recovery-bundles/operational-profiles-20261104/`.
-Its actual archived bootstrap exercise is running under
-`artifacts/releases/operational-profiles-bundle-exercise-20261104/`.
+Its actual archived bootstrap exercise passed in **441.05 seconds** under
+`artifacts/releases/operational-profiles-bundle-exercise-20261104/`, scope
+ISOLATED_BUNDLE_BOOTSTRAP, production unchanged and owned restore resources
+removed. The preserved-baseline verifier ran successfully against the current
+zero-import database.
 The first launcher invocation rejected an unsupported positional argument before
 starting an exercise; the corrected invocation uses `--operation exercise` and
 reuses the already verified bundle. Original operator logs are retained.
@@ -131,6 +134,12 @@ reuses the already verified bundle. Original operator logs are retained.
 This release does not activate wider inventory or import the 182 eligible
 business rows into production. Isolated recovery evidence does not complete the
 remaining full-host exercise, business-data acceptance or departmental handover.
+
+The exact deployed V19 image also passed its four-phase FULL inventory
+compatibility drill in 177.82 seconds, with the V18 image as fallback and source
+calls forbidden. Fresh deployed-adapter capture and full-identity revalidation
+are retained on Linux. The [concrete data rollout proposal](native-data-rollout-2026-11-04.md)
+is ready for the separate owner scope/date decision; its template remains DEFER.
 
 This does not complete Phase 2. The operational registry's full status/filter
 workflow, historical OPS normalization/import, issue lifecycle, assignments,
