@@ -1,10 +1,69 @@
-# Proposed live read-only inventory and reviewed УУТЭ rollout
+# Live read-only inventory and reviewed УУТЭ rollout
 
-The V19 application is deployed and verified. This proposal is prepared for the
-owner's scope/date decision; it has not been applied. Production still has the
-one-device pilot and zero business УУТЭ records.
+The owner explicitly approved this concrete rollout in the active chat. It was
+applied on **5 November 2026 Moscow time** using the existing deployed V19 image;
+no V20 issue code was released. Production now has **182 reviewed УУТЭ records**
+and complete read-only Vzljot inventory. Source-local timestamps and calendar
+dates remain unchanged; vendor and Google Sheets writes remain disabled.
 
-## Concrete effect
+## Applied rollout
+
+- Scope/date approval is retained separately as
+  `artifacts/discovery/native-handoff-20261104-v19/owner-approved-20261105.json`.
+  The original DEFER template and packet remain unchanged.
+- Process, system/user services and scheduler inspection found no separate legacy
+  inventory writer. The authenticated FULL handoff atomically fences the in-app
+  pilot topology publisher while retaining its reading refresh. Source/image,
+  scope/date, technical retirement and actual V19/V18 FULL compatibility evidence
+  were validated before registration.
+- Handoff and first publication completed at `2026-11-04T21:18:42.277167+00:00`:
+  40 addresses, 386 nodes, 2,247 devices, 2,269 attachments and 385 schemes;
+  FULL owner epoch 1. Native scheduling stayed disabled during preview/backup/import
+  to hold the actual publication pointer stable without inventing an owner epoch.
+- All 182 unchanged mappings passed the authenticated live preview. Fourteen
+  original input files were reproduced/preserved, then verified byte-for-byte
+  inside encrypted recovery point `20261104T212505.374461Z.tar.gz.age`, including
+  its backup manifest. Verification streamed decryption without extracting another
+  plaintext copy to disk.
+- Import committed at `2026-11-04T21:30:35.680820+00:00`, receipt
+  `09b2eda4-c8b0-40a5-bf99-4c99dc003991`, plan SHA-256
+  `838f8144cd898be393d76a9c05d3577968b4e9bf5b0d24fe5b826b8039c19ab9`.
+  Pagination reconciles 182 unique reviewed records and 182 matching History events.
+  The initial-import warning is gone. The one changed approval and unresolved rows
+  were not imported; original reviewer/timestamps remain provenance.
+- Scheduled native refresh is re-enabled and verified through later successful
+  generations, retaining all 182 records and the 168 pilot reading rows. No source
+  write was enabled and the application image remains `b63fb1da…` on V19.
+- Fresh post-import encrypted backup is VERIFIED_LOCAL at
+  `2026-11-04T21:38:24.121768+00:00`, archive
+  `20261104T213742.596173Z.tar.gz.age`. The populated FULL restore exercise now **passes** in 443.89 seconds at
+  `artifacts/releases/native-live-restore-20261105-r3/restore-verification.json`.
+  It verifies the committed import against its preserved original files, trusted
+  HTTPS, reading/selected XLSX exports, runtime roles, users, History, jobs/events,
+  search and durable restart/artifact/receipt recovery, with production unchanged
+  and owned resources removed. Its first attempts exposed old reading-marker and
+  PILOT-only diagnostic assumptions; their failure evidence remains retained. The reading
+  selector now uses the independent reading pointer and an actually retained
+  device; a real synthetic PostgreSQL regression passes. The diagnostics exercise
+  retains existing FULL rows while scoping faults to its own synthetic UUID.
+- Final live verification at `2026-11-04T23:02:04.065639+00:00` observes generation
+  82, fresh/error-free native refresh, FULL ACTIVE epoch 1, all approved inventory
+  counts, 182 reviewed УУТЭ and 168 retained pilot readings. All **8,008 source
+  cell values**, original reviewers/approval instants, reference profiles and 182
+  outbox events reconcile. The corrected operator suite passes 338 tests.
+- The standalone archived recovery bundle must still be rebuilt from fully
+  verified updated operator source and exercised against this populated recovery
+  point; the earlier V19 bundle remains evidence for its earlier pilot backup.
+  This direct populated restore does not claim that the bundle refresh is complete.
+
+Private operator evidence is under
+`artifacts/releases/native-live-rollout-20261105/` on Linux. Real source rows,
+workbooks, plans, credentials and encrypted recovery material remain there.
+The broader readiness plan, reading semantics, unresolved mappings, Sheet bridge,
+issue delivery, source-write safeguards, reports and handover remain open.
+
+
+## Original reviewed proposal
 
 The complete read-only Vzljot topology would populate the local application cache:
 **40 addresses, 386 nodes, 2,247 devices, 2,269 attachments and 385 schemes** in the
@@ -67,7 +126,7 @@ Private Linux records under `/home/appserver/vzljot-operations`:
 - `artifacts/releases/operational-profiles-native-full-20261104/`
 - `artifacts/releases/operational-profiles-bundle-exercise-20261104/`
 
-The scope/date decision template remains DEFER. Hash-bound scope approval is a
-separate owner decision from the earlier identity matches; it does not accept
-reading/channel/quality semantics, reporting parity or the full readiness plan.
-No reviewer signature or new owner decision is fabricated by these tools.
+The retained scope/date template remains DEFER; the separate explicit owner approval
+above authorized this applied rollout. It does not accept reading/channel/quality
+semantics, reporting parity or the full readiness plan. Tools do not authenticate
+a reviewer or fabricate a signature.

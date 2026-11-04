@@ -5,8 +5,8 @@
 This V19 release implements manual operational-profile editing for an active
 УУТЭ with a reviewed binding. Source `0c0b1a95f218027e6b9a652a17b34a91d8b2bc9e`
 passes the full gate and its saved Linux image is deployed and verified.
-Production is V19 with zero
-business УУТЭ records. The initial-import empty state now has an explicit API
+Production is V19 with **182 reviewed business УУТЭ records** after the
+[explicitly approved full inventory/import rollout](native-data-rollout-2026-11-04.md). The initial-import empty state now has an explicit API
 warning and explains why connecting Vzljot does not populate the business register;
 a zero-result search after import retains the ordinary filtered-empty message.
 

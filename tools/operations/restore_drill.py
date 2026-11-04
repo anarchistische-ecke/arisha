@@ -14,6 +14,7 @@ from user_administration_restore import verify_users
 from login_source_restore import verify_login_source
 from inventory_diagnostics_restore import verify_inventory_metrics
 from restore_image import verify_image
+from pilot_reading_restore import retained_reading_config
 from owned_process import install_termination_handler
 from isolated_upgrade import migrate as migrate_isolated, require_isolated
 from durable_inventory_restore import verify as verify_durable_inventory
@@ -825,14 +826,7 @@ def main():
                     " RETURNING id) INSERT INTO user_role(user_id,role_code,granted_at) "
                     "SELECT id,'VIEWER',now() FROM users")
         if args.reading_xlsx:
-            reading_config = json.loads(sql("""
-                SELECT json_build_object('deviceId', d.id, 'externalId', d.external_device_id,
-                    'start', s.period_start, 'end', s.period_end)
-                FROM vz_device_ref d JOIN vzljot_installation i ON i.id=d.installation_id
-                JOIN pilot_snapshot s ON s.version=i.recognized_mapping_version
-                WHERE d.active AND d.installation_id='25dddb59-781d-48c4-9c2d-8f090b5b5df1'
-                ORDER BY d.external_device_id LIMIT 1
-                """))
+            reading_config = retained_reading_config(sql)
         pilot_arguments = (['-e', 'VZLJOT_PILOT_ENABLED=true', '-e', 'VZLJOT_PILOT_AUTO_REFRESH_ENABLED=false',
                             '-e', 'VZLJOT_PILOT_DEVICE_IDS=' + str(reading_config['externalId']),
                             '-e', 'VZLJOT_PILOT_START=' + reading_config['start'],
