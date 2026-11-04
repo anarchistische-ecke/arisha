@@ -2,7 +2,9 @@
 
 ## Current state
 
-The V18 importer is deployed and verified; production data remains the limited
+The reviewed importer is deployed and verified within the
+[V19 operational-profile release](operational-profiles-2026-11-04.md); production
+data remains the limited
 pilot: zero business УУТЭ bindings, one active device, one node, two addresses and
 no schemes. Public access and a working login do not populate the business
 register. The importer passed its complete gate, an actual retained-data Linux
@@ -10,7 +12,7 @@ rehearsal, saved-image fallback/return, encrypted upgrade preparation and an
 archived recovery-bundle bootstrap. No production baseline import or FULL
 inventory activation has occurred.
 
-Deployment completed at `2026-11-04T11:52:49.941540+00:00`, image
+The earlier V18 deployment completed at `2026-11-04T11:52:49.941540+00:00`, image
 `49336a7a0c01df94940194506a5e3f19ca06ae9bfc7714734a5ccef69dca6fff`,
 source `2bcdf63fa829b87b3b7f553dafb9ac19c05c53f7`. Authenticated verification
 confirmed the retained administrator account, readable original password-reset

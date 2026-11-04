@@ -11,8 +11,12 @@ The [operational-profile candidate](workspace/operational-profiles-2026-11-04.md
 adds versioned manual editing, controlled dictionaries, conflict resolution and
 shared/embedded audit history. Its full gate (401 backend tests with zero skips,
 153 discovery, 337 operator, 135 frontend and 16 browser workflows), saved Linux
-image and retained-data import/operational fallback rehearsal pass. Encrypted
-upgrade/recovery preparation is running; it is not deployed. The
+image and retained-data import/operational fallback rehearsal pass. It is deployed
+and verified on V19 following encrypted upgrade/fallback and exact recovery
+preparation. Live administrator login, initial-import explanation, dictionaries,
+History filter and six public assets pass; production remains zero business УУТЭ
+and one pilot device. A fresh deployed-image encrypted backup is verified and the
+actual archived-bundle exercise is running. The
 [original-source preservation step](workspace/baseline-source-preservation-2026-11-04.md)
 retains the whole reviewed workbook and input evidence in the encrypted-backup
 scope, and recovery rejects a committed import whose originals are missing.

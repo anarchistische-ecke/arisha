@@ -2,10 +2,10 @@
 
 ## Scope and deployment state
 
-This V19 candidate implements manual operational-profile editing for an active
+This V19 release implements manual operational-profile editing for an active
 УУТЭ with a reviewed binding. Source `0c0b1a95f218027e6b9a652a17b34a91d8b2bc9e`
-passes the full gate and its saved Linux image is verified; it is not
-deployed. Production is V18 with zero
+passes the full gate and its saved Linux image is deployed and verified.
+Production is V19 with zero
 business УУТЭ records. The initial-import empty state now has an explicit API
 warning and explains why connecting Vzljot does not populate the business register;
 a zero-result search after import retains the ordinary filtered-empty message.
@@ -102,12 +102,35 @@ record is retained. All disposable resources were removed. This rehearsed
 retained source data in isolated services, not the native publisher or production
 activation, and recorded no new owner decisions.
 
-Encrypted production preparation is running at
-`artifacts/releases/operational-profiles-preparation-20261104/`, initially at
-COMPATIBILITY_BACKUP with status PREPARING_NOT_DEPLOYED. Upgrade/fallback and
-exact recovery checks must pass before a runtime image switch. This work does
-not activate wider inventory or import the 182 eligible business rows into
-production.
+Encrypted production preparation completed at
+`2026-11-04T16:59:55.248254+00:00` under
+`artifacts/releases/operational-profiles-preparation-20261104/`. Its candidate
+upgrade, fallback/return and fresh exact-image recovery proofs passed.
+Deployment completed at `2026-11-04T17:06:39.539205+00:00` in 339.99 seconds;
+`artifacts/releases/operational-profiles-application-20261104/execution.json`
+is DEPLOYED_VERIFIED. Schema V19, trusted HTTPS, role boundaries and all six
+static assets were verified; existing mounts/configuration/trust were preserved.
+
+Authenticated administrator verification passed using the existing account and
+unchanged password. Its original password-recovery audit is readable, the
+initial-import warning is present, all 17 seeded dictionary entries are available
+and the operational History filter works. The verification session logged out.
+The live scope remains zero business УУТЭ and one active pilot device.
+
+A fresh encrypted backup completed at `2026-11-04T17:09:18.741014+00:00`, status
+VERIFIED_LOCAL. The deployed alias is
+`artifacts/releases/operational-profiles-deployed-20261104/`; the original
+BUILT_VERIFIED_NOT_DEPLOYED build record remains unchanged. The fresh standalone
+recovery bundle is packaged under `backups/recovery-bundles/operational-profiles-20261104/`.
+Its actual archived bootstrap exercise is running under
+`artifacts/releases/operational-profiles-bundle-exercise-20261104/`.
+The first launcher invocation rejected an unsupported positional argument before
+starting an exercise; the corrected invocation uses `--operation exercise` and
+reuses the already verified bundle. Original operator logs are retained.
+
+This release does not activate wider inventory or import the 182 eligible
+business rows into production. Isolated recovery evidence does not complete the
+remaining full-host exercise, business-data acceptance or departmental handover.
 
 This does not complete Phase 2. The operational registry's full status/filter
 workflow, historical OPS normalization/import, issue lifecycle, assignments,
