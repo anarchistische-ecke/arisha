@@ -8,7 +8,10 @@ summary does not substitute for owner or technical approval.
 ## Current position
 
 The [reviewed УУТЭ baseline importer](workspace/reviewed-uute-baseline-import-2026-11-04.md)
-is being verified. Production still has zero business УУТЭ records. Fresh
+passes its full gate and a Linux retained-data rehearsal of all 182 eligible
+rows, including saved-image fallback/return and shared History. Encrypted
+production upgrade/recovery preparation is running. Production still has zero
+business УУТЭ records. Fresh
 4 November discovery revalidation finds 182 unchanged prior approvals and one
 requiring renewed review; the earlier 183-unchanged result is historical.
 The new importer and private plan builder do not activate FULL ownership or

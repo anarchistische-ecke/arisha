@@ -4,8 +4,10 @@
 
 Production remains the V17 limited pilot: zero business УУТЭ bindings, one active
 device, one node, two addresses and no schemes. Public access and a working login
-do not populate the business register. The V18 importer described here is under
-verification; production has not been migrated or populated by this work.
+do not populate the business register. The V18 importer has passed its complete
+gate and an actual retained-data Linux rehearsal, including saved-image fallback
+and return. Encrypted production upgrade/recovery preparation is running;
+production has not been migrated or populated by this work.
 
 A fresh read-only discovery capture completed on Linux at
 `2026-11-04T02:36:15.169012+00:00`. It contains 40 addresses, 386 nodes, 2,247
@@ -82,7 +84,7 @@ an external reviewer.
 
 Supported import events appear in the shared History workspace for readers of
 the inventory, with filters for УУТЭ, import event and changed reference state.
-The public event projection includes node identity, source row, reviewed state
+The shared event projection includes node identity, source row, reviewed state
 and import receipt ID. Private cell contents, external reviewer details and
 workbook hashes remain outside the History response. Existing personal view and
 export events retain their owner-only boundary.
@@ -106,9 +108,50 @@ event while rejecting private source/reviewer fields and unrelated events.
 Initial source `b806862` passes full gate
 `20261104T025256Z-bigwork-verify-1ad8aefa50aa`: 378 backend tests with no skips,
 151 discovery tests, 328 operations tests, 123 frontend tests and 15 browser
-tests. The subsequent header/History changes require their own complete gate.
-Actual retained-data Linux rehearsal, saved-image compatibility and recovery
-proof remain to be completed for the final candidate.
+tests. Final source `2bcdf63fa829b87b3b7f553dafb9ac19c05c53f7` passes full gate
+`20261104T110333Z-bigwork-verify-8d879aef3d00`: 379 backend tests with no skips,
+152 discovery tests, 328 operations tests, 124 frontend tests and all 15 browser
+tests. Its 555 source files and six static assets are bound into the release.
+
+Linux candidate `artifacts/releases/baseline-import-candidate-20261104-r2/`
+is `BUILT_VERIFIED_NOT_DEPLOYED`, image
+`sha256:49336a7a0c01df94940194506a5e3f19ca06ae9bfc7714734a5ccef69dca6fff`,
+application JAR SHA-256
+`d6262535ded51b97ebbd60a1862f35d38688259c374c6645cbdd4c0899be5cee`.
+
+The consistent read-only native capture at
+`artifacts/discovery/native-inventory-20261104-onboarding/` passed all five
+projections, with snapshot SHA-256
+`9e41c1c3443cd8e7ea696dd2ddd230575dd27f5225a529be2a6430147c4f82b6`.
+The retained-data rehearsal seeded its topology into a disposable source-disabled
+database under a separate installation identity. It did not exercise or authorize
+production native publication. Its plan cannot be reused for production.
+
+Final rehearsal `artifacts/releases/baseline-import-rehearsal-20261104-r3/execution.json`
+passes in 203.01 seconds: 182 reference profiles, every paginated register row and
+detail, all original cell values and approval instants, safe retry, 182 History
+events and 182 matching outbox events reconcile. The app then runs the current
+production image `b6a5e078…` against those imported rows and returns to the
+candidate. Every row/detail and complete retained business/provenance/History/
+outbox/ownership/pointer digest remains unchanged in both phases. The candidate
+again returns the original idempotent receipt, and shared History exposes exactly
+the 182 imports without private metadata. All disposable resources were removed.
+
+The first rehearsal's final assertion compared equivalent UTC timestamp
+spellings (`Z` and `+00:00`); that failed verification record remains retained.
+A fresh corrected run reconciled exact instants before the final three-phase
+rehearsal. No source cell or original review file was rewritten to pass a check.
+
+Read-only release preflight passes at
+`artifacts/releases/baseline-import-preflight-20261104/`. Seven operation/schema
+dependencies were hash-checked against verified source and installed with prior
+files retained under `artifacts/releases/baseline-import-operator-20261104/`,
+while holding backup, monitor and collector locks. No runtime image, source
+configuration or ownership changed. The encrypted production upgrade, fallback
+and exact-restore preparation is running at
+`artifacts/releases/baseline-import-preparation-20261104/`. Deployment and fresh
+recovery-bundle verification remain outstanding.
+
 Native FULL scope/date policy and source/operator acceptance remain distinct
 from the old binding approvals. Production activation/import must follow a
 concrete reviewed rollout; this implementation does not record those decisions.
