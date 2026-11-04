@@ -51,10 +51,25 @@ dates remain unchanged; vendor and Google Sheets writes remain disabled.
   counts, 182 reviewed УУТЭ and 168 retained pilot readings. All **8,008 source
   cell values**, original reviewers/approval instants, reference profiles and 182
   outbox events reconcile. The corrected operator suite passes 338 tests.
-- The standalone archived recovery bundle must still be rebuilt from fully
-  verified updated operator source and exercised against this populated recovery
-  point; the earlier V19 bundle remains evidence for its earlier pilot backup.
-  This direct populated restore does not claim that the bundle refresh is complete.
+- The updated standalone recovery source `fa2da297faffe98df12810680851aefbc773e7e8`
+  passes full gate `20261104T231428Z-bigwork-verify-8143659fa4f6`: 401 backend tests
+  with zero skips, 153 discovery, 338 operator, 135 frontend and 16 browser flows;
+  576 committed source files and six static assets match the frozen gate.
+- A fresh populated encrypted recovery point,
+  `20261104T233454.650392Z.tar.gz.age`, is packaged with the exact V19 image and
+  that verified tools source under `backups/recovery-bundles/full-inventory-20261105/`.
+  All 25 required local runner files were matched to the source archive; only the
+  recovery-bundle dependency declaration needed updating, with its prior file kept.
+  The actual archived `bootstrap.py` passes in **489.12 seconds**, scope
+  ISOLATED_BUNDLE_BOOTSTRAP, in
+  `artifacts/releases/full-inventory-bundle-exercise-20261105/exercise.json`.
+  It verifies one committed import and all preserved original files, retained
+  native FULL controls, runtime permissions, HTTPS, users, History, jobs/events,
+  search, reading/selected exports and durable restart/database/artifact recovery.
+  Production is unchanged and all owned temporary resources are removed.
+  Full replacement-host, reboot/support and broader business acceptance remain
+  separate readiness requirements.
+
 
 Private operator evidence is under
 `artifacts/releases/native-live-rollout-20261105/` on Linux. Real source rows,

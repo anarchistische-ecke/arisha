@@ -11,7 +11,9 @@ native refresh is active. The import receipt, preserved original inputs,
 182 paginated register rows and 182 matching History events reconcile. A fresh
 encrypted post-import backup and the actual populated FULL restore pass
 (443.89 seconds; one committed import verified against preserved originals;
-production unchanged and temporary resources removed). No vendor or Google Sheets write was enabled. One changed old approval,
+production unchanged and temporary resources removed). The fresh populated
+standalone bundle also passes its actual archived bootstrap in 489.12 seconds
+using fully verified updated recovery-tools source. No vendor or Google Sheets write was enabled. One changed old approval,
 225 unresolved content rows and 652 excluded source rows remain outside the import.
 
 The earlier V18 deployment completed at `2026-11-04T11:52:49.941540+00:00`, image

@@ -37,15 +37,19 @@ The populated-system restore passes in 443.89 seconds after correcting two old
 pilot-only operator assumptions; one committed import is verified against its
 preserved inputs and owned resources are removed. All 8,008 cells, original
 approval instants and 182 outbox events reconcile. The corrected operator suite
-passes 338 tests. A standalone populated recovery bundle from the fully verified
-updated tools source still needs rebuilding and an archived bootstrap exercise. These changes do not approve unresolved bindings or broader
+passes 338 tests. Updated recovery-tools source `fa2da297faffe98df12810680851aefbc773e7e8`
+passes the complete gate (401 backend, 153 discovery, 338 operator, 135 frontend,
+16 browser workflows). Its fresh populated standalone bundle and actual archived
+bootstrap pass in 489.12 seconds, with preserved originals, FULL controls and all
+owned temporary resources removed. Full replacement-host acceptance remains open. These changes do not approve unresolved bindings or broader
 reading/report/business semantics.
 
 The structured issue backend, OpenAPI/generated types and list/board/detail/forms
 are implemented in isolated branch `codex/readiness-issues-20261104`. Its gate
 passes 425 backend tests without skips, role boundaries, 337 operator tests and
-148 frontend tests. The first 16 Chromium flows pass; the new issue flow still
-needs its selector/debugging and complete verification. No V20 code or issue
+148 frontend tests. All 17 Chromium flows now pass for the completed issue UI. Persisted-issue global
+search and direct card navigation also pass 51 focused backend and 149 frontend
+tests; their final complete gate is running. No V20 code or issue
 records have been deployed. Registry rollups/search, Sheet bridge, load, V20
 image/recovery compatibility and broader workflow acceptance remain unfinished.
 
