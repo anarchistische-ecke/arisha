@@ -14,8 +14,10 @@ import { RegistryTable, type RegistryTableHandle } from './RegistryTable'
 import { InventoryInspector } from './InventoryInspector'
 import { UuteFilters, DeviceFilters } from './RegistryFilters'
 import { emptyUuteFilters, emptyDeviceFilters, activeReferenceFilters, type DeviceReferenceFilters } from './registryFilterModel'
+import { UuteOperationalProfile } from './UuteOperationalProfile'
+import { UuteHistory } from './UuteHistory'
 
-export function UuteRegistry({ initialDetailId }: { initialDetailId?: string } = {}) {
+export function UuteRegistry({ initialDetailId, session }: { initialDetailId?: string; session?: Session } = {}) {
   const interacted = useRef(!!initialDetailId)
   const [layout, setLayout] = useState(defaultInventoryLayout)
   const [direction, setDirection] = useState<'asc' | 'desc'>('asc')
@@ -53,7 +55,7 @@ export function UuteRegistry({ initialDetailId }: { initialDetailId?: string } =
         <div><p className="breadcrumbs">Главная / Адреса и УУТЭ</p><h1>Адреса и УУТЭ</h1><p>Защищённый реестр с явными идентификаторами Vzljot.</p></div>
         <span className="phase-pill">Только чтение</span>
       </div>
-      {data?.warnings.map((warning) => <SourceWarning key={warning.code} message={warning.message} />)}
+      {data?.warnings.filter(warning => warning.code !== 'UUTE_INITIAL_IMPORT_PENDING').map((warning) => <SourceWarning key={warning.code} message={warning.message} />)}
       <InventoryDetailStatus {...detail} close={closeDetail} />
       <SavedViews canApplyDefault={() => !interacted.current} resourceType="UUTES" configuration={{ ...layout, ...(direction === 'desc' ? { direction } : {}), q: submittedQuery, ...activeReferenceFilters(references), ...(reviewState ? { reviewState: reviewState as 'REVIEWED' | 'AMBIGUOUS' } : {}) }} onApply={settings => {
         setLayout(layoutFromSettings(settings, 'UUTES')); setDirection(settings.direction ?? 'asc'); detail.close(); selection.clear(); page.reset(); setQuery(settings.q ?? ''); setSubmittedQuery(settings.q ?? ''); setReviewState(settings.reviewState ?? ''); const next = { zhes: settings.zhes ?? '', rso: settings.rso ?? '' }; setReferences(next); setDraftReferences(next)
@@ -80,7 +82,9 @@ export function UuteRegistry({ initialDetailId }: { initialDetailId?: string } =
             <thead><tr><th className="selection-column"><PageSelection selection={selection} records={data?.items.map(uuteChoice) ?? []} loading={loading} /></th><UuteIdentityHeaders />{columns.map(([id, label, , group]) => <th key={id} data-group={group}>{label}</th>)}</tr></thead>
             <tbody>
               {loading && <LoadingRows columns={6 + columns.length} />}
-              {!loading && data?.items.length === 0 && <tr><td colSpan={6 + columns.length}><EmptyTable text="По заданным условиям УУТЭ не найдены." /></td></tr>}
+              {!loading && data?.items.length === 0 && <tr><td colSpan={6 + columns.length}>{data.warnings.some(warning => warning.code === 'UUTE_INITIAL_IMPORT_PENDING')
+                ? <EmptyTable title="Реестр УУТЭ ещё не заполнен" text={data.warnings.find(warning => warning.code === 'UUTE_INITIAL_IMPORT_PENDING')!.message} />
+                : <EmptyTable text="По заданным условиям УУТЭ не найдены." />}</td></tr>}
               {!loading && data?.items.map((uute) => (
                 <tr key={uute.id} data-record-id={uute.id} onClick={() => openDetail(uute.id)} data-selected={selection.items.has(uute.id)}>
                   <td data-column="selection" className="selection-column"><RecordSelection selection={selection} record={uuteChoice(uute)} /></td>
@@ -92,7 +96,7 @@ export function UuteRegistry({ initialDetailId }: { initialDetailId?: string } =
         </RegistryTable>
         <InventoryNavigation {...page} hasNext={!!data?.nextCursor} next={() => { detail.close(); page.next() }} previous={() => { detail.close(); page.previous() }} />
       </section>
-      {selected && <UuteInspector value={selected} onClose={closeDetail} />}
+      {selected && <UuteInspector value={selected} canEdit={session?.permissions.includes('operations.edit') ?? false} onProfileSaved={() => { page.retry(); detail.retry() }} onClose={closeDetail} />}
     </div>
   )
 }
@@ -225,12 +229,16 @@ function ReviewBadge({ value }: { value: string }) {
   return <span className={`review-badge ${value === 'REVIEWED' ? 'reviewed' : 'ambiguous'}`}><span>{value === 'REVIEWED' ? '✓' : '?'}</span>{value === 'REVIEWED' ? 'Проверено' : 'Неоднозначно'}</span>
 }
 
-function UuteInspector({ value, onClose }: { value: Uute; onClose: () => void }) {
-  return <InventoryInspector label="Карточка УУТЭ" onClose={onClose}><div className="inspector-header"><div><p className="eyebrow dark">КАРТОЧКА УУТЭ</p><h2>{trimCity(value.node.addressPath)}</h2></div><button data-inspector-close className="close-button" onClick={onClose} aria-label="Закрыть">×</button></div><div className="inspector-body">
+function UuteInspector({ value, onClose, canEdit, onProfileSaved }: { value: Uute; onClose: () => void; canEdit: boolean; onProfileSaved: () => void }) {
+  const [dirty, setDirty] = useState(false)
+  function close() { if (!dirty || window.confirm('Закрыть карточку? Несохранённый черновик операционного профиля будет потерян.')) onClose() }
+  return <InventoryInspector label="Карточка УУТЭ" onClose={close}><div className="inspector-header"><div><p className="eyebrow dark">КАРТОЧКА УУТЭ</p><h2>{trimCity(value.node.addressPath)}</h2></div><button data-inspector-close className="close-button" onClick={close} aria-label="Закрыть">×</button></div><div className="inspector-body">
     <ReviewBadge value={value.reviewState} />
     <section><h3>Защищённая идентичность</h3><dl><div><dt>Узел Vzljot</dt><dd>{value.node.name} · Node {value.node.vzljotNodeId}</dd></div><div><dt>Схема измерения</dt><dd>{value.meteringScheme ? `${value.meteringScheme.name} · MeasureScheme ${value.meteringScheme.vzljotMeasureSchemeId}` : 'Не указана'}</dd></div><div><dt>Адрес Vzljot</dt><dd>Address {value.node.vzljotAddressId}</dd></div></dl></section>
     <section><h3>Данные реестра</h3><dl><div><dt>Договор</dt><dd>{value.reference.contractNumber ?? '—'}</dd></div><div><dt>ЖЭС / РСО</dt><dd>{value.reference.zhes ?? '—'} / {value.reference.rso ?? '—'}</dd></div><div><dt>Исходная строка</dt><dd>{value.reference.sourceSheetName} · {value.reference.sourceRowNumber ?? '—'}</dd></div></dl></section>
+    <UuteOperationalProfile key={value.id} uuteId={value.id} canEdit={canEdit} onSaved={onProfileSaved} onDirtyChange={setDirty} />
     <section><h3>Текущие приборы · {value.devices.length}</h3>{value.devices.map((device) => <div className="device-line" key={device.id}><div><strong>{device.name}</strong><small>{device.serial ?? 'Без серийного номера'}</small></div><span>Equip {device.vzljotDeviceId}</span></div>)}</section>
+    <UuteHistory key={value.id} uuteId={value.id} />
   </div></InventoryInspector>
 }
 
@@ -245,7 +253,7 @@ function DeviceInspector({ value, onClose, onReadings }: { value: Device; onClos
 }
 
 function LoadingRows({ columns }: { columns: number }) { return <>{[0, 1, 2].map((row) => <tr className="loading-row" key={row}>{Array.from({ length: columns }, (_, column) => <td key={column}><span /></td>)}</tr>)}</> }
-function EmptyTable({ text }: { text: string }) { return <div className="table-empty"><strong>Нет данных</strong><p>{text}</p></div> }
+function EmptyTable({ text, title = 'Нет данных' }: { text: string; title?: string }) { return <div className="table-empty"><strong>{title}</strong><p>{text}</p></div> }
 function trimCity(value?: string | null) { return value?.replace(/^Санкт-Петербург\s*\/\s*/, '') ?? 'Адрес не указан' }
 function formatDate(value?: string | null) { return value ? new Intl.DateTimeFormat('ru-RU').format(new Date(`${value}T00:00:00`)) : '—' }
 

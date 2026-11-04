@@ -1,5 +1,6 @@
 import copy
 import json
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -10,6 +11,19 @@ import native_full_rollback as full
 
 
 class NativeFullRetentionTest(unittest.TestCase):
+    def test_private_operator_umask_does_not_hide_synthetic_trust_from_runtime_uid(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            previous=os.umask(0o077)
+            try:
+                path=full.synthetic_trust_file(root)
+            finally:
+                os.umask(previous)
+            self.assertEqual(path.stat().st_mode & 0o777,0o644)
+            for child in ('deploy/inventory-permit','deploy/certs'):
+                self.assertEqual((root/child).stat().st_mode & 0o777,0o755)
+            self.assertIn(b'SYNTHETIC TRUST BYTES',path.read_bytes())
+
     def setUp(self):
         self.data = {
             'control': {'installationId':full.INSTALLATION,'owner':'FULL','ownerEpoch':2,'controlState':'PAUSED',

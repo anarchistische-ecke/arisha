@@ -84,12 +84,32 @@ class ImportPlanTests(unittest.TestCase):
         self.assertEqual(row['cells']['J'], {'type': 'blank', 'raw': None, 'cached': None})
         self.assertNotIn('AS', row['cells'])
         self.assertEqual(row['cells']['AM']['raw'], '2026-01-01T00:00:00')
+        self.assertEqual(row['reviewedIdentity'], {
+            'nodeName': '7', 'addresses': [{'id': 1, 'name': 'Street', 'parentId': None}],
+            'device': {'name': 'Meter', 'serial': '001', 'typeId': 6, 'typeName': 'Type'},
+            'scheme': {'name': 'scheme', 'definitionId': 7, 'start': None}})
         self.assertEqual(summary['eligibleRows'], 1)
         self.assertFalse(summary['productionImportPerformed'])
         self.assertEqual(before, self.args.decisions.read_bytes())
         self.assertEqual((self.args.output / 'plan.json').stat().st_mode & 0o777, 0o600)
         with self.assertRaises(FileExistsError):
             prepare(self.args)
+
+    def test_reviewed_local_time_is_not_rounded_or_assigned_a_timezone(self):
+        self.original['schemes'][0]['TimeStart'] = '2026-01-01 23:59:59.1234567'
+        self.save(self.args.old_identity, self.original)
+        self.report['identitySha256'] = sha(self.args.old_identity)
+        self.save(self.args.old_report, self.report)
+        hashes = inputs(self.args.old_report, self.args.old_identity, self.args.workbook, self.args.field_map)
+        self.packet = packet(self.report, self.original, hashes, 'original fixture')
+        self.save(self.args.old_packet, self.packet)
+        self.decisions['packetSha256'] = sha(self.args.old_packet)
+        self.decisions['decisions'][0]['rowEvidenceSha256'] = self.packet['rows'][0]['rowEvidenceSha256']
+        self.save(self.args.decisions, self.decisions)
+        self.revalidate(self.original)
+        prepare(self.args)
+        plan = json.loads((self.args.output / 'plan.json').read_text())
+        self.assertEqual(plan['entries'][0]['reviewedIdentity']['scheme']['start'], '2026-01-01T23:59:59.1234567')
 
     def test_changed_context_does_not_become_an_importable_approval(self):
         changed = copy.deepcopy(self.original)

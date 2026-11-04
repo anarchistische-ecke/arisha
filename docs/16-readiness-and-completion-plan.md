@@ -9,8 +9,8 @@ summary does not substitute for owner or technical approval.
 
 The [reviewed УУТЭ baseline importer](workspace/reviewed-uute-baseline-import-2026-11-04.md)
 passes its full gate and a Linux retained-data rehearsal of all 182 eligible
-rows, including saved-image fallback/return and shared History. Encrypted
-production upgrade/recovery preparation is running. Production still has zero
+rows, including saved-image fallback/return and shared History. V18 is deployed;
+encrypted upgrade preparation and archived-bundle recovery passed. Production still has zero
 business УУТЭ records. Fresh
 4 November discovery revalidation finds 182 unchanged prior approvals and one
 requiring renewed review; the earlier 183-unchanged result is historical.
@@ -18,7 +18,7 @@ The new importer and private plan builder do not activate FULL ownership or
 record outstanding source/business approval.
 
 The [public service-status release](workspace/public-service-status-2026-11-04.md)
-is deployed on V17. The login indicator refreshes automatically and opens a
+remains available on V18. The login indicator refreshes automatically and opens a
 separate page with overall/component availability, recorded minute checks and
 7/30/90-day history. Its independent collector, encrypted history snapshot,
 application rollback/return and archived-bundle restore were verified. History

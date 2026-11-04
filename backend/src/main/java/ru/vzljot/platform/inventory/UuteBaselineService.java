@@ -6,6 +6,8 @@ import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
 import java.sql.Timestamp;
 import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -84,7 +86,7 @@ public class UuteBaselineService {
                 INSERT INTO uute_binding(id,node_id,measure_scheme_id,review_state,mapping_source,reviewed_at,active,created_at,updated_at)
                 VALUES (?,?,?,'REVIEWED','SHEET_BASELINE',?,true,?,?)
                 """,id,node,scheme,Timestamp.from(entry.approval().decidedAt()),ts(),ts());
-            var raw=Map.of("mappingVersion",MAPPING,"importId",batch,"evidence",plan.evidence(),"approval",entry.approval(),"cells",entry.cells());
+            var raw=Map.of("mappingVersion",MAPPING,"importId",batch,"evidence",plan.evidence(),"approval",entry.approval(),"cells",entry.cells(),"reviewedIdentity",entry.reviewedIdentity());
             jdbc.update("""
                 INSERT INTO uute_reference_profile(uute_binding_id,legacy_display_ordinal,contract_number,settlement_center,
                   zhes,rso,raw_sheet_address,gup_tek_address,two_k_address,eirc_erp_address,two_k_heat_center_type,
@@ -128,8 +130,9 @@ public class UuteBaselineService {
         for(var entry:plan.entries()) {
             var issues=new ArrayList<String>();var binding=entry.binding();
             var targets=jdbc.queryForList("""
-                SELECT n.id node_id,d.id device_id,a.id attachment_id,s.id scheme_id,s.node_id scheme_node_id,s.external_node_equip_id,s.active scheme_active,d.serial,
-                  s.active_to,s.excluded
+                SELECT n.id node_id,n.name node_name,d.id device_id,d.name device_name,d.external_type_id,d.type_name,
+                  a.id attachment_id,s.id scheme_id,s.node_id scheme_node_id,s.external_node_equip_id,s.active scheme_active,d.serial,
+                  s.active_to,s.excluded,s.name scheme_name,s.external_scheme_definition_id,s.active_from,s.source_payload->>'start' scheme_start
                 FROM vz_node_ref n JOIN vz_device_ref d ON d.installation_id=n.installation_id AND d.external_device_id=? AND d.active
                 JOIN vz_node_equip_ref a ON a.installation_id=n.installation_id AND a.node_id=n.id AND a.device_id=d.id AND a.external_node_equip_id=? AND a.active
                 LEFT JOIN vz_measure_scheme_ref s ON s.installation_id=n.installation_id AND s.external_measure_scheme_id=?
@@ -140,6 +143,7 @@ public class UuteBaselineService {
                 var target=targets.getFirst();
                 if(!serial(value(entry,"L")).equals(serial(Objects.toString(target.get("serial"),""))))
                     issues.add("REVIEWED_DEVICE_SERIAL_CHANGED");
+                if(!identityMatches(entry.reviewedIdentity(),target))issues.add("REVIEWED_SOURCE_IDENTITY_CHANGED");
                 if(binding.schemeId()!=null && (
                     target.get("scheme_id")==null || !Objects.equals(target.get("external_node_equip_id"),binding.attachmentId())
                     || !Objects.equals(target.get("scheme_node_id"),target.get("node_id"))
@@ -181,7 +185,7 @@ public class UuteBaselineService {
         var sourceRows=new HashSet<Integer>();var targets=new HashSet<UUID>();
         for(var entry:plan.entries()) {
             if(entry==null || entry.sourceRow()==null || entry.sourceRow()<2 || !sourceRows.add(entry.sourceRow())
-                || entry.binding()==null || entry.approval()==null || entry.cells()==null || !entry.cells().keySet().equals(COLUMNS))throw invalid();
+                || entry.binding()==null || entry.approval()==null || entry.cells()==null || !entry.cells().keySet().equals(COLUMNS) || entry.reviewedIdentity()==null)throw invalid();
             sha(entry.rowEvidenceSha256());sha(entry.approval().originalRowEvidenceSha256());
             var approval=entry.approval();
             if(approval.decidedAt()==null || approval.decidedAt().isAfter(clock.instant()))throw invalid();
@@ -191,6 +195,19 @@ public class UuteBaselineService {
                 || binding.nodeId()==null || binding.nodeId()<1 || binding.deviceId()==null || binding.deviceId()<1
                 || binding.attachmentId()==null || binding.attachmentId()<1 || binding.schemeId()!=null && binding.schemeId()<1
                 || "NODE".equals(binding.kind())!=(binding.schemeId()==null) || !targets.add(bindingId(plan.installationId(),binding)))throw invalid();
+            var reviewed=entry.reviewedIdentity();text(reviewed.nodeName(),500,false);
+            if(reviewed.device()==null || reviewed.device().typeId()==null || reviewed.device().typeId()<1
+                || reviewed.addresses()==null || reviewed.addresses().size()>256 || (reviewed.scheme()==null)!=(binding.schemeId()==null))throw invalid();
+            text(reviewed.device().name(),500,false);text(reviewed.device().serial(),300,false);text(reviewed.device().typeName(),300,false);
+            var ancestors=new HashSet<Integer>();
+            for(var address:reviewed.addresses()) {
+                if(address==null || address.id()==null || address.id()<1 || !ancestors.add(address.id()) || address.parentId()!=null && address.parentId()<1)throw invalid();
+                text(address.name(),500,false);
+            }
+            if(reviewed.scheme()!=null) {
+                if(reviewed.scheme().definitionId()==null || reviewed.scheme().definitionId()<1)throw invalid();
+                text(reviewed.scheme().name(),500,false);
+            }
             for(var cell:entry.cells().values()) {
                 if(cell==null || !Set.of("s","n","b","d","f","e","blank").contains(optional(cell.type())))throw invalid();
                 scalar(cell.raw());scalar(cell.cached());
@@ -215,6 +232,29 @@ public class UuteBaselineService {
     private void scalar(JsonNode node) {
         if(node!=null && (!node.isValueNode() || node.isString() && (node.asText().length()>20000 || node.asText().indexOf('\0')>=0)
             || node.isNumber() && !Double.isFinite(node.asDouble())))throw invalid();
+    }
+    private boolean identityMatches(ReviewedIdentity expected,Map<String,Object> actual) {
+        var device=expected.device();
+        if(!Objects.equals(expected.nodeName(),actual.get("node_name")) || !Objects.equals(device.name(),actual.get("device_name"))
+            || !Objects.equals(device.serial(),actual.get("serial")) || !Objects.equals(device.typeId(),actual.get("external_type_id"))
+            || !Objects.equals(device.typeName(),actual.get("type_name")))return false;
+        var addresses=jdbc.query("""
+            WITH RECURSIVE path AS (
+              SELECT a.id,a.parent_id,a.external_address_id,a.parent_external_address_id,a.name,0 depth
+              FROM vz_node_ref n JOIN vz_address_ref a ON a.id=n.address_id AND a.active WHERE n.id=?
+              UNION ALL SELECT a.id,a.parent_id,a.external_address_id,a.parent_external_address_id,a.name,p.depth+1
+              FROM path p JOIN vz_address_ref a ON a.id=p.parent_id AND a.active WHERE p.depth<256
+            ) SELECT external_address_id,name,parent_external_address_id FROM path ORDER BY depth
+            """,(rs,n)->new AddressIdentity(rs.getInt(1),rs.getString(2),rs.getObject(3,Integer.class)),actual.get("node_id"));
+        if(!addresses.equals(expected.addresses()))return false;
+        if(expected.scheme()==null)return true;
+        var scheme=expected.scheme();
+        if(!Objects.equals(scheme.name(),actual.get("scheme_name")) || !Objects.equals(scheme.definitionId(),actual.get("external_scheme_definition_id")))return false;
+        try {
+            var text=(String)actual.get("scheme_start");var start=text==null?null:LocalDateTime.parse(text);
+            var date=actual.get("active_from")==null?null:((java.sql.Date)actual.get("active_from")).toLocalDate();
+            return Objects.equals(scheme.start(),start) && Objects.equals(scheme.start()==null?null:scheme.start().toLocalDate(),date);
+        } catch(DateTimeParseException malformed) {return false;}
     }
     private static Set<String> columns() {
         var result=new HashSet<String>();for(int i=1;i<=44;i++)result.add(i<=26?String.valueOf((char)('A'+i-1)):"A"+(char)('A'+i-27));return Set.copyOf(result);

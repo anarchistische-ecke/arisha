@@ -2,6 +2,7 @@ package ru.vzljot.platform.inventory;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -19,8 +20,12 @@ public final class UuteBaselineModels {
     public record Binding(String kind, Integer nodeId, Integer schemeId, Integer deviceId, Integer attachmentId) {}
     public record Decision(String reviewer, Instant decidedAt, String reason, String originalRowEvidenceSha256) {}
     public record Cell(String type, JsonNode raw, JsonNode cached) {}
+    public record AddressIdentity(Integer id,String name,Integer parentId) {}
+    public record DeviceIdentity(String name,String serial,Integer typeId,String typeName) {}
+    public record SchemeIdentity(String name,Integer definitionId,LocalDateTime start) {}
+    public record ReviewedIdentity(String nodeName,List<AddressIdentity> addresses,DeviceIdentity device,SchemeIdentity scheme) {}
     public record Entry(Integer sourceRow, String rowEvidenceSha256, Binding binding,
-        Decision approval, Map<String,Cell> cells) {}
+        Decision approval, Map<String,Cell> cells,ReviewedIdentity reviewedIdentity) {}
     public record Plan(UUID installationId, Evidence evidence, Inventory inventory, List<Entry> entries) {
         @Override public String toString() { return "Plan[private source evidence]"; }
     }

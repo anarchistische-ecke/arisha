@@ -43,6 +43,7 @@ class UuteBaselineIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired UuteBaselineService imports;
     @Autowired InventoryRefreshService refresh;
+    @Autowired InventoryService inventory;
     @Autowired ObjectMapper json;
     @Autowired WebApplicationContext context;
     @MockitoBean Clock clock;
@@ -92,7 +93,9 @@ class UuteBaselineIntegrationTest {
         cells.put("L",cell("s",String.format("%04d",number)));cells.put("R",cell("s","01"));cells.put("S",cell("s","Fixture type"));
         cells.put("T",new Cell("f",json.valueToTree("=UNTRUSTED_FORMULA()"),json.valueToTree("Historical cached value")));
         return new Entry(number+1,SHA,new Binding("NODE_AND_SCHEME",number,number,number,number),
-            new Decision("Original external reviewer",now.minusSeconds(86400),"Previously approved exact match",SHA),cells);
+            new Decision("Original external reviewer",now.minusSeconds(86400),"Previously approved exact match",SHA),cells,
+            new ReviewedIdentity("Fixture node "+number,List.of(new AddressIdentity(2,"Fixture street",1),new AddressIdentity(1,"Fixture city",null)),
+                new DeviceIdentity("Fixture device "+number,String.format("%04d",number),1,"Fixture type"),new SchemeIdentity("Fixture scheme "+number,1,null)));
     }
     Cell cell(String type,Object value) {return new Cell(type,json.valueToTree(value),null);}
     Plan plan() {
@@ -103,6 +106,15 @@ class UuteBaselineIntegrationTest {
     Receipt apply(Plan plan) {var preview=imports.preview(actor,plan);return imports.apply(actor,KEY,new Apply(plan,preview.previewSha256(),PROOF));}
     int count(String table) {return jdbc.queryForObject("SELECT count(*) FROM "+table,Integer.class);}
     void code(Runnable work,String code) {assertThatThrownBy(work::run).isInstanceOfSatisfying(ApiException.class,e->assertThat(e.code()).isEqualTo(code));}
+
+    @Test void emptyRegistryDistinguishesInitialImportFromFiltersAfterImport() {
+        assertThat(inventory.uutes(null,null,null,null,null,50,null,null).warnings())
+            .extracting(ru.vzljot.platform.common.ApiPage.Warning::code).contains("UUTE_INITIAL_IMPORT_PENDING");
+        apply(plan());
+        var filtered=inventory.uutes("NO SUCH ADDRESS",null,null,null,null,50,null,null);
+        assertThat(filtered.items()).isEmpty();
+        assertThat(filtered.warnings()).extracting(ru.vzljot.platform.common.ApiPage.Warning::code).doesNotContain("UUTE_INITIAL_IMPORT_PENDING");
+    }
 
     @Test @WithAnonymousUser void httpContractRequiresAdminCsrfAndFreshProofAndReturnsPersistedReceipt() throws Exception {
         var mvc=MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
@@ -188,6 +200,38 @@ class UuteBaselineIntegrationTest {
         assertThat(imports.preview(actor,plan).rows().getFirst().reasons()).contains("REVIEWED_DEVICE_SERIAL_CHANGED");
         code(()->apply(plan),"UUTE_IMPORT_BLOCKED");assertThat(count("uute_binding")).isZero();
     }
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings={
+        "UPDATE vz_node_ref SET name='Changed node' WHERE external_node_id=1",
+        "UPDATE vz_device_ref SET name='Changed device' WHERE external_device_id=1",
+        "UPDATE vz_device_ref SET external_type_id=99 WHERE external_device_id=1",
+        "UPDATE vz_device_ref SET type_name='Changed type' WHERE external_device_id=1",
+        "UPDATE vz_address_ref SET name='Changed ancestor' WHERE external_address_id=1",
+        "UPDATE vz_address_ref SET parent_id=NULL,parent_external_address_id=NULL WHERE external_address_id=2",
+        "UPDATE vz_measure_scheme_ref SET name='Changed scheme' WHERE external_measure_scheme_id=1",
+        "UPDATE vz_measure_scheme_ref SET external_scheme_definition_id=99 WHERE external_measure_scheme_id=1",
+        "UPDATE vz_measure_scheme_ref SET active_from='2026-01-01',source_payload=jsonb_set(source_payload,'{start}','\"2026-01-01T00:00:00.1234567\"') WHERE external_measure_scheme_id=1"
+    })
+    void currentPointerCannotAuthorizeChangedReviewedContext(String mutation) {
+        jdbc.execute(mutation);
+        jdbc.update("UPDATE inventory_snapshot_state SET generation=generation+1,content_hash=?", "d".repeat(64));
+        // Even an operator supplying the fresh pointer must retain the reviewed identity.
+        var current=plan();var preview=imports.preview(actor,current);
+        assertThat(preview.blockers()).doesNotContain("INVENTORY_SNAPSHOT_CHANGED");
+        assertThat(preview.rows().getFirst().reasons()).contains("REVIEWED_SOURCE_IDENTITY_CHANGED");
+        code(()->apply(current),"UUTE_IMPORT_BLOCKED");
+        assertThat(count("uute_binding")).isZero();assertThat(count("uute_baseline_import")).isZero();
+    }
+    @Test void sourceLocalSchemeStartKeepsFractionalPrecisionWithoutTimezoneInference() {
+        var start=java.time.LocalDateTime.parse("2026-01-01T23:59:59.1234567");
+        jdbc.update("UPDATE vz_measure_scheme_ref SET active_from='2026-01-01',source_payload=jsonb_set(source_payload,'{start}',to_jsonb(?::text)) WHERE external_measure_scheme_id=1",start.toString());
+        var base=plan();var first=entry(1);var identity=first.reviewedIdentity();
+        var reviewed=new ReviewedIdentity(identity.nodeName(),identity.addresses(),identity.device(),new SchemeIdentity(identity.scheme().name(),1,start));
+        var changed=new Entry(first.sourceRow(),SHA,first.binding(),first.approval(),first.cells(),reviewed);
+        assertThat(imports.preview(actor,new Plan(installation,base.evidence(),base.inventory(),List.of(changed))).canApply()).isTrue();
+        jdbc.update("UPDATE vz_measure_scheme_ref SET active_from='2026-01-02' WHERE external_measure_scheme_id=1");
+        assertThat(imports.preview(actor,new Plan(installation,base.evidence(),base.inventory(),List.of(changed))).canApply()).isFalse();
+    }
     @Test void anOutboxFailureRollsBackEveryBindingReceiptAuditAndConsumedProof() {
         var plan=plan();int events=count("change_event");
         jdbc.execute("CREATE FUNCTION refuse_import_outbox() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.event_type='UUTE_BASELINE_IMPORTED' THEN RAISE EXCEPTION 'fixture failure'; END IF; RETURN NEW; END $$");
@@ -203,10 +247,10 @@ class UuteBaselineIntegrationTest {
         var original=plan();var first=entry(1);
         var duplicate=new Plan(installation,original.evidence(),original.inventory(),List.of(first,first));
         code(()->imports.preview(actor,duplicate),"UUTE_IMPORT_INVALID");
-        var sameTarget=new Entry(900,SHA,first.binding(),first.approval(),first.cells());
+        var sameTarget=new Entry(900,SHA,first.binding(),first.approval(),first.cells(),first.reviewedIdentity());
         code(()->imports.preview(actor,new Plan(installation,original.evidence(),original.inventory(),List.of(first,sameTarget))),"UUTE_IMPORT_INVALID");
         var cells=new TreeMap<>(first.cells());cells.put("AS",cell("s","helper must not import"));
-        var helper=new Entry(first.sourceRow(),SHA,first.binding(),first.approval(),cells);
+        var helper=new Entry(first.sourceRow(),SHA,first.binding(),first.approval(),cells,first.reviewedIdentity());
         code(()->imports.preview(actor,new Plan(installation,original.evidence(),original.inventory(),List.of(helper))),"UUTE_IMPORT_INVALID");
     }
     @Test void revokedOrDemotedActorsCannotApplyOrReadAReplayReceipt() {
@@ -222,7 +266,7 @@ class UuteBaselineIntegrationTest {
         assertThatThrownBy(()->imports.apply(actor,KEY,new Apply(plan,SHA,PROOF))).isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
     }
     @Test void bindingIdentityDoesNotDependOnWorkbookRowOrLegacyOrdinal() {
-        var first=entry(1);var moved=new Entry(999,SHA,first.binding(),first.approval(),first.cells());
+        var first=entry(1);var moved=new Entry(999,SHA,first.binding(),first.approval(),first.cells(),first.reviewedIdentity());
         assertThat(UuteBaselineService.bindingId(installation,first.binding())).isEqualTo(UuteBaselineService.bindingId(installation,moved.binding()));
     }
     @Test void earlierRecoveryAuditKeepsItsOriginalSessionCountFieldReadable() {

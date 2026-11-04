@@ -4,6 +4,60 @@
  */
 
 export interface paths {
+    "/uutes/{id}/operational-profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** @description Requires inventory.read. Returns application-owned operational fields; retained historical Sheet cells are never silently applied as current state. The aggregate version is shared with the UUTE binding. */
+        get: operations["getUuteOperationalProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description Requires operations.edit and a current active operator/administrator session. Validates an explicit subset of OPS fields, expected aggregate version and reason. REF, ISSUE, CALC and helper fields are rejected. All values, version, History, outbox and immutable command receipt commit together. The same key/body returns its original committed snapshot; use GET for the latest profile. A stale version returns 409 OPERATIONAL_VERSION_CONFLICT with currentResource, without applying or discarding the caller's draft. Dictionary values must be active for new selections; retiring a code preserves existing values. Vzljot and Sheet writes are not performed. */
+        patch: operations["editUuteOperationalProfile"];
+        trace?: never;
+    };
+    "/operational-dictionaries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires inventory.read. Includes inactive entries so existing historical selections retain their labels. */
+        get: operations["getOperationalDictionaries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operational-dictionaries/{dictionary}/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Requires dictionaries.manage. A null expectedVersion creates a new code; an existing code requires its exact version. Duplicate normalized labels and arbitrary portalLoaded codes are rejected. Codes are retained when disabled. Changes are audited transactionally with their reason. */
+        put: operations["editOperationalDictionary"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/administration/uute-imports/preview": {
         parameters: {
             query?: never;
@@ -779,7 +833,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Requires inventory.read. Lists supported device observations, shared reviewed UUTE baseline import events and the current user's saved-view and export events, including deleted views. Personal events remain owner-only for administrators too. Before/after and details are allowlisted; credentials and reading payloads are never returned. Newest observation first, with a filter/user-bound keyset cursor. Date filters use observedAt and an exclusive upper bound. Refresh from the first page to see newer events. For external events occurredAt is null; observedAfter is the previous successful publication, not a guaranteed lower bound on source mutation time. */
+        /** @description Requires inventory.read. Lists supported device observations, shared reviewed UUTE import, operational-profile and operational-dictionary events and the current user's saved-view and export events, including deleted views. Personal events remain owner-only for administrators too. Before/after and details are allowlisted; credentials and reading payloads are never returned. Newest observation first, with a filter/user-bound keyset cursor. Date filters use observedAt and an exclusive upper bound. Refresh from the first page to see newer events. For external events occurredAt is null; observedAfter is the previous successful publication, not a guaranteed lower bound on source mutation time. */
         get: operations["listHistory"];
         put?: never;
         post?: never;
@@ -945,6 +999,59 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        UuteOperationalProfile: {
+            /** Format: uuid */
+            uuteId: string;
+            version: number;
+            initialized: boolean;
+            /** @description The business binding is active and reviewed; caller permissions remain independently enforced. */
+            editable: boolean;
+            fields: components["schemas"]["UuteOperationalValues"];
+            /** @enum {string} */
+            applicationDateComparison: "UNKNOWN" | "SAME_DATE" | "INPUT_AFTER_OUTPUT" | "OUTPUT_AFTER_INPUT";
+            /** Format: uuid */
+            updatedBy: string | null;
+            /** Format: date-time */
+            updatedAt: string | null;
+        };
+        UuteOperationalValues: {
+            workPrinciple?: string | null;
+            heatSupplySource?: string | null;
+            /** Format: date */
+            primaryAdmissionActDate?: string | null;
+            operationalState?: string | null;
+            /** @enum {string|null} */
+            portalLoaded?: "YES" | "NO" | "UNKNOWN" | null;
+            accessNotes?: string | null;
+            keysWithTeamNotes?: string | null;
+            keysOnSiteNotes?: string | null;
+            sanitaryNotes?: string | null;
+            lightingNotes?: string | null;
+            signalQualityLabelRaw?: string | null;
+            signalValue?: number | null;
+            communicationState?: string | null;
+            readiness?: string | null;
+            readinessReason?: string | null;
+            projectState?: string | null;
+            rsoOutputApplicationNumber?: string | null;
+            /** Format: date */
+            rsoOutputApplicationDate?: string | null;
+            rsoInputApplicationNumber?: string | null;
+            /** Format: date */
+            rsoInputApplicationDate?: string | null;
+            rsoInspectionDates?: string[] | null;
+            commissioningComment?: string | null;
+        };
+        OperationalDictionaryEntry: {
+            /** @enum {string} */
+            dictionary: "workPrinciple" | "operationalState" | "readiness" | "portalLoaded" | "communicationState" | "projectState";
+            code: string;
+            label: string;
+            active: boolean;
+            version: number;
+            /** Format: date-time */
+            updatedAt: string;
+        };
         UuteBaselinePlan: {
             /** Format: uuid */
             installationId: string;
@@ -971,6 +1078,28 @@ export interface components {
             entries: {
                 sourceRow: number;
                 rowEvidenceSha256: string;
+                /** @description Exact reviewed source context, checked against the published inventory independently of its generation pointer. Source-local scheme time has no inferred timezone. */
+                reviewedIdentity: {
+                    nodeName: string | null;
+                    /** @description Address ancestry from the node address to the root. */
+                    addresses: {
+                        id: number;
+                        name: string | null;
+                        parentId: number | null;
+                    }[];
+                    device: {
+                        name: string | null;
+                        serial: string | null;
+                        typeId: number;
+                        typeName: string | null;
+                    };
+                    scheme: {
+                        name: string | null;
+                        definitionId: number;
+                        /** @description ISO local date-time without an offset. */
+                        start: string | null;
+                    } | null;
+                };
                 binding: {
                     /** @enum {string} */
                     kind: "NODE" | "MEASURE_SCHEME" | "NODE_AND_SCHEME";
@@ -1031,7 +1160,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            entityType: "DEVICE" | "UUTE" | "SAVED_VIEW" | "READING_EXPORT" | "DEVICE_LIST_EXPORT" | "INVENTORY_EXPORT";
+            entityType: "DEVICE" | "UUTE" | "OPERATIONAL_DICTIONARY" | "SAVED_VIEW" | "READING_EXPORT" | "DEVICE_LIST_EXPORT" | "INVENTORY_EXPORT";
             /** Format: uuid */
             entityId: string | null;
             eventType: string;
@@ -1961,6 +2090,128 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    getUuteOperationalProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current profile, including an honest uninitialized state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UuteOperationalProfile"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    editUuteOperationalProfile: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedVersion: number;
+                    changes: components["schemas"]["UuteOperationalValues"];
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The exact committed profile snapshot for this command. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UuteOperationalProfile"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+        };
+    };
+    getOperationalDictionaries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Controlled operational field labels and codes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["OperationalDictionaryEntry"][];
+                    };
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    editOperationalDictionary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dictionary: "workPrinciple" | "operationalState" | "readiness" | "portalLoaded" | "communicationState" | "projectState";
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedVersion: number | null;
+                    label: string;
+                    active: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved dictionary entry. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperationalDictionaryEntry"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+        };
+    };
     previewUuteBaselineImport: {
         parameters: {
             query?: never;
@@ -3366,15 +3617,15 @@ export interface operations {
     listHistory: {
         parameters: {
             query?: {
-                entityType?: "DEVICE" | "UUTE" | "SAVED_VIEW" | "READING_EXPORT" | "DEVICE_LIST_EXPORT" | "INVENTORY_EXPORT";
+                entityType?: "DEVICE" | "UUTE" | "OPERATIONAL_DICTIONARY" | "SAVED_VIEW" | "READING_EXPORT" | "DEVICE_LIST_EXPORT" | "INVENTORY_EXPORT";
                 entityId?: string;
                 source?: "APPLICATION" | "VZLJOT_EXTERNAL";
-                eventType?: "SOURCE_FIRST_OBSERVED" | "SOURCE_CHANGED" | "SOURCE_NO_LONGER_OBSERVED" | "SOURCE_REOBSERVED" | "SAVED_VIEW_CREATED" | "SAVED_VIEW_UPDATED" | "SAVED_VIEW_DELETED" | "SAVED_VIEW_DEFAULT_CLEARED" | "READING_EXPORT_REQUESTED" | "READING_EXPORT_SUCCEEDED" | "READING_EXPORT_FAILED" | "READING_EXPORT_CANCELLED" | "READING_EXPORT_DOWNLOAD_REQUESTED" | "DEVICE_LIST_EXPORT_DOWNLOADED" | "INVENTORY_EXPORT_REQUESTED" | "INVENTORY_EXPORT_SUCCEEDED" | "INVENTORY_EXPORT_FAILED" | "INVENTORY_EXPORT_CANCELLED" | "INVENTORY_EXPORT_DOWNLOAD_REQUESTED" | "UUTE_BASELINE_IMPORTED";
+                eventType?: "SOURCE_FIRST_OBSERVED" | "SOURCE_CHANGED" | "SOURCE_NO_LONGER_OBSERVED" | "SOURCE_REOBSERVED" | "SAVED_VIEW_CREATED" | "SAVED_VIEW_UPDATED" | "SAVED_VIEW_DELETED" | "SAVED_VIEW_DEFAULT_CLEARED" | "READING_EXPORT_REQUESTED" | "READING_EXPORT_SUCCEEDED" | "READING_EXPORT_FAILED" | "READING_EXPORT_CANCELLED" | "READING_EXPORT_DOWNLOAD_REQUESTED" | "DEVICE_LIST_EXPORT_DOWNLOADED" | "INVENTORY_EXPORT_REQUESTED" | "INVENTORY_EXPORT_SUCCEEDED" | "INVENTORY_EXPORT_FAILED" | "INVENTORY_EXPORT_CANCELLED" | "INVENTORY_EXPORT_DOWNLOAD_REQUESTED" | "UUTE_BASELINE_IMPORTED" | "UUTE_OPERATIONAL_PROFILE_CHANGED" | "OPERATIONAL_DICTIONARY_CHANGED";
                 actor?: "ME" | "UNKNOWN";
                 precision?: "EXACT" | "OBSERVATION_ONLY";
                 from?: string;
                 to?: string;
-                changedField?: "externalDeviceId" | "name" | "serial" | "externalTypeId" | "typeName" | "active" | "attachments" | "resourceType" | "configuration" | "version" | "isDefault" | "nodeId" | "sourceRow" | "reviewState";
+                changedField?: "externalDeviceId" | "name" | "serial" | "externalTypeId" | "typeName" | "active" | "attachments" | "resourceType" | "configuration" | "version" | "isDefault" | "nodeId" | "sourceRow" | "reviewState" | "workPrinciple" | "heatSupplySource" | "primaryAdmissionActDate" | "operationalState" | "portalLoaded" | "accessNotes" | "keysWithTeamNotes" | "keysOnSiteNotes" | "sanitaryNotes" | "lightingNotes" | "signalQualityLabelRaw" | "signalValue" | "communicationState" | "readiness" | "readinessReason" | "projectState" | "rsoOutputApplicationNumber" | "rsoOutputApplicationDate" | "rsoInputApplicationNumber" | "rsoInputApplicationDate" | "rsoInspectionDates" | "commissioningComment" | "dictionary" | "code" | "label";
                 cursor?: string;
                 limit?: number;
             };

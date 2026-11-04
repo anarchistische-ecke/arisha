@@ -416,3 +416,22 @@ dialog.inspector-backdrop::backdrop { background: rgba(15,28,23,.28); backdrop-f
   .registry-viewport .uute-table td.frozen-column { position: static; }
   .registry-viewport .uute-table th.frozen-column { left: auto !important; z-index: 2; }
 }
+
+.operational-profile details { border-top: 1px solid var(--border, #dce2dc); padding: 12px 0; }
+.operational-profile summary { font-weight: 700; cursor: pointer; }
+.operational-profile .operational-value { white-space: pre-wrap; overflow-wrap: anywhere; }
+.operational-editor fieldset, .dictionary-editor fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.operational-fields { display: grid; gap: 14px; padding: 14px 0; }
+.operational-editor label, .dictionary-editor label, .operational-dictionaries > label { display: flex; flex-direction: column; gap: 7px; font-weight: 600; }
+.operational-editor input, .operational-editor select, .operational-editor textarea,
+.dictionary-editor input:not([type=checkbox]), .dictionary-editor textarea { width: 100%; min-width: 0; }
+.operational-editor textarea, .dictionary-editor textarea { resize: vertical; }
+.operational-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; padding: 12px 0; }
+.operational-conflict { margin: 16px 0; border-left: 4px solid #b47b29; padding: 14px; background: #fff8eb; }
+.operational-conflict h4 { margin-top: 0; }
+.operational-conflict button { margin-top: 10px; margin-right: 8px; }
+.operational-dictionaries table { margin-top: 16px; width: 100%; }
+.dictionary-editor { margin-top: 20px; padding: 18px; border: 1px solid var(--border, #dce2dc); }
+.dictionary-editor fieldset { display: grid; gap: 14px; }
+.dictionary-editor .checkbox-label { flex-direction: row; align-items: center; font-weight: 500; }
+.dictionary-editor .checkbox-label input { width: auto; }

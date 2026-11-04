@@ -28,6 +28,8 @@ REVOKE UPDATE, DELETE ON public.change_event FROM vzljot_runtime;
 SELECT 'REVOKE UPDATE, DELETE, TRUNCATE ON public.uute_baseline_import, public.uute_baseline_import_row FROM vzljot_runtime'
 WHERE to_regclass('public.uute_baseline_import') IS NOT NULL
   AND to_regclass('public.uute_baseline_import_row') IS NOT NULL \gexec
+SELECT 'REVOKE UPDATE, DELETE, TRUNCATE ON public.uute_operational_command FROM vzljot_runtime'
+WHERE to_regclass('public.uute_operational_command') IS NOT NULL \gexec
 -- Runtime must never rewrite migration history.
 SELECT 'REVOKE ALL ON public.flyway_schema_history FROM vzljot_runtime'
 WHERE to_regclass('public.flyway_schema_history') IS NOT NULL \gexec

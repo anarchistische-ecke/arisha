@@ -6,6 +6,105 @@ info:
 servers:
   - url: /api/v1
 paths:
+  /uutes/{id}/operational-profile:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      operationId: getUuteOperationalProfile
+      description: Requires inventory.read. Returns application-owned operational fields; retained historical Sheet cells are never silently applied as current state. The aggregate version is shared with the UUTE binding.
+      responses:
+        '200':
+          description: Current profile, including an honest uninitialized state.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UuteOperationalProfile' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    patch:
+      operationId: editUuteOperationalProfile
+      description: Requires operations.edit and a current active operator/administrator session. Validates an explicit subset of OPS fields, expected aggregate version and reason. REF, ISSUE, CALC and helper fields are rejected. All values, version, History, outbox and immutable command receipt commit together. The same key/body returns its original committed snapshot; use GET for the latest profile. A stale version returns 409 OPERATIONAL_VERSION_CONFLICT with currentResource, without applying or discarding the caller's draft. Dictionary values must be active for new selections; retiring a code preserves existing values. Vzljot and Sheet writes are not performed.
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: { type: string, pattern: '^[A-Za-z0-9_-]{16,100}$' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expectedVersion, changes, reason]
+              properties:
+                expectedVersion: { type: integer, minimum: 0 }
+                changes: { $ref: '#/components/schemas/UuteOperationalValues' }
+                reason: { type: string, minLength: 1, maxLength: 2000 }
+      responses:
+        '200':
+          description: The exact committed profile snapshot for this command.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UuteOperationalProfile' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /operational-dictionaries:
+    get:
+      operationId: getOperationalDictionaries
+      description: Requires inventory.read. Includes inactive entries so existing historical selections retain their labels.
+      responses:
+        '200':
+          description: Controlled operational field labels and codes.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/OperationalDictionaryEntry' } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /operational-dictionaries/{dictionary}/{code}:
+    put:
+      operationId: editOperationalDictionary
+      description: Requires dictionaries.manage. A null expectedVersion creates a new code; an existing code requires its exact version. Duplicate normalized labels and arbitrary portalLoaded codes are rejected. Codes are retained when disabled. Changes are audited transactionally with their reason.
+      parameters:
+        - in: path
+          name: dictionary
+          required: true
+          schema: { type: string, enum: [workPrinciple, operationalState, readiness, portalLoaded, communicationState, projectState] }
+        - in: path
+          name: code
+          required: true
+          schema: { type: string, pattern: '^[A-Z][A-Z0-9_]{0,63}$' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expectedVersion, label, active, reason]
+              properties:
+                expectedVersion: { type: [integer, 'null'], minimum: 0 }
+                label: { type: string, minLength: 1, maxLength: 300 }
+                active: { type: boolean }
+                reason: { type: string, minLength: 1, maxLength: 2000 }
+      responses:
+        '200':
+          description: Saved dictionary entry.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OperationalDictionaryEntry' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
   /administration/uute-imports/preview:
     post:
       operationId: previewUuteBaselineImport
@@ -953,11 +1052,11 @@ paths:
   /history:
     get:
       operationId: listHistory
-      description: Requires inventory.read. Lists supported device observations, shared reviewed UUTE baseline import events and the current user's saved-view and export events, including deleted views. Personal events remain owner-only for administrators too. Before/after and details are allowlisted; credentials and reading payloads are never returned. Newest observation first, with a filter/user-bound keyset cursor. Date filters use observedAt and an exclusive upper bound. Refresh from the first page to see newer events. For external events occurredAt is null; observedAfter is the previous successful publication, not a guaranteed lower bound on source mutation time.
+      description: Requires inventory.read. Lists supported device observations, shared reviewed UUTE import, operational-profile and operational-dictionary events and the current user's saved-view and export events, including deleted views. Personal events remain owner-only for administrators too. Before/after and details are allowlisted; credentials and reading payloads are never returned. Newest observation first, with a filter/user-bound keyset cursor. Date filters use observedAt and an exclusive upper bound. Refresh from the first page to see newer events. For external events occurredAt is null; observedAfter is the previous successful publication, not a guaranteed lower bound on source mutation time.
       parameters:
         - in: query
           name: entityType
-          schema: { type: string, enum: [DEVICE, UUTE, SAVED_VIEW, READING_EXPORT, DEVICE_LIST_EXPORT, INVENTORY_EXPORT] }
+          schema: { type: string, enum: [DEVICE, UUTE, OPERATIONAL_DICTIONARY, SAVED_VIEW, READING_EXPORT, DEVICE_LIST_EXPORT, INVENTORY_EXPORT] }
         - in: query
           name: entityId
           schema: { type: string, format: uuid }
@@ -966,7 +1065,7 @@ paths:
           schema: { type: string, enum: [APPLICATION, VZLJOT_EXTERNAL] }
         - in: query
           name: eventType
-          schema: { type: string, enum: [SOURCE_FIRST_OBSERVED, SOURCE_CHANGED, SOURCE_NO_LONGER_OBSERVED, SOURCE_REOBSERVED, SAVED_VIEW_CREATED, SAVED_VIEW_UPDATED, SAVED_VIEW_DELETED, SAVED_VIEW_DEFAULT_CLEARED, READING_EXPORT_REQUESTED, READING_EXPORT_SUCCEEDED, READING_EXPORT_FAILED, READING_EXPORT_CANCELLED, READING_EXPORT_DOWNLOAD_REQUESTED, DEVICE_LIST_EXPORT_DOWNLOADED, INVENTORY_EXPORT_REQUESTED, INVENTORY_EXPORT_SUCCEEDED, INVENTORY_EXPORT_FAILED, INVENTORY_EXPORT_CANCELLED, INVENTORY_EXPORT_DOWNLOAD_REQUESTED, UUTE_BASELINE_IMPORTED] }
+          schema: { type: string, enum: [SOURCE_FIRST_OBSERVED, SOURCE_CHANGED, SOURCE_NO_LONGER_OBSERVED, SOURCE_REOBSERVED, SAVED_VIEW_CREATED, SAVED_VIEW_UPDATED, SAVED_VIEW_DELETED, SAVED_VIEW_DEFAULT_CLEARED, READING_EXPORT_REQUESTED, READING_EXPORT_SUCCEEDED, READING_EXPORT_FAILED, READING_EXPORT_CANCELLED, READING_EXPORT_DOWNLOAD_REQUESTED, DEVICE_LIST_EXPORT_DOWNLOADED, INVENTORY_EXPORT_REQUESTED, INVENTORY_EXPORT_SUCCEEDED, INVENTORY_EXPORT_FAILED, INVENTORY_EXPORT_CANCELLED, INVENTORY_EXPORT_DOWNLOAD_REQUESTED, UUTE_BASELINE_IMPORTED, UUTE_OPERATIONAL_PROFILE_CHANGED, OPERATIONAL_DICTIONARY_CHANGED] }
         - in: query
           name: actor
           schema: { type: string, enum: [ME, UNKNOWN] }
@@ -981,7 +1080,7 @@ paths:
           schema: { type: string, format: date-time }
         - in: query
           name: changedField
-          schema: { type: string, enum: [externalDeviceId, name, serial, externalTypeId, typeName, active, attachments, resourceType, configuration, version, isDefault, nodeId, sourceRow, reviewState] }
+          schema: { type: string, enum: [externalDeviceId, name, serial, externalTypeId, typeName, active, attachments, resourceType, configuration, version, isDefault, nodeId, sourceRow, reviewState, workPrinciple, heatSupplySource, primaryAdmissionActDate, operationalState, portalLoaded, accessNotes, keysWithTeamNotes, keysOnSiteNotes, sanitaryNotes, lightingNotes, signalQualityLabelRaw, signalValue, communicationState, readiness, readinessReason, projectState, rsoOutputApplicationNumber, rsoOutputApplicationDate, rsoInputApplicationNumber, rsoInputApplicationDate, rsoInspectionDates, commissioningComment, dictionary, code, label] }
         - in: query
           name: cursor
           schema: { type: string, maxLength: 512 }
@@ -1270,6 +1369,54 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
   schemas:
+    UuteOperationalProfile:
+      type: object
+      required: [uuteId, version, initialized, editable, fields, applicationDateComparison, updatedBy, updatedAt]
+      properties:
+        uuteId: { type: string, format: uuid }
+        version: { type: integer, minimum: 0 }
+        initialized: { type: boolean }
+        editable: { type: boolean, description: The business binding is active and reviewed; caller permissions remain independently enforced. }
+        fields: { $ref: '#/components/schemas/UuteOperationalValues' }
+        applicationDateComparison: { type: string, enum: [UNKNOWN, SAME_DATE, INPUT_AFTER_OUTPUT, OUTPUT_AFTER_INPUT] }
+        updatedBy: { type: [string, 'null'], format: uuid }
+        updatedAt: { type: [string, 'null'], format: date-time }
+    UuteOperationalValues:
+      type: object
+      additionalProperties: false
+      properties:
+        workPrinciple: { type: [string, 'null'] }
+        heatSupplySource: { type: [string, 'null'], maxLength: 300 }
+        primaryAdmissionActDate: { type: [string, 'null'], format: date }
+        operationalState: { type: [string, 'null'] }
+        portalLoaded: { type: [string, 'null'], enum: [YES, NO, UNKNOWN, null] }
+        accessNotes: { type: [string, 'null'], maxLength: 4000 }
+        keysWithTeamNotes: { type: [string, 'null'], maxLength: 2000 }
+        keysOnSiteNotes: { type: [string, 'null'], maxLength: 2000 }
+        sanitaryNotes: { type: [string, 'null'], maxLength: 2000 }
+        lightingNotes: { type: [string, 'null'], maxLength: 2000 }
+        signalQualityLabelRaw: { type: [string, 'null'], maxLength: 300 }
+        signalValue: { type: [number, 'null'] }
+        communicationState: { type: [string, 'null'] }
+        readiness: { type: [string, 'null'] }
+        readinessReason: { type: [string, 'null'], maxLength: 2000 }
+        projectState: { type: [string, 'null'] }
+        rsoOutputApplicationNumber: { type: [string, 'null'], maxLength: 200 }
+        rsoOutputApplicationDate: { type: [string, 'null'], format: date }
+        rsoInputApplicationNumber: { type: [string, 'null'], maxLength: 200 }
+        rsoInputApplicationDate: { type: [string, 'null'], format: date }
+        rsoInspectionDates: { type: [array, 'null'], maxItems: 100, uniqueItems: true, items: { type: string, format: date } }
+        commissioningComment: { type: [string, 'null'], maxLength: 4000 }
+    OperationalDictionaryEntry:
+      type: object
+      required: [dictionary, code, label, active, version, updatedAt]
+      properties:
+        dictionary: { type: string, enum: [workPrinciple, operationalState, readiness, portalLoaded, communicationState, projectState] }
+        code: { type: string }
+        label: { type: string }
+        active: { type: boolean }
+        version: { type: integer, minimum: 0 }
+        updatedAt: { type: string, format: date-time }
     UuteBaselinePlan:
       type: object
       required: [installationId, evidence, inventory, entries]
@@ -1301,10 +1448,42 @@ components:
           maxItems: 5000
           items:
             type: object
-            required: [sourceRow, rowEvidenceSha256, binding, approval, cells]
+            required: [sourceRow, rowEvidenceSha256, binding, approval, cells, reviewedIdentity]
             properties:
               sourceRow: { type: integer, minimum: 2 }
               rowEvidenceSha256: { type: string, pattern: '^[a-f0-9]{64}$' }
+              reviewedIdentity:
+                type: object
+                description: Exact reviewed source context, checked against the published inventory independently of its generation pointer. Source-local scheme time has no inferred timezone.
+                required: [nodeName, addresses, device, scheme]
+                properties:
+                  nodeName: { type: [string, 'null'], maxLength: 500 }
+                  addresses:
+                    type: array
+                    maxItems: 256
+                    description: Address ancestry from the node address to the root.
+                    items:
+                      type: object
+                      required: [id, name, parentId]
+                      properties:
+                        id: { type: integer, minimum: 1 }
+                        name: { type: [string, 'null'], maxLength: 500 }
+                        parentId: { type: [integer, 'null'], minimum: 1 }
+                  device:
+                    type: object
+                    required: [name, serial, typeId, typeName]
+                    properties:
+                      name: { type: [string, 'null'], maxLength: 500 }
+                      serial: { type: [string, 'null'], maxLength: 300 }
+                      typeId: { type: integer, minimum: 1 }
+                      typeName: { type: [string, 'null'], maxLength: 300 }
+                  scheme:
+                    type: [object, 'null']
+                    required: [name, definitionId, start]
+                    properties:
+                      name: { type: [string, 'null'], maxLength: 500 }
+                      definitionId: { type: integer, minimum: 1 }
+                      start: { type: [string, 'null'], description: ISO local date-time without an offset. }
               binding:
                 type: object
                 required: [kind, nodeId, schemeId, deviceId, attachmentId]
@@ -1378,7 +1557,7 @@ components:
       required: [id, entityType, entityId, eventType, source, actorUserId, actorName, precision, occurredAt, observedAfter, observedAt, changedFields, beforeValues, afterValues, details]
       properties:
         id: { type: string, format: uuid }
-        entityType: { type: string, enum: [DEVICE, UUTE, SAVED_VIEW, READING_EXPORT, DEVICE_LIST_EXPORT, INVENTORY_EXPORT] }
+        entityType: { type: string, enum: [DEVICE, UUTE, OPERATIONAL_DICTIONARY, SAVED_VIEW, READING_EXPORT, DEVICE_LIST_EXPORT, INVENTORY_EXPORT] }
         entityId: { type: [string, 'null'], format: uuid }
         eventType: { type: string }
         source: { type: string, enum: [APPLICATION, VZLJOT_EXTERNAL] }

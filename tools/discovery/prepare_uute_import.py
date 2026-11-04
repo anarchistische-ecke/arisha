@@ -12,13 +12,13 @@ from uuid import UUID
 
 from binding_review import inputs, packet, validate_decisions
 from discovery_bundle import read, sha, write_new
-from revalidate_bindings import compare_approved, reconcile_retained
+from revalidate_bindings import binding_context, compare_approved, reconcile_retained
 
 SHEET = 'Текущее состояние УУТЭ'
 COLUMNS = [chr(64 + n) if n <= 26 else 'A' + chr(64 + n - 26) for n in range(1, 45)]
 
 
-def build_plan(report, current_packet, decisions, continuity, inventory, evidence):
+def build_plan(report, current_packet, decisions, continuity, inventory, evidence, identity=None):
     if report.get('sheet') != SHEET or current_packet.get('sourceSheet') != SHEET:
         raise ValueError('Only the reviewed baseline sheet is supported')
     headers = report.get('headerReview')
@@ -26,6 +26,8 @@ def build_plan(report, current_packet, decisions, continuity, inventory, evidenc
             {row.get('column') for row in headers} != set(COLUMNS)) or any(
             row.get('compatible') is not True for row in headers):
         raise ValueError('All A:AR baseline headers must match the retained field map')
+    if identity is None:
+        raise ValueError('Current reviewed source identity is required')
     UUID(inventory['installationId'])
     for name, minimum in (('generation', 1), ('ownerEpoch', 0)):
         if type(inventory.get(name)) is not int or inventory[name] < minimum:
@@ -67,6 +69,17 @@ def build_plan(report, current_packet, decisions, continuity, inventory, evidenc
         if target in targets:
             raise ValueError('Multiple baseline rows target one business identity; review required')
         targets.add(target)
+        context = binding_context(identity, binding)
+        scheme = context.get('scheme')
+        start = None if scheme is None else scheme.get('TimeStart')
+        if start is not None:
+            # Keep all source-local fractional digits; never round through Python datetime.
+            start = start.replace(' ', 'T', 1)
+        projected = {'nodeName': context['node']['Name'], 'addresses': [
+            {'id': a['Id'], 'name': a['Name'], 'parentId': a['AddressId']} for a in context['addresses']],
+            'device': {'name': context['device']['Name'], 'serial': context['device']['SerialNumber'],
+                       'typeId': context['device']['EquipTypeId'], 'typeName': context['type']['Name']},
+            'scheme': None if scheme is None else {'name': scheme['Name'], 'definitionId': scheme['SchemeId'], 'start': start}}
         cells = {column: retained.get((number, column), {'type': 'blank', 'raw': None, 'cached': None})
                  for column in COLUMNS}
         if cells['J']['raw'] not in (None, ''):
@@ -75,7 +88,8 @@ def build_plan(report, current_packet, decisions, continuity, inventory, evidenc
                         'binding': binding, 'approval': {
                             'reviewer': decision['reviewer'], 'decidedAt': decision['decidedAtUtc'],
                             'reason': decision['reason'],
-                            'originalRowEvidenceSha256': decision['rowEvidenceSha256']}, 'cells': cells})
+                            'originalRowEvidenceSha256': decision['rowEvidenceSha256']}, 'cells': cells,
+                        'reviewedIdentity': projected})
     if not 1 <= len(entries) <= 5000:
         raise ValueError('No eligible bounded import batch')
     plan = {'installationId': inventory['installationId'], 'evidence': {
@@ -118,7 +132,7 @@ def prepare(args):
     evidence = {'workbookSha256': sha(args.workbook), 'fieldMapSha256': sha(args.field_map),
                 'originalPacketSha256': sha(args.old_packet), 'decisionsSha256': sha(args.decisions),
                 'currentPacketSha256': sha(args.current_packet), 'revalidationSha256': sha(args.revalidation)}
-    plan, summary = build_plan(current_report, current_packet, decisions, continuity, read(args.inventory), evidence)
+    plan, summary = build_plan(current_report, current_packet, decisions, continuity, read(args.inventory), evidence, current_identity)
     # No overwrite, even if a previous run was interrupted between the two files.
     args.output.mkdir(mode=0o700, parents=True)
     write_new(args.output / 'plan.json', plan)

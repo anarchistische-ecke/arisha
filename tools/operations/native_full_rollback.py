@@ -70,6 +70,19 @@ def json_write(path, value):
     path.chmod(0o444)
 
 
+def synthetic_trust_file(temporary):
+    # Docker runs the application as UID 10001. A private operator umask must
+    # not make this non-secret fixture unreadable through the read-only mount.
+    for child in ('deploy/inventory-permit','deploy/certs'):
+        directory=temporary/child
+        directory.mkdir(parents=True,exist_ok=True,mode=0o755)
+        directory.chmod(0o755)
+    path=temporary/'deploy/certs/trust.fixture'
+    path.write_bytes(b'SYNTHETIC TRUST BYTES; NEVER A VENDOR CERTIFICATE\n')
+    path.chmod(0o644)
+    return path
+
+
 def frozen_state(sql, installation=INSTALLATION):
     """Hash complete rows, including inactive links and every native audit event.
 
@@ -226,8 +239,8 @@ class Drill:
         # V17 extends the reading period CHECK; V18 adds separate immutable import
         # receipts. Neither changes the topology/ownership/queue fixture contract.
         # Refuse later unreviewed schemas rather than accepting any newer image.
-        require(int(self.sql("SELECT max(version::int) FROM flyway_schema_history WHERE success")) in (16,17,18),
-                'Fresh candidate did not migrate through reviewed V16/V17/V18')
+        require(int(self.sql("SELECT max(version::int) FROM flyway_schema_history WHERE success")) in (16,17,18,19),
+                'Fresh candidate did not migrate through reviewed V16/V17/V18/V19')
         self.create('volume',self.name+'-artifacts',[self.name+'-artifacts'])
 
     def app(self, image, env):
@@ -374,9 +387,7 @@ def execute(candidate_release,rollback_release,obsolete_release,report_directory
     try:
         with tempfile.TemporaryDirectory(prefix='native-full-',dir=report) as directory:
             temporary=Path(directory)
-            for child in ('deploy/inventory-permit','deploy/certs'):
-                (temporary/child).mkdir(parents=True,mode=0o755)
-            (temporary/'deploy/certs/trust.fixture').write_bytes(b'SYNTHETIC TRUST BYTES; NEVER A VENDOR CERTIFICATE\n')
+            synthetic_trust_file(temporary)
             env={'SPRING_PROFILES_ACTIVE':'production','POSTGRES_USER':'vzljot_runtime',
                 'POSTGRES_PASSWORD':'synthetic-only','ARTIFACT_DIRECTORY':'/app/artifacts',
                 'BOOTSTRAP_ADMIN_ENABLED':'false','VZLJOT_PILOT_ENABLED':'false','OUTBOX_DISPATCH_ENABLED':'false',

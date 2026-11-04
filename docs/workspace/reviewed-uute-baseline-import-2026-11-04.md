@@ -2,12 +2,29 @@
 
 ## Current state
 
-Production remains the V17 limited pilot: zero business УУТЭ bindings, one active
-device, one node, two addresses and no schemes. Public access and a working login
-do not populate the business register. The V18 importer has passed its complete
-gate and an actual retained-data Linux rehearsal, including saved-image fallback
-and return. Encrypted production upgrade/recovery preparation is running;
-production has not been migrated or populated by this work.
+The V18 importer is deployed and verified; production data remains the limited
+pilot: zero business УУТЭ bindings, one active device, one node, two addresses and
+no schemes. Public access and a working login do not populate the business
+register. The importer passed its complete gate, an actual retained-data Linux
+rehearsal, saved-image fallback/return, encrypted upgrade preparation and an
+archived recovery-bundle bootstrap. No production baseline import or FULL
+inventory activation has occurred.
+
+Deployment completed at `2026-11-04T11:52:49.941540+00:00`, image
+`49336a7a0c01df94940194506a5e3f19ca06ae9bfc7714734a5ccef69dca6fff`,
+source `2bcdf63fa829b87b3b7f553dafb9ac19c05c53f7`. Authenticated verification
+confirmed the retained administrator account, readable original password-reset
+audit, import permission and unchanged pilot counts. All six public static assets
+matched the verified release. A fresh encrypted backup completed at
+`2026-11-04T11:55:45.917770+00:00`; the actual archived bootstrap restored the
+application in isolation and removed its owned resources (446.99 seconds).
+
+The first native FULL compatibility drill stopped when the isolated application
+could not read its synthetic production permit/trust context. Its original logs
+are retained under `artifacts/releases/baseline-import-native-full-20261104/`.
+The fixture now sets runtime-readable directory/file permissions independently
+of the operator umask; a fresh isolated drill is being verified. This failure did
+not change production ownership or topology.
 
 A fresh read-only discovery capture completed on Linux at
 `2026-11-04T02:36:15.169012+00:00`. It contains 40 addresses, 386 nodes, 2,247

@@ -120,6 +120,14 @@ it('keeps the full identity block while collapsing groups, retaining selection a
 })
 
 
+it('explains an initial import separately from an empty filtered result', async () => {
+  mockApi.mockResolvedValue({ items: [], nextCursor: null, totalEstimate: 0, warnings: [{ code: 'UUTE_INITIAL_IMPORT_PENDING', message: 'Первоначальный импорт УУТЭ ещё не выполнен.' }] })
+  render(<UuteRegistry />)
+  expect(await screen.findByText('Реестр УУТЭ ещё не заполнен')).toBeInTheDocument()
+  expect(screen.getByText('Первоначальный импорт УУТЭ ещё не выполнен.')).toBeInTheDocument()
+  expect(screen.queryByText('По заданным условиям УУТЭ не найдены.')).not.toBeInTheDocument()
+})
+
 it('restores legacy UUTE views with mandatory identity and defaults for newly added fields', async () => {
   mockApi.mockResolvedValue({ items: [], nextCursor: null, totalEstimate: 0, warnings: [] })
   render(<UuteRegistry />)

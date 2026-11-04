@@ -27,7 +27,7 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(ApiException.class)
     ResponseEntity<ApiProblem> handleApi(ApiException exception, HttpServletRequest request) {
-        return problem(exception.status(), exception.code(), exception.getMessage(), List.of(), request, exception.suggestedExport());
+        return problem(exception.status(), exception.code(), exception.getMessage(), List.of(), request, exception.suggestedExport(), exception.currentResource());
     }
 
     @ExceptionHandler({MissingServletRequestParameterException.class, MethodArgumentTypeMismatchException.class})
@@ -87,10 +87,16 @@ public class ApiExceptionHandler {
     private ResponseEntity<ApiProblem> problem(HttpStatus status, String code, String detail,
                                                 List<ApiProblem.FieldError> fieldErrors,
                                                 HttpServletRequest request, Object suggestedExport) {
+        return problem(status,code,detail,fieldErrors,request,suggestedExport,null);
+    }
+
+    private ResponseEntity<ApiProblem> problem(HttpStatus status, String code, String detail,
+                                                List<ApiProblem.FieldError> fieldErrors,
+                                                HttpServletRequest request, Object suggestedExport,Object currentResource) {
         var correlationId = correlationId(request);
         var body = new ApiProblem(
                 URI.create("urn:vzljot:problem:" + code.toLowerCase().replace('_', '-')),
-                status.getReasonPhrase(), status.value(), detail, code, fieldErrors, correlationId, null, suggestedExport);
+                status.getReasonPhrase(), status.value(), detail, code, fieldErrors, correlationId, currentResource, suggestedExport);
         return ResponseEntity.status(status)
                 .header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_PROBLEM_JSON_VALUE)
                 .header("X-Correlation-ID", correlationId.toString())

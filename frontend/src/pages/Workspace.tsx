@@ -10,6 +10,7 @@ import { GlobalSearch, type SearchTarget } from './GlobalSearch'
 import { OperationalDashboard } from './OperationalDashboard'
 import { UserAdministration } from './UserAdministration'
 import { HistoryPage } from './HistoryPage'
+import { OperationalDictionaries } from './OperationalDictionaries'
 
 type PageKey = 'overview' | 'uutes' | 'devices' | 'issues' | 'reports' | 'history' | 'admin' | 'integrations'
 
@@ -80,7 +81,7 @@ export function Workspace({ session, onSignedOut }: { session: Session; onSigned
         {page === 'integrations' && <IntegrationStatusPage view={integrationStatus} canManage={session.permissions.includes('integrations.manage')} />}
         {page === 'uutes' && (searchTarget?.kind === 'ADDRESS'
           ? <AddressPage key={`${searchTarget.id}:${searchTarget.revision}`} id={searchTarget.id} onBack={() => setSearchTarget(null)} />
-          : <UuteRegistry key={searchTarget ? `${searchTarget.id}:${searchTarget.revision}` : 'registry'} initialDetailId={searchTarget?.kind === 'UUTE' ? searchTarget.id : undefined} />)}
+          : <UuteRegistry key={searchTarget ? `${searchTarget.id}:${searchTarget.revision}` : 'registry'} session={session} initialDetailId={searchTarget?.kind === 'UUTE' ? searchTarget.id : undefined} />)}
         {page === 'devices' && <DeviceRegistry key={searchTarget ? `${searchTarget.id}:${searchTarget.revision}` : 'registry'} session={session} initialDetailId={searchTarget?.kind === 'DEVICE' ? searchTarget.id : undefined} />}
         {page === 'history' && <HistoryPage />}
         {(page === 'issues' || page === 'reports') && <ModulePage page={page} />}
@@ -156,6 +157,7 @@ function AdminPage({ session }: { session: Session }) {
   }, [session.permissions])
   return <><div className="page-heading"><div><p className="breadcrumbs">Главная / Администрирование</p><h1>Администрирование</h1><p>Учётные записи, роли и состояние интеграций.</p></div></div>
     {session.permissions.includes('users.manage') && <UserAdministration session={session} />}
+    {session.permissions.includes('dictionaries.manage') && <OperationalDictionaries />}
     {session.permissions.includes('integrations.manage') && <OperationalDashboard />}
     {problem && <div className="alert error" role="alert">{problem.detail}</div>}
     {session.permissions.includes('integrations.manage') && <section className="panel admin-panel"><div className="panel-heading"><div><p className="eyebrow dark">БЕЗОПАСНОСТЬ</p><h2>Интеграции</h2></div></div>

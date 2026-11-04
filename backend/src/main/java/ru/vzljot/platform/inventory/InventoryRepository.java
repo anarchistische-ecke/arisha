@@ -22,6 +22,13 @@ import org.springframework.transaction.annotation.Transactional;
 class InventoryRepository {
     private final JdbcTemplate jdbc;
 
+    boolean initialUuteImportPending() {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+            SELECT NOT EXISTS(SELECT 1 FROM uute_binding)
+               AND NOT EXISTS(SELECT 1 FROM uute_baseline_import)
+            """,Boolean.class));
+    }
+
     InventoryRepository(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
     }
