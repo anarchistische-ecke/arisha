@@ -24,18 +24,22 @@ class InventoryDiagnosticsRestoreTest(unittest.TestCase):
             metric_value(Mock(return_value=(503, '{}')), 'test')
 
     def test_failed_fixture_probe_always_removes_only_its_disposable_identity(self):
-        sql = Mock()
-        request = Mock(side_effect=[(200, json.dumps({'name': 'vzljot.inventory.diagnostics.available', 'measurements': [{'statistic': 'VALUE', 'value': 1}]})),
-                                    (200, json.dumps({'name': 'vzljot.inventory.monitored', 'measurements': [{'statistic': 'VALUE', 'value': 0}]})),
-                                    (500, '{}')])
-        with patch('inventory_diagnostics_restore.time.sleep'):
-            with self.assertRaisesRegex(RuntimeError, 'request failed'):
-                verify_inventory_metrics(request, sql, Mock())
-        self.assertEqual(2, sql.call_count)
-        cleanup = sql.call_args.args[0]
-        self.assertIn('DELETE FROM inventory_refresh_runtime WHERE installation_id=', cleanup)
-        self.assertNotIn('TRUNCATE', cleanup)
-        self.assertNotIn('vz_device_ref', cleanup)
+        for monitored in (0,3):
+            with self.subTest(retainedFullInstallations=monitored):
+                sql = Mock()
+                values=[('vzljot.inventory.diagnostics.available',1),('vzljot.inventory.monitored',monitored),('vzljot.inventory.full.owners',monitored)]
+                responses=[(200,json.dumps({'name':name,'measurements':[{'statistic':'VALUE','value':value}]})) for name,value in values]
+                request=Mock(side_effect=responses+[(500,'{}')])
+                baseline={'monitored':monitored,'full_owners':monitored,'attempts_started':7,'attempts_succeeded':4,'attempts_failed':3}
+                with patch('inventory_diagnostics_restore.time.sleep'), patch('metrics_collector.parse_payload',return_value={'inventory':baseline}), patch('inventory_diagnostics_restore.retained_state',return_value='unchanged'):
+                    with self.assertRaisesRegex(RuntimeError,'request failed'):
+                        verify_inventory_metrics(request,sql,Mock())
+                self.assertEqual(3,sql.call_count)
+                cleanup=sql.call_args.args[0]
+                self.assertIn('DELETE FROM inventory_refresh_runtime WHERE installation_id=',cleanup)
+                self.assertNotIn('TRUNCATE',cleanup)
+                self.assertNotIn('vz_device_ref',cleanup)
+
 
 
 if __name__ == '__main__':

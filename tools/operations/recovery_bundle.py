@@ -29,6 +29,7 @@ from runtime_images import POSTGRES_IMAGE, PROXY_IMAGE
 SOURCE_INPUTS = ('source-manifest.json', 'source.tar.gz', 'source.bundle', 'verification.tar.gz', 'expected-static.json')
 TOOLS = {'tools/operations/recovery_bundle.py', 'tools/operations/recovery_bootstrap.py',
          'tools/operations/runtime_images.py', 'tools/operations/restore_drill.py',
+         'tools/operations/pilot_reading_restore.py',
          'tools/operations/owned_process.py', 'tools/operations/recovery_preflight.py',
          'tools/operations/isolated_upgrade.py',
          'tools/operations/release_rollback.py', 'tools/operations/release_preflight.py',

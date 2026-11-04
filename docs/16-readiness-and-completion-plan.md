@@ -1,6 +1,6 @@
 # Project readiness and completion plan
 
-Current assessment: 4 November 2026. Historical assessments and implementation
+Current assessment: 5 November 2026 (Moscow). Historical assessments and implementation
 records remain in Git and the [deployment record](../deploy/homeserver.md).
 The [delivery plan](07-delivery-and-verification.md) defines acceptance; this
 summary does not substitute for owner or technical approval.
@@ -11,26 +11,52 @@ The [operational-profile candidate](workspace/operational-profiles-2026-11-04.md
 adds versioned manual editing, controlled dictionaries, conflict resolution and
 shared/embedded audit history. Its full gate (401 backend tests with zero skips,
 153 discovery, 337 operator, 135 frontend and 16 browser workflows), saved Linux
-image and retained-data import/operational fallback rehearsal pass. Encrypted
-upgrade/recovery preparation is running; it is not deployed. The
+image and retained-data import/operational fallback rehearsal pass. It is deployed
+and verified on V19 following encrypted upgrade/fallback and exact recovery
+preparation. Live administrator login, initial-import explanation, dictionaries,
+History filter and six public assets pass. The subsequent approved live rollout
+populates 182 business УУТЭ records and the complete read-only topology. A fresh deployed-image encrypted backup and actual archived
+bootstrap exercise pass (441.05 seconds). The exact V19/V18 FULL compatibility
+drill also passes (177.82 seconds). The
 [original-source preservation step](workspace/baseline-source-preservation-2026-11-04.md)
 retains the whole reviewed workbook and input evidence in the encrypted-backup
 scope, and recovery rejects a committed import whose originals are missing.
 These changes do not resolve pending business mappings or complete the issue,
 Sheet coexistence, guarded source-write or reporting work.
 
+The [concrete live data rollout](workspace/native-data-rollout-2026-11-04.md)
+uses a fresh V19 consistent source capture and full identity revalidation:
+40 addresses, 386 nodes, 2,247 devices, 2,269 attachments and 385 schemes;
+182 prior bindings remain unchanged and one still needs review. Its separate
+scope/date decision was explicitly approved by the owner and is retained separately
+from the old identity matches. Authenticated FULL handoff/publication and the
+182-row import are now applied. All 14 preserved source inputs were hash-verified
+inside a fresh encrypted backup before import; pagination and 182 History events
+reconcile. Native scheduling is active; vendor/Sheet writes remain disabled.
+The populated-system restore passes in 443.89 seconds after correcting two old
+pilot-only operator assumptions; one committed import is verified against its
+preserved inputs and owned resources are removed. All 8,008 cells, original
+approval instants and 182 outbox events reconcile. The corrected operator suite
+passes 338 tests. A standalone populated recovery bundle from the fully verified
+updated tools source still needs rebuilding and an archived bootstrap exercise. These changes do not approve unresolved bindings or broader
+reading/report/business semantics.
+
+The structured issue backend, OpenAPI/generated types and list/board/detail/forms
+are implemented in isolated branch `codex/readiness-issues-20261104`. Its gate
+passes 425 backend tests without skips, role boundaries, 337 operator tests and
+148 frontend tests. The first 16 Chromium flows pass; the new issue flow still
+needs its selector/debugging and complete verification. No V20 code or issue
+records have been deployed. Registry rollups/search, Sheet bridge, load, V20
+image/recovery compatibility and broader workflow acceptance remain unfinished.
+
 The [reviewed УУТЭ baseline importer](workspace/reviewed-uute-baseline-import-2026-11-04.md)
-passes its full gate and a Linux retained-data rehearsal of all 182 eligible
-rows, including saved-image fallback/return and shared History. V18 is deployed;
-encrypted upgrade preparation and archived-bundle recovery passed. Production still has zero
-business УУТЭ records. Fresh
-4 November discovery revalidation finds 182 unchanged prior approvals and one
-requiring renewed review; the earlier 183-unchanged result is historical.
-The new importer and private plan builder do not activate FULL ownership or
-record outstanding source/business approval.
+is live within V19. Its earlier retained-data rehearsal, fallback/return and
+archived-bundle recovery pass. The current 182-row import uses the actual FULL
+publication pointer and preserves original approval instants. The earlier
+183-unchanged result remains historical; the changed approval is not imported.
 
 The [public service-status release](workspace/public-service-status-2026-11-04.md)
-remains available on V18. The login indicator refreshes automatically and opens a
+remains available within V19. The login indicator refreshes automatically and opens a
 separate page with overall/component availability, recorded minute checks and
 7/30/90-day history. Its independent collector, encrypted history snapshot,
 application rollback/return and archived-bundle restore were verified. History

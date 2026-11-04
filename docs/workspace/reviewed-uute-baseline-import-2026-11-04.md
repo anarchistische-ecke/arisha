@@ -2,15 +2,19 @@
 
 ## Current state
 
-The V18 importer is deployed and verified; production data remains the limited
-pilot: zero business УУТЭ bindings, one active device, one node, two addresses and
-no schemes. Public access and a working login do not populate the business
-register. The importer passed its complete gate, an actual retained-data Linux
-rehearsal, saved-image fallback/return, encrypted upgrade preparation and an
-archived recovery-bundle bootstrap. No production baseline import or FULL
-inventory activation has occurred.
+The reviewed importer is deployed and verified within the
+[V19 operational-profile release](operational-profiles-2026-11-04.md); production
+data has now been populated by the owner's explicitly approved
+[live rollout](native-data-rollout-2026-11-04.md): 182 reviewed УУТЭ bindings,
+40 addresses, 386 nodes, 2,247 devices, 2,269 attachments and 385 schemes. FULL
+native refresh is active. The import receipt, preserved original inputs,
+182 paginated register rows and 182 matching History events reconcile. A fresh
+encrypted post-import backup and the actual populated FULL restore pass
+(443.89 seconds; one committed import verified against preserved originals;
+production unchanged and temporary resources removed). No vendor or Google Sheets write was enabled. One changed old approval,
+225 unresolved content rows and 652 excluded source rows remain outside the import.
 
-Deployment completed at `2026-11-04T11:52:49.941540+00:00`, image
+The earlier V18 deployment completed at `2026-11-04T11:52:49.941540+00:00`, image
 `49336a7a0c01df94940194506a5e3f19ca06ae9bfc7714734a5ccef69dca6fff`,
 source `2bcdf63fa829b87b3b7f553dafb9ac19c05c53f7`. Authenticated verification
 confirmed the retained administrator account, readable original password-reset
@@ -71,8 +75,10 @@ an actual published pointer with `installationId`, `generation`, `ownerEpoch`,
 The input arguments are `--old-report`, `--old-identity`, `--old-packet`,
 `--decisions`, `--current-identity`, `--current-report`, `--current-packet`,
 `--revalidation`, `--workbook`, `--inventory`, `--output` and optionally
-`--field-map`. Outputs are a new private directory containing `plan.json` and
-`summary.json`. Existing evidence is never overwritten.
+`--field-map`. Outputs are a new private directory containing `plan.json`,
+`summary.json` and private `inputs.json` with original input paths/hashes for the
+[source-preservation step](baseline-source-preservation-2026-11-04.md).
+Existing evidence is never overwritten.
 
 The administrator previews the plan with
 `POST /api/v1/administration/uute-imports/preview`. Applying it uses
@@ -84,8 +90,10 @@ the actual account/session under the shared account-management lock.
 
 An import requires existing FULL ownership and the exact publication generation,
 epoch, schema fingerprint and content hash. It rechecks the selected active
-device/node/attachment/scheme relationships and calculator serials under the
-shared publication lock. It cannot turn PILOT ownership into FULL, overwrite an
+device/node/attachment/scheme relationships, calculator serials and exact reviewed
+node/device/type/address-ancestry/scheme context under the shared publication
+lock. A newer generation pointer cannot authorize changed reviewed context.
+It cannot turn PILOT ownership into FULL, overwrite an
 existing business binding, or import only the successful half of a blocked batch.
 
 Business IDs derive from installation/node/scheme identity. Workbook coordinates
