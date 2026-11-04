@@ -2200,3 +2200,11 @@ The [public-access record](../docs/workspace/public-access-arisha-2026-11-03.md)
 retains the exact scope, verification and recovery limitations. The previous V17
 bundle predates this public-site configuration; full-host/reboot and human
 outside-network/browser acceptance remain separate.
+
+## 4 November 2026 — public service status
+
+The login indicator now refreshes and links to
+[the status page](https://arisha.188-143-156-30.sslip.io/status/). Independent minute
+observations provide overall and component history. V17 remains deployed; source,
+image, backup/restore and browser checks are in the
+[execution record](../docs/workspace/public-service-status-2026-11-04.md).

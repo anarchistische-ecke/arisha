@@ -1,11 +1,19 @@
 # Project readiness and completion plan
 
-Current assessment: 3 November 2026. Historical assessments and implementation
+Current assessment: 4 November 2026. Historical assessments and implementation
 records remain in Git and the [deployment record](../deploy/homeserver.md).
 The [delivery plan](07-delivery-and-verification.md) defines acceptance; this
 summary does not substitute for owner or technical approval.
 
 ## Current position
+
+The [public service-status release](workspace/public-service-status-2026-11-04.md)
+is deployed on V17. The login indicator refreshes automatically and opens a
+separate page with overall/component availability, recorded minute checks and
+7/30/90-day history. Its independent collector, encrypted history snapshot,
+application rollback/return and archived-bundle restore were verified. History
+starts on 4 November; earlier periods remain unknown. Existing acceptance gates
+below remain in effect.
 
 Public access is configured at
 [arisha.188-143-156-30.sslip.io](https://arisha.188-143-156-30.sslip.io/), preserving

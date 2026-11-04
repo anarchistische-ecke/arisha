@@ -75,3 +75,9 @@ before writing new observations. Existing history on the host takes precedence.
 The recovery installer schedules the status job and installs public assets from
 its verified source. It does not enable source access. A failure to publish
 leaves the prior summary intact; its timestamp becomes stale on the page.
+
+## Verified deployment
+
+The [4 November execution record](workspace/public-service-status-2026-11-04.md)
+contains the deployed source/image, full-gate and recovery evidence, live public
+checks and the initial monitoring timestamp.
