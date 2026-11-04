@@ -1,0 +1,69 @@
+# Structured issue workflow — development record
+
+The isolated branch `codex/readiness-issues-20261104` implements the V20 backend
+for the issue workflow in product scope section 5.6. It is not deployed or merged
+into the production release. The live operational-profile release remains V19.
+
+## Implemented backend
+
+- Stable UUID and human sequence number, reviewed УУТЭ relation and optional
+  currently attached device; issue creation cannot create source references.
+- Typed description, action/result, priority, local calendar dates, materials,
+  equipment/positive quantity and controlled category/procurement values.
+  Administrators can populate the two new dictionaries; no legacy business
+  values or mappings are invented.
+- Exact OPEN/PLANNED/IN_PROGRESS/BLOCKED/RESOLVED/CANCELLED graph in both Java and
+  PostgreSQL. Resolution requires a summary and timestamp. Reopening clears the
+  current resolution while immutable transition history retains the old result.
+  Cancellation requires a reason and cannot be reopened through an invented edge.
+- Versioned create/edit/transition/comment commands with actual active-session
+  and database-role checks, source-publication lock for device relation checking,
+  explicit assignment permission, bounded input and same-key response replay.
+  Changed-body key reuse and stale versions are rejected; conflict responses
+  contain the current issue for draft recovery.
+- Atomic issue, normalized comment/transition, History, outbox and command
+  receipt transactions. Domain state is not inferred into the operational profile.
+- Append-only comments, transitions and receipts, no issue deletion, and runtime
+  grants that deny destructive access independently of row triggers.
+- Bounded issue list, comments and transitions with filter-scoped cursors.
+  List filters cover УУТЭ/device, assignee, priority, state, category, ЖЭС/РСО,
+  inclusive due-date range and known/missing/overdue dates. Search treats `%`
+  literally. Overdue uses the Moscow calendar and excludes resolved/cancelled work.
+- Bounded assignee lookup preserves disabled historical assignees while refusing
+  new assignment to unavailable accounts. The list returns summaries rather than
+  every long description and work log.
+- Shared issue History with captured dictionary/assignee labels. Later renames
+  do not rewrite earlier label meaning. Metadata projection excludes unapproved
+  nested keys. External author uncertainty is representable without making up a
+  local author; manual application comments require a local author.
+- Authenticated HTTP endpoints for list/detail, commands, comments, transitions,
+  assignees and issue History. Unsupported deletion returns 405 rather than a
+  misleading internal error. No DELETE endpoint is exposed.
+
+## Verification
+
+Targeted verification passed **35 tests, zero skips**, including the existing
+11 operational-profile regressions. It exercises actual PostgreSQL migration,
+the complete graph, immutable rows, source relation/field validation, nullable
+external authors, original retry snapshots, revoked sessions/demoted accounts,
+concurrent writers, outbox rollback, literal search, pagination scope, due-date
+boundaries, retired dictionaries, historical labels and metadata privacy.
+HTTP checks cover authentication, CSRF, viewer restrictions, current-resource
+conflicts, shared History and method-not-allowed deletion. A separate disposable
+PostgreSQL probe executes the actual provisioning file and verifies runtime
+SELECT/INSERT/UPDATE for working issue fields and mutation denial for evidence.
+
+Local evidence is under the main workspace's ignored `artifacts/development/`:
+`issue-api-r3-20261104.log`, `issue-service-r2-20261104.log` and the targeted role
+probe. Real production datasets were not used in Mac tests.
+
+## Remaining delivery work
+
+OpenAPI/generated types, the issues list/board/detail/create/edit UI, draft-safe
+conflict and transition forms, accessible comment/work-log presentation, registry
+rollups/global search integration and representative browser/load tests remain.
+The source workbook's historical issue fields are still retained provenance;
+their reviewed baseline import/normalization, Sheet bridge, event consumption,
+shadow projection and conflict reconciliation remain part of the readiness plan.
+V20 image/schema rollback and recovery compatibility must be demonstrated before
+its release; this development work does not expand the V19 release's guards.

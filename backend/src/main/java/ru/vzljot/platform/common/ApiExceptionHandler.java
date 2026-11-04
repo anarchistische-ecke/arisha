@@ -20,6 +20,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
@@ -41,6 +42,14 @@ public class ApiExceptionHandler {
     @ExceptionHandler(AccessDeniedException.class)
     ResponseEntity<ApiProblem> handleDenied(AccessDeniedException exception, HttpServletRequest request) {
         return problem(HttpStatus.FORBIDDEN, "ACCESS_DENIED", "Недостаточно прав для выполнения действия.", List.of(), request);
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    ResponseEntity<ApiProblem> handleMethod(HttpRequestMethodNotSupportedException exception,HttpServletRequest request) {
+        var response=problem(HttpStatus.METHOD_NOT_ALLOWED,"METHOD_NOT_ALLOWED","Это действие для выбранного объекта недоступно.",List.of(),request);
+        var headers=new HttpHeaders();headers.putAll(response.getHeaders());
+        if(exception.getSupportedHttpMethods()!=null)headers.setAllow(exception.getSupportedHttpMethods());
+        return new ResponseEntity<>(response.getBody(),headers,HttpStatus.METHOD_NOT_ALLOWED);
     }
 
     @ExceptionHandler({MissingRequestHeaderException.class, HttpMessageNotReadableException.class})

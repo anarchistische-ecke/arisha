@@ -13,12 +13,12 @@ import ru.vzljot.platform.identity.RoleCode;
 
 /** Use the account administration lock so a revoked/demoted actor cannot commit a new edit. */
 @Component
-class OperationalActorGuard {
+public class OperationalActorGuard {
     private final JdbcTemplate jdbc;
     private final Clock clock;
     OperationalActorGuard(JdbcTemplate jdbc,Clock clock) {this.jdbc=jdbc;this.clock=clock;}
     @Transactional(propagation=Propagation.MANDATORY)
-    void lock(AuthenticatedUser actor,String permission) {
+    public void lock(AuthenticatedUser actor,String permission) {
         if(actor==null)throw new ApiException(HttpStatus.UNAUTHORIZED,"AUTHENTICATION_REQUIRED","Требуется вход в систему.");
         jdbc.queryForObject("SELECT pg_advisory_xact_lock(761330182)",Object.class);
         var now=Timestamp.from(clock.instant());
