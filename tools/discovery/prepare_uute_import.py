@@ -21,6 +21,11 @@ COLUMNS = [chr(64 + n) if n <= 26 else 'A' + chr(64 + n - 26) for n in range(1, 
 def build_plan(report, current_packet, decisions, continuity, inventory, evidence):
     if report.get('sheet') != SHEET or current_packet.get('sourceSheet') != SHEET:
         raise ValueError('Only the reviewed baseline sheet is supported')
+    headers = report.get('headerReview')
+    if not isinstance(headers, list) or len(headers) != 44 or (
+            {row.get('column') for row in headers} != set(COLUMNS)) or any(
+            row.get('compatible') is not True for row in headers):
+        raise ValueError('All A:AR baseline headers must match the retained field map')
     UUID(inventory['installationId'])
     for name, minimum in (('generation', 1), ('ownerEpoch', 0)):
         if type(inventory.get(name)) is not int or inventory[name] < minimum:

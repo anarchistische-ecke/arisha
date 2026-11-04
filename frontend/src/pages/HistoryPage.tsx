@@ -3,6 +3,7 @@ import type { HistoryEvent, HistoryPage as HistoryResult } from '../api/client'
 import { useInventoryPage } from './useInventoryPage'
 
 const eventLabels: Record<string, string> = {
+  UUTE_BASELINE_IMPORTED: 'УУТЭ добавлен из проверенного реестра',
   SOURCE_FIRST_OBSERVED: 'Первое наблюдение прибора', SOURCE_CHANGED: 'Обнаружено изменение прибора',
   SOURCE_NO_LONGER_OBSERVED: 'Прибор больше не наблюдается', SOURCE_REOBSERVED: 'Прибор снова наблюдается',
   SAVED_VIEW_CREATED: 'Представление сохранено', SAVED_VIEW_UPDATED: 'Представление изменено',
@@ -18,9 +19,10 @@ const fieldLabels: Record<string, string> = {
   externalDeviceId: 'Номер прибора в источнике', name: 'Название', serial: 'Серийный номер', externalTypeId: 'Тип в источнике',
   typeName: 'Тип прибора', active: 'Наблюдается в выборке', attachments: 'Размещение', resourceType: 'Реестр',
   configuration: 'Настройки представления', version: 'Версия', isDefault: 'По умолчанию',
+  nodeId: 'Узел', sourceRow: 'Строка исходного реестра', reviewState: 'Состояние сопоставления', importId: 'Идентификатор импорта',
   snapshotSha256: 'Контрольная сумма снимка', rows: 'Количество строк', sha256: 'Контрольная сумма файла', format: 'Формат', code: 'Код ошибки', state: 'Состояние', artifactId: 'Идентификатор файла',
 }
-const entityLabels = { DEVICE: 'Приборы', SAVED_VIEW: 'Мои представления', READING_EXPORT: 'Мои экспорты показаний', DEVICE_LIST_EXPORT: 'Мои выгрузки реестра', INVENTORY_EXPORT: 'Мои фоновые выгрузки реестра' }
+const entityLabels = { DEVICE: 'Приборы', UUTE: 'УУТЭ', SAVED_VIEW: 'Мои представления', READING_EXPORT: 'Мои экспорты показаний', DEVICE_LIST_EXPORT: 'Мои выгрузки реестра', INVENTORY_EXPORT: 'Мои фоновые выгрузки реестра' }
 const time = (value: string) => new Intl.DateTimeFormat('ru-RU', { dateStyle: 'short', timeStyle: 'medium', timeZone: 'Europe/Moscow' }).format(new Date(value))
 type Filters = { entityType: string; source: string; eventType: string; actor: string; precision: string; changedField: string; from: string; to: string }
 const empty: Filters = { entityType: '', source: '', eventType: '', actor: '', precision: '', changedField: '', from: '', to: '' }
@@ -43,16 +45,16 @@ export function HistoryPage() {
     </select></label>
   }
   return <>
-    <div className="page-heading"><div><p className="breadcrumbs">Главная / История</p><h1>История</h1><p>Наблюдения за приборами и ваши операции в приложении.</p></div></div>
+    <div className="page-heading"><div><p className="breadcrumbs">Главная / История</p><h1>История</h1><p>Наблюдения за приборами, импорт УУТЭ и ваши операции в приложении.</p></div></div>
     <section className="panel history-panel" aria-label="Журнал изменений">
-      <p className="muted">История Vzljot ограничена пилотной выборкой. Представления и экспорты видны только их владельцу. Время указано по Москве.</p>
+      <p className="muted">Доступны сохранённые наблюдения источника и события импорта УУТЭ. Представления и экспорты видны только их владельцу. Время указано по Москве.</p>
       <form className="history-filters" onSubmit={apply}>
         {select('entityType', 'Объект', entityLabels)}
         {select('source', 'Источник', { VZLJOT_EXTERNAL: 'Vzljot · наблюдение', APPLICATION: 'Приложение' })}
         {select('eventType', 'Событие', eventLabels)}
         {select('actor', 'Автор', { ME: 'Я', UNKNOWN: 'Неизвестен' })}
         {select('precision', 'Точность времени', { EXACT: 'Точное время операции', OBSERVATION_ONLY: 'Момент обнаружения' })}
-        {select('changedField', 'Изменённое поле', Object.fromEntries(Object.entries(fieldLabels).filter(([key]) => !['rows', 'sha256', 'format', 'code', 'state', 'artifactId', 'snapshotSha256'].includes(key))))}
+        {select('changedField', 'Изменённое поле', Object.fromEntries(Object.entries(fieldLabels).filter(([key]) => !['rows', 'sha256', 'format', 'code', 'state', 'artifactId', 'snapshotSha256', 'importId'].includes(key))))}
         <label>От · МСК<input type="datetime-local" value={draft.from} onChange={event => setDraft({ ...draft, from: event.target.value })} /></label>
         <label>До · МСК, не включая<input type="datetime-local" value={draft.to} onChange={event => setDraft({ ...draft, to: event.target.value })} /></label>
         <div className="history-actions"><button className="primary" type="submit">Применить</button><button className="secondary" type="button" onClick={() => { setDraft(empty); setFilters(empty); setProblem(''); history.reset() }}>Сбросить</button></div>

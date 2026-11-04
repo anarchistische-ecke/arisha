@@ -16,6 +16,25 @@ const observation: HistoryEvent = {
 beforeEach(() => { mockApi.mockReset(); mockApi.mockResolvedValue({ items: [observation], nextCursor: null }) })
 afterEach(cleanup)
 
+it('shows imported UUTE events and lets operators filter them', async () => {
+  mockApi.mockResolvedValue({ items: [{ ...observation, id: 'import', entityType: 'UUTE',
+    eventType: 'UUTE_BASELINE_IMPORTED', source: 'APPLICATION', actorName: 'Администратор',
+    actorUserId: 'actor', precision: 'EXACT', occurredAt: '2026-11-04T03:00:00Z', observedAfter: null,
+    beforeValues: null, afterValues: { nodeId: 'node', sourceRow: 42, reviewState: 'REVIEWED' },
+    changedFields: ['nodeId', 'sourceRow', 'reviewState'], details: { importId: 'receipt-id' },
+  }], nextCursor: null })
+  render(<HistoryPage />)
+  expect(await screen.findByRole('heading', { name: 'УУТЭ добавлен из проверенного реестра' })).toBeInTheDocument()
+  expect(screen.getByText('Приложение · Администратор')).toBeInTheDocument()
+  fireEvent.click(screen.getByText('Подробнее'))
+  expect(screen.getByRole('cell', { name: '42' })).toBeInTheDocument()
+  fireEvent.change(screen.getByLabelText('Объект'), { target: { value: 'UUTE' } })
+  fireEvent.change(screen.getByLabelText('Событие'), { target: { value: 'UUTE_BASELINE_IMPORTED' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Применить' }))
+  expect(mockApi.mock.lastCall?.[0]).toContain('entityType=UUTE')
+  expect(mockApi.mock.lastCall?.[0]).toContain('eventType=UUTE_BASELINE_IMPORTED')
+})
+
 it('shows changed values and honest observation time without inventing a source actor', async () => {
   render(<HistoryPage />)
   expect(await screen.findByRole('heading', { name: 'Обнаружено изменение прибора' })).toBeInTheDocument()

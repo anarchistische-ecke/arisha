@@ -65,6 +65,28 @@ class HistoryIntegrationTest {
     HistoryService.Page list(HistoryService.Filter filter) { return service.list(owner,filter,null,50); }
     HistoryService.Filter field(String field) { return new HistoryService.Filter(null,null,null,null,null,null,null,null,field); }
 
+    @Test void reviewedBusinessImportsAreSharedWithoutExposingPrivateCellsOrExternalReviewer() throws Exception {
+        var node=UUID.randomUUID();var receipt=UUID.randomUUID();
+        var imported=event("UUTE",UUID.randomUUID(),"UUTE_BASELINE_IMPORTED","APPLICATION",other,AT,null,
+            Map.of("nodeId",node,"sourceRow",42,"reviewState","REVIEWED","cells","PRIVATE_SOURCE_CELLS"),
+            Map.of("importId",receipt,"originalReviewer","PRIVATE_EXTERNAL_REVIEWER","workbookSha256","PRIVATE_HASH"));
+        event("UUTE",UUID.randomUUID(),"UNSUPPORTED_BUSINESS_EVENT","APPLICATION",other,AT,null,null,null);
+        view(other,"PRIVATE_OTHER_VIEW");
+        var filter=new HistoryService.Filter("UUTE",null,null,"UUTE_BASELINE_IMPORTED",null,null,null,null,"reviewState");
+        var page=list(filter);
+        assertThat(page.items()).extracting(HistoryService.Event::id).containsExactly(imported);
+        assertThat(page.items().getFirst().changedFields()).containsExactly("nodeId","sourceRow","reviewState");
+        assertThat(page.items().getFirst().afterValues().properties()).hasSize(3);
+        assertThat(page.items().getFirst().details().properties()).hasSize(1);
+        assertThat(page.items().getFirst().details().path("importId").asText()).isEqualTo(receipt.toString());
+        assertThat(list(new HistoryService.Filter("UUTE",null,null,null,"ME",null,null,null,null)).items()).isEmpty();
+        var mvc=MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        mvc.perform(get("/api/v1/history").with(authentication(auth(false,false))).param("entityType","UUTE").param("eventType","UUTE_BASELINE_IMPORTED"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1))
+            .andExpect(jsonPath("$.items[0].eventType").value("UUTE_BASELINE_IMPORTED"))
+            .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("PRIVATE_"))));
+    }
+
     @Test void personalOperationsStayOwnerOnlyAndUnknownAggregatesNeverAppear() throws Exception {
         var mine=view(owner,"My view"); view(other,"PRIVATE OTHER VIEW");
         var deleted=event("SAVED_VIEW",UUID.randomUUID(),"SAVED_VIEW_DELETED","APPLICATION",owner,AT,Map.of("name","Deleted"),null,null);

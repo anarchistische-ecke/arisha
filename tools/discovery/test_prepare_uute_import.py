@@ -7,7 +7,7 @@ import unittest
 
 from binding_review import inputs, packet
 from discovery_bundle import sha
-from prepare_uute_import import SHEET, prepare
+from prepare_uute_import import COLUMNS, SHEET, build_plan, prepare
 from reconcile_workbook import candidates
 from revalidate_bindings import compare_approved, reconcile_retained, replay_rows
 from test_discovery_bundle import identity
@@ -29,6 +29,7 @@ class ImportPlanTests(unittest.TestCase):
         values = [None] * 44
         values[5], values[11], values[18] = 'Street 7', '001', 'Type'
         self.report = {'reconciliationVersion': 2, 'sheet': SHEET,
+                       'headerReview': [{'column': col, 'compatible': True} for col in COLUMNS],
                        'sourceSha256': sha(self.args.workbook), 'identitySha256': sha(self.args.old_identity),
                        'fieldMapSha256': sha(self.args.field_map),
                        'rows': candidates([{'sourceRow': 2, 'values': values}], self.original),
@@ -161,6 +162,16 @@ class ImportPlanTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 prepare(self.args)
         self.assertFalse(self.args.output.exists())
+
+    def test_binding_approval_cannot_override_incompatible_or_incomplete_headers(self):
+        headers = self.report['headerReview']
+        variants = [None, headers[:-1], [{**row, 'compatible': False} if row['column'] == 'L' else row for row in headers],
+                    [{**row, 'column': 'AS'} if row['column'] == 'L' else row for row in headers],
+                    [{**row, 'compatible': 'true'} if row['column'] == 'L' else row for row in headers]]
+        for variant in variants:
+            with self.subTest(headers=variant):
+                with self.assertRaisesRegex(ValueError, 'headers must match'):
+                    build_plan({**self.report, 'headerReview': variant}, {'sourceSheet': SHEET}, {}, {}, {}, {})
 
 
 if __name__ == '__main__':

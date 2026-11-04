@@ -779,7 +779,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Requires inventory.read. Lists supported pilot device observations and the current user's saved-view and export events, including deleted views. Personal events remain owner-only for administrators too. Before/after and details are allowlisted; credentials and reading payloads are never returned. Newest observation first, with a filter/user-bound keyset cursor. Date filters use observedAt and an exclusive upper bound. Refresh from the first page to see newer events. For external events occurredAt is null; observedAfter is the previous successful publication, not a guaranteed lower bound on source mutation time. */
+        /** @description Requires inventory.read. Lists supported device observations, shared reviewed UUTE baseline import events and the current user's saved-view and export events, including deleted views. Personal events remain owner-only for administrators too. Before/after and details are allowlisted; credentials and reading payloads are never returned. Newest observation first, with a filter/user-bound keyset cursor. Date filters use observedAt and an exclusive upper bound. Refresh from the first page to see newer events. For external events occurredAt is null; observedAfter is the previous successful publication, not a guaranteed lower bound on source mutation time. */
         get: operations["listHistory"];
         put?: never;
         post?: never;
@@ -1031,7 +1031,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            entityType: "DEVICE" | "SAVED_VIEW" | "READING_EXPORT" | "DEVICE_LIST_EXPORT" | "INVENTORY_EXPORT";
+            entityType: "DEVICE" | "UUTE" | "SAVED_VIEW" | "READING_EXPORT" | "DEVICE_LIST_EXPORT" | "INVENTORY_EXPORT";
             /** Format: uuid */
             entityId: string | null;
             eventType: string;
@@ -3366,15 +3366,15 @@ export interface operations {
     listHistory: {
         parameters: {
             query?: {
-                entityType?: "DEVICE" | "SAVED_VIEW" | "READING_EXPORT" | "DEVICE_LIST_EXPORT" | "INVENTORY_EXPORT";
+                entityType?: "DEVICE" | "UUTE" | "SAVED_VIEW" | "READING_EXPORT" | "DEVICE_LIST_EXPORT" | "INVENTORY_EXPORT";
                 entityId?: string;
                 source?: "APPLICATION" | "VZLJOT_EXTERNAL";
-                eventType?: "SOURCE_FIRST_OBSERVED" | "SOURCE_CHANGED" | "SOURCE_NO_LONGER_OBSERVED" | "SOURCE_REOBSERVED" | "SAVED_VIEW_CREATED" | "SAVED_VIEW_UPDATED" | "SAVED_VIEW_DELETED" | "SAVED_VIEW_DEFAULT_CLEARED" | "READING_EXPORT_REQUESTED" | "READING_EXPORT_SUCCEEDED" | "READING_EXPORT_FAILED" | "READING_EXPORT_CANCELLED" | "READING_EXPORT_DOWNLOAD_REQUESTED" | "DEVICE_LIST_EXPORT_DOWNLOADED" | "INVENTORY_EXPORT_REQUESTED" | "INVENTORY_EXPORT_SUCCEEDED" | "INVENTORY_EXPORT_FAILED" | "INVENTORY_EXPORT_CANCELLED" | "INVENTORY_EXPORT_DOWNLOAD_REQUESTED";
+                eventType?: "SOURCE_FIRST_OBSERVED" | "SOURCE_CHANGED" | "SOURCE_NO_LONGER_OBSERVED" | "SOURCE_REOBSERVED" | "SAVED_VIEW_CREATED" | "SAVED_VIEW_UPDATED" | "SAVED_VIEW_DELETED" | "SAVED_VIEW_DEFAULT_CLEARED" | "READING_EXPORT_REQUESTED" | "READING_EXPORT_SUCCEEDED" | "READING_EXPORT_FAILED" | "READING_EXPORT_CANCELLED" | "READING_EXPORT_DOWNLOAD_REQUESTED" | "DEVICE_LIST_EXPORT_DOWNLOADED" | "INVENTORY_EXPORT_REQUESTED" | "INVENTORY_EXPORT_SUCCEEDED" | "INVENTORY_EXPORT_FAILED" | "INVENTORY_EXPORT_CANCELLED" | "INVENTORY_EXPORT_DOWNLOAD_REQUESTED" | "UUTE_BASELINE_IMPORTED";
                 actor?: "ME" | "UNKNOWN";
                 precision?: "EXACT" | "OBSERVATION_ONLY";
                 from?: string;
                 to?: string;
-                changedField?: "externalDeviceId" | "name" | "serial" | "externalTypeId" | "typeName" | "active" | "attachments" | "resourceType" | "configuration" | "version" | "isDefault";
+                changedField?: "externalDeviceId" | "name" | "serial" | "externalTypeId" | "typeName" | "active" | "attachments" | "resourceType" | "configuration" | "version" | "isDefault" | "nodeId" | "sourceRow" | "reviewState";
                 cursor?: string;
                 limit?: number;
             };

@@ -21,10 +21,11 @@ import tools.jackson.databind.ObjectMapper;
 public class HistoryService {
     static final List<String> DEVICE_FIELDS = List.of("externalDeviceId", "name", "serial", "externalTypeId", "typeName", "active", "attachments");
     static final List<String> VIEW_FIELDS = List.of("name", "resourceType", "configuration", "version", "isDefault");
+    static final List<String> UUTE_FIELDS = List.of("nodeId", "sourceRow", "reviewState");
     static final Set<String> EVENT_TYPES = Set.of("SOURCE_FIRST_OBSERVED", "SOURCE_CHANGED", "SOURCE_NO_LONGER_OBSERVED", "SOURCE_REOBSERVED",
             "SAVED_VIEW_CREATED", "SAVED_VIEW_UPDATED", "SAVED_VIEW_DELETED", "SAVED_VIEW_DEFAULT_CLEARED",
             "READING_EXPORT_REQUESTED", "READING_EXPORT_SUCCEEDED", "READING_EXPORT_FAILED", "READING_EXPORT_CANCELLED",
-            "READING_EXPORT_DOWNLOAD_REQUESTED", "DEVICE_LIST_EXPORT_DOWNLOADED",
+            "READING_EXPORT_DOWNLOAD_REQUESTED", "DEVICE_LIST_EXPORT_DOWNLOADED", "UUTE_BASELINE_IMPORTED",
             "INVENTORY_EXPORT_REQUESTED", "INVENTORY_EXPORT_SUCCEEDED", "INVENTORY_EXPORT_FAILED", "INVENTORY_EXPORT_CANCELLED", "INVENTORY_EXPORT_DOWNLOAD_REQUESTED");
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
@@ -43,12 +44,12 @@ public class HistoryService {
 
     public Page list(UUID owner, Filter filter, String cursor, int limit) {
         if (owner == null) throw new ApiException(HttpStatus.FORBIDDEN, "ACCESS_DENIED", "Необходима учётная запись приложения.");
-        allowed(filter.entityType(), Set.of("DEVICE", "SAVED_VIEW", "READING_EXPORT", "DEVICE_LIST_EXPORT", "INVENTORY_EXPORT"));
+        allowed(filter.entityType(), Set.of("DEVICE", "UUTE", "SAVED_VIEW", "READING_EXPORT", "DEVICE_LIST_EXPORT", "INVENTORY_EXPORT"));
         allowed(filter.source(), Set.of("APPLICATION", "VZLJOT_EXTERNAL"));
         allowed(filter.eventType(), EVENT_TYPES);
         allowed(filter.actor(), Set.of("ME", "UNKNOWN"));
         allowed(filter.precision(), Set.of("EXACT", "OBSERVATION_ONLY"));
-        var fields = new HashSet<>(DEVICE_FIELDS); fields.addAll(VIEW_FIELDS);
+        var fields = new HashSet<>(DEVICE_FIELDS); fields.addAll(VIEW_FIELDS); fields.addAll(UUTE_FIELDS);
         allowed(filter.changedField(), fields);
         if (limit < 1 || limit > 100 || (filter.from() != null && filter.to() != null && !filter.from().isBefore(filter.to())))
             throw invalid("Укажите размер страницы от 1 до 100 и возрастающий интервал дат.");
@@ -58,6 +59,8 @@ public class HistoryService {
                 LEFT JOIN app_user u ON u.id=e.actor_user_id
                 WHERE ((e.entity_type='DEVICE' AND e.source='VZLJOT_EXTERNAL' AND e.precision='OBSERVATION_ONLY'
                          AND e.event_type IN ('SOURCE_FIRST_OBSERVED','SOURCE_CHANGED','SOURCE_NO_LONGER_OBSERVED','SOURCE_REOBSERVED'))
+                    OR (e.entity_type='UUTE' AND e.source='APPLICATION' AND e.precision='EXACT'
+                        AND e.event_type='UUTE_BASELINE_IMPORTED')
                     OR (e.source='APPLICATION' AND e.precision='EXACT' AND e.actor_user_id=?
                         AND ((e.entity_type='SAVED_VIEW' AND e.event_type IN ('SAVED_VIEW_CREATED','SAVED_VIEW_UPDATED','SAVED_VIEW_DELETED','SAVED_VIEW_DEFAULT_CLEARED'))
                           OR (e.entity_type='READING_EXPORT' AND e.event_type IN ('READING_EXPORT_REQUESTED','READING_EXPORT_SUCCEEDED','READING_EXPORT_FAILED','READING_EXPORT_CANCELLED','READING_EXPORT_DOWNLOAD_REQUESTED'))
@@ -107,7 +110,7 @@ public class HistoryService {
         String entity = rs.getString("entity_type");
         var before = state(entity, tree(rs.getString("before_values")));
         var after = state(entity, tree(rs.getString("after_values")));
-        var fields = "DEVICE".equals(entity) ? DEVICE_FIELDS : "SAVED_VIEW".equals(entity) ? VIEW_FIELDS : List.<String>of();
+        var fields = "DEVICE".equals(entity) ? DEVICE_FIELDS : "SAVED_VIEW".equals(entity) ? VIEW_FIELDS : "UUTE".equals(entity) ? UUTE_FIELDS : List.<String>of();
         var changed = fields.stream().filter(field -> !Objects.equals(before == null ? null : before.get(field), after == null ? null : after.get(field))).toList();
         String precision = rs.getString("precision");
         return new Event(rs.getObject("id", UUID.class), entity, rs.getObject("entity_id", UUID.class), rs.getString("event_type"),
@@ -115,11 +118,12 @@ public class HistoryService {
                 "EXACT".equals(precision) ? rs.getTimestamp("occurred_at").toInstant() : null,
                 rs.getTimestamp("observed_after") == null ? null : rs.getTimestamp("observed_after").toInstant(),
                 rs.getTimestamp("observed_at").toInstant(), changed, before, after,
-                pick(tree(rs.getString("metadata")), List.of("rows", "sha256", "format", "code", "state", "artifactId", "snapshotSha256")));
+                pick(tree(rs.getString("metadata")), List.of("rows", "sha256", "format", "code", "state", "artifactId", "snapshotSha256", "importId")));
     }
 
     private JsonNode state(String entity, JsonNode input) {
         if (input == null || input.isNull()) return null;
+        if ("UUTE".equals(entity)) return pick(input, UUTE_FIELDS);
         if ("DEVICE".equals(entity)) {
             var result = pick(input, DEVICE_FIELDS);
             var attachments = json.createArrayNode();

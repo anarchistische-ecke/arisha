@@ -36,7 +36,9 @@ contains aggregate results only.
 `tools/discovery/prepare_uute_import.py` validates the original input hashes and
 decisions, reproduces the retained reconciliation, regenerates current row
 evidence, and independently recomputes continuity before preparing a private
-plan. It includes only unchanged approved rows. It never creates approvals,
+plan. All 44 A:AR header checks must be present and compatible with the field
+map; a binding approval cannot override an incompatible workbook layout.
+It includes only unchanged approved rows. It never creates approvals,
 publishes source topology or calls the import API. The inventory input must be
 an actual published pointer with `installationId`, `generation`, `ownerEpoch`,
 `contentHash` and `schemaFingerprint`; the tool does not invent that pointer.
@@ -78,22 +80,35 @@ reject mutation. External decisions are not attributed to the importing account.
 Hash validation provides evidence continuity, not independent authentication of
 an external reviewer.
 
+Supported import events appear in the shared History workspace for readers of
+the inventory, with filters for УУТЭ, import event and changed reference state.
+The public event projection includes node identity, source row, reviewed state
+and import receipt ID. Private cell contents, external reviewer details and
+workbook hashes remain outside the History response. Existing personal view and
+export events retain their owner-only boundary.
+
 The account audit reader also accepts the historical `activeSessions` field name
 from the owner-requested SSH password recovery. The original immutable event is
 preserved.
 
 ## Verification and remaining acceptance
 
-The targeted PostgreSQL run passes 51 tests with zero failures or skips across
-the importer, existing inventory publication and account administration. Import
+The targeted PostgreSQL run passes 58 tests with zero failures or skips across
+the importer, existing inventory publication, account administration and History. Import
 coverage includes HTTP authorization/CSRF, fresh action-specific proofs, changed
 publication and relationship rejection, raw cell preservation, stable IDs,
 idempotent retries, immutable receipts, revoked/demoted actors, and full rollback
-after an injected outbox failure. Five plan-builder regressions pass, including
-mixed unchanged/changed approvals and tampered evidence.
+after an injected outbox failure. Six plan-builder regressions pass, including
+mixed unchanged/changed approvals, tampered evidence and incompatible headers.
+The History regression verifies cross-user visibility of the supported business
+event while rejecting private source/reviewer fields and unrelated events.
 
-The full repository gate, actual retained-data Linux rehearsal, saved-image
-compatibility and recovery proof remain to be completed for this candidate.
+Initial source `b806862` passes full gate
+`20261104T025256Z-bigwork-verify-1ad8aefa50aa`: 378 backend tests with no skips,
+151 discovery tests, 328 operations tests, 123 frontend tests and 15 browser
+tests. The subsequent header/History changes require their own complete gate.
+Actual retained-data Linux rehearsal, saved-image compatibility and recovery
+proof remain to be completed for the final candidate.
 Native FULL scope/date policy and source/operator acceptance remain distinct
 from the old binding approvals. Production activation/import must follow a
 concrete reviewed rollout; this implementation does not record those decisions.
