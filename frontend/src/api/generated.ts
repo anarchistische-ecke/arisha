@@ -4,6 +4,120 @@
  */
 
 export interface paths {
+    "/issues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires inventory.read. Refresh from the first page to see newer entries. */
+        get: operations["listIssues"];
+        put?: never;
+        /** @description Requires issues.edit and a current active session. Expected version and Idempotency-Key protect concurrent commands and retries. The same key/body returns its original committed response; GET returns current state. Stale versions return 409 ISSUE_VERSION_CONFLICT with currentResource. All state, append-only evidence, History and outbox commit atomically. No Vzljot or Sheet writes. Requires an active reviewed UUTE and optional currently attached device. State begins OPEN; detectedAt defaults to server time and cannot be future. Assignment additionally requires issues.assign. */
+        post: operations["createIssue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/issues/assignees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires inventory.read. Refresh from the first page to see newer entries. */
+        get: operations["listIssueAssignees"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/issues/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** @description Requires inventory.read. Refresh from the first page to see newer entries. */
+        get: operations["getIssue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description Requires issues.edit and a current active session. Expected version and Idempotency-Key protect concurrent commands and retries. The same key/body returns its original committed response; GET returns current state. Stale versions return 409 ISSUE_VERSION_CONFLICT with currentResource. All state, append-only evidence, History and outbox commit atomically. No Vzljot or Sheet writes. Only changed editable fields are supplied; null clears a value. changeAssignee requires issues.assign, including unassignment. Closed issues cannot be edited; RESOLVED can be reopened. */
+        patch: operations["editIssue"];
+        trace?: never;
+    };
+    "/issues/{id}/transitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** @description Requires inventory.read. Refresh from the first page to see newer entries. */
+        get: operations["listIssueTransitions"];
+        put?: never;
+        /** @description Requires issues.edit and a current active session. Expected version and Idempotency-Key protect concurrent commands and retries. The same key/body returns its original committed response; GET returns current state. Stale versions return 409 ISSUE_VERSION_CONFLICT with currentResource. All state, append-only evidence, History and outbox commit atomically. No Vzljot or Sheet writes. Use allowedTransitions from GET. A reason is mandatory. RESOLVED requires resolutionSummary; verificationResult is optional. Reopening clears current resolution but retains historical evidence. CANCELLED is terminal. */
+        post: operations["transitionIssue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/issues/{id}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** @description Requires inventory.read. Refresh from the first page to see newer entries. */
+        get: operations["listIssueComments"];
+        put?: never;
+        /** @description Requires issues.edit and a current active session. Expected version and Idempotency-Key protect concurrent commands and retries. The same key/body returns its original committed response; GET returns current state. Stale versions return 409 ISSUE_VERSION_CONFLICT with currentResource. All state, append-only evidence, History and outbox commit atomically. No Vzljot or Sheet writes. Comments and work logs are append-only, including on closed issues. Adding a comment increments the issue version. Unknown external authors and historical versions remain null. */
+        post: operations["commentOnIssue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/issues/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** @description Requires inventory.read. Refresh from the first page to see newer entries. */
+        get: operations["listIssueHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/uutes/{id}/operational-profile": {
         parameters: {
             query?: never;
@@ -833,7 +947,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Requires inventory.read. Lists supported device observations, shared reviewed UUTE import, operational-profile and operational-dictionary events and the current user's saved-view and export events, including deleted views. Personal events remain owner-only for administrators too. Before/after and details are allowlisted; credentials and reading payloads are never returned. Newest observation first, with a filter/user-bound keyset cursor. Date filters use observedAt and an exclusive upper bound. Refresh from the first page to see newer events. For external events occurredAt is null; observedAfter is the previous successful publication, not a guaranteed lower bound on source mutation time. */
+        /** @description Requires inventory.read. Lists supported device observations, shared reviewed UUTE import, operational-profile, issue and operational-dictionary events and the current user's saved-view and export events, including deleted views. Personal events remain owner-only for administrators too. Before/after and details are allowlisted; credentials and reading payloads are never returned. Newest observation first, with a filter/user-bound keyset cursor. Date filters use observedAt and an exclusive upper bound. Refresh from the first page to see newer events. For external events occurredAt is null; observedAfter is the previous successful publication, not a guaranteed lower bound on source mutation time. */
         get: operations["listHistory"];
         put?: never;
         post?: never;
@@ -999,6 +1113,202 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @enum {string} */
+        IssueState: "OPEN" | "PLANNED" | "IN_PROGRESS" | "BLOCKED" | "RESOLVED" | "CANCELLED";
+        /** @enum {string} */
+        IssuePriority: "LOW" | "NORMAL" | "HIGH" | "CRITICAL";
+        IssueEditableFields: {
+            description?: string | null;
+            requiredAction?: string | null;
+            workResult?: string | null;
+            materialRequirement?: string | null;
+            equipmentName?: string | null;
+            categoryCode?: string | null;
+            procurementCode?: string | null;
+            priority?: components["schemas"]["IssuePriority"] | null;
+            /** Format: date */
+            dueDate?: string | null;
+            /** Format: date */
+            plannedWorkDate?: string | null;
+            /** Format: date */
+            actualWorkDate?: string | null;
+            equipmentQuantity?: number | null;
+        };
+        IssueValues: {
+            description?: string | null;
+            requiredAction?: string | null;
+            workResult?: string | null;
+            materialRequirement?: string | null;
+            equipmentName?: string | null;
+            categoryCode?: string | null;
+            procurementCode?: string | null;
+            priority?: components["schemas"]["IssuePriority"] | null;
+            /** Format: date */
+            dueDate?: string | null;
+            /** Format: date */
+            plannedWorkDate?: string | null;
+            /** Format: date */
+            actualWorkDate?: string | null;
+            equipmentQuantity?: number | null;
+            resolutionSummary?: string | null;
+            verificationResult?: string | null;
+        };
+        Issue: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int64 */
+            number: number;
+            /** Format: uuid */
+            uuteId: string;
+            /** Format: uuid */
+            deviceId: string | null;
+            state: components["schemas"]["IssueState"];
+            /** Format: uuid */
+            assigneeId: string | null;
+            assigneeName: string | null;
+            fields: components["schemas"]["IssueValues"];
+            version: number;
+            /** Format: date-time */
+            detectedAt: string;
+            /** Format: date-time */
+            resolvedAt: string | null;
+            /** @enum {string} */
+            origin: "APPLICATION" | "SHEET_BASELINE" | "SHEET_LIVE" | "IMPORT";
+            /** Format: uuid */
+            createdBy: string | null;
+            /** Format: uuid */
+            updatedBy: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            allowedTransitions: components["schemas"]["IssueState"][];
+        };
+        IssueCreate: {
+            /** Format: uuid */
+            uuteId: string;
+            /** Format: uuid */
+            deviceId?: string | null;
+            /** Format: uuid */
+            assigneeId?: string | null;
+            /** Format: date-time */
+            detectedAt?: string | null;
+            fields: components["schemas"]["IssueEditableFields"];
+            reason: string;
+        };
+        IssueEdit: {
+            expectedVersion: number;
+            changes: components["schemas"]["IssueEditableFields"];
+            changeAssignee: boolean;
+            /** Format: uuid */
+            assigneeId?: string | null;
+            reason: string;
+        };
+        IssueTransitionRequest: {
+            expectedVersion: number;
+            state: components["schemas"]["IssueState"];
+            reason: string;
+            resolutionSummary?: string | null;
+            verificationResult?: string | null;
+        };
+        IssueCommentRequest: {
+            expectedVersion: number;
+            body: string;
+            workLog: boolean;
+        };
+        IssueComment: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            issueId: string;
+            /** Format: uuid */
+            authorUserId: string | null;
+            body: string;
+            workLog: boolean;
+            /** @enum {string} */
+            source: "APPLICATION" | "SHEET_BASELINE" | "SHEET_LIVE" | "IMPORT";
+            /** Format: date-time */
+            createdAt: string;
+            issueVersion: number | null;
+        };
+        IssueCommentEntry: {
+            comment: components["schemas"]["IssueComment"];
+            authorName: string | null;
+        };
+        IssueTransitionEntry: {
+            /** Format: uuid */
+            id: string;
+            fromState: components["schemas"]["IssueState"];
+            toState: components["schemas"]["IssueState"];
+            /** Format: uuid */
+            actorUserId: string | null;
+            actorName: string | null;
+            /** @enum {string} */
+            source: "APPLICATION" | "SHEET_BASELINE" | "SHEET_LIVE" | "IMPORT";
+            reason: string;
+            resolutionSummary: string | null;
+            verificationResult: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        IssueAssignee: {
+            /** Format: uuid */
+            id: string;
+            username: string;
+            displayName: string;
+            assignable: boolean;
+        };
+        IssueAssignees: {
+            items: components["schemas"]["IssueAssignee"][];
+            hasMore: boolean;
+        };
+        IssueSummary: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int64 */
+            number: number;
+            /** Format: uuid */
+            uuteId: string;
+            /** Format: uuid */
+            deviceId: string | null;
+            address: string | null;
+            nodeName: string | null;
+            schemeName: string | null;
+            deviceName: string | null;
+            deviceSerial: string | null;
+            categoryCode: string | null;
+            categoryLabel: string | null;
+            assigneeName: string | null;
+            description: string;
+            state: components["schemas"]["IssueState"];
+            priority: components["schemas"]["IssuePriority"];
+            /** Format: uuid */
+            assigneeId: string | null;
+            /** Format: date */
+            dueDate: string | null;
+            overdue: boolean;
+            version: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        IssuePage: {
+            items: components["schemas"]["IssueSummary"][];
+            nextCursor: string | null;
+            /** Format: int64 */
+            totalEstimate: number;
+        };
+        IssueCommentPage: {
+            items: components["schemas"]["IssueCommentEntry"][];
+            nextCursor: string | null;
+            /** Format: int64 */
+            totalEstimate: number;
+        };
+        IssueTransitionPage: {
+            items: components["schemas"]["IssueTransitionEntry"][];
+            nextCursor: string | null;
+            /** Format: int64 */
+            totalEstimate: number;
+        };
         UuteOperationalProfile: {
             /** Format: uuid */
             uuteId: string;
@@ -1044,7 +1354,7 @@ export interface components {
         };
         OperationalDictionaryEntry: {
             /** @enum {string} */
-            dictionary: "workPrinciple" | "operationalState" | "readiness" | "portalLoaded" | "communicationState" | "projectState";
+            dictionary: "workPrinciple" | "operationalState" | "readiness" | "portalLoaded" | "communicationState" | "projectState" | "issueCategory" | "issueProcurement";
             code: string;
             label: string;
             active: boolean;
@@ -1160,7 +1470,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            entityType: "DEVICE" | "UUTE" | "OPERATIONAL_DICTIONARY" | "SAVED_VIEW" | "READING_EXPORT" | "DEVICE_LIST_EXPORT" | "INVENTORY_EXPORT";
+            entityType: "DEVICE" | "UUTE" | "ISSUE" | "OPERATIONAL_DICTIONARY" | "SAVED_VIEW" | "READING_EXPORT" | "DEVICE_LIST_EXPORT" | "INVENTORY_EXPORT";
             /** Format: uuid */
             entityId: string | null;
             eventType: string;
@@ -2090,6 +2400,320 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    listIssues: {
+        parameters: {
+            query?: {
+                q?: string;
+                uuteId?: string;
+                deviceId?: string;
+                assigneeId?: string;
+                priority?: "LOW" | "NORMAL" | "HIGH" | "CRITICAL" | "HIGH_OR_CRITICAL";
+                state?: "OPEN" | "PLANNED" | "IN_PROGRESS" | "BLOCKED" | "RESOLVED" | "CANCELLED" | "ACTIVE";
+                category?: string;
+                zhes?: string;
+                rso?: string;
+                dueFrom?: string;
+                dueTo?: string;
+                due?: "OVERDUE" | "MISSING" | "DATED";
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuePage"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+        };
+    };
+    createIssue: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssueCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Issue"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+        };
+    };
+    listIssueAssignees: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssueAssignees"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+        };
+    };
+    getIssue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Issue"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+        };
+    };
+    editIssue: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssueEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Issue"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+        };
+    };
+    listIssueTransitions: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssueTransitionPage"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+        };
+    };
+    transitionIssue: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssueTransitionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Issue"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+        };
+    };
+    listIssueComments: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssueCommentPage"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+        };
+    };
+    commentOnIssue: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssueCommentRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssueComment"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+        };
+    };
+    listIssueHistory: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoryPage"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+        };
+    };
     getUuteOperationalProfile: {
         parameters: {
             query?: never;
@@ -2181,7 +2805,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                dictionary: "workPrinciple" | "operationalState" | "readiness" | "portalLoaded" | "communicationState" | "projectState";
+                dictionary: "workPrinciple" | "operationalState" | "readiness" | "portalLoaded" | "communicationState" | "projectState" | "issueCategory" | "issueProcurement";
                 code: string;
             };
             cookie?: never;
@@ -3617,15 +4241,15 @@ export interface operations {
     listHistory: {
         parameters: {
             query?: {
-                entityType?: "DEVICE" | "UUTE" | "OPERATIONAL_DICTIONARY" | "SAVED_VIEW" | "READING_EXPORT" | "DEVICE_LIST_EXPORT" | "INVENTORY_EXPORT";
+                entityType?: "DEVICE" | "UUTE" | "ISSUE" | "OPERATIONAL_DICTIONARY" | "SAVED_VIEW" | "READING_EXPORT" | "DEVICE_LIST_EXPORT" | "INVENTORY_EXPORT";
                 entityId?: string;
                 source?: "APPLICATION" | "VZLJOT_EXTERNAL";
-                eventType?: "SOURCE_FIRST_OBSERVED" | "SOURCE_CHANGED" | "SOURCE_NO_LONGER_OBSERVED" | "SOURCE_REOBSERVED" | "SAVED_VIEW_CREATED" | "SAVED_VIEW_UPDATED" | "SAVED_VIEW_DELETED" | "SAVED_VIEW_DEFAULT_CLEARED" | "READING_EXPORT_REQUESTED" | "READING_EXPORT_SUCCEEDED" | "READING_EXPORT_FAILED" | "READING_EXPORT_CANCELLED" | "READING_EXPORT_DOWNLOAD_REQUESTED" | "DEVICE_LIST_EXPORT_DOWNLOADED" | "INVENTORY_EXPORT_REQUESTED" | "INVENTORY_EXPORT_SUCCEEDED" | "INVENTORY_EXPORT_FAILED" | "INVENTORY_EXPORT_CANCELLED" | "INVENTORY_EXPORT_DOWNLOAD_REQUESTED" | "UUTE_BASELINE_IMPORTED" | "UUTE_OPERATIONAL_PROFILE_CHANGED" | "OPERATIONAL_DICTIONARY_CHANGED";
+                eventType?: "SOURCE_FIRST_OBSERVED" | "SOURCE_CHANGED" | "SOURCE_NO_LONGER_OBSERVED" | "SOURCE_REOBSERVED" | "SAVED_VIEW_CREATED" | "SAVED_VIEW_UPDATED" | "SAVED_VIEW_DELETED" | "SAVED_VIEW_DEFAULT_CLEARED" | "READING_EXPORT_REQUESTED" | "READING_EXPORT_SUCCEEDED" | "READING_EXPORT_FAILED" | "READING_EXPORT_CANCELLED" | "READING_EXPORT_DOWNLOAD_REQUESTED" | "DEVICE_LIST_EXPORT_DOWNLOADED" | "INVENTORY_EXPORT_REQUESTED" | "INVENTORY_EXPORT_SUCCEEDED" | "INVENTORY_EXPORT_FAILED" | "INVENTORY_EXPORT_CANCELLED" | "INVENTORY_EXPORT_DOWNLOAD_REQUESTED" | "UUTE_BASELINE_IMPORTED" | "UUTE_OPERATIONAL_PROFILE_CHANGED" | "OPERATIONAL_DICTIONARY_CHANGED" | "ISSUE_CREATED" | "ISSUE_UPDATED" | "ISSUE_STATE_CHANGED" | "ISSUE_COMMENT_ADDED";
                 actor?: "ME" | "UNKNOWN";
                 precision?: "EXACT" | "OBSERVATION_ONLY";
                 from?: string;
                 to?: string;
-                changedField?: "externalDeviceId" | "name" | "serial" | "externalTypeId" | "typeName" | "active" | "attachments" | "resourceType" | "configuration" | "version" | "isDefault" | "nodeId" | "sourceRow" | "reviewState" | "workPrinciple" | "heatSupplySource" | "primaryAdmissionActDate" | "operationalState" | "portalLoaded" | "accessNotes" | "keysWithTeamNotes" | "keysOnSiteNotes" | "sanitaryNotes" | "lightingNotes" | "signalQualityLabelRaw" | "signalValue" | "communicationState" | "readiness" | "readinessReason" | "projectState" | "rsoOutputApplicationNumber" | "rsoOutputApplicationDate" | "rsoInputApplicationNumber" | "rsoInputApplicationDate" | "rsoInspectionDates" | "commissioningComment" | "dictionary" | "code" | "label";
+                changedField?: "externalDeviceId" | "name" | "serial" | "externalTypeId" | "typeName" | "active" | "attachments" | "resourceType" | "configuration" | "version" | "isDefault" | "nodeId" | "sourceRow" | "reviewState" | "workPrinciple" | "heatSupplySource" | "primaryAdmissionActDate" | "operationalState" | "portalLoaded" | "accessNotes" | "keysWithTeamNotes" | "keysOnSiteNotes" | "sanitaryNotes" | "lightingNotes" | "signalQualityLabelRaw" | "signalValue" | "communicationState" | "readiness" | "readinessReason" | "projectState" | "rsoOutputApplicationNumber" | "rsoOutputApplicationDate" | "rsoInputApplicationNumber" | "rsoInputApplicationDate" | "rsoInspectionDates" | "commissioningComment" | "dictionary" | "code" | "label" | "description" | "requiredAction" | "workResult" | "materialRequirement" | "equipmentName" | "categoryCode" | "procurementCode" | "priority" | "dueDate" | "plannedWorkDate" | "actualWorkDate" | "equipmentQuantity" | "uuteId" | "deviceId" | "state" | "assigneeId" | "detectedAt" | "resolvedAt" | "resolutionSummary" | "verificationResult" | "commentId" | "commentBody" | "workLog";
                 cursor?: string;
                 limit?: number;
             };

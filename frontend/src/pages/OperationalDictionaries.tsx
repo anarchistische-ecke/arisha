@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, type OperationalDictionaryEntry as Entry, type Problem } from '../api/client'
 import { operationalFieldLabels } from './operationalProfileModel'
+import { issueDictionaryLabels } from './issueModel'
+const dictionaryLabels: Record<string, string> = { ...operationalFieldLabels, ...issueDictionaryLabels }
 import { useInventoryPage } from './useInventoryPage'
 
 type Dictionary = Entry['dictionary']
-const kinds: Dictionary[] = ['workPrinciple', 'operationalState', 'readiness', 'portalLoaded', 'communicationState', 'projectState']
+const kinds: Dictionary[] = ['workPrinciple', 'operationalState', 'readiness', 'portalLoaded', 'communicationState', 'projectState', 'issueCategory', 'issueProcurement']
 export function OperationalDictionaries() {
   const page = useInventoryPage<{ items: Entry[]; nextCursor?: null }>('/operational-dictionaries')
   const [dictionary, setDictionary] = useState<Dictionary>('workPrinciple')
@@ -13,7 +15,7 @@ export function OperationalDictionaries() {
   return <section className="panel health-panel operational-dictionaries" aria-label="Операционные справочники">
     <div className="panel-heading"><h2>Операционные справочники</h2><button className="secondary" disabled={dictionary === 'portalLoaded' || !!editing} onClick={() => { setEditing({ dictionary }); setNotice('') }}>Добавить значение</button></div>
     <p className="muted">Отключённые значения сохраняются в существующих профилях. Для новых изменений доступны активные значения.</p>
-    <label>Справочник<select disabled={!!editing} value={dictionary} onChange={event => setDictionary(event.target.value as Dictionary)}>{kinds.map(kind => <option key={kind} value={kind}>{operationalFieldLabels[kind]}</option>)}</select></label>
+    <label>Справочник<select disabled={!!editing} value={dictionary} onChange={event => setDictionary(event.target.value as Dictionary)}>{kinds.map(kind => <option key={kind} value={kind}>{dictionaryLabels[kind]}</option>)}</select></label>
     {notice && <p role="status">{notice}</p>}
     {page.loading && <p role="status">Загрузка справочников…</p>}
     {page.error && <div role="alert">{page.error} <button onClick={page.retry}>Повторить загрузку справочников</button></div>}

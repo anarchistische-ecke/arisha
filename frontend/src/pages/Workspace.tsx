@@ -11,6 +11,8 @@ import { OperationalDashboard } from './OperationalDashboard'
 import { UserAdministration } from './UserAdministration'
 import { HistoryPage } from './HistoryPage'
 import { OperationalDictionaries } from './OperationalDictionaries'
+import { IssuesPage } from './IssuesPage'
+import { workspaceNavigateEvent } from './useIssueDraftGuard'
 
 type PageKey = 'overview' | 'uutes' | 'devices' | 'issues' | 'reports' | 'history' | 'admin' | 'integrations'
 
@@ -34,7 +36,12 @@ export function Workspace({ session, onSignedOut }: { session: Session; onSigned
   const visiblePages = useMemo(() => pages.filter((item) =>
     item.key !== 'admin' || session.permissions.includes('integrations.manage') || session.permissions.includes('users.manage')), [session.permissions])
 
+  function navigate(next: PageKey, target: SearchTarget | null = null) {
+    if (!window.dispatchEvent(new Event(workspaceNavigateEvent, { cancelable: true }))) return
+    setSearchTarget(target ? { ...target, revision: (searchTarget?.revision ?? 0) + 1 } : null); setPage(next)
+  }
   async function logout() {
+    if (!window.dispatchEvent(new Event(workspaceNavigateEvent, { cancelable: true }))) return
     await api<void>('/session/logout', { method: 'POST' })
     onSignedOut()
   }
@@ -44,7 +51,7 @@ export function Workspace({ session, onSignedOut }: { session: Session; onSigned
       <header className="topbar">
         <div className="brand top-brand"><Mark /><span>УУТЭ</span><small>Operations</small></div>
         {session.permissions.includes('inventory.read') && <GlobalSearch onOpen={target => {
-          setSearchTarget(current => ({ ...target, revision: (current?.revision ?? 0) + 1 })); setPage(target.kind === 'DEVICE' ? 'devices' : 'uutes')
+          navigate(target.kind === 'DEVICE' ? 'devices' : 'uutes', target)
         }} />}
         <div className="top-actions">
           {session.permissions.includes('readings.read') && <button ref={jobsButton} className="icon-button" aria-label="Фоновые задания" title="Фоновые задания"
@@ -64,27 +71,28 @@ export function Workspace({ session, onSignedOut }: { session: Session; onSigned
       <aside className="sidebar">
         <nav aria-label="Основная навигация">
           {visiblePages.map((item) => (
-            <button key={item.key} className={page === item.key ? 'active' : ''} onClick={() => { setSearchTarget(null); setPage(item.key) }}>
+            <button key={item.key} className={page === item.key ? 'active' : ''} onClick={() => navigate(item.key)}>
               <span className="nav-glyph" aria-hidden="true">{item.glyph}</span>{item.label}
             </button>
           ))}
         </nav>
-        <button className="integration-summary" onClick={() => setPage('integrations')} aria-label={`Состояние интеграций: ${statusLabel(integrationStatus)}`}>
+        <button className="integration-summary" onClick={() => navigate('integrations')} aria-label={`Состояние интеграций: ${statusLabel(integrationStatus)}`}>
           <span className={`status-dot ${integrationStatus.failed || integrationStatus.health?.state === 'UNAVAILABLE' ? 'error' : 'warning'}`} aria-hidden="true" />
           <span><strong>Интеграции</strong><small>{statusLabel(integrationStatus)}</small></span>
         </button>
       </aside>
 
       <main className="main-content">
-        {(page === 'uutes' || page === 'devices') && <IntegrationBanner view={integrationStatus} onOpen={() => setPage('integrations')} />}
-        {page === 'overview' && <Overview view={integrationStatus} onHealth={() => setPage('integrations')} onHistory={() => setPage('history')} />}
+        {(page === 'uutes' || page === 'devices') && <IntegrationBanner view={integrationStatus} onOpen={() => navigate('integrations')} />}
+        {page === 'overview' && <Overview view={integrationStatus} onHealth={() => navigate('integrations')} onHistory={() => navigate('history')} />}
         {page === 'integrations' && <IntegrationStatusPage view={integrationStatus} canManage={session.permissions.includes('integrations.manage')} />}
         {page === 'uutes' && (searchTarget?.kind === 'ADDRESS'
           ? <AddressPage key={`${searchTarget.id}:${searchTarget.revision}`} id={searchTarget.id} onBack={() => setSearchTarget(null)} />
           : <UuteRegistry key={searchTarget ? `${searchTarget.id}:${searchTarget.revision}` : 'registry'} session={session} initialDetailId={searchTarget?.kind === 'UUTE' ? searchTarget.id : undefined} />)}
         {page === 'devices' && <DeviceRegistry key={searchTarget ? `${searchTarget.id}:${searchTarget.revision}` : 'registry'} session={session} initialDetailId={searchTarget?.kind === 'DEVICE' ? searchTarget.id : undefined} />}
         {page === 'history' && <HistoryPage />}
-        {(page === 'issues' || page === 'reports') && <ModulePage page={page} />}
+        {page === 'issues' && <IssuesPage session={session} onUute={id => navigate('uutes', { kind: 'UUTE', id })} onDevice={id => navigate('devices', { kind: 'DEVICE', id })} />}
+        {page === 'reports' && <ModulePage page={page} />}
         {page === 'admin' && <AdminPage session={session} />}
       </main>
     </div>

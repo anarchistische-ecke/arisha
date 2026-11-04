@@ -191,6 +191,7 @@ class IssueServiceIntegrationTest {
         code(()->read.list(filter(marker,"HIGH",null,null,null,null),first.nextCursor(),1),"INVALID_CURSOR");
         issues.create(actor,key(),request(marker+"%literal"));
         assertThat(read.list(filter(marker+"%",null,null,null,null,null),null,50).totalEstimate()).isEqualTo(1);
+        assertThat(issues.get(ids.iterator().next()).assigneeName()).isEqualTo("Synthetic issue author");
         var directory=read.assignees("issue-fixture-"+user);assertThat(directory.items()).hasSize(1);assertThat(directory.items().getFirst().assignable()).isTrue();
         jdbc.update("UPDATE app_user SET enabled=false WHERE id=?",user);
         assertThat(read.assignees("issue-fixture-"+user).items().getFirst().assignable()).isFalse();

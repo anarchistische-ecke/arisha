@@ -6,6 +6,278 @@ info:
 servers:
   - url: /api/v1
 paths:
+  /issues:
+    get:
+      operationId: "listIssues"
+      description: "Requires inventory.read. Refresh from the first page to see newer entries."
+      parameters:
+        - {"in": "query", "name": "q", "schema": {"type": "string", "maxLength": 200}}
+        - {"in": "query", "name": "uuteId", "schema": {"type": "string", "format": "uuid"}}
+        - {"in": "query", "name": "deviceId", "schema": {"type": "string", "format": "uuid"}}
+        - {"in": "query", "name": "assigneeId", "schema": {"type": "string", "format": "uuid"}}
+        - {"in": "query", "name": "priority", "schema": {"type": "string", "enum": ["LOW", "NORMAL", "HIGH", "CRITICAL", "HIGH_OR_CRITICAL"]}}
+        - {"in": "query", "name": "state", "schema": {"type": "string", "enum": ["OPEN", "PLANNED", "IN_PROGRESS", "BLOCKED", "RESOLVED", "CANCELLED", "ACTIVE"]}}
+        - {"in": "query", "name": "category", "schema": {"type": "string"}}
+        - {"in": "query", "name": "zhes", "schema": {"type": "string"}}
+        - {"in": "query", "name": "rso", "schema": {"type": "string"}}
+        - {"in": "query", "name": "dueFrom", "schema": {"type": "string", "format": "date"}}
+        - {"in": "query", "name": "dueTo", "schema": {"type": "string", "format": "date"}}
+        - {"in": "query", "name": "due", "schema": {"type": "string", "enum": ["OVERDUE", "MISSING", "DATED"]}}
+        - {"in": "query", "name": "cursor", "schema": {"type": "string", "maxLength": 512}}
+        - {"in": "query", "name": "limit", "schema": {"type": "integer", "minimum": 1, "maximum": 100, "default": 50}}
+      responses:
+        200:
+          description: "Successful response"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuePage"
+        401:
+          $ref: "#/components/responses/Problem"
+        403:
+          $ref: "#/components/responses/Problem"
+        404:
+          $ref: "#/components/responses/Problem"
+        409:
+          $ref: "#/components/responses/Problem"
+        422:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: "createIssue"
+      description: "Requires issues.edit and a current active session. Expected version and Idempotency-Key protect concurrent commands and retries. The same key/body returns its original committed response; GET returns current state. Stale versions return 409 ISSUE_VERSION_CONFLICT with currentResource. All state, append-only evidence, History and outbox commit atomically. No Vzljot or Sheet writes. Requires an active reviewed UUTE and optional currently attached device. State begins OPEN; detectedAt defaults to server time and cannot be future. Assignment additionally requires issues.assign."
+      parameters:
+        - {"in": "header", "name": "Idempotency-Key", "required": true, "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{16,100}$"}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IssueCreate"
+      responses:
+        200:
+          description: "Successful response"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Issue"
+        401:
+          $ref: "#/components/responses/Problem"
+        403:
+          $ref: "#/components/responses/Problem"
+        404:
+          $ref: "#/components/responses/Problem"
+        409:
+          $ref: "#/components/responses/Problem"
+        422:
+          $ref: "#/components/responses/Problem"
+  /issues/assignees:
+    get:
+      operationId: "listIssueAssignees"
+      description: "Requires inventory.read. Refresh from the first page to see newer entries."
+      parameters:
+        - {"in": "query", "name": "q", "schema": {"type": "string", "maxLength": 200}}
+      responses:
+        200:
+          description: "Successful response"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssueAssignees"
+        401:
+          $ref: "#/components/responses/Problem"
+        403:
+          $ref: "#/components/responses/Problem"
+        404:
+          $ref: "#/components/responses/Problem"
+        409:
+          $ref: "#/components/responses/Problem"
+        422:
+          $ref: "#/components/responses/Problem"
+  /issues/{id}:
+    parameters:
+      - {"in": "path", "name": "id", "required": true, "schema": {"type": "string", "format": "uuid"}}
+    get:
+      operationId: "getIssue"
+      description: "Requires inventory.read. Refresh from the first page to see newer entries."
+      responses:
+        200:
+          description: "Successful response"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Issue"
+        401:
+          $ref: "#/components/responses/Problem"
+        403:
+          $ref: "#/components/responses/Problem"
+        404:
+          $ref: "#/components/responses/Problem"
+        409:
+          $ref: "#/components/responses/Problem"
+        422:
+          $ref: "#/components/responses/Problem"
+    patch:
+      operationId: "editIssue"
+      description: "Requires issues.edit and a current active session. Expected version and Idempotency-Key protect concurrent commands and retries. The same key/body returns its original committed response; GET returns current state. Stale versions return 409 ISSUE_VERSION_CONFLICT with currentResource. All state, append-only evidence, History and outbox commit atomically. No Vzljot or Sheet writes. Only changed editable fields are supplied; null clears a value. changeAssignee requires issues.assign, including unassignment. Closed issues cannot be edited; RESOLVED can be reopened."
+      parameters:
+        - {"in": "header", "name": "Idempotency-Key", "required": true, "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{16,100}$"}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IssueEdit"
+      responses:
+        200:
+          description: "Successful response"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Issue"
+        401:
+          $ref: "#/components/responses/Problem"
+        403:
+          $ref: "#/components/responses/Problem"
+        404:
+          $ref: "#/components/responses/Problem"
+        409:
+          $ref: "#/components/responses/Problem"
+        422:
+          $ref: "#/components/responses/Problem"
+  /issues/{id}/transitions:
+    parameters:
+      - {"in": "path", "name": "id", "required": true, "schema": {"type": "string", "format": "uuid"}}
+    get:
+      operationId: "listIssueTransitions"
+      description: "Requires inventory.read. Refresh from the first page to see newer entries."
+      parameters:
+        - {"in": "query", "name": "cursor", "schema": {"type": "string", "maxLength": 512}}
+        - {"in": "query", "name": "limit", "schema": {"type": "integer", "minimum": 1, "maximum": 100, "default": 25}}
+      responses:
+        200:
+          description: "Successful response"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssueTransitionPage"
+        401:
+          $ref: "#/components/responses/Problem"
+        403:
+          $ref: "#/components/responses/Problem"
+        404:
+          $ref: "#/components/responses/Problem"
+        409:
+          $ref: "#/components/responses/Problem"
+        422:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: "transitionIssue"
+      description: "Requires issues.edit and a current active session. Expected version and Idempotency-Key protect concurrent commands and retries. The same key/body returns its original committed response; GET returns current state. Stale versions return 409 ISSUE_VERSION_CONFLICT with currentResource. All state, append-only evidence, History and outbox commit atomically. No Vzljot or Sheet writes. Use allowedTransitions from GET. A reason is mandatory. RESOLVED requires resolutionSummary; verificationResult is optional. Reopening clears current resolution but retains historical evidence. CANCELLED is terminal."
+      parameters:
+        - {"in": "header", "name": "Idempotency-Key", "required": true, "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{16,100}$"}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IssueTransitionRequest"
+      responses:
+        200:
+          description: "Successful response"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Issue"
+        401:
+          $ref: "#/components/responses/Problem"
+        403:
+          $ref: "#/components/responses/Problem"
+        404:
+          $ref: "#/components/responses/Problem"
+        409:
+          $ref: "#/components/responses/Problem"
+        422:
+          $ref: "#/components/responses/Problem"
+  /issues/{id}/comments:
+    parameters:
+      - {"in": "path", "name": "id", "required": true, "schema": {"type": "string", "format": "uuid"}}
+    get:
+      operationId: "listIssueComments"
+      description: "Requires inventory.read. Refresh from the first page to see newer entries."
+      parameters:
+        - {"in": "query", "name": "cursor", "schema": {"type": "string", "maxLength": 512}}
+        - {"in": "query", "name": "limit", "schema": {"type": "integer", "minimum": 1, "maximum": 100, "default": 25}}
+      responses:
+        200:
+          description: "Successful response"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssueCommentPage"
+        401:
+          $ref: "#/components/responses/Problem"
+        403:
+          $ref: "#/components/responses/Problem"
+        404:
+          $ref: "#/components/responses/Problem"
+        409:
+          $ref: "#/components/responses/Problem"
+        422:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: "commentOnIssue"
+      description: "Requires issues.edit and a current active session. Expected version and Idempotency-Key protect concurrent commands and retries. The same key/body returns its original committed response; GET returns current state. Stale versions return 409 ISSUE_VERSION_CONFLICT with currentResource. All state, append-only evidence, History and outbox commit atomically. No Vzljot or Sheet writes. Comments and work logs are append-only, including on closed issues. Adding a comment increments the issue version. Unknown external authors and historical versions remain null."
+      parameters:
+        - {"in": "header", "name": "Idempotency-Key", "required": true, "schema": {"type": "string", "pattern": "^[A-Za-z0-9_-]{16,100}$"}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IssueCommentRequest"
+      responses:
+        200:
+          description: "Successful response"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssueComment"
+        401:
+          $ref: "#/components/responses/Problem"
+        403:
+          $ref: "#/components/responses/Problem"
+        404:
+          $ref: "#/components/responses/Problem"
+        409:
+          $ref: "#/components/responses/Problem"
+        422:
+          $ref: "#/components/responses/Problem"
+  /issues/{id}/history:
+    parameters:
+      - {"in": "path", "name": "id", "required": true, "schema": {"type": "string", "format": "uuid"}}
+    get:
+      operationId: "listIssueHistory"
+      description: "Requires inventory.read. Refresh from the first page to see newer entries."
+      parameters:
+        - {"in": "query", "name": "cursor", "schema": {"type": "string", "maxLength": 512}}
+        - {"in": "query", "name": "limit", "schema": {"type": "integer", "minimum": 1, "maximum": 100, "default": 25}}
+      responses:
+        200:
+          description: "Successful response"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HistoryPage"
+        401:
+          $ref: "#/components/responses/Problem"
+        403:
+          $ref: "#/components/responses/Problem"
+        404:
+          $ref: "#/components/responses/Problem"
+        409:
+          $ref: "#/components/responses/Problem"
+        422:
+          $ref: "#/components/responses/Problem"
   /uutes/{id}/operational-profile:
     parameters:
       - in: path
@@ -78,7 +350,7 @@ paths:
         - in: path
           name: dictionary
           required: true
-          schema: { type: string, enum: [workPrinciple, operationalState, readiness, portalLoaded, communicationState, projectState] }
+          schema: { type: string, enum: [workPrinciple, operationalState, readiness, portalLoaded, communicationState, projectState, issueCategory, issueProcurement] }
         - in: path
           name: code
           required: true
@@ -1052,11 +1324,11 @@ paths:
   /history:
     get:
       operationId: listHistory
-      description: Requires inventory.read. Lists supported device observations, shared reviewed UUTE import, operational-profile and operational-dictionary events and the current user's saved-view and export events, including deleted views. Personal events remain owner-only for administrators too. Before/after and details are allowlisted; credentials and reading payloads are never returned. Newest observation first, with a filter/user-bound keyset cursor. Date filters use observedAt and an exclusive upper bound. Refresh from the first page to see newer events. For external events occurredAt is null; observedAfter is the previous successful publication, not a guaranteed lower bound on source mutation time.
+      description: Requires inventory.read. Lists supported device observations, shared reviewed UUTE import, operational-profile, issue and operational-dictionary events and the current user's saved-view and export events, including deleted views. Personal events remain owner-only for administrators too. Before/after and details are allowlisted; credentials and reading payloads are never returned. Newest observation first, with a filter/user-bound keyset cursor. Date filters use observedAt and an exclusive upper bound. Refresh from the first page to see newer events. For external events occurredAt is null; observedAfter is the previous successful publication, not a guaranteed lower bound on source mutation time.
       parameters:
         - in: query
           name: entityType
-          schema: { type: string, enum: [DEVICE, UUTE, OPERATIONAL_DICTIONARY, SAVED_VIEW, READING_EXPORT, DEVICE_LIST_EXPORT, INVENTORY_EXPORT] }
+          schema: { type: string, enum: [DEVICE, UUTE, ISSUE, OPERATIONAL_DICTIONARY, SAVED_VIEW, READING_EXPORT, DEVICE_LIST_EXPORT, INVENTORY_EXPORT] }
         - in: query
           name: entityId
           schema: { type: string, format: uuid }
@@ -1065,7 +1337,7 @@ paths:
           schema: { type: string, enum: [APPLICATION, VZLJOT_EXTERNAL] }
         - in: query
           name: eventType
-          schema: { type: string, enum: [SOURCE_FIRST_OBSERVED, SOURCE_CHANGED, SOURCE_NO_LONGER_OBSERVED, SOURCE_REOBSERVED, SAVED_VIEW_CREATED, SAVED_VIEW_UPDATED, SAVED_VIEW_DELETED, SAVED_VIEW_DEFAULT_CLEARED, READING_EXPORT_REQUESTED, READING_EXPORT_SUCCEEDED, READING_EXPORT_FAILED, READING_EXPORT_CANCELLED, READING_EXPORT_DOWNLOAD_REQUESTED, DEVICE_LIST_EXPORT_DOWNLOADED, INVENTORY_EXPORT_REQUESTED, INVENTORY_EXPORT_SUCCEEDED, INVENTORY_EXPORT_FAILED, INVENTORY_EXPORT_CANCELLED, INVENTORY_EXPORT_DOWNLOAD_REQUESTED, UUTE_BASELINE_IMPORTED, UUTE_OPERATIONAL_PROFILE_CHANGED, OPERATIONAL_DICTIONARY_CHANGED] }
+          schema: { type: string, enum: [SOURCE_FIRST_OBSERVED, SOURCE_CHANGED, SOURCE_NO_LONGER_OBSERVED, SOURCE_REOBSERVED, SAVED_VIEW_CREATED, SAVED_VIEW_UPDATED, SAVED_VIEW_DELETED, SAVED_VIEW_DEFAULT_CLEARED, READING_EXPORT_REQUESTED, READING_EXPORT_SUCCEEDED, READING_EXPORT_FAILED, READING_EXPORT_CANCELLED, READING_EXPORT_DOWNLOAD_REQUESTED, DEVICE_LIST_EXPORT_DOWNLOADED, INVENTORY_EXPORT_REQUESTED, INVENTORY_EXPORT_SUCCEEDED, INVENTORY_EXPORT_FAILED, INVENTORY_EXPORT_CANCELLED, INVENTORY_EXPORT_DOWNLOAD_REQUESTED, UUTE_BASELINE_IMPORTED, UUTE_OPERATIONAL_PROFILE_CHANGED, OPERATIONAL_DICTIONARY_CHANGED, ISSUE_CREATED, ISSUE_UPDATED, ISSUE_STATE_CHANGED, ISSUE_COMMENT_ADDED] }
         - in: query
           name: actor
           schema: { type: string, enum: [ME, UNKNOWN] }
@@ -1080,7 +1352,7 @@ paths:
           schema: { type: string, format: date-time }
         - in: query
           name: changedField
-          schema: { type: string, enum: [externalDeviceId, name, serial, externalTypeId, typeName, active, attachments, resourceType, configuration, version, isDefault, nodeId, sourceRow, reviewState, workPrinciple, heatSupplySource, primaryAdmissionActDate, operationalState, portalLoaded, accessNotes, keysWithTeamNotes, keysOnSiteNotes, sanitaryNotes, lightingNotes, signalQualityLabelRaw, signalValue, communicationState, readiness, readinessReason, projectState, rsoOutputApplicationNumber, rsoOutputApplicationDate, rsoInputApplicationNumber, rsoInputApplicationDate, rsoInspectionDates, commissioningComment, dictionary, code, label] }
+          schema: { type: string, enum: [externalDeviceId, name, serial, externalTypeId, typeName, active, attachments, resourceType, configuration, version, isDefault, nodeId, sourceRow, reviewState, workPrinciple, heatSupplySource, primaryAdmissionActDate, operationalState, portalLoaded, accessNotes, keysWithTeamNotes, keysOnSiteNotes, sanitaryNotes, lightingNotes, signalQualityLabelRaw, signalValue, communicationState, readiness, readinessReason, projectState, rsoOutputApplicationNumber, rsoOutputApplicationDate, rsoInputApplicationNumber, rsoInputApplicationDate, rsoInspectionDates, commissioningComment, dictionary, code, label, description, requiredAction, workResult, materialRequirement, equipmentName, categoryCode, procurementCode, priority, dueDate, plannedWorkDate, actualWorkDate, equipmentQuantity, uuteId, deviceId, state, assigneeId, detectedAt, resolvedAt, resolutionSummary, verificationResult, commentId, commentBody, workLog] }
         - in: query
           name: cursor
           schema: { type: string, maxLength: 512 }
@@ -1369,6 +1641,195 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
   schemas:
+    IssueState: {"type": "string", "enum": ["OPEN", "PLANNED", "IN_PROGRESS", "BLOCKED", "RESOLVED", "CANCELLED"]}
+    IssuePriority: {"type": "string", "enum": ["LOW", "NORMAL", "HIGH", "CRITICAL"]}
+    IssueEditableFields:
+      type: "object"
+      additionalProperties: false
+      properties:
+        description: {"type": ["string", "null"], "maxLength": 10000}
+        requiredAction: {"type": ["string", "null"], "maxLength": 4000}
+        workResult: {"type": ["string", "null"], "maxLength": 4000}
+        materialRequirement: {"type": ["string", "null"], "maxLength": 4000}
+        equipmentName: {"type": ["string", "null"], "maxLength": 300}
+        categoryCode: {"type": ["string", "null"], "pattern": "^[A-Z][A-Z0-9_]{0,63}$"}
+        procurementCode: {"type": ["string", "null"], "pattern": "^[A-Z][A-Z0-9_]{0,63}$"}
+        priority:
+          anyOf: [{"$ref": "#/components/schemas/IssuePriority"}, {"type": "null"}]
+        dueDate: {"type": ["string", "null"], "format": "date"}
+        plannedWorkDate: {"type": ["string", "null"], "format": "date"}
+        actualWorkDate: {"type": ["string", "null"], "format": "date"}
+        equipmentQuantity: {"type": ["number", "null"], "exclusiveMinimum": 0, "multipleOf": 1e-06, "maximum": 9999999999999999}
+    IssueValues:
+      type: "object"
+      additionalProperties: false
+      properties:
+        description: {"type": ["string", "null"], "maxLength": 10000}
+        requiredAction: {"type": ["string", "null"], "maxLength": 4000}
+        workResult: {"type": ["string", "null"], "maxLength": 4000}
+        materialRequirement: {"type": ["string", "null"], "maxLength": 4000}
+        equipmentName: {"type": ["string", "null"], "maxLength": 300}
+        categoryCode: {"type": ["string", "null"], "pattern": "^[A-Z][A-Z0-9_]{0,63}$"}
+        procurementCode: {"type": ["string", "null"], "pattern": "^[A-Z][A-Z0-9_]{0,63}$"}
+        priority:
+          anyOf: [{"$ref": "#/components/schemas/IssuePriority"}, {"type": "null"}]
+        dueDate: {"type": ["string", "null"], "format": "date"}
+        plannedWorkDate: {"type": ["string", "null"], "format": "date"}
+        actualWorkDate: {"type": ["string", "null"], "format": "date"}
+        equipmentQuantity: {"type": ["number", "null"], "exclusiveMinimum": 0, "multipleOf": 1e-06, "maximum": 9999999999999999}
+        resolutionSummary: {"type": ["string", "null"], "maxLength": 4000}
+        verificationResult: {"type": ["string", "null"], "maxLength": 4000}
+    Issue:
+      type: "object"
+      required: ["id", "number", "uuteId", "deviceId", "state", "assigneeId", "assigneeName", "fields", "version", "detectedAt", "resolvedAt", "origin", "createdBy", "updatedBy", "createdAt", "updatedAt", "allowedTransitions"]
+      properties:
+        id: {"type": "string", "format": "uuid"}
+        number: {"type": "integer", "format": "int64"}
+        uuteId: {"type": "string", "format": "uuid"}
+        deviceId: {"type": ["string", "null"], "format": "uuid"}
+        state:
+          $ref: "#/components/schemas/IssueState"
+        assigneeId: {"type": ["string", "null"], "format": "uuid"}
+        assigneeName: {"type": ["string", "null"]}
+        fields:
+          $ref: "#/components/schemas/IssueValues"
+        version: {"type": "integer", "minimum": 0}
+        detectedAt: {"type": "string", "format": "date-time"}
+        resolvedAt: {"type": ["string", "null"], "format": "date-time"}
+        origin: {"type": "string", "enum": ["APPLICATION", "SHEET_BASELINE", "SHEET_LIVE", "IMPORT"]}
+        createdBy: {"type": ["string", "null"], "format": "uuid"}
+        updatedBy: {"type": ["string", "null"], "format": "uuid"}
+        createdAt: {"type": "string", "format": "date-time"}
+        updatedAt: {"type": "string", "format": "date-time"}
+        allowedTransitions: {"type": "array", "items": {"$ref": "#/components/schemas/IssueState"}}
+    IssueCreate:
+      type: "object"
+      required: ["uuteId", "fields", "reason"]
+      properties:
+        uuteId: {"type": "string", "format": "uuid"}
+        deviceId: {"type": ["string", "null"], "format": "uuid"}
+        assigneeId: {"type": ["string", "null"], "format": "uuid"}
+        detectedAt: {"type": ["string", "null"], "format": "date-time"}
+        fields:
+          $ref: "#/components/schemas/IssueEditableFields"
+        reason: {"type": "string", "minLength": 1, "maxLength": 2000}
+    IssueEdit:
+      type: "object"
+      required: ["expectedVersion", "changes", "changeAssignee", "reason"]
+      properties:
+        expectedVersion: {"type": "integer", "minimum": 0}
+        changes:
+          $ref: "#/components/schemas/IssueEditableFields"
+        changeAssignee: {"type": "boolean"}
+        assigneeId: {"type": ["string", "null"], "format": "uuid"}
+        reason: {"type": "string", "minLength": 1, "maxLength": 2000}
+    IssueTransitionRequest:
+      type: "object"
+      required: ["expectedVersion", "state", "reason"]
+      properties:
+        expectedVersion: {"type": "integer", "minimum": 0}
+        state:
+          $ref: "#/components/schemas/IssueState"
+        reason: {"type": "string", "minLength": 1, "maxLength": 2000}
+        resolutionSummary: {"type": ["string", "null"], "maxLength": 4000}
+        verificationResult: {"type": ["string", "null"], "maxLength": 4000}
+    IssueCommentRequest:
+      type: "object"
+      required: ["expectedVersion", "body", "workLog"]
+      properties:
+        expectedVersion: {"type": "integer", "minimum": 0}
+        body: {"type": "string", "minLength": 1, "maxLength": 10000}
+        workLog: {"type": "boolean"}
+    IssueComment:
+      type: "object"
+      required: ["id", "issueId", "authorUserId", "body", "workLog", "source", "createdAt", "issueVersion"]
+      properties:
+        id: {"type": "string", "format": "uuid"}
+        issueId: {"type": "string", "format": "uuid"}
+        authorUserId: {"type": ["string", "null"], "format": "uuid"}
+        body: {"type": "string"}
+        workLog: {"type": "boolean"}
+        source: {"type": "string", "enum": ["APPLICATION", "SHEET_BASELINE", "SHEET_LIVE", "IMPORT"]}
+        createdAt: {"type": "string", "format": "date-time"}
+        issueVersion: {"type": ["integer", "null"], "minimum": 0}
+    IssueCommentEntry: {"type": "object", "required": ["comment", "authorName"], "properties": {"comment": {"$ref": "#/components/schemas/IssueComment"}, "authorName": {"type": ["string", "null"]}}}
+    IssueTransitionEntry:
+      type: "object"
+      required: ["id", "fromState", "toState", "actorUserId", "actorName", "source", "reason", "resolutionSummary", "verificationResult", "createdAt"]
+      properties:
+        id: {"type": "string", "format": "uuid"}
+        fromState:
+          $ref: "#/components/schemas/IssueState"
+        toState:
+          $ref: "#/components/schemas/IssueState"
+        actorUserId: {"type": ["string", "null"], "format": "uuid"}
+        actorName: {"type": ["string", "null"]}
+        source: {"type": "string", "enum": ["APPLICATION", "SHEET_BASELINE", "SHEET_LIVE", "IMPORT"]}
+        reason: {"type": "string"}
+        resolutionSummary: {"type": ["string", "null"]}
+        verificationResult: {"type": ["string", "null"]}
+        createdAt: {"type": "string", "format": "date-time"}
+    IssueAssignee:
+      type: "object"
+      required: ["id", "username", "displayName", "assignable"]
+      properties:
+        id: {"type": "string", "format": "uuid"}
+        username: {"type": "string"}
+        displayName: {"type": "string"}
+        assignable: {"type": "boolean"}
+    IssueAssignees:
+      type: "object"
+      required: ["items", "hasMore"]
+      properties:
+        items: {"type": "array", "maxItems": 100, "items": {"$ref": "#/components/schemas/IssueAssignee"}}
+        hasMore: {"type": "boolean"}
+    IssueSummary:
+      type: "object"
+      required: ["id", "number", "uuteId", "deviceId", "address", "nodeName", "schemeName", "deviceName", "deviceSerial", "categoryCode", "categoryLabel", "assigneeName", "description", "state", "priority", "assigneeId", "dueDate", "overdue", "version", "createdAt"]
+      properties:
+        id: {"type": "string", "format": "uuid"}
+        number: {"type": "integer", "format": "int64"}
+        uuteId: {"type": "string", "format": "uuid"}
+        deviceId: {"type": ["string", "null"], "format": "uuid"}
+        address: {"type": ["string", "null"]}
+        nodeName: {"type": ["string", "null"]}
+        schemeName: {"type": ["string", "null"]}
+        deviceName: {"type": ["string", "null"]}
+        deviceSerial: {"type": ["string", "null"]}
+        categoryCode: {"type": ["string", "null"]}
+        categoryLabel: {"type": ["string", "null"]}
+        assigneeName: {"type": ["string", "null"]}
+        description: {"type": "string", "maxLength": 600}
+        state:
+          $ref: "#/components/schemas/IssueState"
+        priority:
+          $ref: "#/components/schemas/IssuePriority"
+        assigneeId: {"type": ["string", "null"], "format": "uuid"}
+        dueDate: {"type": ["string", "null"], "format": "date"}
+        overdue: {"type": "boolean"}
+        version: {"type": "integer", "minimum": 0}
+        createdAt: {"type": "string", "format": "date-time"}
+    IssuePage:
+      type: "object"
+      required: ["items", "nextCursor", "totalEstimate"]
+      properties:
+        items: {"type": "array", "maxItems": 100, "items": {"$ref": "#/components/schemas/IssueSummary"}}
+        nextCursor: {"type": ["string", "null"]}
+        totalEstimate: {"type": "integer", "format": "int64"}
+    IssueCommentPage:
+      type: "object"
+      required: ["items", "nextCursor", "totalEstimate"]
+      properties:
+        items: {"type": "array", "maxItems": 100, "items": {"$ref": "#/components/schemas/IssueCommentEntry"}}
+        nextCursor: {"type": ["string", "null"]}
+        totalEstimate: {"type": "integer", "format": "int64"}
+    IssueTransitionPage:
+      type: "object"
+      required: ["items", "nextCursor", "totalEstimate"]
+      properties:
+        items: {"type": "array", "maxItems": 100, "items": {"$ref": "#/components/schemas/IssueTransitionEntry"}}
+        nextCursor: {"type": ["string", "null"]}
+        totalEstimate: {"type": "integer", "format": "int64"}
     UuteOperationalProfile:
       type: object
       required: [uuteId, version, initialized, editable, fields, applicationDateComparison, updatedBy, updatedAt]
@@ -1411,7 +1872,7 @@ components:
       type: object
       required: [dictionary, code, label, active, version, updatedAt]
       properties:
-        dictionary: { type: string, enum: [workPrinciple, operationalState, readiness, portalLoaded, communicationState, projectState] }
+        dictionary: { type: string, enum: [workPrinciple, operationalState, readiness, portalLoaded, communicationState, projectState, issueCategory, issueProcurement] }
         code: { type: string }
         label: { type: string }
         active: { type: boolean }
@@ -1557,7 +2018,7 @@ components:
       required: [id, entityType, entityId, eventType, source, actorUserId, actorName, precision, occurredAt, observedAfter, observedAt, changedFields, beforeValues, afterValues, details]
       properties:
         id: { type: string, format: uuid }
-        entityType: { type: string, enum: [DEVICE, UUTE, OPERATIONAL_DICTIONARY, SAVED_VIEW, READING_EXPORT, DEVICE_LIST_EXPORT, INVENTORY_EXPORT] }
+        entityType: { type: string, enum: [DEVICE, UUTE, ISSUE, OPERATIONAL_DICTIONARY, SAVED_VIEW, READING_EXPORT, DEVICE_LIST_EXPORT, INVENTORY_EXPORT] }
         entityId: { type: [string, 'null'], format: uuid }
         eventType: { type: string }
         source: { type: string, enum: [APPLICATION, VZLJOT_EXTERNAL] }

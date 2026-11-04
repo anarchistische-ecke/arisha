@@ -1,6 +1,6 @@
 # Structured issue workflow — development record
 
-The isolated branch `codex/readiness-issues-20261104` implements the V20 backend
+The isolated branch `codex/readiness-issues-20261104` implements the V20 backend and SPA
 for the issue workflow in product scope section 5.6. It is not deployed or merged
 into the production release. The live operational-profile release remains V19.
 
@@ -58,11 +58,40 @@ Local evidence is under the main workspace's ignored `artifacts/development/`:
 `issue-service-r2-20261104.log` and the targeted role probe. All 24 targeted recovery
 installation tool tests also pass. Real production datasets were not used in Mac tests.
 
+## SPA and API contract
+
+OpenAPI and generated TypeScript cover the issue commands, reads, filters,
+nullable authors and original command-response semantics. The working SPA replaces
+its placeholder with a filtered table and board of the same paginated result.
+The board explicitly displays its page coverage. Dragging a card opens the normal
+reason/resolution form and cannot write before confirmation; keyboard users open
+that form through the card. Creation selects a reviewed УУТЭ and optional current
+device. Readers see the linked records, structured fields, local dates, comments,
+work logs, normalized state timeline and before/after History. Google Sheets
+remains visibly disconnected rather than claiming synchronization.
+
+Edits send only changed fields. A conflict keeps the original draft and requires
+an explicit choice for overlapping changes, preserving unrelated server values
+when rebasing. Transition and comment conflicts require explicit version review.
+Lost responses freeze editable inputs and retry the same body and idempotency key.
+Drafts stay in memory; leaving/closing/reloading warns before discarding them.
+Assignment uses bounded staff lookup; issue details return the assignee's display
+name. Retired dictionary values remain visible on existing records. Administrators
+can manage both issue dictionaries with the existing audited dictionary UI.
+
+All **148 frontend tests** pass, including 13 focused issue checks covering
+conflicts, lost responses, resolution verification, work-log rebasing, filtered
+board coverage, drop confirmation, reader controls and navigation guards.
+The 42-test PostgreSQL regression also passes after the assignee-name projection.
+A new real-backend Chromium workflow covers creation, assignment, decimal quantities,
+comments, blocking/resuming, verified resolution, reopening, concurrent editing,
+draft-close protection, board drag confirmation and narrow-screen screenshots.
+The full gate and that new browser workflow are pending execution at this commit.
+
 ## Remaining delivery work
 
-OpenAPI/generated types, the issues list/board/detail/create/edit UI, draft-safe
-conflict and transition forms, accessible comment/work-log presentation, registry
-rollups/global search integration and representative browser/load tests remain.
+Registry rollups/global search integration, representative load checks, browser
+visual review and full release verification remain.
 The source workbook's historical issue fields are still retained provenance;
 their reviewed baseline import/normalization, Sheet bridge, event consumption,
 shadow projection and conflict reconciliation remain part of the readiness plan.

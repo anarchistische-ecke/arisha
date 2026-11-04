@@ -1,0 +1,37 @@
+.issue-registry { padding: 1.25rem; }
+.issue-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 1rem; }
+.issue-filters label, .issue-fields label, .issue-action-form label, .issue-editor > fieldset > label, .issue-assignee label, .issue-relation-filter section > label { display: flex; flex-direction: column; gap: .4rem; }
+.issue-filters input, .issue-filters select, .issue-editor input, .issue-editor select, .issue-editor textarea, .issue-action-form select, .issue-action-form textarea { width: 100%; min-width: 0; font: inherit; padding: .65rem; border: 1px solid var(--line, #cdd6cf); border-radius: .3rem; background: white; color: inherit; }
+.issue-relation-filter, .issue-filters .operational-actions { grid-column: 1 / -1; }
+.issue-relation-filter { padding: .75rem; border: 1px solid var(--line, #cdd6cf); }
+.issue-relation-filter summary { cursor: pointer; }
+.issue-relation-filter section, .issue-assignee { display: grid; gap: .7rem; padding: .75rem 0; }
+.issue-toolbar { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between; padding: 1rem 0; }
+.issue-toolbar [role=group] { display: flex; gap: .5rem; }
+.issue-toolbar [aria-pressed=true] { background: #e3ece4; border-color: #275849; }
+.issue-table-scroll { overflow-x: auto; }
+.issue-table-scroll table { width: 100%; min-width: 55rem; border-collapse: collapse; }
+.issue-table-scroll td, .issue-table-scroll th { text-align: left; padding: 1rem; border-bottom: 1px solid var(--line, #cdd6cf); vertical-align: top; max-width: 24rem; overflow-wrap: anywhere; }
+.issue-table-scroll small { display: block; margin-top: .3rem; }
+.issue-prose { white-space: pre-wrap; overflow-wrap: anywhere; margin: .3rem 0; }
+.issue-overdue { color: #9b3f25; display: block; }
+.issue-board { display: grid; grid-template-columns: repeat(6, minmax(15rem, 1fr)); gap: 1rem; overflow-x: auto; padding: .5rem 0 1rem; }
+.issue-column { background: #f3f5ef; padding: .8rem; border: 1px solid #dfe4db; border-radius: .4rem; min-height: 12rem; }
+.issue-column h2 { font-size: 1rem; display: flex; justify-content: space-between; margin: .3rem 0 1rem; }
+.issue-card { width: 100%; text-align: left; display: grid; gap: .6rem; background: #fff; border: 1px solid #ced8ce; border-radius: .4rem; padding: .8rem; margin-bottom: .8rem; overflow-wrap: anywhere; font: inherit; color: inherit; cursor: pointer; }
+.issue-card:focus-visible { outline: 3px solid #a77227; outline-offset: 2px; }
+.issue-card span { white-space: pre-wrap; }
+.issue-card small { color: #53635a; }
+.issue-values { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.issue-values dt { font-size: .85rem; color: #56655d; }
+.issue-values dd { margin: .25rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.issue-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.issue-fields label:has(textarea) { grid-column: 1 / -1; }
+.issue-editor > fieldset, .issue-action-form > fieldset { border: 0; padding: 0; margin: 1rem 0; display: grid; gap: 1rem; min-width: 0; }
+.issue-action-form, .issue-editor { padding: 1rem 0; border-top: 1px solid #d7dfd4; margin: 1rem 0; }
+.issue-action-form label.checkbox-label { flex-direction: row; align-items: center; }
+.issue-editor .operational-conflict label { display: block; padding: .5rem 0; overflow-wrap: anywhere; }
+.issue-editor .operational-conflict input[type=radio] { width: auto; margin-right: .5rem; }
+.issue-editor .operational-conflict fieldset { border: 1px solid #d6c49d; margin: .7rem 0; }
+.issue-relations { overflow-wrap: anywhere; }
+@media (max-width: 700px) { .issue-fields, .issue-values { grid-template-columns: minmax(0, 1fr); } .issue-registry { padding: .75rem; } }

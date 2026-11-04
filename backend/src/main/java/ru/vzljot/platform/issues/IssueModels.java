@@ -8,7 +8,7 @@ import tools.jackson.databind.JsonNode;
 public final class IssueModels {
     private IssueModels() {}
     @JsonInclude(JsonInclude.Include.ALWAYS)
-    public record Issue(UUID id,long number,UUID uuteId,UUID deviceId,String state,UUID assigneeId,
+    public record Issue(UUID id,long number,UUID uuteId,UUID deviceId,String state,UUID assigneeId,String assigneeName,
         Map<String,JsonNode> fields,int version,Instant detectedAt,Instant resolvedAt,String origin,
         UUID createdBy,UUID updatedBy,Instant createdAt,Instant updatedAt,List<String> allowedTransitions) {}
     public record Create(UUID uuteId,UUID deviceId,UUID assigneeId,Instant detectedAt,Map<String,JsonNode> fields,String reason) {

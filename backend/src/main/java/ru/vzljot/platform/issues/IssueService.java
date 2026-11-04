@@ -37,7 +37,7 @@ public class IssueService {
     }
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
     public Issue get(UUID id) {
-        var rows=jdbc.query("SELECT * FROM issue WHERE id=?",this::issue,id);
+        var rows=jdbc.query("SELECT i.*,u.display_name assignee_name FROM issue i LEFT JOIN app_user u ON u.id=i.assignee_user_id WHERE i.id=?",this::issue,id);
         if(rows.isEmpty())throw new ApiException(HttpStatus.NOT_FOUND,"ISSUE_NOT_FOUND","Неисправность не найдена.");
         return rows.getFirst();
     }
@@ -192,7 +192,7 @@ public class IssueService {
         var values=new TreeMap<String,JsonNode>();json.readTree(rs.getString("field_values")).properties().forEach(e->values.put(e.getKey(),e.getValue()));
         var state=rs.getString("state");
         return new Issue(rs.getObject("id",UUID.class),rs.getLong("sequence_number"),rs.getObject("uute_binding_id",UUID.class),rs.getObject("device_id",UUID.class),state,
-            rs.getObject("assignee_user_id",UUID.class),Map.copyOf(values),rs.getInt("version"),rs.getTimestamp("detected_at").toInstant(),
+            rs.getObject("assignee_user_id",UUID.class),rs.getString("assignee_name"),Map.copyOf(values),rs.getInt("version"),rs.getTimestamp("detected_at").toInstant(),
             rs.getTimestamp("resolved_at")==null?null:rs.getTimestamp("resolved_at").toInstant(),rs.getString("origin"),rs.getObject("created_by",UUID.class),
             rs.getObject("updated_by",UUID.class),rs.getTimestamp("created_at").toInstant(),rs.getTimestamp("updated_at").toInstant(),IssuePolicy.next(state));
     }
