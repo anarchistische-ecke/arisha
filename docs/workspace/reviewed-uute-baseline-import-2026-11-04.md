@@ -23,8 +23,14 @@ The first native FULL compatibility drill stopped when the isolated application
 could not read its synthetic production permit/trust context. Its original logs
 are retained under `artifacts/releases/baseline-import-native-full-20261104/`.
 The fixture now sets runtime-readable directory/file permissions independently
-of the operator umask; a fresh isolated drill is being verified. This failure did
-not change production ownership or topology.
+of the operator umask. The fresh `baseline-import-native-full-20261104-r2`
+drill passed all four phases in 172.78 seconds: candidate, candidate restart,
+fallback and candidate return. Retained FULL state hashes agree, guard probes
+passed, source calls were forbidden and all owned resources were removed.
+Compatibility record SHA-256:
+`0adda2986414c0252b9e480b8d416da66bc5e63ffc4d07b352c1b55f9cd45c50`.
+Neither drill changed production ownership or topology; synthetic compatibility
+does not approve actual source scope or create production business mappings.
 
 A fresh read-only discovery capture completed on Linux at
 `2026-11-04T02:36:15.169012+00:00`. It contains 40 addresses, 386 nodes, 2,247
@@ -164,10 +170,14 @@ Read-only release preflight passes at
 dependencies were hash-checked against verified source and installed with prior
 files retained under `artifacts/releases/baseline-import-operator-20261104/`,
 while holding backup, monitor and collector locks. No runtime image, source
-configuration or ownership changed. The encrypted production upgrade, fallback
-and exact-restore preparation is running at
-`artifacts/releases/baseline-import-preparation-20261104/`. Deployment and fresh
-recovery-bundle verification remain outstanding.
+configuration or ownership changed during tool installation. Encrypted production
+upgrade, fallback and exact-restore preparation completed at
+`artifacts/releases/baseline-import-preparation-20261104/`. Deployment is
+`artifacts/releases/baseline-import-application-20261104/execution.json`, status
+DEPLOYED_VERIFIED, and actual archived-bundle recovery passed at
+`artifacts/releases/baseline-import-bundle-exercise-20261104/exercise.json`.
+The original build record is retained unchanged; the verified deployed alias is
+`artifacts/releases/baseline-import-deployed-20261104/`.
 
 Native FULL scope/date policy and source/operator acceptance remain distinct
 from the old binding approvals. Production activation/import must follow a

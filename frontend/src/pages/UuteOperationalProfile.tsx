@@ -127,11 +127,16 @@ function ProfileEditor({ profile, dictionaries, onCancel, onSaved, onDirtyChange
     </fieldset>
     {conflict && <section className="operational-conflict" role="alert" aria-label="Конфликт изменений">
       <h4>Профиль изменился после открытия</h4><p>Ваш черновик сохранён. Сравните значения и выберите вариант для каждого пересекающегося изменения.</p>
-      <div className="history-comparison"><table><thead><tr><th>Поле</th><th>При открытии</th><th>Сейчас</th><th>Мой черновик</th><th>Выбор</th></tr></thead><tbody>
-        {changed.map(field => <tr key={field.name}><th scope="row">{field.label}</th><td>{displayField(field.name, base.fields[field.name], dictionaries)}</td><td>{displayField(field.name, conflict.fields[field.name], dictionaries)}</td><td>{displayField(field.name, proposed?.[field.name], dictionaries)}</td><td>
-          {overlaps.includes(field) ? <select aria-label={`Выбор: ${field.label}`} value={choices[field.name] ?? ''} onChange={event => setChoices({ ...choices, [field.name]: event.target.value as 'mine' | 'current' })}><option value="">Выберите</option><option value="mine">Оставить мой вариант</option><option value="current">Принять актуальное</option></select> : 'Нет пересечения'}
-        </td></tr>)}
-      </tbody></table></div>
+      <div className="operational-conflict-list">
+        {changed.map(field => <div className="operational-conflict-field" key={field.name}>
+          <h5>{field.label}</h5><dl>
+            <div><dt>При открытии</dt><dd>{displayField(field.name, base.fields[field.name], dictionaries)}</dd></div>
+            <div><dt>Сейчас</dt><dd>{displayField(field.name, conflict.fields[field.name], dictionaries)}</dd></div>
+            <div><dt>Мой черновик</dt><dd>{displayField(field.name, proposed?.[field.name], dictionaries)}</dd></div>
+          </dl>
+          {overlaps.includes(field) ? <label>Решение<select aria-label={`Выбор: ${field.label}`} value={choices[field.name] ?? ''} onChange={event => setChoices({ ...choices, [field.name]: event.target.value as 'mine' | 'current' })}><option value="">Выберите</option><option value="mine">Оставить мой вариант</option><option value="current">Принять актуальное</option></select></label> : <p className="muted">Нет пересечения</p>}
+        </div>)}
+      </div>
       <button className="secondary" type="button" disabled={overlaps.some(field => !choices[field.name])} onClick={rebase}>Обновить черновик выбранными значениями</button>
     </section>}
     {problem && <p role={conflict ? 'status' : 'alert'}>{problem}</p>}

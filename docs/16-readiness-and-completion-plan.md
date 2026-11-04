@@ -7,6 +7,15 @@ summary does not substitute for owner or technical approval.
 
 ## Current position
 
+The [operational-profile candidate](workspace/operational-profiles-2026-11-04.md)
+adds versioned manual editing, controlled dictionaries, conflict resolution and
+shared/embedded audit history. It is not deployed. The
+[original-source preservation step](workspace/baseline-source-preservation-2026-11-04.md)
+retains the whole reviewed workbook and input evidence in the encrypted-backup
+scope, and recovery rejects a committed import whose originals are missing.
+These changes do not resolve pending business mappings or complete the issue,
+Sheet coexistence, guarded source-write or reporting work.
+
 The [reviewed УУТЭ baseline importer](workspace/reviewed-uute-baseline-import-2026-11-04.md)
 passes its full gate and a Linux retained-data rehearsal of all 182 eligible
 rows, including saved-image fallback/return and shared History. V18 is deployed;

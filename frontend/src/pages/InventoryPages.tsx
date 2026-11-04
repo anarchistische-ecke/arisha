@@ -96,7 +96,7 @@ export function UuteRegistry({ initialDetailId, session }: { initialDetailId?: s
         </RegistryTable>
         <InventoryNavigation {...page} hasNext={!!data?.nextCursor} next={() => { detail.close(); page.next() }} previous={() => { detail.close(); page.previous() }} />
       </section>
-      {selected && <UuteInspector value={selected} canEdit={session?.permissions.includes('operations.edit') ?? false} onProfileSaved={() => { page.retry(); detail.retry() }} onClose={closeDetail} />}
+      {selected && <UuteInspector value={selected} canEdit={session?.permissions.includes('operations.edit') ?? false} onProfileSaved={page.retry} onClose={closeDetail} />}
     </div>
   )
 }
@@ -231,14 +231,15 @@ function ReviewBadge({ value }: { value: string }) {
 
 function UuteInspector({ value, onClose, canEdit, onProfileSaved }: { value: Uute; onClose: () => void; canEdit: boolean; onProfileSaved: () => void }) {
   const [dirty, setDirty] = useState(false)
+  const [historyRevision, setHistoryRevision] = useState(0)
   function close() { if (!dirty || window.confirm('Закрыть карточку? Несохранённый черновик операционного профиля будет потерян.')) onClose() }
   return <InventoryInspector label="Карточка УУТЭ" onClose={close}><div className="inspector-header"><div><p className="eyebrow dark">КАРТОЧКА УУТЭ</p><h2>{trimCity(value.node.addressPath)}</h2></div><button data-inspector-close className="close-button" onClick={close} aria-label="Закрыть">×</button></div><div className="inspector-body">
     <ReviewBadge value={value.reviewState} />
     <section><h3>Защищённая идентичность</h3><dl><div><dt>Узел Vzljot</dt><dd>{value.node.name} · Node {value.node.vzljotNodeId}</dd></div><div><dt>Схема измерения</dt><dd>{value.meteringScheme ? `${value.meteringScheme.name} · MeasureScheme ${value.meteringScheme.vzljotMeasureSchemeId}` : 'Не указана'}</dd></div><div><dt>Адрес Vzljot</dt><dd>Address {value.node.vzljotAddressId}</dd></div></dl></section>
     <section><h3>Данные реестра</h3><dl><div><dt>Договор</dt><dd>{value.reference.contractNumber ?? '—'}</dd></div><div><dt>ЖЭС / РСО</dt><dd>{value.reference.zhes ?? '—'} / {value.reference.rso ?? '—'}</dd></div><div><dt>Исходная строка</dt><dd>{value.reference.sourceSheetName} · {value.reference.sourceRowNumber ?? '—'}</dd></div></dl></section>
-    <UuteOperationalProfile key={value.id} uuteId={value.id} canEdit={canEdit} onSaved={onProfileSaved} onDirtyChange={setDirty} />
+    <UuteOperationalProfile key={value.id} uuteId={value.id} canEdit={canEdit} onSaved={() => { setHistoryRevision(revision => revision + 1); onProfileSaved() }} onDirtyChange={setDirty} />
     <section><h3>Текущие приборы · {value.devices.length}</h3>{value.devices.map((device) => <div className="device-line" key={device.id}><div><strong>{device.name}</strong><small>{device.serial ?? 'Без серийного номера'}</small></div><span>Equip {device.vzljotDeviceId}</span></div>)}</section>
-    <UuteHistory key={value.id} uuteId={value.id} />
+    <UuteHistory key={`${value.id}:${historyRevision}`} uuteId={value.id} />
   </div></InventoryInspector>
 }
 
