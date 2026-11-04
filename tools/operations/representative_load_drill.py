@@ -140,8 +140,8 @@ def execute(release,source_root,capture_directory,report_relative,reading_days=3
                 'VZLJOT_PILOT_AUTO_REFRESH_ENABLED':'false','APP_EXPORTS_WORKER_ENABLED':'false'})
             configure(private,drill,env,image);drill.database(image)
             if reading_days==31:
-                require(int(drill.sql("SELECT max(version::int) FROM flyway_schema_history WHERE success"))==17,
-                        'Thirty-one-day load requires the reviewed V17 candidate')
+                require(int(drill.sql("SELECT max(version::int) FROM flyway_schema_history WHERE success")) in (17,18),
+                        'Thirty-one-day load requires a reviewed V17/V18 candidate')
             password='Synthetic-Load-'+secrets.token_hex(16);password_hash=test_password_hash(password)
             drill.sql(identity_sql(str(uuid.uuid4()),password_hash));drill.sql(seed_sql(data,password_hash))
             require(int(drill.sql('SELECT count(*) FROM vz_device_ref WHERE active'))==data['devices'],'Seeded device corpus differs')

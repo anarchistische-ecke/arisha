@@ -17,17 +17,22 @@ public class InventoryPublicationOwnership {
 
     @Transactional(propagation=Propagation.MANDATORY)
     public Lease lock(UUID installation,Owner initialOwner) {
-        // Hash collisions only serialize unrelated installations; every row check uses the UUID.
-        jdbc.queryForObject("SELECT pg_advisory_xact_lock(7400941, ?)",Object.class,installation.hashCode());
-        var current=jdbc.query("SELECT owner,epoch FROM inventory_publication_owner WHERE installation_id=? FOR UPDATE",
-                (rs,row)->new Lease(Owner.valueOf(rs.getString(1)),rs.getLong(2)),installation);
-        if (!current.isEmpty()) return current.getFirst();
+        var current=existing(installation);
+        if (current.isPresent()) return current.get();
         boolean eligible=initialOwner==Owner.FULL
             ? Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM vzljot_installation WHERE id=? AND database_product='SYNTHETIC_FIXTURE')",Boolean.class,installation))
             : PilotSnapshotStore.INSTALLATION.equals(installation) && !hasFullPublication(installation);
         if (!eligible) throw InventorySnapshot.failure("INVENTORY_PUBLICATION_OWNER_MISSING");
         jdbc.update("INSERT INTO inventory_publication_owner(installation_id,owner,updated_at) VALUES (?,?,now())",installation,initialOwner.name());
         return new Lease(initialOwner,0);
+    }
+    /** Lock an existing owner without creating ownership as a side effect of an import. */
+    @Transactional(propagation=Propagation.MANDATORY)
+    public java.util.Optional<Lease> existing(UUID installation) {
+        // Hash collisions only serialize unrelated installations; row checks retain the UUID.
+        jdbc.queryForObject("SELECT pg_advisory_xact_lock(7400941, ?)",Object.class,installation.hashCode());
+        return jdbc.query("SELECT owner,epoch FROM inventory_publication_owner WHERE installation_id=? FOR UPDATE",
+            (rs,row)->new Lease(Owner.valueOf(rs.getString(1)),rs.getLong(2)),installation).stream().findFirst();
     }
     private boolean hasFullPublication(UUID installation) {
         return Boolean.TRUE.equals(jdbc.queryForObject("""

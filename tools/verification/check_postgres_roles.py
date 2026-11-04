@@ -25,6 +25,18 @@ def main(container):
         INSERT INTO public.change_event VALUES (1);
     ''')
     sql((ROOT / 'deploy/sql/postgres-roles.sql').read_text())
+    # The same provisioning file must work on the fallback schema without V18,
+    # and remove destructive grants after the new immutable receipt tables exist.
+    sql('''
+        CREATE TABLE public.uute_baseline_import (id integer PRIMARY KEY);
+        CREATE TABLE public.uute_baseline_import_row (id integer PRIMARY KEY);
+    ''', 'vzljot_migrator')
+    sql((ROOT / 'deploy/sql/postgres-roles.sql').read_text())
+    for table in ('uute_baseline_import', 'uute_baseline_import_row'):
+        sql(f'INSERT INTO public.{table} VALUES (1); SELECT id FROM public.{table}', 'vzljot_runtime')
+        for operation in (f'UPDATE public.{table} SET id=id WHERE false',
+                          f'DELETE FROM public.{table} WHERE false', f'TRUNCATE public.{table}'):
+            sql(operation, 'vzljot_runtime', expected=False)
     sql('''
         SELECT id FROM public.change_event;
         INSERT INTO public.change_event VALUES (2);

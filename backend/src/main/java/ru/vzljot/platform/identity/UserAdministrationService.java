@@ -1,6 +1,7 @@
 package ru.vzljot.platform.identity;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonAlias;
 import java.nio.charset.StandardCharsets;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -43,7 +44,7 @@ public class UserAdministrationService {
     }
     @JsonInclude(JsonInclude.Include.ALWAYS)
     public record Account(UUID id,String username,String displayName,boolean enabled,boolean forcePasswordChange,
-                          Set<RoleCode> roles,int version,Instant lockedUntil,int activeSessionCount,Instant createdAt,Instant updatedAt) {}
+                          Set<RoleCode> roles,int version,Instant lockedUntil,@JsonAlias("activeSessions") int activeSessionCount,Instant createdAt,Instant updatedAt) {}
     @JsonInclude(JsonInclude.Include.ALWAYS)
     public record Page(List<Account> items,String nextCursor) {}
     public record Create(String username,String displayName,String temporaryPassword,Set<RoleCode> roles,String reason,String reauthenticationProof) {

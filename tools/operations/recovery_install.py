@@ -201,6 +201,11 @@ def role_boundary(root):
         AND has_table_privilege('vzljot_runtime','public.change_event','SELECT')
         AND has_table_privilege('vzljot_runtime','public.change_event','INSERT')
         AND NOT has_table_privilege('vzljot_runtime','public.change_event','UPDATE,DELETE,TRUNCATE')
+        AND NOT EXISTS(SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+            WHERE n.nspname='public' AND c.relname IN ('uute_baseline_import','uute_baseline_import_row')
+            AND (NOT has_table_privilege('vzljot_runtime',c.oid,'SELECT')
+                OR NOT has_table_privilege('vzljot_runtime',c.oid,'INSERT')
+                OR has_table_privilege('vzljot_runtime',c.oid,'UPDATE,DELETE,TRUNCATE')))
         AND NOT has_table_privilege('vzljot_runtime','public.flyway_schema_history','SELECT,INSERT,UPDATE,DELETE,TRUNCATE')
         THEN 'PASS' ELSE 'FAIL' END;"""
     value = subprocess.check_output([*compose(root), 'exec', '-T', 'postgres', 'psql', '-X', '-At',

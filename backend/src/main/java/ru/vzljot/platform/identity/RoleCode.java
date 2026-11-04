@@ -13,7 +13,7 @@ public enum RoleCode {
     ADMINISTRATOR(set("inventory.read", "readings.read", "readings.export", "operations.edit",
             "issues.edit", "issues.assign", "device.edit", "device.reassign", "reports.run",
             "reports.schedule", "reports.download", "verification.bulk", "users.manage",
-            "dictionaries.manage", "integrations.manage", "sheet_conflicts.resolve"));
+            "dictionaries.manage", "integrations.manage", "inventory.import", "sheet_conflicts.resolve"));
 
     private final Set<String> permissions;
 

@@ -4,6 +4,40 @@
  */
 
 export interface paths {
+    "/administration/uute-imports/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Read-only administrator preview of a private reviewed baseline plan against the exact FULL inventory publication. Creates no ownership, topology, approvals or business records. */
+        post: operations["previewUuteBaselineImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/administration/uute-imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Atomic administrator-only import of the reviewed reference baseline. Requires inventory.import permission, a fresh same-session reauthentication proof for inventory.import, and the unchanged preview digest. Reusing the same key and plan returns the original receipt; a different plan with that key returns 409. Source cells and original external decisions are retained without executing formulas. Operational and issue cells remain provenance pending their workflow import; the blank J separator is not projected. */
+        post: operations["applyUuteBaselineImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/session": {
         parameters: {
             query?: never;
@@ -911,6 +945,84 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        UuteBaselinePlan: {
+            /** Format: uuid */
+            installationId: string;
+            evidence: {
+                /** @constant */
+                mappingVersion: "uute-sheet-baseline-v1";
+                /** @constant */
+                sheet: "Текущее состояние УУТЭ";
+                workbookSha256: string;
+                fieldMapSha256: string;
+                originalPacketSha256: string;
+                decisionsSha256: string;
+                currentPacketSha256: string;
+                revalidationSha256: string;
+            };
+            inventory: {
+                /** Format: int64 */
+                generation: number;
+                /** Format: int64 */
+                ownerEpoch: number;
+                contentHash: string;
+                schemaFingerprint: string;
+            };
+            entries: {
+                sourceRow: number;
+                rowEvidenceSha256: string;
+                binding: {
+                    /** @enum {string} */
+                    kind: "NODE" | "MEASURE_SCHEME" | "NODE_AND_SCHEME";
+                    nodeId: number;
+                    schemeId: number | null;
+                    deviceId: number;
+                    attachmentId: number;
+                };
+                approval: {
+                    reviewer: string;
+                    /** Format: date-time */
+                    decidedAt: string;
+                    reason: string;
+                    originalRowEvidenceSha256: string;
+                };
+                /** @description Exactly A through AR, with empty J retained only as provenance. AS through AZ helpers are rejected. */
+                cells: {
+                    [key: string]: {
+                        /** @enum {string} */
+                        type: "s" | "n" | "b" | "d" | "f" | "e" | "blank";
+                        raw: string | number | boolean | null;
+                        cached: string | number | boolean | null;
+                    };
+                };
+            }[];
+        };
+        UuteBaselinePreview: {
+            planSha256: string;
+            previewSha256: string;
+            totalRows: number;
+            readyRows: number;
+            canApply: boolean;
+            blockers: string[];
+            rows: {
+                sourceRow: number;
+                /** Format: uuid */
+                bindingId: string;
+                /** @enum {string} */
+                state: "READY" | "BLOCKED";
+                reasons: string[];
+            }[];
+        };
+        UuteBaselineReceipt: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            installationId: string;
+            planSha256: string;
+            importedRows: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
         HistoryPage: {
             items: components["schemas"]["HistoryEvent"][];
             nextCursor: string | null;
@@ -1849,6 +1961,67 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    previewUuteBaselineImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UuteBaselinePlan"];
+            };
+        };
+        responses: {
+            /** @description Row-level eligibility and global blockers, with a digest required by apply. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UuteBaselinePreview"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+        };
+    };
+    applyUuteBaselineImport: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    plan: components["schemas"]["UuteBaselinePlan"];
+                    previewSha256: string;
+                    reauthenticationProof: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Persisted import receipt; bindings, provenance, history, outbox and proof consumption commit together. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UuteBaselineReceipt"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+        };
+    };
     getSession: {
         parameters: {
             query?: never;

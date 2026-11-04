@@ -6,6 +6,54 @@ info:
 servers:
   - url: /api/v1
 paths:
+  /administration/uute-imports/preview:
+    post:
+      operationId: previewUuteBaselineImport
+      description: Read-only administrator preview of a private reviewed baseline plan against the exact FULL inventory publication. Creates no ownership, topology, approvals or business records.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UuteBaselinePlan' }
+      responses:
+        '200':
+          description: Row-level eligibility and global blockers, with a digest required by apply.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UuteBaselinePreview' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /administration/uute-imports:
+    post:
+      operationId: applyUuteBaselineImport
+      description: Atomic administrator-only import of the reviewed reference baseline. Requires inventory.import permission, a fresh same-session reauthentication proof for inventory.import, and the unchanged preview digest. Reusing the same key and plan returns the original receipt; a different plan with that key returns 409. Source cells and original external decisions are retained without executing formulas. Operational and issue cells remain provenance pending their workflow import; the blank J separator is not projected.
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: { type: string, pattern: '^[A-Za-z0-9_-]{16,100}$' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [plan, previewSha256, reauthenticationProof]
+              properties:
+                plan: { $ref: '#/components/schemas/UuteBaselinePlan' }
+                previewSha256: { type: string, pattern: '^[a-f0-9]{64}$' }
+                reauthenticationProof: { type: string, maxLength: 200 }
+      responses:
+        '200':
+          description: Persisted import receipt; bindings, provenance, history, outbox and proof consumption commit together.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UuteBaselineReceipt' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
   /session:
     get:
       operationId: getSession
@@ -1222,6 +1270,100 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
   schemas:
+    UuteBaselinePlan:
+      type: object
+      required: [installationId, evidence, inventory, entries]
+      properties:
+        installationId: { type: string, format: uuid }
+        evidence:
+          type: object
+          required: [mappingVersion, sheet, workbookSha256, fieldMapSha256, originalPacketSha256, decisionsSha256, currentPacketSha256, revalidationSha256]
+          properties:
+            mappingVersion: { type: string, const: uute-sheet-baseline-v1 }
+            sheet: { type: string, const: Текущее состояние УУТЭ }
+            workbookSha256: { type: string, pattern: '^[a-f0-9]{64}$' }
+            fieldMapSha256: { type: string, pattern: '^[a-f0-9]{64}$' }
+            originalPacketSha256: { type: string, pattern: '^[a-f0-9]{64}$' }
+            decisionsSha256: { type: string, pattern: '^[a-f0-9]{64}$' }
+            currentPacketSha256: { type: string, pattern: '^[a-f0-9]{64}$' }
+            revalidationSha256: { type: string, pattern: '^[a-f0-9]{64}$' }
+        inventory:
+          type: object
+          required: [generation, ownerEpoch, contentHash, schemaFingerprint]
+          properties:
+            generation: { type: integer, minimum: 1, format: int64 }
+            ownerEpoch: { type: integer, minimum: 0, format: int64 }
+            contentHash: { type: string, pattern: '^[a-f0-9]{64}$' }
+            schemaFingerprint: { type: string, pattern: '^[a-f0-9]{64}$' }
+        entries:
+          type: array
+          minItems: 1
+          maxItems: 5000
+          items:
+            type: object
+            required: [sourceRow, rowEvidenceSha256, binding, approval, cells]
+            properties:
+              sourceRow: { type: integer, minimum: 2 }
+              rowEvidenceSha256: { type: string, pattern: '^[a-f0-9]{64}$' }
+              binding:
+                type: object
+                required: [kind, nodeId, schemeId, deviceId, attachmentId]
+                properties:
+                  kind: { type: string, enum: [NODE, MEASURE_SCHEME, NODE_AND_SCHEME] }
+                  nodeId: { type: integer, minimum: 1 }
+                  schemeId: { type: [integer, 'null'], minimum: 1 }
+                  deviceId: { type: integer, minimum: 1 }
+                  attachmentId: { type: integer, minimum: 1 }
+              approval:
+                type: object
+                required: [reviewer, decidedAt, reason, originalRowEvidenceSha256]
+                properties:
+                  reviewer: { type: string, minLength: 1, maxLength: 300 }
+                  decidedAt: { type: string, format: date-time }
+                  reason: { type: string, minLength: 1, maxLength: 2000 }
+                  originalRowEvidenceSha256: { type: string, pattern: '^[a-f0-9]{64}$' }
+              cells:
+                type: object
+                description: Exactly A through AR, with empty J retained only as provenance. AS through AZ helpers are rejected.
+                minProperties: 44
+                maxProperties: 44
+                propertyNames: { pattern: '^(?:[A-Z]|A[A-R])$' }
+                additionalProperties:
+                  type: object
+                  required: [type, raw, cached]
+                  properties:
+                    type: { type: string, enum: [s, n, b, d, f, e, blank] }
+                    raw: { type: [string, number, boolean, 'null'] }
+                    cached: { type: [string, number, boolean, 'null'] }
+    UuteBaselinePreview:
+      type: object
+      required: [planSha256, previewSha256, totalRows, readyRows, canApply, blockers, rows]
+      properties:
+        planSha256: { type: string }
+        previewSha256: { type: string }
+        totalRows: { type: integer }
+        readyRows: { type: integer }
+        canApply: { type: boolean }
+        blockers: { type: array, items: { type: string } }
+        rows:
+          type: array
+          items:
+            type: object
+            required: [sourceRow, bindingId, state, reasons]
+            properties:
+              sourceRow: { type: integer }
+              bindingId: { type: string, format: uuid }
+              state: { type: string, enum: [READY, BLOCKED] }
+              reasons: { type: array, items: { type: string } }
+    UuteBaselineReceipt:
+      type: object
+      required: [id, installationId, planSha256, importedRows, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        installationId: { type: string, format: uuid }
+        planSha256: { type: string }
+        importedRows: { type: integer }
+        createdAt: { type: string, format: date-time }
     HistoryPage:
       type: object
       required: [items, nextCursor]
