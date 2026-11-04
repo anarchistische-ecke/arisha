@@ -3,7 +3,9 @@
 ## Scope and deployment state
 
 This V19 candidate implements manual operational-profile editing for an active
-УУТЭ with a reviewed binding. It is not deployed. Production is V18 with zero
+УУТЭ with a reviewed binding. Source `0c0b1a95f218027e6b9a652a17b34a91d8b2bc9e`
+passes the full gate and has been prepared for Linux image build; it is not
+deployed. Production is V18 with zero
 business УУТЭ records. The initial-import empty state now has an explicit API
 warning and explains why connecting Vzljot does not populate the business register;
 a zero-result search after import retains the ordinary filtered-empty message.
@@ -65,16 +67,31 @@ transactional vendor capture or authorize outstanding business decisions.
 Targeted backend verification passed 55 tests with no skips, including stale
 source context despite a current publication pointer, local timestamp precision,
 atomic rollback, revoked roles/sessions, dictionary retention, idempotent replay,
-concurrent writers and the HTTP conflict contract. All 135 frontend tests passed;
-the production frontend build passed. Full gate and browser workflow evidence
-are still pending for this candidate.
+concurrent writers and the HTTP conflict contract. The complete gate
+`20261104T161621Z-bigwork-verify-9b3e55d2d3ab` passed **401 backend tests with
+zero skips, 153 discovery tests, 337 operator tests, 135 frontend tests and 16
+Chromium workflows**, plus database role boundaries, security/tool checks, API
+generation, lint, production build and packaged-runtime contract. Source
+comparison is MATCH. The actual browser edit/conflict flow preserves the draft,
+retains unrelated concurrent changes, explicitly resolves overlap and displays
+all three committed edits in the card and shared History. The card stays open
+after save while its registry and embedded history refresh; conflict values and
+the choice control fit the narrow side panel.
+
+Release-source preparation binds all 573 committed source files and six static
+files to that gate. The saved-image Linux build uses
+`artifacts/releases/operational-profiles-candidate-20261104/`; encrypted upgrade,
+fallback and recovery checks must pass before a runtime image switch. This does
+not activate wider inventory or import the 182 eligible business rows.
 
 This does not complete Phase 2. The operational registry's full status/filter
 workflow, historical OPS normalization/import, issue lifecycle, assignments,
 comments, materials/procurement, Sheets shadow/conflict reconciliation, guarded
 source changes and reporting parity remain to be implemented and accepted under
 the delivery/readiness plans. FULL activation and actual baseline import are
-separate actions with current source/business evidence. Original source artifacts
+separate actions with current source/business evidence. The
+[source-preservation tool](baseline-source-preservation-2026-11-04.md) is
+implemented and covered by the full gate. Original source artifacts
 must be staged into the encrypted-backup-covered private directory before an
 actual production import; a successful database import alone does not prove that
 the original workbook and review packet have been preserved for recovery.
