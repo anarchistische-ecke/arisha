@@ -9,7 +9,10 @@ summary does not substitute for owner or technical approval.
 
 The [operational-profile candidate](workspace/operational-profiles-2026-11-04.md)
 adds versioned manual editing, controlled dictionaries, conflict resolution and
-shared/embedded audit history. It is not deployed. The
+shared/embedded audit history. Its full gate (401 backend tests with zero skips,
+153 discovery, 337 operator, 135 frontend and 16 browser workflows), saved Linux
+image and retained-data import/operational fallback rehearsal pass. Encrypted
+upgrade/recovery preparation is running; it is not deployed. The
 [original-source preservation step](workspace/baseline-source-preservation-2026-11-04.md)
 retains the whole reviewed workbook and input evidence in the encrypted-backup
 scope, and recovery rejects a committed import whose originals are missing.

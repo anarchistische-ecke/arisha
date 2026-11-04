@@ -4,7 +4,7 @@
 
 This V19 candidate implements manual operational-profile editing for an active
 УУТЭ with a reviewed binding. Source `0c0b1a95f218027e6b9a652a17b34a91d8b2bc9e`
-passes the full gate and has been prepared for Linux image build; it is not
+passes the full gate and its saved Linux image is verified; it is not
 deployed. Production is V18 with zero
 business УУТЭ records. The initial-import empty state now has an explicit API
 warning and explains why connecting Vzljot does not populate the business register;
@@ -79,10 +79,35 @@ after save while its registry and embedded history refresh; conflict values and
 the choice control fit the narrow side panel.
 
 Release-source preparation binds all 573 committed source files and six static
-files to that gate. The saved-image Linux build uses
-`artifacts/releases/operational-profiles-candidate-20261104/`; encrypted upgrade,
-fallback and recovery checks must pass before a runtime image switch. This does
-not activate wider inventory or import the 182 eligible business rows.
+files to that gate. The verified saved-image Linux build is
+`artifacts/releases/operational-profiles-candidate-20261104/`, image
+`b63fb1da5b52bf1008577a796c0df9373efadfb32dc790e5baac01edd3982967`, JAR
+`84fc12dedc433dc6c4e989eaa53c5c6671001609eeb667729e6c9526c465f184`.
+All six static files match. Seventy operator/discovery/schema files were checked
+against that source, with changed files installed under backup/monitor/collector
+locks and previous copies retained. Existing Linux Git ignore rules were preserved
+while adding the private-baseline exclusion.
+
+The Linux retained-data rehearsal
+`artifacts/releases/operational-profiles-rehearsal-20261104-r2/execution.json`
+passed in 178.63 seconds. It exercised all 182 currently eligible mappings,
+strict reviewed-source context, every paginated row/detail, original cells and
+approval instants, immutable receipts, shared History and an operational edit
+with leading-zero application number and safe retry. It then ran the current
+production V18 image and returned to V19. All business/evidence/operational
+tables and audit/outbox hashes survived; the exact operational profile and its
+retry receipt were readable after return. The fixture's original V18-only schema
+assertion was updated to require V19, using a fresh report; its initial failed
+record is retained. All disposable resources were removed. This rehearsed
+retained source data in isolated services, not the native publisher or production
+activation, and recorded no new owner decisions.
+
+Encrypted production preparation is running at
+`artifacts/releases/operational-profiles-preparation-20261104/`, initially at
+COMPATIBILITY_BACKUP with status PREPARING_NOT_DEPLOYED. Upgrade/fallback and
+exact recovery checks must pass before a runtime image switch. This work does
+not activate wider inventory or import the 182 eligible business rows into
+production.
 
 This does not complete Phase 2. The operational registry's full status/filter
 workflow, historical OPS normalization/import, issue lifecycle, assignments,
