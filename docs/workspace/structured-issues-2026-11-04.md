@@ -42,8 +42,8 @@ into the production release. The live operational-profile release remains V19.
 
 ## Verification
 
-Targeted verification passed **35 tests, zero skips**, including the existing
-11 operational-profile regressions. It exercises actual PostgreSQL migration,
+Targeted verification passed **42 tests, zero skips**, including the existing
+11 operational-profile and seven shared-History regressions. It exercises actual PostgreSQL migration,
 the complete graph, immutable rows, source relation/field validation, nullable
 external authors, original retry snapshots, revoked sessions/demoted accounts,
 concurrent writers, outbox rollback, literal search, pagination scope, due-date
@@ -54,8 +54,9 @@ PostgreSQL probe executes the actual provisioning file and verifies runtime
 SELECT/INSERT/UPDATE for working issue fields and mutation denial for evidence.
 
 Local evidence is under the main workspace's ignored `artifacts/development/`:
-`issue-api-r3-20261104.log`, `issue-service-r2-20261104.log` and the targeted role
-probe. Real production datasets were not used in Mac tests.
+`issue-api-history-20261104.log`, `issue-api-r3-20261104.log`,
+`issue-service-r2-20261104.log` and the targeted role probe. All 24 targeted recovery
+installation tool tests also pass. Real production datasets were not used in Mac tests.
 
 ## Remaining delivery work
 
