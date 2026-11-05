@@ -59,6 +59,19 @@ def compatibility(root, path, candidate, rollback, inspect=docker_identity):
     require(value.get('scope') == 'FULL' and value.get('validationData') == 'SYNTHETIC')
     require(value.get('productionModified') is False and value.get('vendorSourceAccessed') is False)
     require(value.get('resourcesRemoved') is True and value.get('fixtureCanApproveSource') is False)
+    if 'containerVolumeCleanup' in value:
+        cleanup=value['containerVolumeCleanup']
+        require(isinstance(cleanup,dict) and set(cleanup)=={'file','sha256'})
+        cleanup_file=local_file(root,cleanup['file'])
+        require(sha(cleanup_file)==hash_value(cleanup['sha256']))
+        audit=read(cleanup_file)
+        require(set(audit)=={'status','containerVolumesRemoved','dockerReachabilityVerified','globalVolumePruneUsed'}
+            and audit['status']=='VERIFIED' and audit['dockerReachabilityVerified'] is True
+            and audit['globalVolumePruneUsed'] is False)
+        volumes=audit['containerVolumesRemoved']
+        require(isinstance(volumes,list) and 1<=len(volumes)<=128
+            and all(isinstance(v,str) and re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,254}',v) for v in volumes)
+            and len(set(volumes))==len(volumes))
     identity = saved_release(root, candidate, inspect)
     fallback = saved_release(root, rollback, inspect)
     require(identity != fallback)

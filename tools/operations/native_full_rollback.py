@@ -13,6 +13,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import secrets
 import subprocess
 import sys
@@ -61,6 +62,18 @@ def run(args, data=None, seconds=30):
     result = subprocess.run(args, input=data, capture_output=True, text=True, timeout=seconds)
     require(result.returncode == 0, 'Isolated command failed: ' + result.stderr[-1000:])
     return result.stdout.strip()
+
+
+def maybe_inspect(kind,name):
+    """An inspection failure alone does not prove a resource was removed."""
+    try:return inspect(kind,name)
+    except subprocess.CalledProcessError:
+        lists={'container':['docker','ps','--all','--format','{{.Names}}'],
+               'volume':['docker','volume','ls','--format','{{.Name}}'],
+               'network':['docker','network','ls','--format','{{.Name}}']}
+        require(kind in lists,'Unknown isolated resource kind')
+        require(name not in run(lists[kind]).splitlines(),'Existing isolated resource could not be inspected')
+        return None
 
 
 def json_write(path, value):
@@ -202,6 +215,15 @@ class Drill:
         # Record intended ownership before each Docker create: cleanup also handles
         # timeout/interrupt between daemon creation and command acknowledgement.
         self.owned = []
+        self.container_volumes = set()
+
+    def remember_volumes(self,data):
+        for mount in data.get('Mounts',[]):
+            if mount.get('Type')=='volume':
+                name=mount.get('Name','')
+                require(isinstance(name,str) and re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,254}',name),
+                        'Unexpected isolated container volume name')
+                self.container_volumes.add(name)
 
     def create(self, kind, name, args):
         self.owned.append((kind, name))
@@ -233,9 +255,10 @@ class Drill:
             '-e','POSTGRES_URL=jdbc:postgresql://'+self.name+':5432/vzljot_operations',
             '-e','POSTGRES_USER=vzljot_migrator','-e','POSTGRES_PASSWORD=synthetic-only','sha256:'+candidate])
         run(['docker','start','-a',migration], seconds=180)
-        state = inspect('container',migration)['State']
+        migrated=inspect('container',migration);self.remember_volumes(migrated)
+        state = migrated['State']
         require(state['Running'] is False and state['ExitCode'] == 0, 'Fresh native migration failed')
-        run(['docker','rm',migration])
+        run(['docker','rm','-v',migration])
         self.sql((ROOT/'deploy/sql/postgres-roles.sql').read_text())
         # V17 extends the reading period CHECK; V18/V19 add import/OPS evidence.
         # V20 issue rows are additionally exercised through authenticated APIs.
@@ -256,7 +279,8 @@ class Drill:
             previous = None
         if previous:
             require_isolated(self.name, self.net, app=True, volume=True, image_id=previous['Image'])
-            run(['docker','rm','-f',self.name+'-app'])
+            self.remember_volumes(previous)
+            run(['docker','rm','-f','-v',self.name+'-app'])
         args = ['--network',self.net,'--network-alias','app','--add-host',SQL_HOST+':127.0.0.1',
                 '--mount','type=volume,source='+self.name+'-artifacts,target=/app/artifacts',
                 '--mount','type=bind,source='+str(self.root/'deploy/inventory-permit')+',target=/app/inventory-permit,readonly',
@@ -365,20 +389,29 @@ class Drill:
         errors=[]
         for kind,name in reversed(list(dict.fromkeys(self.owned))):
             try:
-                try:data=inspect(kind,name)
-                except subprocess.CalledProcessError:continue
+                data=maybe_inspect(kind,name)
+                if data is None:continue
                 if kind=='container':
                     require(data['Name']=='/'+name and set(data['NetworkSettings']['Networks']) <=
                         {self.net,self.name+'-https'},'Cleanup container ownership differs')
-                    run(['docker','rm','-f',name])
+                    self.remember_volumes(data)
+                    # -v removes Docker-created anonymous DB/Caddy volumes.
+                    # Explicit named volumes are removed by their owned records.
+                    run(['docker','rm','-f','-v',name])
                 else:
                     require(data['Name']==name,'Cleanup resource ownership differs')
                     run(['docker',kind,'rm',name])
-                try:inspect(kind,name)
-                except subprocess.CalledProcessError:pass
-                else:raise RuntimeError('Owned resource survived cleanup')
+                require(maybe_inspect(kind,name) is None,'Owned resource survived cleanup')
+            except Exception as error:errors.append(str(error))
+        for name in sorted(self.container_volumes):
+            try:require(maybe_inspect('volume',name) is None,'Isolated container volume survived cleanup')
             except Exception as error:errors.append(str(error))
         require(not errors,'Isolated cleanup failed: '+'; '.join(errors))
+        audit={'status':'VERIFIED','containerVolumesRemoved':sorted(self.container_volumes),
+               'dockerReachabilityVerified':True,'globalVolumePruneUsed':False}
+        path=self.report/'container-volume-cleanup.json'
+        if path.exists():require(json.loads(path.read_bytes())==audit,'Cleanup audit changed')
+        else:json_write(path,audit)
 
 
 def execute(candidate_release,rollback_release,obsolete_release,report_directory,
@@ -465,6 +498,8 @@ def execute(candidate_release,rollback_release,obsolete_release,report_directory
             'nativeSourceCallsPermitted':False,'ownershipCreatedBy':'AUTHENTICATED_NATIVE_API',
             'topologyCreatedBy':'SYNTHETIC_DATABASE_FIXTURE','nativeSchedulerPausedChecks':3,
             'productionOwnerDecision':False}
+        cleanup_file=report/'container-volume-cleanup.json'
+        proof['containerVolumeCleanup']={'file':str(cleanup_file.relative_to(ROOT)),'sha256':sha(cleanup_file)}
         if issue_retention is not None:
             proof['issueRetention']={**issue_retention,'allFourPhasesIdentical':True,
                 'authenticatedCreateEditWorkLogResolveReopen':True,

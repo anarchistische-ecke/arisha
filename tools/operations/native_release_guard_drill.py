@@ -64,7 +64,9 @@ def copy_inputs(private, candidate, rollback, obsolete, proof_path, proof):
         # No fixture ever writes/chmods the archive. Removing this link leaves the
         # saved production archive unchanged and avoids duplicating real images.
         os.link(ROOT/release/'image.tar',target/'image.tar')
-    for relative in [str(proof_path),*proof['stateFiles'].values()]:
+    proof_files=[str(proof_path),*proof['stateFiles'].values()]
+    if proof.get('containerVolumeCleanup'):proof_files.append(proof['containerVolumeCleanup']['file'])
+    for relative in proof_files:
         target=private/relative;target.parent.mkdir(parents=True,exist_ok=True)
         shutil.copy2(ROOT/relative,target)
     return sources

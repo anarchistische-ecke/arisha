@@ -154,6 +154,22 @@ class ProductionReleaseTest(unittest.TestCase):
         self.edit(original['stateFiles']['rollback'],lambda v:v.update(owner='PILOT'))
         with self.assertRaises(ValueError):self.permit()
 
+    def test_volume_cleanup_audit_is_pinned_and_cannot_claim_global_pruning(self):
+        path='artifacts/releases/container-volume-cleanup.json'
+        audit={'status':'VERIFIED','containerVolumesRemoved':['a'*64],
+            'dockerReachabilityVerified':True,'globalVolumePruneUsed':False}
+        self.fixture.write(self.root/path,audit)
+        self.edit(self.compat,lambda v:v.update(containerVolumeCleanup={'file':path,'sha256':sha(self.root/path)}))
+        self.permit()
+        self.fixture.write(self.root/path,audit|{'containerVolumesRemoved':['b'*64]})
+        with self.assertRaises(ValueError):self.permit()
+        self.fixture.write(self.root/path,audit)
+        for changed in (audit|{'globalVolumePruneUsed':True},audit|{'dockerReachabilityVerified':False},
+                        audit|{'containerVolumesRemoved':[]}):
+            self.fixture.write(self.root/path,changed)
+            self.edit(self.compat,lambda v:v['containerVolumeCleanup'].update(sha256=sha(self.root/path)))
+            with self.assertRaises(ValueError):self.permit()
+
     def test_issue_evidence_must_be_bound_into_every_identical_full_state(self):
         proof=read(self.root/self.compat)
         issue={'counts':{'issue':1,'issue_comment':1,'issue_transition':3,'issue_command':6,

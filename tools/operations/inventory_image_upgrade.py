@@ -93,6 +93,7 @@ def dependencies(root,upgrade_path,compatibility_path):
     paths.update(old[k] for k in PINNED)
     for proof_path in (old['compatibility'],compatibility_path):
         proof=read(local_file(root,proof_path));paths.update(proof['stateFiles'].values())
+        if proof.get('containerVolumeCleanup'):paths.add(proof['containerVolumeCleanup']['file'])
     for directory in (old['candidate'],old['rollback']):
         paths.update(str(Path(directory)/name) for name in ('release.json','image.tar'))
     paths.update(str(Path(old['candidate'])/name) for name in ('source-manifest.json',*INPUTS))

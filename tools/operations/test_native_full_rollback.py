@@ -97,9 +97,10 @@ class NativeFullResourceTest(unittest.TestCase):
             with self.assertRaises(RuntimeError):self.drill.create('container',name,[])
         self.assertEqual(self.drill.owned,[('container',name)])
         data={'Name':'/'+name,'NetworkSettings':{'Networks':{self.drill.net:{}}}}
-        with patch.object(full,'inspect',side_effect=[data,subprocess.CalledProcessError(1,[])]) as inspect,patch.object(full,'run') as run:
+        with patch.object(full,'inspect',side_effect=[data,subprocess.CalledProcessError(1,[])]) as inspect,patch.object(full,'run',return_value='') as run:
             self.drill.cleanup()
-            run.assert_called_once_with(['docker','rm','-f',name])
+            self.assertEqual(run.call_args_list[0].args[0],['docker','rm','-f','-v',name])
+            self.assertEqual(run.call_args_list[1].args[0],['docker','ps','--all','--format','{{.Names}}'])
             self.assertEqual(inspect.call_count,2)
     def test_cleanup_refuses_container_on_foreign_network(self):
         name=self.drill.name+'-app';self.drill.owned=[('container',name)]
@@ -107,6 +108,33 @@ class NativeFullResourceTest(unittest.TestCase):
         with patch.object(full,'inspect',return_value=data),patch.object(full,'run') as run:
             with self.assertRaisesRegex(RuntimeError,'ownership'):self.drill.cleanup()
             run.assert_not_called()
+
+    def test_anonymous_and_named_container_volumes_are_verified_absent(self):
+        name=self.drill.name;volume='a'*64;self.drill.owned=[('container',name)]
+        data={'Name':'/'+name,'NetworkSettings':{'Networks':{self.drill.net:{}}},
+              'Mounts':[{'Type':'volume','Name':volume,'Destination':'/var/lib/postgresql'}]}
+        missing=subprocess.CalledProcessError(1,[])
+        with patch.object(full,'inspect',side_effect=[data,missing,missing]),patch.object(full,'run',return_value='') as run:
+            self.drill.cleanup()
+            self.assertEqual(run.call_args_list[0].args[0],['docker','rm','-f','-v',name])
+        audit=json.loads((self.drill.report/'container-volume-cleanup.json').read_bytes())
+        self.assertEqual(audit['containerVolumesRemoved'],[volume])
+        self.assertFalse(audit['globalVolumePruneUsed'])
+
+    def test_surviving_volume_is_not_silently_accepted_or_globally_pruned(self):
+        name=self.drill.name;volume='b'*64;self.drill.owned=[('container',name)]
+        data={'Name':'/'+name,'NetworkSettings':{'Networks':{self.drill.net:{}}},
+              'Mounts':[{'Type':'volume','Name':volume}]}
+        with patch.object(full,'inspect',side_effect=[data,subprocess.CalledProcessError(1,[]),{'Name':volume}]), \
+                patch.object(full,'run',return_value='') as run:
+            with self.assertRaisesRegex(RuntimeError,'volume survived'):self.drill.cleanup()
+            self.assertEqual(run.call_count,2)
+
+    def test_unreachable_docker_is_not_evidence_of_successful_cleanup(self):
+        self.drill.owned=[('container',self.drill.name)]
+        with patch.object(full,'inspect',side_effect=subprocess.CalledProcessError(1,[])), \
+                patch.object(full,'run',side_effect=RuntimeError('Docker unavailable')):
+            with self.assertRaisesRegex(RuntimeError,'Docker unavailable'):self.drill.cleanup()
 
 
 if __name__=='__main__':unittest.main()

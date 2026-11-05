@@ -60,7 +60,9 @@ def execute(original_candidate,original_rollback,candidate,original_proof,proof_
         with tempfile.TemporaryDirectory(prefix='private-image-upgrade-',dir=report) as temporary:
             private=Path(temporary)
             sources=copy_inputs(private,original_candidate,original_rollback,candidate,original_proof,old)
-            for path in (proof_path,*new['stateFiles'].values()):
+            proof_files=[proof_path,*new['stateFiles'].values()]
+            if new.get('containerVolumeCleanup'):proof_files.append(Path(new['containerVolumeCleanup']['file']))
+            for path in proof_files:
                 target=private/path;target.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(ROOT/path,target)
             # Actual full-gate source inputs are required for unchanged-machinery
             # checks. Hard links share immutable archives only; never chmod/write.
