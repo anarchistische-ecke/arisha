@@ -44,14 +44,16 @@ bootstrap pass in 489.12 seconds, with preserved originals, FULL controls and al
 owned temporary resources removed. Full replacement-host acceptance remains open. These changes do not approve unresolved bindings or broader
 reading/report/business semantics.
 
-The structured issue backend, OpenAPI/generated types and list/board/detail/forms
-are implemented in isolated branch `codex/readiness-issues-20261104`. Its gate
-passes 425 backend tests without skips, role boundaries, 337 operator tests and
-148 frontend tests. All 17 Chromium flows now pass for the completed issue UI. Persisted-issue global
-search and direct card navigation also pass 51 focused backend and 149 frontend
-tests; their final complete gate is running. No V20 code or issue
-records have been deployed. Registry rollups/search, Sheet bridge, load, V20
-image/recovery compatibility and broader workflow acceptance remain unfinished.
+The [structured issue workflow and search](workspace/issue-workflow-verification-2026-11-05.md)
+is implemented in isolated branch `codex/readiness-issues-20261104`, source
+`b04a465727aaafbf4669c286d76325797f00486a`. Its complete gate passes 427 backend
+tests without skips, role boundaries, 153 discovery, 338 operator, 149 frontend
+and all 17 Chromium workflows. The 601 source files and six static assets match
+the frozen gate. Creation/editing, allowed transitions, work logs, draft-safe
+conflicts, board confirmation and INC/UUID global search/card reopening are verified.
+No V20 code or issue records have been deployed. Registry rollups and linked
+navigation, representative load, V20 image/native-permit/recovery compatibility,
+Sheet bridge and broader workflow acceptance remain unfinished.
 
 The [reviewed УУТЭ baseline importer](workspace/reviewed-uute-baseline-import-2026-11-04.md)
 is live within V19. Its earlier retained-data rehearsal, fallback/return and
