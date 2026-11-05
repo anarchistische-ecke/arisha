@@ -13,7 +13,8 @@ class IssueController {
     private final IssueService issues;
     private final IssueReadService read;
     private final HistoryService history;
-    IssueController(IssueService issues,IssueReadService read,HistoryService history) {this.issues=issues;this.read=read;this.history=history;}
+    private final IssueRollupService rollups;
+    IssueController(IssueService issues,IssueReadService read,HistoryService history,IssueRollupService rollups) {this.issues=issues;this.read=read;this.history=history;this.rollups=rollups;}
     @GetMapping Page<Summary> list(@RequestParam(required=false) String q,@RequestParam(required=false) UUID uuteId,
         @RequestParam(required=false) UUID deviceId,@RequestParam(required=false) UUID assigneeId,@RequestParam(required=false) String priority,
         @RequestParam(required=false) String state,@RequestParam(required=false) String category,@RequestParam(required=false) String zhes,
@@ -21,6 +22,7 @@ class IssueController {
         @RequestParam(required=false) String due,@RequestParam(required=false) String cursor,@RequestParam(defaultValue="50") int limit) {
         return read.list(new IssueReadService.Filter(q,uuteId,deviceId,assigneeId,priority,state,category,zhes,rso,dueFrom,dueTo,due),cursor,limit);
     }
+    @GetMapping("/rollups") IssueRollupService.Batch rollups(@RequestParam String entityType,@RequestParam java.util.List<UUID> ids) {return rollups.get(entityType,ids);}
     @GetMapping("/assignees") Assignees assignees(@RequestParam(required=false) String q) {return read.assignees(q);}
     @GetMapping("/{id}") Issue get(@PathVariable UUID id) {return issues.get(id);}
     @PostMapping Issue create(@AuthenticationPrincipal AuthenticatedUser actor,@RequestHeader("Idempotency-Key") String key,@RequestBody Create request) {return issues.create(actor,key,request);}

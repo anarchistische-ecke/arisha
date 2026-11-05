@@ -5,6 +5,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { api, type SavedViewSettings } from '../api/client'
 import { DeviceRegistry, UuteRegistry } from './InventoryPages'
 
+// Paging/layout/selection stay isolated from the separately tested issue-summary transport.
+vi.mock('./useIssueRollups', () => ({ useIssueRollups: () => ({ items: new Map(), loading: false, retry: () => {} }) }))
 vi.mock('../api/client', () => ({ api: vi.fn() }))
 vi.mock('./SavedViews', () => ({ SavedViews: ({ configuration, onApply }: { configuration: SavedViewSettings; onApply: (settings: SavedViewSettings) => void }) => <>
   <output data-testid="saved-settings">{JSON.stringify(configuration)}</output>

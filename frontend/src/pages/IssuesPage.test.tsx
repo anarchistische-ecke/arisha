@@ -65,3 +65,13 @@ it('vetoes workspace navigation for an unsaved draft, then removes the guard aft
   rendered.unmount()
   expect(window.dispatchEvent(new Event(workspaceNavigateEvent, { cancelable: true }))).toBe(true)
 })
+
+it('opens a linked device scope and clears it only through explicit filter reset', async () => {
+  render(<IssuesPage session={issueSession} initialScope={{deviceId:'synthetic-device'}} onUute={() => {}} onDevice={() => {}} />)
+  await screen.findByRole('button',{name:'INC-204'})
+  expect(mockApi.mock.calls.some(([path]) => path.startsWith('/issues?') && path.includes('deviceId=synthetic-device'))).toBe(true)
+  expect(screen.getByText(/Показаны неисправности выбранного прибора/)).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button',{name:'Сбросить фильтры'}))
+  await waitFor(() => expect(mockApi.mock.calls.filter(([path]) => path.startsWith('/issues?')).at(-1)![0]).toBe('/issues?limit=50'))
+  expect(screen.queryByText(/Показаны неисправности выбранного прибора/)).not.toBeInTheDocument()
+})

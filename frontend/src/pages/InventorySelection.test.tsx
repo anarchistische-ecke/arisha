@@ -7,6 +7,8 @@ import { DeviceRegistry, UuteRegistry } from './InventoryPages'
 import { useInventorySelection } from './useInventorySelection'
 import { installDialogTestDouble } from './dialogTestDouble'
 
+// Paging/layout/selection stay isolated from the separately tested issue-summary transport.
+vi.mock('./useIssueRollups', () => ({ useIssueRollups: () => ({ items: new Map(), loading: false, retry: () => {} }) }))
 vi.mock('../api/client', () => ({ api: vi.fn() }))
 vi.mock('./ReadingsPage', () => ({ ReadingsPage: ({ onBack }: { onBack: () => void }) => <button onClick={onBack}>Назад из показаний</button> }))
 vi.mock('./SavedViews', () => ({ SavedViews: ({ onApply }: { onApply: (settings: object) => void }) => <button onClick={() => onApply({})}>Применить тестовое представление</button> }))

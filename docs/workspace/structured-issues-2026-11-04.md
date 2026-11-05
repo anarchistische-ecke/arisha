@@ -118,7 +118,9 @@ focused suite passes **51 backend tests with zero skips** and all **149 frontend
 tests** pass. The browser flow now additionally opens the same issue by INC and UUID.
 A new complete gate is required for this final search source.
 
-Registry rollups, representative load checks and full release verification remain.
+[Registry/card rollups and scoped navigation](issue-rollups-2026-11-05.md) are
+implemented with a read-only batch API and exact counts. Their full gate is pending.
+Representative load checks and full release verification remain.
 The source workbook's historical issue fields are still retained provenance;
 their reviewed baseline import/normalization, Sheet bridge, event consumption,
 shadow projection and conflict reconciliation remain part of the readiness plan.

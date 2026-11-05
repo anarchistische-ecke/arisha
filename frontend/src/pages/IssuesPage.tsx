@@ -10,10 +10,11 @@ import { confirmIssueClose, useIssueDraftGuard } from './useIssueDraftGuard'
 import { useInventoryPage } from './useInventoryPage'
 import './issues.css'
 
+export type IssueScope = { uuteId?: string; deviceId?: string }
 const emptyFilters = { q: '', uuteId: '', deviceId: '', assigneeId: '', priority: '', state: '', category: '', zhes: '', rso: '', due: '', dueFrom: '', dueTo: '' }
-export function IssuesPage({ session, onUute, onDevice, initialDetailId }: { initialDetailId?: string; session: Session; onUute: (id: string) => void; onDevice: (id: string) => void }) {
-  const [draft, setDraft] = useState(emptyFilters)
-  const [filters, setFilters] = useState(emptyFilters)
+export function IssuesPage({ session, onUute, onDevice, initialDetailId, initialScope }: { initialScope?: IssueScope; initialDetailId?: string; session: Session; onUute: (id: string) => void; onDevice: (id: string) => void }) {
+  const [draft, setDraft] = useState(() => ({ ...emptyFilters, ...initialScope }))
+  const [filters, setFilters] = useState(() => ({ ...emptyFilters, ...initialScope }))
   const [view, setView] = useState<'list' | 'board'>('list')
   const [selected, setSelected] = useState<{ id: string; target?: IssueState } | null>(initialDetailId ? { id: initialDetailId } : null)
   const [creating, setCreating] = useState(false)
@@ -41,6 +42,7 @@ export function IssuesPage({ session, onUute, onDevice, initialDetailId }: { ini
     <div className="page-heading"><div><p className="breadcrumbs">Главная / Неисправности</p><h1 ref={heading} tabIndex={-1}>Неисправности</h1><p>Работы, материалы, ответственные и история изменений.</p></div>
       {canEdit && <button className="primary" disabled={!dictionaries} onClick={() => { lastFocus.current = document.activeElement as HTMLElement; setCreating(true) }}>Создать неисправность</button>}
     </div>
+    {(filters.uuteId || filters.deviceId) && <p className="issue-scope-note" role="status">Показаны неисправности{filters.uuteId ? ' выбранного УУТЭ' : ''}{filters.deviceId ? ' выбранного прибора' : ''}. Сбросьте фильтры, чтобы вернуться ко всем записям.</p>}
     <section className="panel issue-registry" aria-label="Реестр неисправностей">
       <form className="issue-filters" onSubmit={apply}>
         <label>Поиск неисправностей<input type="search" maxLength={200} placeholder="INC, адрес, описание, прибор…" value={draft.q} onChange={event => setDraft({ ...draft, q: event.target.value })} /></label>

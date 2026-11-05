@@ -15,9 +15,11 @@ import { InventoryInspector } from './InventoryInspector'
 import { UuteFilters, DeviceFilters } from './RegistryFilters'
 import { emptyUuteFilters, emptyDeviceFilters, activeReferenceFilters, type DeviceReferenceFilters } from './registryFilterModel'
 import { UuteOperationalProfile } from './UuteOperationalProfile'
+import { IssueRollupBadge, IssueRollupStatus, RelatedIssues } from './IssueRollup'
+import { useIssueRollups } from './useIssueRollups'
 import { UuteHistory } from './UuteHistory'
 
-export function UuteRegistry({ initialDetailId, session }: { initialDetailId?: string; session?: Session } = {}) {
+export function UuteRegistry({ initialDetailId, session, onOpenIssues }: { initialDetailId?: string; session?: Session; onOpenIssues?: (id: string) => void } = {}) {
   const interacted = useRef(!!initialDetailId)
   const [layout, setLayout] = useState(defaultInventoryLayout)
   const [direction, setDirection] = useState<'asc' | 'desc'>('asc')
@@ -35,6 +37,7 @@ export function UuteRegistry({ initialDetailId, session }: { initialDetailId?: s
   if (direction === 'desc') params.set('direction', direction)
   const page = useInventoryPage<UutePage>(`/uutes?${params}`)
   const { data, loading } = page
+  const issueRollups = useIssueRollups('UUTE', data?.items.map(item => item.id) ?? [])
   const selection = useInventorySelection(selectionScope)
   const detail = useInventoryDetail<Uute>('/uutes', initialDetailId)
   const selected = detail.data
@@ -75,6 +78,7 @@ export function UuteRegistry({ initialDetailId, session }: { initialDetailId?: s
           <span className="registry-count">Записей: {data?.totalEstimate ?? '—'}</span>
         </div>
         <UuteFilters value={draftReferences} onChange={setDraftReferences} onApply={() => { detail.close(); setReferences({ zhes: draftReferences.zhes.trim(), rso: draftReferences.rso.trim() }) }} onReset={() => { detail.close(); selection.clear(); page.reset(); setQuery(''); setSubmittedQuery(''); setReviewState(''); setReferences(emptyUuteFilters); setDraftReferences(emptyUuteFilters) }} />
+        <IssueRollupStatus view={issueRollups} />
         <UuteColumnGroups value={layout} onChange={setLayout} />
         <InventoryLayoutControls resource="UUTES" value={layout} onChange={setLayout} />
         <SelectionReview selection={selection} visibleIds={data?.items.map(item => item.id) ?? []} onOpen={openDetail} />
@@ -88,20 +92,20 @@ export function UuteRegistry({ initialDetailId, session }: { initialDetailId?: s
               {!loading && data?.items.map((uute) => (
                 <tr key={uute.id} data-record-id={uute.id} onClick={() => openDetail(uute.id)} data-selected={selection.items.has(uute.id)}>
                   <td data-column="selection" className="selection-column"><RecordSelection selection={selection} record={uuteChoice(uute)} /></td>
-                  <UuteIdentityCells row={uute} onOpen={() => openDetail(uute.id)} />
-                  {columns.map(([id]) => <UuteReferenceCell key={id} row={uute} column={id} />)}
+                  <UuteIdentityCells row={uute} onOpen={() => openDetail(uute.id)} issueRollup={issueRollups.items?.get(uute.id)} issuesLoading={issueRollups.loading} onOpenIssues={onOpenIssues ? () => onOpenIssues(uute.id) : undefined} />
+                  {columns.map(([id]) => <UuteReferenceCell key={id} row={uute} column={id} issueRollup={issueRollups.items?.get(uute.id)} issuesLoading={issueRollups.loading} />)}
                 </tr>
               ))}
             </tbody>
         </RegistryTable>
         <InventoryNavigation {...page} hasNext={!!data?.nextCursor} next={() => { detail.close(); page.next() }} previous={() => { detail.close(); page.previous() }} />
       </section>
-      {selected && <UuteInspector value={selected} canEdit={session?.permissions.includes('operations.edit') ?? false} onProfileSaved={page.retry} onClose={closeDetail} />}
+      {selected && <UuteInspector value={selected} canEdit={session?.permissions.includes('operations.edit') ?? false} onProfileSaved={page.retry} onClose={closeDetail} onOpenIssues={onOpenIssues ? () => onOpenIssues(selected.id) : undefined} />}
     </div>
   )
 }
 
-export function DeviceRegistry({ session, initialDetailId }: { session: Session; initialDetailId?: string }) {
+export function DeviceRegistry({ session, initialDetailId, onOpenIssues }: { session: Session; initialDetailId?: string; onOpenIssues?: (id: string) => void }) {
   const interacted = useRef(!!initialDetailId)
   const [layout, setLayout] = useState(defaultInventoryLayout)
   const [direction, setDirection] = useState<'asc' | 'desc'>('asc')
@@ -125,6 +129,7 @@ export function DeviceRegistry({ session, initialDetailId }: { session: Session;
   if (direction === 'desc') params.set('direction', direction)
   const page = useInventoryPage<DevicePage>(`/devices?${params}`)
   const { data, loading } = page
+  const issueRollups = useIssueRollups('DEVICE', data?.items.map(item => item.id) ?? [])
   const selection = useInventorySelection(selectionScope)
   const detail = useInventoryDetail<Device>('/devices', initialDetailId)
   const selected = detail.data
@@ -211,11 +216,12 @@ export function DeviceRegistry({ session, initialDetailId }: { session: Session;
         <RegistryTable ref={table} label="Реестр приборов" className="device-table" density={layout.density} style={{ width: tableWidth('DEVICES', layout) }} onOpen={openDetail} onToggle={id => { const item = data?.items.find(item => item.id === id); if (item) selection.toggle(deviceChoice(item)) }}><InventoryColumnWidths resource="DEVICES" layout={layout} /><thead><tr><th className="selection-column"><PageSelection selection={selection} records={data?.items.map(deviceChoice) ?? []} loading={loading} /></th><th className="identity-column">Прибор</th>{columns.map(([id, label]) => <th key={id}>{label}</th>)}</tr></thead><tbody>
           {loading && <LoadingRows columns={2 + columns.length} />}
           {!loading && data?.items.length === 0 && <tr><td colSpan={2 + columns.length}><EmptyTable text="Приборы не найдены." /></td></tr>}
-          {!loading && data?.items.map((device) => <tr key={device.id} data-record-id={device.id} onClick={() => openDetail(device.id)} data-selected={selection.items.has(device.id)}><td data-column="selection" className="selection-column"><RecordSelection selection={selection} record={deviceChoice(device)} /></td><td data-column="identity" className="identity-column"><button className="registry-open" onClick={(event) => { event.stopPropagation(); openDetail(device.id) }} aria-label={`Открыть карточку прибора: ${device.name}`}>{device.name}</button><small>Equip {device.vzljotDeviceId}</small></td>{columns.map(([id]) => <Fragment key={id}>{{serial: (<td data-column="serial">{device.serial ?? '—'}</td>),type: (<td data-column="type"><strong>{device.type ?? '—'}</strong><small>{device.modification}</small></td>),address: (<td data-column="address">{device.attachmentCount > 1 ? <span className="review-badge ambiguous">Конфликт размещения · {device.attachmentCount} привязки</span> : device.primaryAddress ? trimCity(device.primaryAddress) : <span className="muted">Не привязан</span>}</td>),verification: (<td data-column="verification">{formatDate(device.nextVerificationDate)}</td>),attachmentCount: (<td data-column="attachmentCount"><span className={`number-chip ${device.attachmentCount > 1 ? 'warning' : ''}`}>{device.attachmentCount}</span></td>)}[id]}</Fragment>)}</tr>)}
+          {!loading && data?.items.map((device) => <tr key={device.id} data-record-id={device.id} onClick={() => openDetail(device.id)} data-selected={selection.items.has(device.id)}><td data-column="selection" className="selection-column"><RecordSelection selection={selection} record={deviceChoice(device)} /></td><td data-column="identity" className="identity-column"><button className="registry-open" onClick={(event) => { event.stopPropagation(); openDetail(device.id) }} aria-label={`Открыть карточку прибора: ${device.name}`}>{device.name}</button><small>Equip {device.vzljotDeviceId}</small><IssueRollupBadge rollup={issueRollups.items?.get(device.id)} loading={issueRollups.loading} onOpen={onOpenIssues ? () => onOpenIssues(device.id) : undefined} /></td>{columns.map(([id]) => <Fragment key={id}>{{serial: (<td data-column="serial">{device.serial ?? '—'}</td>),type: (<td data-column="type"><strong>{device.type ?? '—'}</strong><small>{device.modification}</small></td>),address: (<td data-column="address">{device.attachmentCount > 1 ? <span className="review-badge ambiguous">Конфликт размещения · {device.attachmentCount} привязки</span> : device.primaryAddress ? trimCity(device.primaryAddress) : <span className="muted">Не привязан</span>}</td>),verification: (<td data-column="verification">{formatDate(device.nextVerificationDate)}</td>),attachmentCount: (<td data-column="attachmentCount"><span className={`number-chip ${device.attachmentCount > 1 ? 'warning' : ''}`}>{device.attachmentCount}</span></td>)}[id]}</Fragment>)}</tr>)}
         </tbody></RegistryTable>
+        <IssueRollupStatus view={issueRollups} />
         <InventoryNavigation {...page} hasNext={!!data?.nextCursor} next={() => { detail.close(); page.next() }} previous={() => { detail.close(); page.previous() }} />
       </section>
-      {selected && !readingDevice && <DeviceInspector value={selected} onClose={closeDetail} onReadings={() => { detail.close(); setReadingDevice(selected) }} />}
+      {selected && !readingDevice && <DeviceInspector value={selected} onOpenIssues={onOpenIssues ? () => onOpenIssues(selected.id) : undefined} onClose={closeDetail} onReadings={() => { detail.close(); setReadingDevice(selected) }} />}
     </div>
     </>
   )
@@ -229,7 +235,7 @@ function ReviewBadge({ value }: { value: string }) {
   return <span className={`review-badge ${value === 'REVIEWED' ? 'reviewed' : 'ambiguous'}`}><span>{value === 'REVIEWED' ? '✓' : '?'}</span>{value === 'REVIEWED' ? 'Проверено' : 'Неоднозначно'}</span>
 }
 
-function UuteInspector({ value, onClose, canEdit, onProfileSaved }: { value: Uute; onClose: () => void; canEdit: boolean; onProfileSaved: () => void }) {
+function UuteInspector({ value, onClose, canEdit, onProfileSaved, onOpenIssues }: { value: Uute; onClose: () => void; canEdit: boolean; onProfileSaved: () => void; onOpenIssues?: () => void }) {
   const [dirty, setDirty] = useState(false)
   const [historyRevision, setHistoryRevision] = useState(0)
   function close() { if (!dirty || window.confirm('Закрыть карточку? Несохранённый черновик операционного профиля будет потерян.')) onClose() }
@@ -239,12 +245,14 @@ function UuteInspector({ value, onClose, canEdit, onProfileSaved }: { value: Uut
     <section><h3>Данные реестра</h3><dl><div><dt>Договор</dt><dd>{value.reference.contractNumber ?? '—'}</dd></div><div><dt>ЖЭС / РСО</dt><dd>{value.reference.zhes ?? '—'} / {value.reference.rso ?? '—'}</dd></div><div><dt>Исходная строка</dt><dd>{value.reference.sourceSheetName} · {value.reference.sourceRowNumber ?? '—'}</dd></div></dl></section>
     <UuteOperationalProfile key={value.id} uuteId={value.id} canEdit={canEdit} onSaved={() => { setHistoryRevision(revision => revision + 1); onProfileSaved() }} onDirtyChange={setDirty} />
     <section><h3>Текущие приборы · {value.devices.length}</h3>{value.devices.map((device) => <div className="device-line" key={device.id}><div><strong>{device.name}</strong><small>{device.serial ?? 'Без серийного номера'}</small></div><span>Equip {device.vzljotDeviceId}</span></div>)}</section>
+    <RelatedIssues entityType="UUTE" id={value.id} onOpen={onOpenIssues ? () => { if (!dirty || window.confirm('Открыть неисправности? Несохранённый черновик операционного профиля будет потерян.')) onOpenIssues() } : undefined} />
     <UuteHistory key={`${value.id}:${historyRevision}`} uuteId={value.id} />
   </div></InventoryInspector>
 }
 
-function DeviceInspector({ value, onClose, onReadings }: { value: Device; onClose: () => void; onReadings: () => void }) {
+function DeviceInspector({ value, onClose, onReadings, onOpenIssues }: { value: Device; onClose: () => void; onReadings: () => void; onOpenIssues?: () => void }) {
   return <InventoryInspector label="Карточка прибора" onClose={onClose}><div className="inspector-header"><div><p className="eyebrow dark">КАРТОЧКА ПРИБОРА</p><h2>{value.name}</h2><small>Equip {value.vzljotDeviceId}</small></div><button data-inspector-close className="close-button" onClick={onClose} aria-label="Закрыть">×</button></div><div className="inspector-body">
+    <RelatedIssues entityType="DEVICE" id={value.id} onOpen={onOpenIssues} />
     <DeviceHistory key={value.id} deviceId={value.id} />
     <button className="secondary readings-open" onClick={onReadings}>Показания · график и таблица →</button>
     {value.currentAttachments.length > 1 && <div className="multi-warning"><strong>Несколько текущих привязок</strong><p>Обнаружены лишние привязки: у прибора должно быть одно текущее размещение. Требуется выбрать правильное размещение и проверить безопасное удаление прежних связей. Автоматическое исправление не выполняется.</p></div>}

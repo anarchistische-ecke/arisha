@@ -2,7 +2,7 @@ import type { SavedViewSettings } from '../api/client'
 
 export const uuteGroups = [
   ['calculator', 'Вычислитель'], ['reference', 'Справочные данные'],
-  ['topology', 'Узел и схема'], ['provenance', 'Источники и сопоставление'],
+  ['topology', 'Узел и схема'], ['issues', 'Неисправности'], ['provenance', 'Источники и сопоставление'],
 ] as const
 export const frozenUuteColumns = [
   ['ordinal', '№', 52], ['zhes', 'ЖЭС', 76], ['rso', 'РСО', 100],
@@ -17,7 +17,14 @@ export const inventoryColumns = {
     ['twoKAddress', 'Адрес по 2К', 250, 'reference'], ['twoKHeatCenterType', 'Тип ТЦ по 2К', 160, 'reference'],
     ['eircErpAddress', 'Адрес в ЕИРЦ/ERP', 250, 'reference'],
     ['node', 'Узел Vzljot', 180, 'topology'], ['scheme', 'Схема измерения', 180, 'topology'],
-    ['deviceCount', 'Приборы', 100, 'topology'], ['reviewState', 'Сопоставление', 170, 'provenance'],
+    ['deviceCount', 'Приборы', 100, 'topology'],
+    ['issueFaultSummary', 'Общие неисправности', 260, 'issues'],
+    ['issueRequiredAction', 'Требуется выполнить для восстановления работы', 260, 'issues'],
+    ['issueVerificationResult', 'Результаты проверки', 260, 'issues'],
+    ['issueMaterialNeed', 'Потребность в ТМЦ или ДВ на него', 240, 'issues'],
+    ['issueRequiredEquipment', 'Марка требуемого оборудования и количество', 240, 'issues'],
+    ['issueProcurementStatus', 'Статус закупки', 200, 'issues'],
+    ['issueWorkDateSummary', 'Дата выполнения работ по графику/факт', 220, 'issues'], ['reviewState', 'Сопоставление', 170, 'provenance'],
     ['mappingSource', 'Источник сопоставления', 170, 'provenance'], ['reviewedAt', 'Сопоставление проверено', 180, 'provenance'],
     ['sourceUpdatedAt', 'Обновление Vzljot', 180, 'provenance'], ['sheetSource', 'Исходная строка', 220, 'provenance'],
     ['version', 'Версия привязки', 100, 'provenance'],
@@ -33,7 +40,7 @@ export type InventoryLayout = {
   collapsedGroups?: SavedViewSettings['collapsedGroups']
 }
 export const defaultInventoryLayout: InventoryLayout = { density: 'COMPACT', hiddenColumns: [], columnOrder: [], columnWidths: {} }
-export const defaultUuteCollapsed = ['reference', 'topology', 'provenance'] as const
+export const defaultUuteCollapsed = ['reference', 'topology', 'issues', 'provenance'] as const
 export function layoutFromSettings(settings: SavedViewSettings, resource: InventoryResource = 'DEVICES'): InventoryLayout {
   const fixed = new Set<string>(resource === 'UUTES' ? frozenUuteColumns.map(([id]) => id) : [])
   return { density: settings.density ?? 'COMPACT', hiddenColumns: (settings.hiddenColumns ?? []).filter(id => !fixed.has(id)),

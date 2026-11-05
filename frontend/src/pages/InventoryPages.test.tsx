@@ -6,6 +6,8 @@ import { api, downloadDeviceList, downloadSelectedDeviceList, type Device, type 
 import { DeviceRegistry, UuteRegistry } from './InventoryPages'
 import { installDialogTestDouble } from './dialogTestDouble'
 
+// Paging/layout/selection stay isolated from the separately tested issue-summary transport.
+vi.mock('./useIssueRollups', () => ({ useIssueRollups: () => ({ items: new Map(), loading: false, retry: () => {} }) }))
 vi.mock('../api/client', () => ({ api: vi.fn(), downloadDeviceList: vi.fn(), downloadSelectedDeviceList: vi.fn() }))
 vi.mock('./ReadingsPage', () => ({ ReadingsPage: () => null }))
 vi.mock('./SavedViews', () => ({ SavedViews: () => null }))

@@ -131,6 +131,7 @@ not.
 ### 3.5 Issues
 
 - `GET /issues`
+- `GET /issues/rollups?entityType=UUTE|DEVICE&ids=...`
 - `POST /issues`
 - `GET /issues/{id}`
 - `PATCH /issues/{id}`
@@ -430,6 +431,16 @@ category, ЖЭС, and РСО.
 The issue page contains structured fields, work log, state timeline, linked
 UUTE/device, and a Sheet-sync indicator. Users cannot erase comments or
 transitions.
+
+Read-only issue summaries are available on both registers and cards. A page uses
+one batch request (up to 100 distinct targets) with exact state/overdue counts,
+bounded active text previews and a separately labelled latest resolution. Device
+scope follows explicit issue links; general УУТЭ work is not inherited by all
+attached devices. The УУТЭ issue group projects W/AD:AI concepts from structured
+issues without modifying retained cells or operational profiles. Unavailable
+summaries are distinct from zero; links open an explicitly scoped issue list.
+See [the summary contract](workspace/issue-rollups-2026-11-05.md).
+
 
 ### 7.8 History
 

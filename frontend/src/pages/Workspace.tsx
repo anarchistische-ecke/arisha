@@ -11,7 +11,7 @@ import { OperationalDashboard } from './OperationalDashboard'
 import { UserAdministration } from './UserAdministration'
 import { HistoryPage } from './HistoryPage'
 import { OperationalDictionaries } from './OperationalDictionaries'
-import { IssuesPage } from './IssuesPage'
+import { IssuesPage, type IssueScope } from './IssuesPage'
 import { workspaceNavigateEvent } from './useIssueDraftGuard'
 
 type PageKey = 'overview' | 'uutes' | 'devices' | 'issues' | 'reports' | 'history' | 'admin' | 'integrations'
@@ -29,6 +29,7 @@ const pages: { key: PageKey; label: string; glyph: string }[] = [
 export function Workspace({ session, onSignedOut }: { session: Session; onSignedOut: () => void }) {
   const [page, setPage] = useState<PageKey>('overview')
   const [searchTarget, setSearchTarget] = useState<(SearchTarget & { revision: number }) | null>(null)
+  const [issueScope, setIssueScope] = useState<(IssueScope & { revision: number }) | null>(null)
   const [jobsOpen, setJobsOpen] = useState(false)
   const jobsButton = useRef<HTMLButtonElement>(null)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -38,7 +39,12 @@ export function Workspace({ session, onSignedOut }: { session: Session; onSigned
 
   function navigate(next: PageKey, target: SearchTarget | null = null) {
     if (!window.dispatchEvent(new Event(workspaceNavigateEvent, { cancelable: true }))) return
+    setIssueScope(null)
     setSearchTarget(target ? { ...target, revision: (searchTarget?.revision ?? 0) + 1 } : null); setPage(next)
+  }
+  function openIssues(scope: IssueScope) {
+    if (!window.dispatchEvent(new Event(workspaceNavigateEvent, { cancelable: true }))) return
+    setSearchTarget(null); setIssueScope(current => ({ ...scope, revision: (current?.revision ?? 0) + 1 })); setPage('issues')
   }
   async function logout() {
     if (!window.dispatchEvent(new Event(workspaceNavigateEvent, { cancelable: true }))) return
@@ -88,10 +94,10 @@ export function Workspace({ session, onSignedOut }: { session: Session; onSigned
         {page === 'integrations' && <IntegrationStatusPage view={integrationStatus} canManage={session.permissions.includes('integrations.manage')} />}
         {page === 'uutes' && (searchTarget?.kind === 'ADDRESS'
           ? <AddressPage key={`${searchTarget.id}:${searchTarget.revision}`} id={searchTarget.id} onBack={() => setSearchTarget(null)} />
-          : <UuteRegistry key={searchTarget ? `${searchTarget.id}:${searchTarget.revision}` : 'registry'} session={session} initialDetailId={searchTarget?.kind === 'UUTE' ? searchTarget.id : undefined} />)}
-        {page === 'devices' && <DeviceRegistry key={searchTarget ? `${searchTarget.id}:${searchTarget.revision}` : 'registry'} session={session} initialDetailId={searchTarget?.kind === 'DEVICE' ? searchTarget.id : undefined} />}
+          : <UuteRegistry onOpenIssues={id => openIssues({ uuteId: id })} key={searchTarget ? `${searchTarget.id}:${searchTarget.revision}` : 'registry'} session={session} initialDetailId={searchTarget?.kind === 'UUTE' ? searchTarget.id : undefined} />)}
+        {page === 'devices' && <DeviceRegistry onOpenIssues={id => openIssues({ deviceId: id })} key={searchTarget ? `${searchTarget.id}:${searchTarget.revision}` : 'registry'} session={session} initialDetailId={searchTarget?.kind === 'DEVICE' ? searchTarget.id : undefined} />}
         {page === 'history' && <HistoryPage />}
-        {page === 'issues' && <IssuesPage key={searchTarget ? `${searchTarget.id}:${searchTarget.revision}` : 'issues'} initialDetailId={searchTarget?.kind === 'ISSUE' ? searchTarget.id : undefined} session={session} onUute={id => navigate('uutes', { kind: 'UUTE', id })} onDevice={id => navigate('devices', { kind: 'DEVICE', id })} />}
+        {page === 'issues' && <IssuesPage key={searchTarget ? `${searchTarget.id}:${searchTarget.revision}` : issueScope ? `scope:${issueScope.revision}` : 'issues'} initialScope={issueScope ?? undefined} initialDetailId={searchTarget?.kind === 'ISSUE' ? searchTarget.id : undefined} session={session} onUute={id => navigate('uutes', { kind: 'UUTE', id })} onDevice={id => navigate('devices', { kind: 'DEVICE', id })} />}
         {page === 'reports' && <ModulePage page={page} />}
         {page === 'admin' && <AdminPage session={session} />}
       </main>

@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/issues/rollups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires inventory.read. Read-only batch for 1–100 distinct existing UUTEs or devices. Exact counts cover all related issues; active excludes RESOLVED/CANCELLED. Overdue uses the Moscow calendar and excludes closed work. Device scope includes only explicitly linked issues, including historical links; general UUTE issues are not inherited by every device. Previews include up to five active issues ordered by priority, due date and stable creation/UUID tie-breakers. Text previews are shortened with ellipses. Verification rollup also includes the latest resolved result, explicitly labelled; it is not an active fault. No source, operational profile or retained Sheet cells are modified. */
+        get: operations["getIssueRollups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/issues": {
         parameters: {
             query?: never;
@@ -1113,6 +1130,54 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        IssueRollupBatch: {
+            /** @enum {string} */
+            entityType: "UUTE" | "DEVICE";
+            /** Format: date-time */
+            computedAt: string;
+            /** @constant */
+            previewLimit: 5;
+            items: components["schemas"]["IssueRollup"][];
+        };
+        IssueRollup: {
+            /** Format: uuid */
+            entityId: string;
+            /** Format: int64 */
+            totalCount: number;
+            /** Format: int64 */
+            openCount: number;
+            /** Format: int64 */
+            resolvedCount: number;
+            /** Format: int64 */
+            cancelledCount: number;
+            /** Format: int64 */
+            overdueCount: number;
+            highestOpenPriority: components["schemas"]["IssuePriority"] | null;
+            /** Format: date */
+            earliestDueDate: string | null;
+            /** Format: date-time */
+            lastUpdatedAt: string | null;
+            previewedActiveCount: number;
+            activeHasMore: boolean;
+            faultSummary: string | null;
+            requiredAction: string | null;
+            verificationResult: string | null;
+            materialNeed: string | null;
+            requiredEquipment: string | null;
+            procurementStatus: string | null;
+            workDateSummary: string | null;
+            lastResolved: components["schemas"]["IssueRollupResolved"] | null;
+        };
+        IssueRollupResolved: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int64 */
+            number: number;
+            /** Format: date-time */
+            resolvedAt: string;
+            resolutionSummary: string | null;
+            verificationResult: string | null;
+        };
         /** @enum {string} */
         IssueState: "OPEN" | "PLANNED" | "IN_PROGRESS" | "BLOCKED" | "RESOLVED" | "CANCELLED";
         /** @enum {string} */
@@ -1897,15 +1962,15 @@ export interface components {
             attachmentState?: "UNATTACHED" | "SINGLE" | "MULTIPLE" | null;
             /** @enum {string|null} */
             density?: "COMPACT" | "COMFORTABLE" | null;
-            hiddenColumns?: ("ordinal" | "zhes" | "rso" | "deviceCount" | "reviewState" | "serial" | "type" | "address" | "verification" | "attachmentCount" | "calculatorNumber" | "calculatorType" | "siCode" | "contractNumber" | "settlementCenter" | "rawSheetAddress" | "gupTekAddress" | "twoKAddress" | "twoKHeatCenterType" | "eircErpAddress" | "node" | "scheme" | "mappingSource" | "reviewedAt" | "sourceUpdatedAt" | "sheetSource" | "version")[] | null;
+            hiddenColumns?: ("ordinal" | "zhes" | "rso" | "deviceCount" | "reviewState" | "serial" | "type" | "address" | "verification" | "attachmentCount" | "calculatorNumber" | "calculatorType" | "siCode" | "contractNumber" | "settlementCenter" | "rawSheetAddress" | "gupTekAddress" | "twoKAddress" | "twoKHeatCenterType" | "eircErpAddress" | "node" | "scheme" | "mappingSource" | "reviewedAt" | "sourceUpdatedAt" | "sheetSource" | "version" | "issueFaultSummary" | "issueRequiredAction" | "issueVerificationResult" | "issueMaterialNeed" | "issueRequiredEquipment" | "issueProcurementStatus" | "issueWorkDateSummary")[] | null;
             /** @description Empty or omitted uses default order. DEVICES requires all five optional IDs exactly once. UUTES accepts unique optional IDs in preference order, appends missing defaults within each fixed group and ignores legacy identity IDs. */
-            columnOrder?: ("ordinal" | "zhes" | "rso" | "deviceCount" | "reviewState" | "serial" | "type" | "address" | "verification" | "attachmentCount" | "calculatorNumber" | "calculatorType" | "siCode" | "contractNumber" | "settlementCenter" | "rawSheetAddress" | "gupTekAddress" | "twoKAddress" | "twoKHeatCenterType" | "eircErpAddress" | "node" | "scheme" | "mappingSource" | "reviewedAt" | "sourceUpdatedAt" | "sheetSource" | "version")[] | null;
+            columnOrder?: ("ordinal" | "zhes" | "rso" | "deviceCount" | "reviewState" | "serial" | "type" | "address" | "verification" | "attachmentCount" | "calculatorNumber" | "calculatorType" | "siCode" | "contractNumber" | "settlementCenter" | "rawSheetAddress" | "gupTekAddress" | "twoKAddress" | "twoKHeatCenterType" | "eircErpAddress" | "node" | "scheme" | "mappingSource" | "reviewedAt" | "sourceUpdatedAt" | "sheetSource" | "version" | "issueFaultSummary" | "issueRequiredAction" | "issueVerificationResult" | "issueMaterialNeed" | "issueRequiredEquipment" | "issueProcurementStatus" | "issueWorkDateSummary")[] | null;
             /** @description Optional column widths in pixels. Keys must be optional column IDs for this resource. Omitted widths use the UI defaults. */
             columnWidths?: {
                 [key: string]: number;
             } | null;
-            /** @description UUTES only. Omission collapses reference, topology and provenance; an empty array expands all groups. Identity is always visible. Older views use these defaults. */
-            collapsedGroups?: ("calculator" | "reference" | "topology" | "provenance")[] | null;
+            /** @description UUTES only. Omission collapses reference, topology, provenance and issues; an empty array expands all groups. Identity is always visible. Older views use these defaults. */
+            collapsedGroups?: ("calculator" | "reference" | "topology" | "provenance" | "issues")[] | null;
         };
         SavedViewRequest: {
             name: string;
@@ -2400,6 +2465,33 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    getIssueRollups: {
+        parameters: {
+            query: {
+                entityType: "UUTE" | "DEVICE";
+                ids: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Complete batch in request order. Unknown targets reject the whole batch; unavailable data is not represented as zero. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssueRollupBatch"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+        };
+    };
     listIssues: {
         parameters: {
             query?: {

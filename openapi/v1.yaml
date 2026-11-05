@@ -6,6 +6,31 @@ info:
 servers:
   - url: /api/v1
 paths:
+  /issues/rollups:
+    get:
+      operationId: getIssueRollups
+      description: Requires inventory.read. Read-only batch for 1–100 distinct existing UUTEs or devices. Exact counts cover all related issues; active excludes RESOLVED/CANCELLED. Overdue uses the Moscow calendar and excludes closed work. Device scope includes only explicitly linked issues, including historical links; general UUTE issues are not inherited by every device. Previews include up to five active issues ordered by priority, due date and stable creation/UUID tie-breakers. Text previews are shortened with ellipses. Verification rollup also includes the latest resolved result, explicitly labelled; it is not an active fault. No source, operational profile or retained Sheet cells are modified.
+      parameters:
+        - in: query
+          name: entityType
+          required: true
+          schema: { type: string, enum: [UUTE, DEVICE] }
+        - in: query
+          name: ids
+          required: true
+          style: form
+          explode: false
+          schema: { type: array, minItems: 1, maxItems: 100, uniqueItems: true, items: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Complete batch in request order. Unknown targets reject the whole batch; unavailable data is not represented as zero.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IssueRollupBatch' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
   /issues:
     get:
       operationId: "listIssues"
@@ -1641,6 +1666,46 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
   schemas:
+    IssueRollupBatch:
+      type: object
+      required: ["entityType", "computedAt", "previewLimit", "items"]
+      properties:
+        entityType: {"type": "string", "enum": ["UUTE", "DEVICE"]}
+        computedAt: {"type": "string", "format": "date-time"}
+        previewLimit: {"type": "integer", "const": 5}
+        items: {"type": "array", "minItems": 1, "maxItems": 100, "items": {"$ref": "#/components/schemas/IssueRollup"}}
+    IssueRollup:
+      type: object
+      required: ["entityId", "totalCount", "openCount", "resolvedCount", "cancelledCount", "overdueCount", "highestOpenPriority", "earliestDueDate", "lastUpdatedAt", "previewedActiveCount", "activeHasMore", "faultSummary", "requiredAction", "verificationResult", "materialNeed", "requiredEquipment", "procurementStatus", "workDateSummary", "lastResolved"]
+      properties:
+        entityId: {"type": "string", "format": "uuid"}
+        totalCount: {"type": "integer", "format": "int64", "minimum": 0}
+        openCount: {"type": "integer", "format": "int64", "minimum": 0}
+        resolvedCount: {"type": "integer", "format": "int64", "minimum": 0}
+        cancelledCount: {"type": "integer", "format": "int64", "minimum": 0}
+        overdueCount: {"type": "integer", "format": "int64", "minimum": 0}
+        highestOpenPriority: {"anyOf": [{"$ref": "#/components/schemas/IssuePriority"}, {"type": "null"}]}
+        earliestDueDate: {"type": ["string", "null"], "format": "date"}
+        lastUpdatedAt: {"type": ["string", "null"], "format": "date-time"}
+        previewedActiveCount: {"type": "integer", "minimum": 0, "maximum": 5}
+        activeHasMore: {"type": "boolean"}
+        faultSummary: {"type": ["string", "null"], "maxLength": 2000}
+        requiredAction: {"type": ["string", "null"], "maxLength": 2000}
+        verificationResult: {"type": ["string", "null"], "maxLength": 2000}
+        materialNeed: {"type": ["string", "null"], "maxLength": 2000}
+        requiredEquipment: {"type": ["string", "null"], "maxLength": 2000}
+        procurementStatus: {"type": ["string", "null"], "maxLength": 2000}
+        workDateSummary: {"type": ["string", "null"], "maxLength": 2000}
+        lastResolved: {"anyOf": [{"$ref": "#/components/schemas/IssueRollupResolved"}, {"type": "null"}]}
+    IssueRollupResolved:
+      type: object
+      required: ["id", "number", "resolvedAt", "resolutionSummary", "verificationResult"]
+      properties:
+        id: {"type": "string", "format": "uuid"}
+        number: {"type": "integer", "format": "int64"}
+        resolvedAt: {"type": "string", "format": "date-time"}
+        resolutionSummary: {"type": ["string", "null"], "maxLength": 400}
+        verificationResult: {"type": ["string", "null"], "maxLength": 400}
     IssueState: {"type": "string", "enum": ["OPEN", "PLANNED", "IN_PROGRESS", "BLOCKED", "RESOLVED", "CANCELLED"]}
     IssuePriority: {"type": "string", "enum": ["LOW", "NORMAL", "HIGH", "CRITICAL"]}
     IssueEditableFields:
@@ -2460,26 +2525,26 @@ components:
         density: { type: [string, 'null'], enum: [COMPACT, COMFORTABLE, null] }
         hiddenColumns:
           type: [array, 'null']
-          maxItems: 22
+          maxItems: 29
           uniqueItems: true
-          items: { type: string, enum: [ordinal, zhes, rso, deviceCount, reviewState, serial, type, address, verification, attachmentCount, calculatorNumber, calculatorType, siCode, contractNumber, settlementCenter, rawSheetAddress, gupTekAddress, twoKAddress, twoKHeatCenterType, eircErpAddress, node, scheme, mappingSource, reviewedAt, sourceUpdatedAt, sheetSource, version] }
+          items: { type: string, enum: [ordinal, zhes, rso, deviceCount, reviewState, serial, type, address, verification, attachmentCount, calculatorNumber, calculatorType, siCode, contractNumber, settlementCenter, rawSheetAddress, gupTekAddress, twoKAddress, twoKHeatCenterType, eircErpAddress, node, scheme, mappingSource, reviewedAt, sourceUpdatedAt, sheetSource, version, issueFaultSummary, issueRequiredAction, issueVerificationResult, issueMaterialNeed, issueRequiredEquipment, issueProcurementStatus, issueWorkDateSummary] }
         columnOrder:
           type: [array, 'null']
           description: Empty or omitted uses default order. DEVICES requires all five optional IDs exactly once. UUTES accepts unique optional IDs in preference order, appends missing defaults within each fixed group and ignores legacy identity IDs.
-          maxItems: 22
+          maxItems: 29
           uniqueItems: true
-          items: { type: string, enum: [ordinal, zhes, rso, deviceCount, reviewState, serial, type, address, verification, attachmentCount, calculatorNumber, calculatorType, siCode, contractNumber, settlementCenter, rawSheetAddress, gupTekAddress, twoKAddress, twoKHeatCenterType, eircErpAddress, node, scheme, mappingSource, reviewedAt, sourceUpdatedAt, sheetSource, version] }
+          items: { type: string, enum: [ordinal, zhes, rso, deviceCount, reviewState, serial, type, address, verification, attachmentCount, calculatorNumber, calculatorType, siCode, contractNumber, settlementCenter, rawSheetAddress, gupTekAddress, twoKAddress, twoKHeatCenterType, eircErpAddress, node, scheme, mappingSource, reviewedAt, sourceUpdatedAt, sheetSource, version, issueFaultSummary, issueRequiredAction, issueVerificationResult, issueMaterialNeed, issueRequiredEquipment, issueProcurementStatus, issueWorkDateSummary] }
         columnWidths:
           type: [object, 'null']
           description: Optional column widths in pixels. Keys must be optional column IDs for this resource. Omitted widths use the UI defaults.
-          maxProperties: 22
+          maxProperties: 29
           additionalProperties: { type: integer, minimum: 80, maximum: 600 }
         collapsedGroups:
           type: [array, 'null']
-          description: UUTES only. Omission collapses reference, topology and provenance; an empty array expands all groups. Identity is always visible. Older views use these defaults.
-          maxItems: 4
+          description: UUTES only. Omission collapses reference, topology, provenance and issues; an empty array expands all groups. Identity is always visible. Older views use these defaults.
+          maxItems: 5
           uniqueItems: true
-          items: { type: string, enum: [calculator, reference, topology, provenance] }
+          items: { type: string, enum: [calculator, reference, topology, provenance, issues] }
     SavedViewRequest:
       type: object
       required: [name, resourceType, configuration]

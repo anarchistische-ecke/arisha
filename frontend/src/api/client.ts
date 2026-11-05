@@ -162,3 +162,6 @@ export type IssueComment = components['schemas']['IssueComment']
 export type IssueCommentPage = components['schemas']['IssueCommentPage']
 export type IssueTransitionPage = components['schemas']['IssueTransitionPage']
 export type IssueAssignees = components['schemas']['IssueAssignees']
+
+export type IssueRollup = components['schemas']['IssueRollup']
+export type IssueRollupBatch = components['schemas']['IssueRollupBatch']
