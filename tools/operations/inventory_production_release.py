@@ -77,6 +77,19 @@ def compatibility(root, path, candidate, rollback, inspect=docker_identity):
     require(isinstance(files, dict) and set(files) == STATES)
     require(isinstance(images, dict) and set(images) == STATES)
     require(len(set(files.values())) == len(STATES))
+    issue_retention=value.get('issueRetention')
+    if issue_retention is not None:
+        require(isinstance(issue_retention,dict) and set(issue_retention)=={
+            'counts','sha256','allFourPhasesIdentical','authenticatedCreateEditWorkLogResolveReopen',
+            'originalResponseReplayAfterCandidateReturn','staleWriteRefused'})
+        hash_value(issue_retention['sha256'])
+        expected_counts={'issue':1,'issue_comment':1,'issue_transition':3,'issue_command':6,
+                         'change_event':6,'outbox_event':6}
+        require(issue_retention['counts']==expected_counts
+                and all(type(v) is int for v in issue_retention['counts'].values()))
+        require(all(issue_retention[k] is True for k in (
+            'allFourPhasesIdentical','authenticatedCreateEditWorkLogResolveReopen',
+            'originalResponseReplayAfterCandidateReturn','staleWriteRefused')))
     for phase in STATES:
         state_file = local_file(root, files[phase])
         require(sha(state_file) == states[phase])
@@ -84,7 +97,10 @@ def compatibility(root, path, candidate, rollback, inspect=docker_identity):
         state = read(state_file)
         require(set(state) == {'installationId', 'owner', 'ownerEpoch', 'controlState', 'policySha256',
                               'nativeAuditValid', 'topologySha256', 'attachmentHistorySha256',
-                              'historyOutboxSha256', 'durableCountersSha256', 'pilotReadingPointer'})
+                              'historyOutboxSha256', 'durableCountersSha256', 'pilotReadingPointer'}
+                              | ({'issues'} if issue_retention is not None else set()))
+        if issue_retention is not None:
+            require(state['issues']=={k:issue_retention[k] for k in ('counts','sha256')})
         require(state['installationId'] == value['installationId'] and state['owner'] == 'FULL'
                 and state['controlState'] == 'PAUSED' and state['nativeAuditValid'] is True
                 and type(state['ownerEpoch']) is int and state['ownerEpoch'] > 0)

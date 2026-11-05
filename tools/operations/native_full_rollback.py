@@ -31,6 +31,7 @@ from isolated_upgrade import inspect, require_isolated
 from restore_drill import PROXY_IMAGE, local_port, test_password_hash
 from owned_process import install_termination_handler
 from runtime_images import POSTGRES_IMAGE
+from issue_retention_fixture import seed_issues, verify_issues, frozen_issues
 
 HOSTNAME = 'native-full.fixture.invalid'
 SQL_HOST = 'native-source.fixture.invalid'
@@ -236,11 +237,15 @@ class Drill:
         require(state['Running'] is False and state['ExitCode'] == 0, 'Fresh native migration failed')
         run(['docker','rm',migration])
         self.sql((ROOT/'deploy/sql/postgres-roles.sql').read_text())
-        # V17 extends the reading period CHECK; V18 adds separate immutable import
-        # receipts. Neither changes the topology/ownership/queue fixture contract.
+        # V17 extends the reading period CHECK; V18/V19 add import/OPS evidence.
+        # V20 issue rows are additionally exercised through authenticated APIs.
         # Refuse later unreviewed schemas rather than accepting any newer image.
-        require(int(self.sql("SELECT max(version::int) FROM flyway_schema_history WHERE success")) in (16,17,18,19),
-                'Fresh candidate did not migrate through reviewed V16/V17/V18/V19')
+        self.schema = int(self.sql("SELECT max(version::int) FROM flyway_schema_history WHERE success"))
+        require(self.schema in (16,17,18,19,20),
+                'Fresh candidate did not migrate through reviewed V16/V17/V18/V19/V20')
+        # V20 adds issue data/evidence; seed via actual API and verify all rows
+        # even while the older image has no issue endpoints.
+        self.issue_fixture = None
         self.create('volume',self.name+'-artifacts',[self.name+'-artifacts'])
 
     def app(self, image, env):
@@ -281,20 +286,21 @@ class Drill:
             return result.returncode==0
         wait(ca_ready,30)
 
-    def request(self,path,method='GET',payload=None):
+    def request(self,path,method='GET',payload=None,key=None):
         args=['curl','--silent','--show-error','--noproxy','*','--max-time','15',
               '--cacert',str(self.ca),'--connect-to',f'{HOSTNAME}:{self.port}:127.0.0.1:{self.port}',
               '--cookie',str(self.cookies),'--cookie-jar',str(self.cookies),'--output',str(self.body),
               '--write-out','%{http_code}','--request',method]
         if self.csrf:args+=['--header','X-XSRF-TOKEN: '+self.csrf]
+        if key:args+=['--header','Idempotency-Key: '+key]
         if payload is not None:args+=['--header','Content-Type: application/json','--data-binary','@-']
         result=subprocess.run([*args,f'https://{HOSTNAME}:{self.port}{path}'],
             input=json.dumps(payload) if payload is not None else None,text=True,capture_output=True,timeout=20)
         require(result.returncode==0,'Isolated trusted HTTPS failed: '+result.stderr[:200])
         return int(result.stdout),self.body.read_bytes()
 
-    def checked(self,path,method='GET',payload=None,status=200,binary=False):
-        actual,raw=self.request(path,method,payload)
+    def checked(self,path,method='GET',payload=None,status=200,binary=False,key=None):
+        actual,raw=self.request(path,method,payload,key=key)
         require(actual==status, 'Isolated native API '+path+' returned '+str(actual)+': '+raw[:240].decode(errors='replace'))
         return raw if binary else json.loads(raw)
 
@@ -342,9 +348,13 @@ class Drill:
         require({x['id'] for x in history['items']}=={EVENT,CHANGED},'Authenticated device history lost source events')
         raw=self.checked('/api/v1/devices/export.xlsx','POST',{'deviceIds':[DEVICE]},binary=True)
         workbook(raw,{'devices':[EXPECTED_DEVICE]},None)
+        if self.issue_fixture is not None and phase != 'rollback':
+            verify_issues(self,self.issue_fixture)
         before=frozen_state(self.sql,self.installation)
+        if self.issue_fixture is not None:before['issues']=frozen_issues(self.sql)
         time.sleep(2.5)  # Native scheduler interval is one second; PAUSED must prevent any capture/attempt.
         after=frozen_state(self.sql,self.installation)
+        if self.issue_fixture is not None:after['issues']=frozen_issues(self.sql)
         require(before==after,'Native paused scheduler changed retained state')
         require_isolated(self.name,self.net,app=True,volume=True,image_id='sha256:'+image)
         file=self.report/(phase+'.json');json_write(file,after)
@@ -417,6 +427,8 @@ def execute(candidate_release,rollback_release,obsolete_release,report_directory
             require(initial['policyHash']==policy,'Actual native policy hash differs from host guard')
             drill.transition('handoff',0,policy,password);drill.transition('pause',1,policy,password)
             drill.sql(retained_sql(installation,fingerprint))
+            if drill.schema == 20:
+                drill.issue_fixture=seed_issues(drill,NODE,DEVICE)
             # File replacement must be rejected by the actual running native permit guard.
             original=permit_file.read_bytes()
             try:
@@ -438,6 +450,7 @@ def execute(candidate_release,rollback_release,obsolete_release,report_directory
                 phases[phase]=drill.verify_phase(phase,image,password)
                 print(json.dumps({'phase':phase,'result':'PASS','image':image}),flush=True)
             require(len({x['stateSha256'] for x in phases.values()})==1,'Image rollback changed FULL state bytes')
+            issue_retention=frozen_issues(drill.sql) if drill.issue_fixture is not None else None
             drill.cleanup();drill=None
         proof={'version':COMPATIBILITY_VERSION,'status':'VERIFIED','scope':'FULL','validationData':'SYNTHETIC',
             'productionModified':False,'vendorSourceAccessed':False,'resourcesRemoved':True,'fixtureCanApproveSource':False,
@@ -452,6 +465,10 @@ def execute(candidate_release,rollback_release,obsolete_release,report_directory
             'nativeSourceCallsPermitted':False,'ownershipCreatedBy':'AUTHENTICATED_NATIVE_API',
             'topologyCreatedBy':'SYNTHETIC_DATABASE_FIXTURE','nativeSchedulerPausedChecks':3,
             'productionOwnerDecision':False}
+        if issue_retention is not None:
+            proof['issueRetention']={**issue_retention,'allFourPhasesIdentical':True,
+                'authenticatedCreateEditWorkLogResolveReopen':True,
+                'originalResponseReplayAfterCandidateReturn':True,'staleWriteRefused':True}
         path=report/'compatibility.json';json_write(path,proof)
         compatibility(ROOT,path.relative_to(ROOT),candidate_release,rollback_release)
         return {'status':'VERIFIED','report':str(path),'reportSha256':sha(path),
