@@ -22,6 +22,7 @@ from release_source import confined, hash_map, sha
 from restore_image import inspect_image, verify_image
 from inventory_production_release import (full_controls, native_configuration,
     preflight as native_preflight, prepare as native_permit)
+from inventory_image_upgrade import authorized_permit, dependencies as upgrade_dependencies
 from runtime_images import immutable_image
 from compose_runtime import PROJECT, compose
 
@@ -180,6 +181,9 @@ def prepare(root, candidate, fallback, output, decisions=None):
                  for key, value in (decisions or {}).items()}
     decision_files = {str(confined(root, value).relative_to(root)): sha(regular(confined(root, value)))
                       for value in decisions.values() if value is not None}
+    if decisions.get('upgrade'):
+        if not decisions.get('compatibility'):raise ValueError('Image upgrade requires its verified compatibility proof')
+        decision_files.update(upgrade_dependencies(root,decisions['upgrade'],decisions['compatibility']))
     initial_files = configuration_files(root);initial_graph = render(root)
     if initial_graph.get('name') != PROJECT or set(initial_graph.get('services', {})) != {'postgres', 'app', 'migrate', 'proxy'}:
         raise ValueError('Unexpected current Compose graph')
@@ -223,10 +227,13 @@ def prepare(root, candidate, fallback, output, decisions=None):
     for item in (candidate, fallback): native_preflight(root, item, controls, compat, inspect=inspect_identity)
     permit = None
     if native == 'true':
-        if not all(decisions.get(key) for key in ('packet', 'decision', 'retirement', 'compatibility')):
-            raise ValueError('Enabled native registration requires its independently reviewed decision inputs')
-        permit = native_permit(root, decisions['packet'], decisions['decision'], compat,
-                               decisions['retirement'], candidate, fallback, root / '.env.production', inspect=inspect_identity)
+        if decisions.get('upgrade'):
+            permit = authorized_permit(root,decisions,candidate,fallback,root/'.env.production',inspect_identity)
+        else:
+            if not all(decisions.get(key) for key in ('packet','decision','retirement','compatibility')):
+                raise ValueError('Enabled native registration requires its independently reviewed decision inputs')
+            permit = native_permit(root,decisions['packet'],decisions['decision'],compat,
+                decisions['retirement'],candidate,fallback,root/'.env.production',inspect=inspect_identity)
     expected = target_graph(initial_graph, images, native == 'true')
     native_configuration(root, expected, retained['candidate']['imageId'][7:], permit, inspect=inspect_identity)
     rollback_graph = target_graph(initial_graph, images | {'app': retained['fallback']['imageId']}, native == 'true')
@@ -265,9 +272,9 @@ def main():
     linux();os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('candidate', 'fallback', 'output'): parser.add_argument('--' + name, required=True, type=Path)
-    for name in ('packet', 'decision', 'retirement', 'compatibility'): parser.add_argument('--' + name, type=Path)
+    for name in ('packet', 'decision', 'retirement', 'compatibility', 'upgrade'): parser.add_argument('--' + name, type=Path)
     args = parser.parse_args()
-    decisions = {key: getattr(args, key) for key in ('packet', 'decision', 'retirement', 'compatibility')}
+    decisions = {key: getattr(args, key) for key in ('packet', 'decision', 'retirement', 'compatibility', 'upgrade')}
     print(json.dumps(prepare(ROOT, args.candidate, args.fallback, args.output, decisions)))
 
 

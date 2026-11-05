@@ -274,30 +274,32 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='command', required=True)
     build = commands.add_parser('prepare-permit')
-    for name in ('packet', 'decision', 'compatibility', 'retirement', 'candidate', 'rollback', 'output'):
+    for name in ('compatibility', 'candidate', 'rollback', 'output'):
         build.add_argument('--' + name, required=True)
+    for name in ('packet','decision','retirement','upgrade'):
+        build.add_argument('--'+name)
     build.add_argument('--env-file', default=str(ROOT / '.env.production'))
     check = commands.add_parser('preflight')
     check.add_argument('--release', required=True)
     check.add_argument('--compatibility')
-    for name in ('packet', 'decision', 'retirement', 'candidate', 'rollback'):
+    for name in ('packet', 'decision', 'retirement', 'candidate', 'rollback', 'upgrade'):
         check.add_argument('--' + name)
     check.add_argument('--env-file', default=str(ROOT / '.env.production'))
     args = parser.parse_args()
     require(sys.platform == 'linux')
     os.umask(0o077)
+    from inventory_image_upgrade import authorized_permit
+    decisions={key:getattr(args,key) for key in ('packet','decision','compatibility','retirement','upgrade')}
     if args.command == 'prepare-permit':
-        value = prepare(ROOT, args.packet, args.decision, args.compatibility, args.retirement,
-                        args.candidate, args.rollback, args.env_file)
+        value = authorized_permit(ROOT,decisions,args.candidate,args.rollback,args.env_file,docker_identity)
         result = write_permit(ROOT, ROOT / args.output, value)
     else:
         result = preflight(ROOT, args.release, full_controls(), args.compatibility)
         configuration = compose_configuration()
         expected = None
         if configuration.get('services', {}).get('app', {}).get('environment', {}).get('VZLJOT_INVENTORY_ENABLED') == 'true':
-            require(all((args.packet, args.decision, args.compatibility, args.retirement, args.candidate, args.rollback)))
-            expected = prepare(ROOT, args.packet, args.decision, args.compatibility, args.retirement,
-                               args.candidate, args.rollback, args.env_file)
+            require(all((args.compatibility,args.candidate,args.rollback)))
+            expected = authorized_permit(ROOT,decisions,args.candidate,args.rollback,args.env_file,docker_identity)
         result.update(native_configuration(ROOT, configuration, result['targetImageSha256'], expected))
     print(json.dumps(result, sort_keys=True))
 
