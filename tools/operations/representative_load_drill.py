@@ -32,6 +32,7 @@ from owned_process import install_termination_handler
 from restore_drill import PROXY_IMAGE
 from representative_fixture import fixture, statistics, seed_sql, START, VERSION, FINGERPRINT, USERS, device_id
 from representative_requests import Session, Oracle, warm_and_admit, run_interactive, reconcile_exports
+from export_claim_gate import hold_export_claims
 
 
 def measured_source(root,directory):
@@ -157,8 +158,24 @@ def execute(release,source_root,capture_directory,report_relative,reading_days=3
             require(int(drill.sql("SELECT count(*) FROM inventory_export_job WHERE state='QUEUED'"))==USERS
                     and int(drill.sql("SELECT count(*) FROM reading_export_job WHERE state='QUEUED'"))==USERS,'Concurrent queued admission cardinality differs')
             print(json.dumps({'check':'concurrentAdmission','queuedInventory':USERS,'queuedReadings':USERS,'result':'PASS'}),flush=True)
-            env['APP_EXPORTS_WORKER_ENABLED']='true';configure(private,drill,env,image);drill.app(image,env)
-            drill.login(password)
+            with hold_export_claims(drill) as claim_gate:
+                cold_start=time.monotonic()
+                env['APP_EXPORTS_WORKER_ENABLED']='true';configure(private,drill,env,image);drill.app(image,env)
+                drill.login(password)
+                cold_start=round(time.monotonic()-cold_start,2)
+                # The earlier warm-up belonged to the process with workers off.
+                # Warm this exact measured process while both queues remain held.
+                from representative_requests import exercise,summary
+                with ThreadPoolExecutor(max_workers=USERS) as pool:
+                    warm=list(pool.map(lambda index:exercise(sessions[index],index,0,oracle),range(USERS)))
+                warm_metrics={key:summary([value[key] for value in warm],5000 if key=='readings'+str(oracle.days)+'Days' else 2000) for key in warm[0]}
+                require(int(drill.sql("SELECT count(*) FROM inventory_export_job WHERE state='QUEUED'"))==USERS
+                        and int(drill.sql("SELECT count(*) FROM reading_export_job WHERE state='QUEUED'"))==USERS,
+                        'Export started before measured-process warm-up completed')
+                warmup={'measuredProcessRestartedAfterWarmup':False,'accounts':USERS,
+                    'coldReadinessSeconds':cold_start,'routes':warm_metrics,'claimGate':claim_gate,
+                    'bothQueuesHeldUntilWarmupComplete':True}
+                print(json.dumps({'check':'measuredProcessWarmup','metrics':warmup}),flush=True)
             oracle.issues_enabled=drill.schema == 20
             samples=[]
             with ThreadPoolExecutor(max_workers=1) as pool:
@@ -189,6 +206,7 @@ def execute(release,source_root,capture_directory,report_relative,reading_days=3
             'resourcesRemoved':True,'imageSha256':image,'release':str(release),'resourcePrefix':prefix,
             'sourceVolume':volume,'fixture':{k:v for k,v in data.items() if k!='links'},'activeAttachments':len(data['links']),
             'concurrentAuthenticatedAccounts':USERS,'interactive':interactive,'readingLimits':limits,
+            'warmup':warmup,
             'generation':overlaps,'verifiedInventoryWorkbooks':USERS,'verifiedReadingWorkbooks':USERS,
             'reconciledInventoryRows':USERS*data['devices'],'reconciledReadingRows':USERS*oracle.hours,
             'queueSamples':len(samples),'maximumRuntimeConnections':max(s['runtimeConnections'] for s in samples),
