@@ -46,14 +46,17 @@ reading/report/business semantics.
 
 The [structured issue workflow and search](workspace/issue-workflow-verification-2026-11-05.md)
 is implemented in isolated branch `codex/readiness-issues-20261104`, source
-`b04a465727aaafbf4669c286d76325797f00486a`. Its complete gate passes 427 backend
-tests without skips, role boundaries, 153 discovery, 338 operator, 149 frontend
-and all 17 Chromium workflows. The 601 source files and six static assets match
+`422ad608f8e63c853d29d6da14625fdf4658b572`. Its complete gate passes 434 backend
+tests without skips, role boundaries, 153 discovery, 338 operator, 157 frontend
+and all 17 Chromium workflows. The 608 source files and six static assets match
 the frozen gate. Creation/editing, allowed transitions, work logs, draft-safe
 conflicts, board confirmation and INC/UUID global search/card reopening are verified.
-No V20 code or issue records have been deployed. Registry rollups and linked
-navigation, representative load, V20 image/native-permit/recovery compatibility,
-Sheet bridge and broader workflow acceptance remain unfinished.
+[Registry/card issue rollups and linked navigation](workspace/issue-rollups-2026-11-05.md)
+now pass the same gate, including exact counts, scoped filtering and resolution/
+reopening. The Linux image `0b821be7…` is BUILT_VERIFIED_NOT_DEPLOYED; live runtime
+remains V19 and no production issue record was created. Representative load,
+V20 native-permit/image/fallback/recovery compatibility, Sheet bridge and broader
+workflow acceptance remain unfinished.
 
 The [reviewed УУТЭ baseline importer](workspace/reviewed-uute-baseline-import-2026-11-04.md)
 is live within V19. Its earlier retained-data rehearsal, fallback/return and

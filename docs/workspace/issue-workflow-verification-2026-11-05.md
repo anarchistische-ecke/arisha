@@ -1,8 +1,8 @@
 # Issue workflow and search verification — 5 November 2026
 
 The isolated branch `codex/readiness-issues-20261104`, source
-`b04a465727aaafbf4669c286d76325797f00486a`, passes the complete gate
-`20261104T235700Z-bigwork-verify-33e8d951f681`. It is not deployed or merged into
+`422ad608f8e63c853d29d6da14625fdf4658b572`, passes the complete gate
+`20261105T013550Z-bigwork-verify-ae04e78759bd`. It is not deployed or merged into
 the production release. Production remains the verified V19 image with complete
 read-only inventory and 182 reviewed УУТЭ records.
 
@@ -30,27 +30,33 @@ ordering and group limits are enforced. Work logs/command bodies are not search
 payloads. Issue timestamps are application update times, shown as «Изменено».
 Selecting an issue result opens and reopens its authoritative card by UUID.
 
+Read-only [issue summaries and linked registers](issue-rollups-2026-11-05.md) are
+also implemented: exact counts, a bounded five-issue preview, the seven W/AD:AI
+concepts, latest resolved result, УУТЭ/device scope distinction, retained personal
+layouts and links to explicitly filtered issue lists. Summary reads do not change
+source/operational/history state and unavailable observations do not become zero.
+
 ## Evidence
 
-- 427 backend tests, zero skips; actual PostgreSQL runtime-role boundary passes.
+- 434 backend tests, zero skips; actual PostgreSQL runtime-role boundary passes.
 - 153 discovery and 338 operator tests; security and verification-tool stages pass.
-- 149 frontend tests, API generation, lint, build and packaged runtime checks pass.
+- 157 frontend tests, API generation, lint, build and packaged runtime checks pass.
 - All 17 real-backend Chromium flows pass, including the complete issue lifecycle,
   work log, assignment, decimal material quantity, verified resolution/reopening,
   concurrent edit recovery, rejected draft-close, drag confirmation, and searching
   the same issue by both INC and UUID to reopen its card.
-- 601 committed source files and six static assets are bound into the evidence;
+- 608 committed source files and six static assets are bound into the evidence;
   `workspace-comparison.json` is MATCH with no source changes during the gate.
 
 The gate evidence stays in the issue development worktree under
-`artifacts/verification/20261104T235700Z-bigwork-verify-33e8d951f681/`.
+`artifacts/verification/20261105T013550Z-bigwork-verify-ae04e78759bd/`.
 Tests use disposable synthetic data, with real external source access disabled.
 
 ## Remaining work
 
-Registry/card issue rollups and linked navigation, representative workflow/load
-coverage, V20 saved-image/native FULL compatibility and populated recovery evidence
-remain before release. The live native permit is still bound to the verified
+A Linux candidate is built/inspected/saved from this verified source, but not
+deployed. Representative workflow/load coverage, V20 saved-image/native FULL
+compatibility and populated recovery evidence remain before release. The live native permit is still bound to the verified
 V19/V18 image pair; this gate does not authorize replacing it with an unverified
 image or silently broadening source scope.
 
