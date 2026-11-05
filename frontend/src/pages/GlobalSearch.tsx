@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { api, type InventorySearchResults } from '../api/client'
 import { healthTime } from './integrationHealthModel'
 
-export type SearchTarget = { kind: 'ADDRESS' | 'UUTE' | 'DEVICE'; id: string }
-const labels = { ADDRESS: 'Адреса', UUTE: 'Проверенные УУТЭ', DEVICE: 'Приборы' }
+export type SearchTarget = { kind: 'ADDRESS' | 'UUTE' | 'DEVICE' | 'ISSUE'; id: string }
+const labels = { ADDRESS: 'Адреса', UUTE: 'Проверенные УУТЭ', DEVICE: 'Приборы', ISSUE: 'Неисправности' }
 
 export function GlobalSearch({ onOpen }: { onOpen: (target: SearchTarget) => void }) {
   const input = useRef<HTMLInputElement>(null)
@@ -56,13 +56,13 @@ export function GlobalSearch({ onOpen }: { onOpen: (target: SearchTarget) => voi
       <input id="global-search-input" ref={input} value={query} maxLength={120} autoComplete="off"
         aria-controls={open ? 'global-search-results' : undefined}
         onFocus={() => setOpen(true)} onChange={event => { setQuery(event.target.value); setOpen(true) }}
-        placeholder="Адрес, УУТЭ, прибор или ID…" />
+        placeholder="Адрес, УУТЭ, прибор, INC или ID…" />
       <kbd title="Ctrl+K / ⌘K">⌘ K</kbd>
     </form>
     {open && <section id="global-search-results" className="global-search-results panel" aria-label="Результаты глобального поиска">
       <div className="panel-heading"><strong>Поиск в сохранённом реестре</strong><button className="close-button" onClick={close} aria-label="Закрыть поиск">×</button></div>
-      <p className="muted">Адреса, проверенные УУТЭ и приборы. Свежесть источников — в состоянии интеграций.</p>
-      {!valid ? <p role="status">Введите название, серийный номер или ID.</p>
+      <p className="muted">Адреса, проверенные УУТЭ, приборы и сохранённые неисправности. Свежесть источников — в состоянии интеграций.</p>
+      {!valid ? <p role="status">Введите название, серийный номер, INC или ID.</p>
         : !current ? <p role="status">Ищем…</p>
         : current.error ? <p role="alert">{current.error} <button className="secondary" onClick={() => setRevision(value => value + 1)}>Повторить поиск</button></p>
         : current.data && <>
@@ -72,7 +72,7 @@ export function GlobalSearch({ onOpen }: { onOpen: (target: SearchTarget) => voi
             {group.items.length === 0 ? <p className="muted">Совпадений нет.</p> : <ul>{group.items.map(item => <li key={item.id}>
               <button className="global-search-match" onClick={() => { setOpen(false); onOpen({ kind: group.kind, id: item.id }) }}>
                 <strong>{item.title}</strong><span>{item.subtitle}</span>
-                <small>{item.synthetic && 'Учебные данные · '}Наблюдение: {healthTime(item.observedAt)}</small>
+                <small>{item.synthetic && 'Учебные данные · '}{group.kind === 'ISSUE' ? 'Изменено' : 'Наблюдение'}: {healthTime(item.observedAt)}</small>
               </button>
             </li>)}</ul>}
             {group.hasMore && <p className="muted">Показаны первые 5 совпадений. Уточните запрос.</p>}

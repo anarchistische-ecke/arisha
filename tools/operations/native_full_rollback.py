@@ -13,6 +13,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import secrets
 import subprocess
 import sys
@@ -31,6 +32,7 @@ from isolated_upgrade import inspect, require_isolated
 from restore_drill import PROXY_IMAGE, local_port, test_password_hash
 from owned_process import install_termination_handler
 from runtime_images import POSTGRES_IMAGE
+from issue_retention_fixture import seed_issues, verify_issues, frozen_issues
 
 HOSTNAME = 'native-full.fixture.invalid'
 SQL_HOST = 'native-source.fixture.invalid'
@@ -60,6 +62,18 @@ def run(args, data=None, seconds=30):
     result = subprocess.run(args, input=data, capture_output=True, text=True, timeout=seconds)
     require(result.returncode == 0, 'Isolated command failed: ' + result.stderr[-1000:])
     return result.stdout.strip()
+
+
+def maybe_inspect(kind,name):
+    """An inspection failure alone does not prove a resource was removed."""
+    try:return inspect(kind,name)
+    except subprocess.CalledProcessError:
+        lists={'container':['docker','ps','--all','--format','{{.Names}}'],
+               'volume':['docker','volume','ls','--format','{{.Name}}'],
+               'network':['docker','network','ls','--format','{{.Name}}']}
+        require(kind in lists,'Unknown isolated resource kind')
+        require(name not in run(lists[kind]).splitlines(),'Existing isolated resource could not be inspected')
+        return None
 
 
 def json_write(path, value):
@@ -201,6 +215,15 @@ class Drill:
         # Record intended ownership before each Docker create: cleanup also handles
         # timeout/interrupt between daemon creation and command acknowledgement.
         self.owned = []
+        self.container_volumes = set()
+
+    def remember_volumes(self,data):
+        for mount in data.get('Mounts',[]):
+            if mount.get('Type')=='volume':
+                name=mount.get('Name','')
+                require(isinstance(name,str) and re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,254}',name),
+                        'Unexpected isolated container volume name')
+                self.container_volumes.add(name)
 
     def create(self, kind, name, args):
         self.owned.append((kind, name))
@@ -232,15 +255,20 @@ class Drill:
             '-e','POSTGRES_URL=jdbc:postgresql://'+self.name+':5432/vzljot_operations',
             '-e','POSTGRES_USER=vzljot_migrator','-e','POSTGRES_PASSWORD=synthetic-only','sha256:'+candidate])
         run(['docker','start','-a',migration], seconds=180)
-        state = inspect('container',migration)['State']
+        migrated=inspect('container',migration);self.remember_volumes(migrated)
+        state = migrated['State']
         require(state['Running'] is False and state['ExitCode'] == 0, 'Fresh native migration failed')
-        run(['docker','rm',migration])
+        run(['docker','rm','-v',migration])
         self.sql((ROOT/'deploy/sql/postgres-roles.sql').read_text())
-        # V17 extends the reading period CHECK; V18 adds separate immutable import
-        # receipts. Neither changes the topology/ownership/queue fixture contract.
+        # V17 extends the reading period CHECK; V18/V19 add import/OPS evidence.
+        # V20 issue rows are additionally exercised through authenticated APIs.
         # Refuse later unreviewed schemas rather than accepting any newer image.
-        require(int(self.sql("SELECT max(version::int) FROM flyway_schema_history WHERE success")) in (16,17,18,19),
-                'Fresh candidate did not migrate through reviewed V16/V17/V18/V19')
+        self.schema = int(self.sql("SELECT max(version::int) FROM flyway_schema_history WHERE success"))
+        require(self.schema in (16,17,18,19,20),
+                'Fresh candidate did not migrate through reviewed V16/V17/V18/V19/V20')
+        # V20 adds issue data/evidence; seed via actual API and verify all rows
+        # even while the older image has no issue endpoints.
+        self.issue_fixture = None
         self.create('volume',self.name+'-artifacts',[self.name+'-artifacts'])
 
     def app(self, image, env):
@@ -251,7 +279,8 @@ class Drill:
             previous = None
         if previous:
             require_isolated(self.name, self.net, app=True, volume=True, image_id=previous['Image'])
-            run(['docker','rm','-f',self.name+'-app'])
+            self.remember_volumes(previous)
+            run(['docker','rm','-f','-v',self.name+'-app'])
         args = ['--network',self.net,'--network-alias','app','--add-host',SQL_HOST+':127.0.0.1',
                 '--mount','type=volume,source='+self.name+'-artifacts,target=/app/artifacts',
                 '--mount','type=bind,source='+str(self.root/'deploy/inventory-permit')+',target=/app/inventory-permit,readonly',
@@ -281,20 +310,21 @@ class Drill:
             return result.returncode==0
         wait(ca_ready,30)
 
-    def request(self,path,method='GET',payload=None):
+    def request(self,path,method='GET',payload=None,key=None):
         args=['curl','--silent','--show-error','--noproxy','*','--max-time','15',
               '--cacert',str(self.ca),'--connect-to',f'{HOSTNAME}:{self.port}:127.0.0.1:{self.port}',
               '--cookie',str(self.cookies),'--cookie-jar',str(self.cookies),'--output',str(self.body),
               '--write-out','%{http_code}','--request',method]
         if self.csrf:args+=['--header','X-XSRF-TOKEN: '+self.csrf]
+        if key:args+=['--header','Idempotency-Key: '+key]
         if payload is not None:args+=['--header','Content-Type: application/json','--data-binary','@-']
         result=subprocess.run([*args,f'https://{HOSTNAME}:{self.port}{path}'],
             input=json.dumps(payload) if payload is not None else None,text=True,capture_output=True,timeout=20)
         require(result.returncode==0,'Isolated trusted HTTPS failed: '+result.stderr[:200])
         return int(result.stdout),self.body.read_bytes()
 
-    def checked(self,path,method='GET',payload=None,status=200,binary=False):
-        actual,raw=self.request(path,method,payload)
+    def checked(self,path,method='GET',payload=None,status=200,binary=False,key=None):
+        actual,raw=self.request(path,method,payload,key=key)
         require(actual==status, 'Isolated native API '+path+' returned '+str(actual)+': '+raw[:240].decode(errors='replace'))
         return raw if binary else json.loads(raw)
 
@@ -342,9 +372,13 @@ class Drill:
         require({x['id'] for x in history['items']}=={EVENT,CHANGED},'Authenticated device history lost source events')
         raw=self.checked('/api/v1/devices/export.xlsx','POST',{'deviceIds':[DEVICE]},binary=True)
         workbook(raw,{'devices':[EXPECTED_DEVICE]},None)
+        if self.issue_fixture is not None and phase != 'rollback':
+            verify_issues(self,self.issue_fixture)
         before=frozen_state(self.sql,self.installation)
+        if self.issue_fixture is not None:before['issues']=frozen_issues(self.sql)
         time.sleep(2.5)  # Native scheduler interval is one second; PAUSED must prevent any capture/attempt.
         after=frozen_state(self.sql,self.installation)
+        if self.issue_fixture is not None:after['issues']=frozen_issues(self.sql)
         require(before==after,'Native paused scheduler changed retained state')
         require_isolated(self.name,self.net,app=True,volume=True,image_id='sha256:'+image)
         file=self.report/(phase+'.json');json_write(file,after)
@@ -355,20 +389,29 @@ class Drill:
         errors=[]
         for kind,name in reversed(list(dict.fromkeys(self.owned))):
             try:
-                try:data=inspect(kind,name)
-                except subprocess.CalledProcessError:continue
+                data=maybe_inspect(kind,name)
+                if data is None:continue
                 if kind=='container':
                     require(data['Name']=='/'+name and set(data['NetworkSettings']['Networks']) <=
                         {self.net,self.name+'-https'},'Cleanup container ownership differs')
-                    run(['docker','rm','-f',name])
+                    self.remember_volumes(data)
+                    # -v removes Docker-created anonymous DB/Caddy volumes.
+                    # Explicit named volumes are removed by their owned records.
+                    run(['docker','rm','-f','-v',name])
                 else:
                     require(data['Name']==name,'Cleanup resource ownership differs')
                     run(['docker',kind,'rm',name])
-                try:inspect(kind,name)
-                except subprocess.CalledProcessError:pass
-                else:raise RuntimeError('Owned resource survived cleanup')
+                require(maybe_inspect(kind,name) is None,'Owned resource survived cleanup')
+            except Exception as error:errors.append(str(error))
+        for name in sorted(self.container_volumes):
+            try:require(maybe_inspect('volume',name) is None,'Isolated container volume survived cleanup')
             except Exception as error:errors.append(str(error))
         require(not errors,'Isolated cleanup failed: '+'; '.join(errors))
+        audit={'status':'VERIFIED','containerVolumesRemoved':sorted(self.container_volumes),
+               'dockerReachabilityVerified':True,'globalVolumePruneUsed':False}
+        path=self.report/'container-volume-cleanup.json'
+        if path.exists():require(json.loads(path.read_bytes())==audit,'Cleanup audit changed')
+        else:json_write(path,audit)
 
 
 def execute(candidate_release,rollback_release,obsolete_release,report_directory,
@@ -417,6 +460,8 @@ def execute(candidate_release,rollback_release,obsolete_release,report_directory
             require(initial['policyHash']==policy,'Actual native policy hash differs from host guard')
             drill.transition('handoff',0,policy,password);drill.transition('pause',1,policy,password)
             drill.sql(retained_sql(installation,fingerprint))
+            if drill.schema == 20:
+                drill.issue_fixture=seed_issues(drill,NODE,DEVICE)
             # File replacement must be rejected by the actual running native permit guard.
             original=permit_file.read_bytes()
             try:
@@ -438,6 +483,7 @@ def execute(candidate_release,rollback_release,obsolete_release,report_directory
                 phases[phase]=drill.verify_phase(phase,image,password)
                 print(json.dumps({'phase':phase,'result':'PASS','image':image}),flush=True)
             require(len({x['stateSha256'] for x in phases.values()})==1,'Image rollback changed FULL state bytes')
+            issue_retention=frozen_issues(drill.sql) if drill.issue_fixture is not None else None
             drill.cleanup();drill=None
         proof={'version':COMPATIBILITY_VERSION,'status':'VERIFIED','scope':'FULL','validationData':'SYNTHETIC',
             'productionModified':False,'vendorSourceAccessed':False,'resourcesRemoved':True,'fixtureCanApproveSource':False,
@@ -452,6 +498,12 @@ def execute(candidate_release,rollback_release,obsolete_release,report_directory
             'nativeSourceCallsPermitted':False,'ownershipCreatedBy':'AUTHENTICATED_NATIVE_API',
             'topologyCreatedBy':'SYNTHETIC_DATABASE_FIXTURE','nativeSchedulerPausedChecks':3,
             'productionOwnerDecision':False}
+        cleanup_file=report/'container-volume-cleanup.json'
+        proof['containerVolumeCleanup']={'file':str(cleanup_file.relative_to(ROOT)),'sha256':sha(cleanup_file)}
+        if issue_retention is not None:
+            proof['issueRetention']={**issue_retention,'allFourPhasesIdentical':True,
+                'authenticatedCreateEditWorkLogResolveReopen':True,
+                'originalResponseReplayAfterCandidateReturn':True,'staleWriteRefused':True}
         path=report/'compatibility.json';json_write(path,proof)
         compatibility(ROOT,path.relative_to(ROOT),candidate_release,rollback_release)
         return {'status':'VERIFIED','report':str(path),'reportSha256':sha(path),

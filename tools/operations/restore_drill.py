@@ -291,7 +291,7 @@ def https_workflow(directory, name, network, username, password, xlsx_export=Fal
             if search:
                 status, raw = request('/api/v1/search?' + urlencode({'q': selected_device['vzljotDeviceId'], 'limit': 1}))
                 result = json.loads(raw)
-                if status != 200 or [g['kind'] for g in result['groups']] != ['ADDRESS', 'UUTE', 'DEVICE'] or any(len(g['items']) > 1 for g in result['groups']):
+                if status != 200 or [g['kind'] for g in result['groups']] not in (['ADDRESS', 'UUTE', 'DEVICE'], ['ADDRESS', 'UUTE', 'DEVICE', 'ISSUE']) or any(len(g['items']) > 1 for g in result['groups']):
                     raise RuntimeError('Restored bounded grouped search failed')
                 devices = result['groups'][2]['items']
                 if len(devices) != 1 or devices[0]['id'] != selected_id or devices[0]['title'] != selected_device['name'] or not devices[0]['observedAt']:

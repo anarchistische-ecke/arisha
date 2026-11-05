@@ -43,7 +43,7 @@ class InventorySearchIntegrationTest {
     @Test void groupsReviewedBindingsAndUsesStoredIdsAndProvenance() {
         var results = service.search("  КАЗАКОВА  ", 5);
         assertThat(results.query()).isEqualTo("КАЗАКОВА");
-        assertThat(results.groups()).extracting(InventorySearchService.Group::kind).containsExactly("ADDRESS", "UUTE", "DEVICE");
+        assertThat(results.groups()).extracting(InventorySearchService.Group::kind).containsExactly("ADDRESS", "UUTE", "DEVICE", "ISSUE");
         var address = group("казакова", "ADDRESS", 5).items().getFirst();
         assertThat(address.id()).isEqualTo(UUID.fromString("20000000-0000-0000-0000-000000000002"));
         assertThat(address.synthetic()).isTrue(); assertThat(address.observedAt()).isNotNull();
@@ -78,6 +78,38 @@ class InventorySearchIntegrationTest {
         assertThat(all.items()).hasSize(4); assertThat(all.hasMore()).isFalse();
         assertThat(all.items()).extracting(InventorySearchService.Match::id).doesNotHaveDuplicates().isSorted();
         assertThat(first.items()).containsExactly(all.items().getFirst());
+    }
+    @Test void findsStoredIssuesByNumberIdDescriptionAndLinkedContextWithoutInventingMatches() {
+        var uute=jdbc.queryForObject("SELECT id FROM uute_binding WHERE review_state='REVIEWED' ORDER BY id LIMIT 1",UUID.class);
+        var device=jdbc.queryForObject("SELECT a.device_id FROM vz_node_equip_ref a JOIN uute_binding b ON b.node_id=a.node_id WHERE b.id=? ORDER BY a.id LIMIT 1",UUID.class,uute);
+        var id=UUID.randomUUID();
+        var number=jdbc.queryForObject("""
+            INSERT INTO issue(id,uute_binding_id,device_id,state,field_values,detected_at,origin,created_at,updated_at)
+            VALUES (?,?,?,'CANCELLED',jsonb_build_object('description','Synthetic search issue %_!','priority','HIGH',
+                'workResult','not-a-search-payload'),now(),'IMPORT',now(),now()) RETURNING sequence_number
+            """,Long.class,id,uute,device);
+        for(var query:java.util.List.of("INC-"+number,number.toString(),id.toString(),"%_!")) {
+            var matches=group(query,"ISSUE",5).items();assertThat(matches).hasSize(1);
+            assertThat(matches.getFirst().id()).isEqualTo(id);assertThat(matches.getFirst().title()).contains("INC-"+number,"Synthetic search issue");
+            assertThat(matches.getFirst().title()+matches.getFirst().subtitle()).doesNotContain("not-a-search-payload");
+            assertThat(matches.getFirst().synthetic()).isTrue();assertThat(matches.getFirst().observedAt()).isNotNull();
+        }
+        String serial=jdbc.queryForObject("SELECT serial FROM vz_device_ref WHERE id=?",String.class,device);
+        assertThat(group(serial,"ISSUE",5).items()).extracting(InventorySearchService.Match::id).contains(id);
+        jdbc.update("UPDATE uute_binding SET active=false WHERE id=?",uute);
+        assertThat(group(id.toString(),"ISSUE",5).items()).hasSize(1); // Closed history remains discoverable.
+        assertThat(group("not-a-search-payload","ISSUE",5).items()).isEmpty();
+    }
+    @Test void issueMatchesAreBoundedAndDoNotMultiplyThroughDeviceAttachments() {
+        var uute=jdbc.queryForObject("SELECT id FROM uute_binding WHERE review_state='REVIEWED' ORDER BY id LIMIT 1",UUID.class);
+        for(int index=0;index<3;index++)jdbc.update("""
+            INSERT INTO issue(id,uute_binding_id,state,field_values,detected_at,origin,created_at,updated_at)
+            VALUES (?,?,'OPEN','{"description":"Unique issue search marker","priority":"NORMAL"}'::jsonb,now(),'IMPORT',now(),now())
+            """,UUID.randomUUID(),uute);
+        var first=group("Unique issue search marker","ISSUE",1);var all=group("Unique issue search marker","ISSUE",10);
+        assertThat(first.items()).hasSize(1);assertThat(first.hasMore()).isTrue();assertThat(all.items()).hasSize(3);
+        assertThat(all.items()).extracting(InventorySearchService.Match::id).doesNotHaveDuplicates();
+        assertThat(first.items().getFirst()).isEqualTo(all.items().getFirst());
     }
     @Test void httpValidatesQueryAndBounds() throws Exception {
         var mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();

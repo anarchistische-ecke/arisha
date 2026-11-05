@@ -11,6 +11,7 @@ const results: InventorySearchResults = { query: 'Search', groups: [
   { kind: 'ADDRESS', hasMore: true, items: [{ id: 'address-id', title: 'Адрес 1', subtitle: 'Address 101', observedAt: '2026-10-01T00:00:00Z', synthetic: true }] },
   { kind: 'UUTE', hasMore: false, items: [] },
   { kind: 'DEVICE', hasMore: false, items: [{ id: 'device-id', title: 'Прибор 1', subtitle: 'Equip 413', observedAt: '2026-10-01T00:00:00Z', synthetic: false }] },
+  { kind: 'ISSUE', hasMore: false, items: [{ id: 'issue-id', title: 'INC-204 · Synthetic issue', subtitle: 'УУТЭ', observedAt: '2026-11-04T00:00:00Z', synthetic: false }] },
 ] }
 beforeEach(() => { vi.useFakeTimers(); mockApi.mockReset(); mockApi.mockResolvedValue(results) })
 afterEach(() => { cleanup(); vi.useRealTimers() })
@@ -77,4 +78,12 @@ it('cancels a timed-out request and stops outstanding work on unmount', async ()
   await query('next')
   const signal = mockApi.mock.calls[1][1]!.signal!
   view.unmount(); expect(signal.aborted).toBe(true)
+})
+
+it('opens an issue by stable identity and distinguishes application changes from source observations', async () => {
+  const onOpen=vi.fn();render(<GlobalSearch onOpen={onOpen} />);await query('INC-204')
+  const group=screen.getByRole('region',{name:'Неисправности'})
+  expect(group).toHaveTextContent('Изменено:')
+  fireEvent.click(screen.getByRole('button',{name:/INC-204/}))
+  expect(onOpen).toHaveBeenCalledWith({kind:'ISSUE',id:'issue-id'})
 })

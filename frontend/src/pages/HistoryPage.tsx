@@ -2,8 +2,10 @@ import { useState } from 'react'
 import type { HistoryEvent, HistoryPage as HistoryResult } from '../api/client'
 import { useInventoryPage } from './useInventoryPage'
 import { operationalFieldLabels } from './operationalProfileModel'
+import { issueDictionaryLabels, issueFieldLabels, issueValue } from './issueModel'
 
 const eventLabels: Record<string, string> = {
+  ISSUE_CREATED: 'Неисправность создана', ISSUE_UPDATED: 'Неисправность изменена', ISSUE_STATE_CHANGED: 'Состояние неисправности изменено', ISSUE_COMMENT_ADDED: 'Добавлена запись в журнал неисправности',
   UUTE_OPERATIONAL_PROFILE_CHANGED: 'Операционный профиль УУТЭ изменён', OPERATIONAL_DICTIONARY_CHANGED: 'Операционный справочник изменён',
   UUTE_BASELINE_IMPORTED: 'УУТЭ добавлен из проверенного реестра',
   SOURCE_FIRST_OBSERVED: 'Первое наблюдение прибора', SOURCE_CHANGED: 'Обнаружено изменение прибора',
@@ -18,7 +20,7 @@ const eventLabels: Record<string, string> = {
   READING_EXPORT_DOWNLOAD_REQUESTED: 'Скачивание показаний запрошено', DEVICE_LIST_EXPORT_DOWNLOADED: 'Реестр приборов выгружен',
 }
 const fieldLabels: Record<string, string> = {
-  ...operationalFieldLabels,
+  ...operationalFieldLabels, ...issueFieldLabels,
   dictionary: 'Справочник', label: 'Название значения', reason: 'Причина изменения', commandId: 'Идентификатор изменения',
   externalDeviceId: 'Номер прибора в источнике', name: 'Название', serial: 'Серийный номер', externalTypeId: 'Тип в источнике',
   typeName: 'Тип прибора', active: 'Наблюдается в выборке', attachments: 'Размещение', resourceType: 'Реестр',
@@ -26,7 +28,7 @@ const fieldLabels: Record<string, string> = {
   nodeId: 'Узел', sourceRow: 'Строка исходного реестра', reviewState: 'Состояние сопоставления', importId: 'Идентификатор импорта',
   snapshotSha256: 'Контрольная сумма снимка', rows: 'Количество строк', sha256: 'Контрольная сумма файла', format: 'Формат', code: 'Код', state: 'Состояние', artifactId: 'Идентификатор файла',
 }
-const entityLabels = { DEVICE: 'Приборы', UUTE: 'УУТЭ', OPERATIONAL_DICTIONARY: 'Операционные справочники', SAVED_VIEW: 'Мои представления', READING_EXPORT: 'Мои экспорты показаний', DEVICE_LIST_EXPORT: 'Мои выгрузки реестра', INVENTORY_EXPORT: 'Мои фоновые выгрузки реестра' }
+const entityLabels = { DEVICE: 'Приборы', UUTE: 'УУТЭ', ISSUE: 'Неисправности', OPERATIONAL_DICTIONARY: 'Операционные справочники', SAVED_VIEW: 'Мои представления', READING_EXPORT: 'Мои экспорты показаний', DEVICE_LIST_EXPORT: 'Мои выгрузки реестра', INVENTORY_EXPORT: 'Мои фоновые выгрузки реестра' }
 const time = (value: string) => new Intl.DateTimeFormat('ru-RU', { dateStyle: 'short', timeStyle: 'medium', timeZone: 'Europe/Moscow' }).format(new Date(value))
 type Filters = { entityType: string; source: string; eventType: string; actor: string; precision: string; changedField: string; from: string; to: string }
 const empty: Filters = { entityType: '', source: '', eventType: '', actor: '', precision: '', changedField: '', from: '', to: '' }
@@ -58,7 +60,7 @@ export function HistoryPage() {
         {select('eventType', 'Событие', eventLabels)}
         {select('actor', 'Автор', { ME: 'Я', UNKNOWN: 'Неизвестен' })}
         {select('precision', 'Точность времени', { EXACT: 'Точное время операции', OBSERVATION_ONLY: 'Момент обнаружения' })}
-        {select('changedField', 'Изменённое поле', Object.fromEntries(Object.entries(fieldLabels).filter(([key]) => !['rows', 'sha256', 'format', 'reason', 'commandId', 'state', 'artifactId', 'snapshotSha256', 'importId'].includes(key))))}
+        {select('changedField', 'Изменённое поле', Object.fromEntries(Object.entries(fieldLabels).filter(([key]) => !['rows', 'sha256', 'format', 'reason', 'commandId', 'artifactId', 'snapshotSha256', 'importId'].includes(key))))}
         <label>От · МСК<input type="datetime-local" value={draft.from} onChange={event => setDraft({ ...draft, from: event.target.value })} /></label>
         <label>До · МСК, не включая<input type="datetime-local" value={draft.to} onChange={event => setDraft({ ...draft, to: event.target.value })} /></label>
         <div className="history-actions"><button className="primary" type="submit">Применить</button><button className="secondary" type="button" onClick={() => { setDraft(empty); setFilters(empty); setProblem(''); history.reset() }}>Сбросить</button></div>
@@ -112,7 +114,8 @@ function eventValue(event: HistoryEvent, side: 'before' | 'after', field: string
       if (typeof label === 'string') return label
     }
   }
-  if (field === 'dictionary' && typeof value === 'string') return operationalFieldLabels[value] ?? value
+  if (field === 'dictionary' && typeof value === 'string') return ({ ...operationalFieldLabels, ...issueDictionaryLabels } as Record<string, string>)[value] ?? value
+  if (event.entityType === 'ISSUE' && ['state', 'priority'].includes(field)) return issueValue(field, value)
   return display(value)
 }
 

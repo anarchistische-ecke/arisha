@@ -156,11 +156,11 @@ public class SavedViewService {
         var columns = "UUTES".equals(resource)
                     ? Set.of("ordinal", "zhes", "rso", "deviceCount", "reviewState", "calculatorNumber", "calculatorType", "siCode",
                         "contractNumber", "settlementCenter", "rawSheetAddress", "gupTekAddress", "twoKAddress", "twoKHeatCenterType",
-                        "eircErpAddress", "node", "scheme", "mappingSource", "reviewedAt", "sourceUpdatedAt", "sheetSource", "version")
+                        "eircErpAddress", "node", "scheme", "mappingSource", "reviewedAt", "sourceUpdatedAt", "sheetSource", "version", "issueFaultSummary", "issueRequiredAction", "issueVerificationResult", "issueMaterialNeed", "issueRequiredEquipment", "issueProcurementStatus", "issueWorkDateSummary")
                     : Set.of("serial", "type", "address", "verification", "attachmentCount");
         var legacyIdentity = "UUTES".equals(resource) ? Set.of("ordinal", "zhes", "rso") : Set.<String>of();
         if (source.get("collapsedGroups") != null) {
-            var groups = Set.of("calculator", "reference", "topology", "provenance");
+            var groups = Set.of("calculator", "reference", "topology", "provenance", "issues");
             if (!(source.get("collapsedGroups") instanceof List<?> collapsed) || collapsed.size() > groups.size()
                     || collapsed.stream().anyMatch(value -> !(value instanceof String) || !groups.contains(value))
                     || new HashSet<>(collapsed).size() != collapsed.size()) throw invalid("Неверный список свёрнутых групп.");

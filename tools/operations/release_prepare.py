@@ -332,9 +332,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('candidate', 'fallback', 'output', 'age', 'recipient', 'identity'):
         parser.add_argument('--' + name, required=True, type=Path)
-    for name in ('packet', 'decision', 'retirement', 'compatibility'): parser.add_argument('--' + name, type=Path)
+    for name in ('packet', 'decision', 'retirement', 'compatibility', 'upgrade'): parser.add_argument('--' + name, type=Path)
     args = parser.parse_args()
-    decisions = {name: getattr(args, name) for name in ('packet', 'decision', 'retirement', 'compatibility')}
+    decisions = {name: getattr(args, name) for name in ('packet', 'decision', 'retirement', 'compatibility', 'upgrade')}
     result = prepare(ROOT, args.candidate, args.fallback, args.output, args.age, args.recipient, args.identity, decisions)
     print(json.dumps({'status': result['status'], 'candidateImageId': result['preflight']['releases']['candidate']['imageId'],
         'validUntilUtc': result['validUntilUtc'], 'deploymentPerformed': False}))

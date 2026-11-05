@@ -225,6 +225,32 @@ class ReleasePreflightTest(unittest.TestCase):
                                 for call in guard.call_args_list))
             permit.assert_called_once()
 
+    def test_native_upgrade_pins_transitive_original_evidence_and_both_runtime_guards(self):
+        self.graph['services']['app']['environment']['VZLJOT_INVENTORY_ENABLED']='true'
+        decisions={}
+        for name in ('upgrade','compatibility'):
+            path=self.root/'artifacts/releases'/(name+'.json');path.write_text('SYNTHETIC');decisions[name]=path
+        old=self.root/'artifacts/releases/original-approved.json';old.write_text('SYNTHETIC ORIGINAL')
+        with patch.object(preflight,'upgrade_dependencies',return_value={str(old.relative_to(self.root)):sha(old)}), \
+                patch.object(preflight,'authorized_permit',return_value={'SYNTHETIC':True}) as permit, \
+                patch.object(preflight,'native_configuration') as guard:
+            self.prepare(decisions=decisions)
+            plan=json.loads((self.output/'preflight.json').read_bytes())
+            self.assertEqual(plan['nativeDecisionFiles'][str(old.relative_to(self.root))],sha(old))
+            self.assertEqual(guard.call_count,2);permit.assert_called_once()
+
+    def test_original_upgrade_dependency_cannot_change_during_preflight(self):
+        self.graph['services']['app']['environment']['VZLJOT_INVENTORY_ENABLED']='true'
+        decisions={}
+        for name in ('upgrade','compatibility'):
+            path=self.root/'artifacts/releases'/(name+'.json');path.write_text('SYNTHETIC');decisions[name]=path
+        old=self.root/'artifacts/releases/original-approved.json';old.write_text('SYNTHETIC ORIGINAL')
+        def changed(*args):old.write_text('CHANGED');return {'SYNTHETIC':True}
+        with patch.object(preflight,'upgrade_dependencies',return_value={str(old.relative_to(self.root)):sha(old)}), \
+                patch.object(preflight,'authorized_permit',side_effect=changed),patch.object(preflight,'native_configuration'):
+            with self.assertRaisesRegex(ValueError,'Native decisions changed'):self.prepare(decisions=decisions)
+        self.assertFalse(self.output.exists())
+
     def test_private_environment_and_safe_runtime_roles_delivery_are_required(self):
         (self.root / '.env.production').chmod(0o644)
         with self.assertRaisesRegex(ValueError, 'private'): self.prepare()

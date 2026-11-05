@@ -92,4 +92,12 @@ class SavedViewSettingsTest {
         assertThatThrownBy(() -> SavedViewService.settings("DEVICES", Map.of("collapsedGroups", List.of("calculator")))).isInstanceOf(ApiException.class);
         assertThatThrownBy(() -> SavedViewService.settings("UUTES", Map.of("columnOrder", List.of("node", "node")))).isInstanceOf(ApiException.class);
     }
+    @Test void retainsIssueSummaryLayoutSettingsOnlyForTheUuteRegistry() {
+        var settings=Map.<String,Object>of("collapsedGroups",List.of("issues","reference"),
+            "hiddenColumns",List.of("issueFaultSummary"),"columnOrder",List.of("issueMaterialNeed","issueFaultSummary"),
+            "columnWidths",Map.of("issueMaterialNeed",280));
+        assertThat(SavedViewService.settings("UUTES",settings)).containsAllEntriesOf(settings);
+        assertThatThrownBy(()->SavedViewService.settings("DEVICES",Map.of("hiddenColumns",List.of("issueFaultSummary")))).isInstanceOf(ApiException.class);
+    }
+
 }

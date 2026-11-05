@@ -154,6 +154,41 @@ class ProductionReleaseTest(unittest.TestCase):
         self.edit(original['stateFiles']['rollback'],lambda v:v.update(owner='PILOT'))
         with self.assertRaises(ValueError):self.permit()
 
+    def test_volume_cleanup_audit_is_pinned_and_cannot_claim_global_pruning(self):
+        path='artifacts/releases/container-volume-cleanup.json'
+        audit={'status':'VERIFIED','containerVolumesRemoved':['a'*64],
+            'dockerReachabilityVerified':True,'globalVolumePruneUsed':False}
+        self.fixture.write(self.root/path,audit)
+        self.edit(self.compat,lambda v:v.update(containerVolumeCleanup={'file':path,'sha256':sha(self.root/path)}))
+        self.permit()
+        self.fixture.write(self.root/path,audit|{'containerVolumesRemoved':['b'*64]})
+        with self.assertRaises(ValueError):self.permit()
+        self.fixture.write(self.root/path,audit)
+        for changed in (audit|{'globalVolumePruneUsed':True},audit|{'dockerReachabilityVerified':False},
+                        audit|{'containerVolumesRemoved':[]}):
+            self.fixture.write(self.root/path,changed)
+            self.edit(self.compat,lambda v:v['containerVolumeCleanup'].update(sha256=sha(self.root/path)))
+            with self.assertRaises(ValueError):self.permit()
+
+    def test_issue_evidence_must_be_bound_into_every_identical_full_state(self):
+        proof=read(self.root/self.compat)
+        issue={'counts':{'issue':1,'issue_comment':1,'issue_transition':3,'issue_command':6,
+                         'change_event':6,'outbox_event':6},'sha256':'a'*64,
+               'allFourPhasesIdentical':True,'authenticatedCreateEditWorkLogResolveReopen':True,
+               'originalResponseReplayAfterCandidateReturn':True,'staleWriteRefused':True}
+        proof['issueRetention']=issue
+        self.fixture.write(self.root/self.compat,proof)
+        with self.assertRaises(ValueError):self.permit()
+        for path in proof['stateFiles'].values():
+            self.edit(path,lambda v:v.update(issues={k:issue[k] for k in ('counts','sha256')}))
+        proof['stateSha256']={p:sha(self.root/n) for p,n in proof['stateFiles'].items()}
+        self.fixture.write(self.root/self.compat,proof)
+        self.permit()
+        for key,replacement in [('sha256','f'*64),('staleWriteRefused',False),
+                                ('counts',issue['counts']|{'issue_command':0})]:
+            self.fixture.write(self.root/self.compat,proof|{'issueRetention':issue|{key:replacement}})
+            with self.subTest(key=key),self.assertRaises(ValueError):self.permit()
+
     def test_legacy_retirement_requires_same_source_installation_and_explicit_review(self):
         original=read(self.root/self.retirement)
         for patch in [{'status':'RUNNING'},{'sourceIdentitySha256':'f'*64},{'installationId':str(__import__('uuid').uuid4())},

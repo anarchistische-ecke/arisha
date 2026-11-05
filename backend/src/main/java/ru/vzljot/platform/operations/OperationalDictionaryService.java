@@ -17,7 +17,8 @@ import ru.vzljot.platform.identity.AuthenticatedUser;
 @Service
 @PreAuthorize("hasAuthority('inventory.read')")
 public class OperationalDictionaryService {
-    static final Set<String> DICTIONARIES=OperationalProfileFields.DICTIONARIES;
+    static final Set<String> DICTIONARIES=java.util.stream.Stream.concat(OperationalProfileFields.DICTIONARIES.stream(),
+        java.util.stream.Stream.of("issueCategory","issueProcurement")).collect(java.util.stream.Collectors.toUnmodifiableSet());
     private final JdbcTemplate jdbc;
     private final OperationalActorGuard actors;
     private final HistoryWriter history;
@@ -58,11 +59,11 @@ public class OperationalDictionaryService {
             before,after,Map.of("reason",request.reason().strip()),Map.of()));
         return after;
     }
-    DictionaryEntry find(String dictionary,String code) {
+    public DictionaryEntry find(String dictionary,String code) {
         return jdbc.query("SELECT * FROM operational_dictionary WHERE dictionary_key=? AND entry_code=?",(rs,n)->
             new DictionaryEntry(dictionary,code,rs.getString("label"),rs.getBoolean("active"),rs.getInt("version"),rs.getTimestamp("updated_at").toInstant()),dictionary,code).stream().findFirst().orElse(null);
     }
-    boolean active(String dictionary,String code) {
+    public boolean active(String dictionary,String code) {
         return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM operational_dictionary WHERE dictionary_key=? AND entry_code=? AND active)",Boolean.class,dictionary,code));
     }
     static String normalize(String label) {return Normalizer.normalize(label,Normalizer.Form.NFKC).strip().replaceAll("(?U)\\s+"," ").toLowerCase(Locale.ROOT);}

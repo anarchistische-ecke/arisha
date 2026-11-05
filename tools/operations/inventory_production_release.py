@@ -59,6 +59,19 @@ def compatibility(root, path, candidate, rollback, inspect=docker_identity):
     require(value.get('scope') == 'FULL' and value.get('validationData') == 'SYNTHETIC')
     require(value.get('productionModified') is False and value.get('vendorSourceAccessed') is False)
     require(value.get('resourcesRemoved') is True and value.get('fixtureCanApproveSource') is False)
+    if 'containerVolumeCleanup' in value:
+        cleanup=value['containerVolumeCleanup']
+        require(isinstance(cleanup,dict) and set(cleanup)=={'file','sha256'})
+        cleanup_file=local_file(root,cleanup['file'])
+        require(sha(cleanup_file)==hash_value(cleanup['sha256']))
+        audit=read(cleanup_file)
+        require(set(audit)=={'status','containerVolumesRemoved','dockerReachabilityVerified','globalVolumePruneUsed'}
+            and audit['status']=='VERIFIED' and audit['dockerReachabilityVerified'] is True
+            and audit['globalVolumePruneUsed'] is False)
+        volumes=audit['containerVolumesRemoved']
+        require(isinstance(volumes,list) and 1<=len(volumes)<=128
+            and all(isinstance(v,str) and re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,254}',v) for v in volumes)
+            and len(set(volumes))==len(volumes))
     identity = saved_release(root, candidate, inspect)
     fallback = saved_release(root, rollback, inspect)
     require(identity != fallback)
@@ -77,6 +90,19 @@ def compatibility(root, path, candidate, rollback, inspect=docker_identity):
     require(isinstance(files, dict) and set(files) == STATES)
     require(isinstance(images, dict) and set(images) == STATES)
     require(len(set(files.values())) == len(STATES))
+    issue_retention=value.get('issueRetention')
+    if issue_retention is not None:
+        require(isinstance(issue_retention,dict) and set(issue_retention)=={
+            'counts','sha256','allFourPhasesIdentical','authenticatedCreateEditWorkLogResolveReopen',
+            'originalResponseReplayAfterCandidateReturn','staleWriteRefused'})
+        hash_value(issue_retention['sha256'])
+        expected_counts={'issue':1,'issue_comment':1,'issue_transition':3,'issue_command':6,
+                         'change_event':6,'outbox_event':6}
+        require(issue_retention['counts']==expected_counts
+                and all(type(v) is int for v in issue_retention['counts'].values()))
+        require(all(issue_retention[k] is True for k in (
+            'allFourPhasesIdentical','authenticatedCreateEditWorkLogResolveReopen',
+            'originalResponseReplayAfterCandidateReturn','staleWriteRefused')))
     for phase in STATES:
         state_file = local_file(root, files[phase])
         require(sha(state_file) == states[phase])
@@ -84,7 +110,10 @@ def compatibility(root, path, candidate, rollback, inspect=docker_identity):
         state = read(state_file)
         require(set(state) == {'installationId', 'owner', 'ownerEpoch', 'controlState', 'policySha256',
                               'nativeAuditValid', 'topologySha256', 'attachmentHistorySha256',
-                              'historyOutboxSha256', 'durableCountersSha256', 'pilotReadingPointer'})
+                              'historyOutboxSha256', 'durableCountersSha256', 'pilotReadingPointer'}
+                              | ({'issues'} if issue_retention is not None else set()))
+        if issue_retention is not None:
+            require(state['issues']=={k:issue_retention[k] for k in ('counts','sha256')})
         require(state['installationId'] == value['installationId'] and state['owner'] == 'FULL'
                 and state['controlState'] == 'PAUSED' and state['nativeAuditValid'] is True
                 and type(state['ownerEpoch']) is int and state['ownerEpoch'] > 0)
@@ -258,30 +287,32 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='command', required=True)
     build = commands.add_parser('prepare-permit')
-    for name in ('packet', 'decision', 'compatibility', 'retirement', 'candidate', 'rollback', 'output'):
+    for name in ('compatibility', 'candidate', 'rollback', 'output'):
         build.add_argument('--' + name, required=True)
+    for name in ('packet','decision','retirement','upgrade'):
+        build.add_argument('--'+name)
     build.add_argument('--env-file', default=str(ROOT / '.env.production'))
     check = commands.add_parser('preflight')
     check.add_argument('--release', required=True)
     check.add_argument('--compatibility')
-    for name in ('packet', 'decision', 'retirement', 'candidate', 'rollback'):
+    for name in ('packet', 'decision', 'retirement', 'candidate', 'rollback', 'upgrade'):
         check.add_argument('--' + name)
     check.add_argument('--env-file', default=str(ROOT / '.env.production'))
     args = parser.parse_args()
     require(sys.platform == 'linux')
     os.umask(0o077)
+    from inventory_image_upgrade import authorized_permit
+    decisions={key:getattr(args,key) for key in ('packet','decision','compatibility','retirement','upgrade')}
     if args.command == 'prepare-permit':
-        value = prepare(ROOT, args.packet, args.decision, args.compatibility, args.retirement,
-                        args.candidate, args.rollback, args.env_file)
+        value = authorized_permit(ROOT,decisions,args.candidate,args.rollback,args.env_file,docker_identity)
         result = write_permit(ROOT, ROOT / args.output, value)
     else:
         result = preflight(ROOT, args.release, full_controls(), args.compatibility)
         configuration = compose_configuration()
         expected = None
         if configuration.get('services', {}).get('app', {}).get('environment', {}).get('VZLJOT_INVENTORY_ENABLED') == 'true':
-            require(all((args.packet, args.decision, args.compatibility, args.retirement, args.candidate, args.rollback)))
-            expected = prepare(ROOT, args.packet, args.decision, args.compatibility, args.retirement,
-                               args.candidate, args.rollback, args.env_file)
+            require(all((args.compatibility,args.candidate,args.rollback)))
+            expected = authorized_permit(ROOT,decisions,args.candidate,args.rollback,args.env_file,docker_identity)
         result.update(native_configuration(ROOT, configuration, result['targetImageSha256'], expected))
     print(json.dumps(result, sort_keys=True))
 
