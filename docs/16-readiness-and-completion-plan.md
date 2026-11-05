@@ -44,19 +44,34 @@ bootstrap pass in 489.12 seconds, with preserved originals, FULL controls and al
 owned temporary resources removed. Full replacement-host acceptance remains open. These changes do not approve unresolved bindings or broader
 reading/report/business semantics.
 
-The [structured issue workflow and search](workspace/issue-workflow-verification-2026-11-05.md)
-is implemented in isolated branch `codex/readiness-issues-20261104`, source
-`422ad608f8e63c853d29d6da14625fdf4658b572`. Its complete gate passes 434 backend
-tests without skips, role boundaries, 153 discovery, 338 operator, 157 frontend
-and all 17 Chromium workflows. The 608 source files and six static assets match
-the frozen gate. Creation/editing, allowed transitions, work logs, draft-safe
-conflicts, board confirmation and INC/UUID global search/card reopening are verified.
-[Registry/card issue rollups and linked navigation](workspace/issue-rollups-2026-11-05.md)
-now pass the same gate, including exact counts, scoped filtering and resolution/
-reopening. The Linux image `0b821be7…` is BUILT_VERIFIED_NOT_DEPLOYED; live runtime
-remains V19 and no production issue record was created. Representative load,
-V20 native-permit/image/fallback/recovery compatibility, Sheet bridge and broader
-workflow acceptance remain unfinished.
+The [structured issue workflow, search and registry/card rollups](workspace/issue-workflow-verification-2026-11-05.md)
+are implemented on isolated branch `codex/readiness-issues-20261104`. Saved Linux
+candidate `359c34c2…`, runtime source `a8174da…`, passes its full gate: 437 backend
+tests without skips, roles, 153 discovery, 341 operator, 157 frontend and all 17
+Chromium workflows; 612 source files and six static assets match. Native FULL
+restart/current-V19 fallback/return passes in 344.10 seconds. The retained 182-row
+baseline/OPS/issue rehearsal passes in 393.26 seconds, preserving all original
+cells/approval instants, business rows and command/History/outbox evidence.
+
+Earlier expanded load failures exposed unnecessary exclusive edit/relation locks
+and a harness warm-up on the wrong process. The lock changes retain account and
+publication exclusion, proven by actual concurrent demotion/publication tests.
+Operator-only source `97485f3…` passes the same full gate with 613 source files
+and warms the exact measured process while both export claim fences are held.
+Its 25-account warm-load repeat passes in 438.31 seconds over twice measured
+source topology, 816 synthetic УУТЭ and 2,928 seeded issues. All 1,000 issue
+commands, 250 retries, 3,178 final issues and 50 workbooks reconcile. Device p95 is
+1.971 seconds; issue writes 1.874–1.949 seconds; 31-day readings 2.189 seconds.
+Margins are narrow. Earlier cold-start/load failures and separate warm-up/startup
+metrics remain retained; a cold first-page two-second target is not proven.
+
+Live production remains healthy V19 with 182 approved reviewed bindings, FULL
+ACTIVE refresh and no issue table (generation 419, no source error at the last
+check). All temporary drill resources are removed. Exact scoped unused project
+Maven-cache cleanup recovered 4.38 GB with image/container/volume inventories
+preserved. The candidate is not deployed. A guarded technical image-permit
+upgrade preserving the existing owner scope/date approval, populated recovery,
+Sheet bridge and broader workflow acceptance remain unfinished.
 
 The [reviewed УУТЭ baseline importer](workspace/reviewed-uute-baseline-import-2026-11-04.md)
 is live within V19. Its earlier retained-data rehearsal, fallback/return and

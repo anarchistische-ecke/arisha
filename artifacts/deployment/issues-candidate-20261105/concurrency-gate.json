@@ -1,0 +1,20 @@
+{
+  "sourceCommit": "922544e5cdedfa0465f0d0ec519632240d13461e",
+  "verification": "20261105T032440Z-bigwork-verify-06835ddcdbda",
+  "status": "PASS",
+  "backendTests": 436,
+  "backendSkipped": 0,
+  "discoveryTests": 153,
+  "operatorTests": 341,
+  "frontendTests": 157,
+  "browserWorkflows": 17,
+  "verifiedSourceFiles": 612,
+  "verifiedStaticFiles": 6,
+  "workspaceComparison": "MATCH",
+  "productionModified": false,
+  "concurrencyProofs": [
+    "distinct operators proceed concurrently",
+    "account administration remains exclusive",
+    "waiting actor is denied after demotion commits"
+  ]
+}

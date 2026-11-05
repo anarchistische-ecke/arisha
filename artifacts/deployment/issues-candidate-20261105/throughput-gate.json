@@ -1,0 +1,16 @@
+{
+  "sourceCommit": "a8174da640b174fb8c52583a9b0075349dd9d893",
+  "verification": "20261105T040857Z-bigwork-verify-80ef7e2560f1",
+  "status": "PASS",
+  "backendTests": 437,
+  "backendSkipped": 0,
+  "discoveryTests": 153,
+  "operatorTests": 341,
+  "frontendTests": 157,
+  "browserWorkflows": 17,
+  "verifiedSourceFiles": 612,
+  "verifiedStaticFiles": 6,
+  "workspaceComparison": "MATCH",
+  "productionModified": false,
+  "publicationRace": "creation waits for publication and rejects binding that becomes ambiguous"
+}

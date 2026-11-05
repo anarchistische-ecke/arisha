@@ -1,0 +1,35 @@
+{
+  "status": "VERIFIED",
+  "scope": "FULL",
+  "validationData": "SYNTHETIC",
+  "productionModified": false,
+  "vendorSourceAccessed": false,
+  "resourcesRemoved": true,
+  "candidateImageSha256": "0b821be7a8fbb84a9d06d15911a8f99c17747e4cf833b61bdeab66df86b22a37",
+  "rollbackImageSha256": "b63fb1da5b52bf1008577a796c0df9373efadfb32dc790e5baac01edd3982967",
+  "stateSha256": {
+    "before": "a603b240903afde4275543c81bc4722cea5715912fad9e6a9cc3e79934257ef4",
+    "candidateRestart": "a603b240903afde4275543c81bc4722cea5715912fad9e6a9cc3e79934257ef4",
+    "candidateReturn": "a603b240903afde4275543c81bc4722cea5715912fad9e6a9cc3e79934257ef4",
+    "rollback": "a603b240903afde4275543c81bc4722cea5715912fad9e6a9cc3e79934257ef4"
+  },
+  "issueRetention": {
+    "allFourPhasesIdentical": true,
+    "authenticatedCreateEditWorkLogResolveReopen": true,
+    "counts": {
+      "change_event": 6,
+      "issue": 1,
+      "issue_command": 6,
+      "issue_comment": 1,
+      "issue_transition": 3,
+      "outbox_event": 6
+    },
+    "originalResponseReplayAfterCandidateReturn": true,
+    "sha256": "9fec3a6bc97ad78c2919b9c623b6ff0a78d04b86c19dd5f509b858502c252b2d",
+    "staleWriteRefused": true
+  },
+  "elapsedSeconds": 202.97,
+  "completedAtUtc": "2026-11-05T03:00:58.049582+00:00",
+  "privateEvidence": "artifacts/releases/issues-native-full-20261105-r2/compatibility.json",
+  "operatorSourceCommit": "39bb091"
+}

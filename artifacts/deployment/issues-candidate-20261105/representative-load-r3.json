@@ -1,0 +1,212 @@
+{
+  "status": "PERFORMANCE_TARGET_FAILED",
+  "imageSha256": "359c34c2f259d18f363625d8c7f63760fc63da3bdbfab73d7c2f9b5c994484fb",
+  "productionModified": false,
+  "resourcesRemoved": true,
+  "elapsedSeconds": 434.35,
+  "issues": {
+    "allCommandsReconciled": true,
+    "baselineIssues": 2928,
+    "commandsPerNewIssue": 4,
+    "counts": {
+      "applicationIssues": 250,
+      "commandEventLinks": 1000,
+      "commands": 1000,
+      "comments": 250,
+      "history": 1000,
+      "issues": 3178,
+      "outbox": 1000,
+      "outboxEventLinks": 1000,
+      "transitions": 250,
+      "versionThree": 250
+    },
+    "replayedCreates": 250,
+    "validationData": "SYNTHETIC"
+  },
+  "interactive": {
+    "elapsedSeconds": 211.98,
+    "finishedEpoch": 1793853748.07428,
+    "passed": false,
+    "requestMix": "25 distinct TLS sessions; ten requests per route per account; new TLS connection per request",
+    "routes": {
+      "addressDetail": {
+        "maxMs": 1626.15,
+        "meanMs": 673.22,
+        "p95Ms": 1162.77,
+        "passed": true,
+        "requests": 250,
+        "targetMs": 2000
+      },
+      "addressNodes": {
+        "maxMs": 2683.08,
+        "meanMs": 858.11,
+        "p95Ms": 1537.39,
+        "passed": true,
+        "requests": 250,
+        "targetMs": 2000
+      },
+      "addresses": {
+        "maxMs": 2294.64,
+        "meanMs": 798.44,
+        "p95Ms": 1307.58,
+        "passed": true,
+        "requests": 250,
+        "targetMs": 2000
+      },
+      "deviceDetail": {
+        "maxMs": 2140.67,
+        "meanMs": 738.63,
+        "p95Ms": 1370.98,
+        "passed": true,
+        "requests": 250,
+        "targetMs": 2000
+      },
+      "devices": {
+        "maxMs": 3427.96,
+        "meanMs": 1158.14,
+        "p95Ms": 2133.37,
+        "passed": false,
+        "requests": 250,
+        "targetMs": 2000
+      },
+      "issueComment": {
+        "maxMs": 2687.63,
+        "meanMs": 1078.9,
+        "p95Ms": 1833.27,
+        "passed": true,
+        "requests": 250,
+        "targetMs": 2000
+      },
+      "issueComments": {
+        "maxMs": 1914.47,
+        "meanMs": 757.04,
+        "p95Ms": 1294.19,
+        "passed": true,
+        "requests": 250,
+        "targetMs": 2000
+      },
+      "issueCreate": {
+        "maxMs": 2619.83,
+        "meanMs": 1019.42,
+        "p95Ms": 1916.19,
+        "passed": true,
+        "requests": 250,
+        "targetMs": 2000
+      },
+      "issueDetail": {
+        "maxMs": 2066.71,
+        "meanMs": 726.62,
+        "p95Ms": 1289.65,
+        "passed": true,
+        "requests": 250,
+        "targetMs": 2000
+      },
+      "issueEdit": {
+        "maxMs": 2098.22,
+        "meanMs": 985.73,
+        "p95Ms": 1631.26,
+        "passed": true,
+        "requests": 250,
+        "targetMs": 2000
+      },
+      "issueHistory": {
+        "maxMs": 3201.16,
+        "meanMs": 878.18,
+        "p95Ms": 1435.89,
+        "passed": true,
+        "requests": 250,
+        "targetMs": 2000
+      },
+      "issueList": {
+        "maxMs": 2043.29,
+        "meanMs": 822.9,
+        "p95Ms": 1483.42,
+        "passed": true,
+        "requests": 250,
+        "targetMs": 2000
+      },
+      "issueRetry": {
+        "maxMs": 2122.95,
+        "meanMs": 892.41,
+        "p95Ms": 1529.7,
+        "passed": true,
+        "requests": 250,
+        "targetMs": 2000
+      },
+      "issueRollup": {
+        "maxMs": 1883.19,
+        "meanMs": 788.92,
+        "p95Ms": 1300.58,
+        "passed": true,
+        "requests": 250,
+        "targetMs": 2000
+      },
+      "issueTransition": {
+        "maxMs": 2760.37,
+        "meanMs": 1094.37,
+        "p95Ms": 1891.81,
+        "passed": true,
+        "requests": 250,
+        "targetMs": 2000
+      },
+      "nodeDetail": {
+        "maxMs": 1867.62,
+        "meanMs": 729.53,
+        "p95Ms": 1422.26,
+        "passed": true,
+        "requests": 250,
+        "targetMs": 2000
+      },
+      "readings31Days": {
+        "maxMs": 2485.61,
+        "meanMs": 1104.4,
+        "p95Ms": 2065.41,
+        "passed": true,
+        "requests": 250,
+        "targetMs": 5000
+      },
+      "uuteDetail": {
+        "maxMs": 2541.57,
+        "meanMs": 789.69,
+        "p95Ms": 1912.85,
+        "passed": true,
+        "requests": 250,
+        "targetMs": 2000
+      },
+      "uuteDevices": {
+        "maxMs": 2259.3,
+        "meanMs": 772.42,
+        "p95Ms": 1761.16,
+        "passed": true,
+        "requests": 250,
+        "targetMs": 2000
+      },
+      "uutes": {
+        "maxMs": 2621.03,
+        "meanMs": 932.15,
+        "p95Ms": 1864.84,
+        "passed": true,
+        "requests": 250,
+        "targetMs": 2000
+      }
+    },
+    "startedEpoch": 1793853536.0893576
+  },
+  "generation": {
+    "inventory": {
+      "jobs": 25,
+      "maxQueueToFinishSeconds": 320.051992,
+      "overlappedInteractive": 6,
+      "succeeded": 25
+    },
+    "readings": {
+      "jobs": 25,
+      "maxQueueToFinishSeconds": 320.042787,
+      "overlappedInteractive": 6,
+      "succeeded": 25
+    }
+  },
+  "verifiedInventoryWorkbooks": 25,
+  "verifiedReadingWorkbooks": 25,
+  "privateEvidence": "artifacts/releases/issues-representative-load-20261105-r3/representative-load.json"
+}

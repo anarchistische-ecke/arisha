@@ -1,0 +1,22 @@
+{
+  "status": "VERIFIED",
+  "scope": "TWO_EXACT_UNUSED_MAVEN_BUILD_CACHE_IDS",
+  "resourcesPreserved": true,
+  "freeBytesBefore": 3123761152,
+  "freeBytesAfter": 3450966016,
+  "recoveredBytes": 327204864,
+  "entries": [
+    {
+      "id": "22cih5sac7d2kvvpsc2t6vk7w",
+      "description": "mount / from exec /bin/sh -c mvn -q -DskipTests package",
+      "reclaimable": "true",
+      "shared": "false"
+    },
+    {
+      "id": "u2fo3vymnw0vyurrgxj7wiluk",
+      "description": "mount / from exec /bin/sh -c mvn -q -DskipTests package",
+      "reclaimable": "true",
+      "shared": "false"
+    }
+  ]
+}

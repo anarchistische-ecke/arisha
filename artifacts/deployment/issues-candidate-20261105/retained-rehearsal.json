@@ -1,0 +1,35 @@
+{
+  "validationData": "REAL_RETAINED_SOURCE_ISOLATED_REHEARSAL",
+  "nativePublicationExercised": false,
+  "productionModified": false,
+  "candidateImageSha256": "e9e6466d3302a5c6ac87af6548344e792110ee93cb31b773d32ae629804bc539",
+  "sourceCommit": "922544e5cdedfa0465f0d0ec519632240d13461e",
+  "operatorSha256": "32bffed242e40e2f1d9e5132e24eff90e867415a304a94372b2d3f7e0c39bc5a",
+  "issueCommandsAndEvidence": {
+    "counts": {
+      "issue": 1,
+      "issue_comment": 1,
+      "issue_transition": 3,
+      "issue_command": 6,
+      "change_event": 6,
+      "outbox_event": 6
+    },
+    "sha256": "12e28838704cf068aee8b2e6cf615c318207130067e0623618c9961ffb67847b"
+  },
+  "candidateRestartAllRowsAndEvidenceVerified": true,
+  "rollbackAllRowsAndEvidenceVerified": true,
+  "candidateReturnAllRowsAndEvidenceVerified": true,
+  "operationalProfileAuditAndReplaySurvivedFallback": true,
+  "rollbackImageSha256": "b63fb1da5b52bf1008577a796c0df9373efadfb32dc790e5baac01edd3982967",
+  "sharedImportHistoryVerified": true,
+  "result": "PASS",
+  "registeredUutes": 182,
+  "rawProvenanceReconciled": true,
+  "originalApprovalInstantsReconciled": true,
+  "idempotentReplayVerified": true,
+  "historyEvents": 182,
+  "outboxEvents": 182,
+  "elapsedSeconds": 242.54,
+  "resourcesRemoved": true,
+  "privateEvidence": "artifacts/releases/issues-retained-rehearsal-20261105-r2/execution.json"
+}

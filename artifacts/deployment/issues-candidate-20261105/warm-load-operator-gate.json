@@ -1,0 +1,21 @@
+{
+  "operatorSourceCommit": "97485f365fab37bc791f4dfd8bc79da5bec48477",
+  "runtimeSourceCommit": "a8174da640b174fb8c52583a9b0075349dd9d893",
+  "verification": "20261105T045334Z-bigwork-verify-16cc5f438710",
+  "status": "PASS",
+  "backendTests": 437,
+  "backendSkipped": 0,
+  "discoveryTests": 153,
+  "operatorTests": 341,
+  "frontendTests": 157,
+  "browserWorkflows": 17,
+  "verifiedSourceFiles": 613,
+  "verifiedStaticFiles": 6,
+  "workspaceComparison": "MATCH",
+  "runtimeRebuilt": false,
+  "measurement": "Warm exact measured process before releasing export claims; retain cold readiness and warm-up metrics separately",
+  "changedFiles": [
+    "tools/operations/export_claim_gate.py",
+    "tools/operations/representative_load_drill.py"
+  ]
+}

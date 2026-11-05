@@ -1,0 +1,18 @@
+{
+  "schema": 19,
+  "addresses": 40,
+  "nodes": 386,
+  "devices": 2247,
+  "reviewedUutes": 182,
+  "imports": 1,
+  "owner": "FULL",
+  "state": "ACTIVE",
+  "generation": 419,
+  "lastSourceError": null,
+  "sourceAgeSeconds": 44,
+  "issueTableExists": false,
+  "image": "sha256:b63fb1da5b52bf1008577a796c0df9373efadfb32dc790e5baac01edd3982967",
+  "containerHealth": "healthy",
+  "checkedAtUtc": "2026-11-05T05:07:38.144043+00:00",
+  "productionModified": false
+}

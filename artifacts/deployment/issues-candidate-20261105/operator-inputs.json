@@ -1,0 +1,19 @@
+{
+  "status": "MATCH",
+  "operatorSourceCommit": "97485f365fab37bc791f4dfd8bc79da5bec48477",
+  "runtimeSourceCommit": "a8174da640b174fb8c52583a9b0075349dd9d893",
+  "runtimeImage": "sha256:359c34c2f259d18f363625d8c7f63760fc63da3bdbfab73d7c2f9b5c994484fb",
+  "toolSha256": {
+    "native_full_rollback.py": "05901983c6334e5c4bebe7b20b988cdc003b663f05c5a7696e8c1b6224776a9b",
+    "inventory_production_release.py": "6f8317c1358b47d5f0f31c5c3460f429e985c27c9e68bd3c8ad0e7f6cebb45d4",
+    "issue_retention_fixture.py": "a2d6855299e1888c7633a3a982e68d781566b45b8950f8b5b1ae5b75cc71b7e4",
+    "representative_load_drill.py": "678663742f4ce09360623e559528fc0a1f5b57b9a1ba6350bbf3cd7662ef26ee",
+    "representative_requests.py": "bc51566273e60e89c8196c73fed276768f3b107450f16c3b63589cd3f88f8c6c",
+    "representative_fixture.py": "936b35adc6f830fe269373ac0b21ac1490ab4b72ab089493bccb376e146332d6",
+    "representative_issue_load.py": "dfff7f4d94f48657adeeceeffe6cc6cda0dc112988078a302da790179e8d1c08",
+    "export_claim_gate.py": "b70373ea717208833bc5fb9b041833f831ac6184cbb4e714432994ae75467e36"
+  },
+  "nativeFullProofSha256": "d6008083ef9963efde53599f9d792e3ee5120df6c569053ee423d732fa0ff04f",
+  "retainedProofSha256": "0d5fe2d751218f2c8aa88afe75255f9ce0af348926e9ecbf12a6752aa2c6f99d",
+  "warmLoadProofSha256": "8a55b82dfa299593e993b2c4ae6177ff4690de331919786ab5c1bd77948f11d3"
+}
