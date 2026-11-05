@@ -54,24 +54,24 @@ def seed_issues(drill, node, device):
     create = {'uuteId': UUTE, 'deviceId': device,
               'fields': {'description': 'Synthetic rollback issue', 'priority': 'HIGH'},
               'reason': 'Isolated image retention exercise'}
-    original = drill.checked('/api/v1/issues', 'POST', create, key='retention-create')
+    original = drill.checked('/api/v1/issues', 'POST', create, key='isolated-retention-create')
     issue_id = original['id']
     base = '/api/v1/issues/' + issue_id
     edit = {'expectedVersion': 0, 'changeAssignee': False,
             'changes': {'requiredAction': 'Synthetic retained action'},
             'reason': 'Exercise editable issue fields'}
-    edited = drill.checked(base, 'PATCH', edit, key='retention-edit')
+    edited = drill.checked(base, 'PATCH', edit, key='isolated-retention-edit')
     drill.checked(base + '/comments', 'POST', {
         'expectedVersion': 1, 'body': 'Synthetic immutable work log', 'workLog': True},
-        key='retention-comment')
+        key='isolated-retention-comment')
     for version, state in ((2, 'IN_PROGRESS'), (3, 'RESOLVED'), (4, 'IN_PROGRESS')):
         body = {'expectedVersion': version, 'state': state, 'reason': 'Synthetic workflow exercise'}
         if state == 'RESOLVED':
             body.update(resolutionSummary='Synthetic completed work', verificationResult='Synthetic checked')
-        current = drill.checked(base + '/transitions', 'POST', body, key='retention-state-' + str(version))
+        current = drill.checked(base + '/transitions', 'POST', body, key='isolated-retention-state-' + str(version))
     expected = {'id': issue_id, 'current': current,
-                'replays': [('/api/v1/issues', 'POST', create, 'retention-create', original),
-                            (base, 'PATCH', edit, 'retention-edit', edited)]}
+                'replays': [('/api/v1/issues', 'POST', create, 'isolated-retention-create', original),
+                            (base, 'PATCH', edit, 'isolated-retention-edit', edited)]}
     verify_issues(drill, expected)
     return expected
 
@@ -95,6 +95,6 @@ def verify_issues(drill, expected):
     # Deliberately stale *new* command must not overwrite the retained state.
     conflict = drill.checked(base, 'PATCH', {'expectedVersion': 0, 'changeAssignee': False,
         'changes': {'description': 'Must never be committed'}, 'reason': 'Stale synthetic probe'},
-        key='retention-stale', status=409)
+        key='isolated-retention-stale', status=409)
     require(conflict['code'] == 'ISSUE_VERSION_CONFLICT', 'Issue stale-write protection differs')
 
