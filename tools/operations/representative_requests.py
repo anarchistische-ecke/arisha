@@ -53,6 +53,7 @@ class Session:
 class Oracle:
     def __init__(self,data):
         self.data=data
+        self.issues_enabled=False
         self.end,self.hours=reading_period(data)
         self.days=data["readingDays"]
         self.device_nodes=defaultdict(list);self.node_devices=defaultdict(list)
@@ -171,6 +172,9 @@ def exercise(session,index,repeat,oracle):
     reading_number=(index%3)+1
     check('readings'+str(oracle.days)+'Days','/api/v1/devices/'+device_id(reading_number)+'/readings?'+urlencode({
         'start':START.isoformat(),'end':oracle.end.isoformat(),'limit':200,'channels':'t1,t2'}),lambda v:oracle.readings(v,reading_number))
+    if oracle.issues_enabled:
+        from representative_issue_load import exercise as issue_exercise
+        timings.update(issue_exercise(session,index,repeat))
     return timings
 
 

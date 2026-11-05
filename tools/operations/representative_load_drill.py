@@ -140,10 +140,13 @@ def execute(release,source_root,capture_directory,report_relative,reading_days=3
                 'VZLJOT_PILOT_AUTO_REFRESH_ENABLED':'false','APP_EXPORTS_WORKER_ENABLED':'false'})
             configure(private,drill,env,image);drill.database(image)
             if reading_days==31:
-                require(int(drill.sql("SELECT max(version::int) FROM flyway_schema_history WHERE success")) in (17,18,19),
-                        'Thirty-one-day load requires a reviewed V17/V18/V19 candidate')
+                require(drill.schema in (17,18,19,20),
+                        'Thirty-one-day load requires a reviewed V17/V18/V19/V20 candidate')
             password='Synthetic-Load-'+secrets.token_hex(16);password_hash=test_password_hash(password)
             drill.sql(identity_sql(str(uuid.uuid4()),password_hash));drill.sql(seed_sql(data,password_hash))
+            if drill.schema == 20:
+                from representative_issue_load import seed as seed_issues
+                seed_issues(drill.sql)
             require(int(drill.sql('SELECT count(*) FROM vz_device_ref WHERE active'))==data['devices'],'Seeded device corpus differs')
             require(int(drill.sql('SELECT count(*) FROM vz_node_equip_ref WHERE active'))==len(data['links']),'Seeded relationship corpus differs')
             drill.app(image,env);drill.proxy();drill.login(password)
@@ -156,6 +159,7 @@ def execute(release,source_root,capture_directory,report_relative,reading_days=3
             print(json.dumps({'check':'concurrentAdmission','queuedInventory':USERS,'queuedReadings':USERS,'result':'PASS'}),flush=True)
             env['APP_EXPORTS_WORKER_ENABLED']='true';configure(private,drill,env,image);drill.app(image,env)
             drill.login(password)
+            oracle.issues_enabled=drill.schema == 20
             samples=[]
             with ThreadPoolExecutor(max_workers=1) as pool:
                 monitor=pool.submit(observe_queues,drill,stop,samples)
@@ -175,6 +179,10 @@ def execute(release,source_root,capture_directory,report_relative,reading_days=3
             require(all(app['Config']['Env'].count(k+'='+env[k])==1 for k in ('SPRING_PROFILES_ACTIVE','VZLJOT_SQL_ENABLED',
                 'VZLJOT_INVENTORY_ENABLED','VZLJOT_PILOT_AUTO_REFRESH_ENABLED','APP_EXPORTS_WORKER_ENABLED')),'Runtime confinement/worker settings differ')
             require(saved_release(ROOT,release)==image,'Saved production image changed during load')
+            issue_evidence=None
+            if oracle.issues_enabled:
+                from representative_issue_load import reconcile as reconcile_issues
+                issue_evidence=reconcile_issues(drill.sql)
             drill.cleanup();drill=None
         result={'status':'VERIFIED' if interactive['passed'] else 'PERFORMANCE_TARGET_FAILED','validationData':'SYNTHETIC',
             'productionModified':False,'vendorSourceAccessed':False,'liveMappingApproved':False,
@@ -187,6 +195,7 @@ def execute(release,source_root,capture_directory,report_relative,reading_days=3
             'sourceSha256':sources,'queueSamplesSha256':sha(report/'queue-samples.json'),
             'verifiedJobsSha256':sha(report/'verified-jobs.json'),'elapsedSeconds':round(time.monotonic()-started,2),
             'completedAtUtc':datetime.now(timezone.utc).isoformat()}
+        if issue_evidence is not None:result['issues']=issue_evidence
         json_write(report/'representative-load.json',result);print(json.dumps(result),flush=True)
         require(interactive['passed'],'Representative load exceeded readiness performance targets')
         return result
