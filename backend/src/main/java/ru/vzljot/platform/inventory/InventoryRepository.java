@@ -317,12 +317,13 @@ class InventoryRepository {
 
     private void attachmentFilter(StringBuilder where, Boolean attached, AttachmentState state) {
         if (state != null) {
-            where.append(" AND (SELECT count(*) FROM vz_node_equip_ref ne WHERE ne.device_id = d.id AND ne.active)")
-                    .append(switch (state) {
-                        case UNATTACHED -> " = 0";
-                        case SINGLE -> " = 1";
-                        case MULTIPLE -> " > 1";
-                    });
+            if(state==AttachmentState.UNATTACHED)
+                where.append(" AND NOT EXISTS (SELECT 1 FROM vz_node_equip_ref ne WHERE ne.device_id=d.id AND ne.active)");
+            else
+                // Aggregate the active relation once, rather than executing a
+                // correlated count for every device in both page and total.
+                where.append(" AND d.id IN (SELECT ne.device_id FROM vz_node_equip_ref ne WHERE ne.active GROUP BY ne.device_id HAVING count(*)")
+                    .append(state==AttachmentState.SINGLE ? "=1)" : ">1)");
         } else if (attached != null) {
             where.append(attached ? " AND EXISTS" : " AND NOT EXISTS")
                     .append(" (SELECT 1 FROM vz_node_equip_ref ne WHERE ne.device_id = d.id AND ne.active)");

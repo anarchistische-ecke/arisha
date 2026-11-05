@@ -129,7 +129,9 @@ public class IssueService {
     private void relation(UUID uute,UUID device) {
         var installations=jdbc.queryForList("SELECT n.installation_id FROM uute_binding b JOIN vz_node_ref n ON n.id=b.node_id WHERE b.id=?",UUID.class,uute);
         if(installations.size()!=1)throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY,"ISSUE_UUTE_REQUIRED","Выберите УУТЭ с проверенным сопоставлением.");
-        jdbc.queryForObject("SELECT pg_advisory_xact_lock(7400941,?)",Object.class,installations.getFirst().hashCode());
+        // Relation readers coexist; topology publication/import still takes
+        // this installation fence exclusively before changing membership.
+        jdbc.queryForObject("SELECT pg_advisory_xact_lock_shared(7400941,?)",Object.class,installations.getFirst().hashCode());
         var rows=jdbc.queryForList("SELECT node_id FROM uute_binding WHERE id=? AND active AND review_state='REVIEWED' FOR SHARE",UUID.class,uute);
         if(rows.size()!=1)throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY,"ISSUE_UUTE_REQUIRED","Выберите действующий УУТЭ с проверенным сопоставлением.");
         if(device!=null && !Boolean.TRUE.equals(jdbc.queryForObject("""

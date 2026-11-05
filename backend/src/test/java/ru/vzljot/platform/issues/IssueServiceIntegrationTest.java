@@ -51,6 +51,7 @@ class IssueServiceIntegrationTest {
     @Autowired HistoryWriter writer;
     @Autowired OperationalDictionaryService dictionaries;
     @Autowired WebApplicationContext context;
+    @Autowired org.springframework.transaction.PlatformTransactionManager transactions;
     @MockitoBean Clock clock;
     UUID user,session,uute,device;
     AuthenticatedUser actor;
@@ -167,6 +168,41 @@ class IssueServiceIntegrationTest {
             assertThat(results.stream().filter(Issue.class::isInstance).count()).isEqualTo(1);
             assertThat(results).contains("ISSUE_VERSION_CONFLICT");assertThat(issues.get(first.id()).version()).isEqualTo(1);
         }
+    }
+
+    @Test void creationWaitsForExclusivePublicationAndRechecksReviewedBinding() throws Exception {
+        var installation=jdbc.queryForObject("SELECT n.installation_id FROM uute_binding b JOIN vz_node_ref n ON n.id=b.node_id WHERE b.id=?",UUID.class,uute);
+        var locked=new CountDownLatch(1);var release=new CountDownLatch(1);
+        var command=request("Synthetic publication race");
+        try(var executor=Executors.newFixedThreadPool(2)) {
+            var publication=executor.submit(()->new org.springframework.transaction.support.TransactionTemplate(transactions).execute(s->{
+                jdbc.queryForObject("SELECT pg_advisory_xact_lock(7400941,?)",Object.class,installation.hashCode());
+                jdbc.update("UPDATE uute_binding SET review_state='AMBIGUOUS' WHERE id=?",uute);
+                locked.countDown();
+                try {if(!release.await(10,TimeUnit.SECONDS))throw new IllegalStateException("Synthetic publication timed out");}
+                catch(InterruptedException interrupted) {Thread.currentThread().interrupt();throw new IllegalStateException(interrupted);}
+                return true;
+            }));
+            try {
+                assertThat(locked.await(5,TimeUnit.SECONDS)).isTrue();
+                var creation=executor.submit(()->{
+                    SecurityContextHolder.getContext().setAuthentication(UsernamePasswordAuthenticationToken.authenticated(actor,null,
+                        List.of(new SimpleGrantedAuthority("issues.edit"))));
+                    try {issues.create(actor,key(),command);return "UNEXPECTED_ALLOWED";}
+                    catch(ApiException denied) {return denied.code();}
+                    finally {SecurityContextHolder.clearContext();}
+                });
+                var deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(5);
+                while(!Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM pg_locks WHERE locktype='advisory' AND classid=7400941 AND objid=?::bigint AND mode='ShareLock' AND NOT granted)",Boolean.class,Integer.toUnsignedLong(installation.hashCode())))) {
+                    if(System.nanoTime()>deadline)throw new IllegalStateException("Issue creation did not wait on publication fence");
+                    Thread.sleep(10);
+                }
+                assertThat(creation.isDone()).isFalse();release.countDown();
+                assertThat(creation.get(5,TimeUnit.SECONDS)).isEqualTo("ISSUE_UUTE_REQUIRED");
+            } finally {release.countDown();}
+            assertThat(publication.get(5,TimeUnit.SECONDS)).isTrue();
+        } finally {jdbc.update("UPDATE uute_binding SET review_state='REVIEWED' WHERE id=?",uute);}
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM issue WHERE field_values->>'description'='Synthetic publication race'",Integer.class)).isZero();
     }
     IssueReadService.Filter filter(String q,String priority,String state,String from,String to,String due) {
         return new IssueReadService.Filter(q,null,null,null,priority,state,null,null,null,from,to,due);
