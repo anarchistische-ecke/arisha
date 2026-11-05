@@ -11,7 +11,7 @@ import ru.vzljot.platform.common.ApiException;
 import ru.vzljot.platform.identity.AuthenticatedUser;
 import ru.vzljot.platform.identity.RoleCode;
 
-/** Use the account administration lock so a revoked/demoted actor cannot commit a new edit. */
+/** Share the account administration fence; retain exclusive account/session row locks. */
 @Component
 public class OperationalActorGuard {
     private final JdbcTemplate jdbc;
@@ -20,7 +20,10 @@ public class OperationalActorGuard {
     @Transactional(propagation=Propagation.MANDATORY)
     public void lock(AuthenticatedUser actor,String permission) {
         if(actor==null)throw new ApiException(HttpStatus.UNAUTHORIZED,"AUTHENTICATION_REQUIRED","Требуется вход в систему.");
-        jdbc.queryForObject("SELECT pg_advisory_xact_lock(761330182)",Object.class);
+        // Different operators may edit concurrently. Account administration takes
+        // this same fence exclusively, so demotion/revocation still serializes
+        // before permission validation and no newly revoked edit can commit.
+        jdbc.queryForObject("SELECT pg_advisory_xact_lock_shared(761330182)",Object.class);
         var now=Timestamp.from(clock.instant());
         var users=jdbc.queryForList("""
             SELECT u.id FROM app_user u JOIN application_session s ON s.user_id=u.id
