@@ -444,3 +444,10 @@ dialog.inspector-backdrop::backdrop { background: rgba(15,28,23,.28); backdrop-f
 .operational-conflict-field dt { color: var(--muted); font-size: 11px; }
 .operational-conflict-field dd { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .operational-conflict-field select { width: 100%; min-width: 0; margin-top: 5px; }
+
+.healthy-banner { background: #f0f7f2; border-color: #bfd8c8; }
+.healthy-banner .banner-icon { border-color: #4f946e; color: #286b45; }
+.healthy-banner p { color: #496854; }
+.refresh-evidence { padding-bottom: 12px; }
+.refresh-evidence + .refresh-evidence { border-top: 1px solid var(--line); }
+.refresh-evidence h3 { margin: 0; font-size: 14px; }

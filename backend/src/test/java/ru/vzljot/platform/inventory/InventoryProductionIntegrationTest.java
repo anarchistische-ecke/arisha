@@ -69,6 +69,7 @@ class InventoryProductionIntegrationTest {
     @Autowired InventorySnapshotPublisher publisher;@Autowired InventoryDiagnosticsRepository diagnostics;
     @Autowired IdentityService identity;@Autowired PasswordEncoder encoder;@Autowired PilotSnapshotStore pilot;
     @Autowired PilotProperties pilotProperties;@Autowired ObjectMapper json;
+    @Autowired IntegrationStatusService integrationHealth;
     @MockitoBean Clock clock;@MockitoBean VzljotSqlConnection sql;
     @MockitoBean(name="inventoryProductionSource") InventorySourceGateway source;
     Instant now;AuthenticatedUser actor;
@@ -236,6 +237,41 @@ class InventoryProductionIntegrationTest {
             assertThat(browser.request("POST",route("pause"),control(browser.proof("inventory.pause"),1),true).statusCode()).isEqualTo(200);
             assertThat(browser.request("POST",route("resume"),control(browser.proof("inventory.resume"),2),true).statusCode()).isEqualTo(200);
             assertThat(audits()).isEqualTo(3);assertThat(jdbc.queryForObject("SELECT epoch FROM inventory_publication_owner",Long.class)).isEqualTo(3);
+        }
+    }
+
+    @Test void sharedHealthUsesRealFullAuthorityAndSeparateReadingsWithoutVendorCallsOrWrites() throws Exception {
+        publish(handoff());
+        var current=integrationHealth.status();
+        assertThat(current.refreshes()).extracting(IntegrationRefreshHealth.Refresh::code).containsExactly("FULL_INVENTORY","PILOT_READINGS");
+        assertThat(current.refreshes().getFirst().mode()).isEqualTo("MANUAL");
+        assertThat(current.refreshes().getFirst().reasonCode()).isEqualTo("FULL_AUTOMATIC_DISABLED");
+        assertThat(current.refreshes().getFirst().monitoredInstallations()).isEqualTo(1);
+        jdbc.update("UPDATE inventory_snapshot_state SET last_error='private-full-source-detail' WHERE installation_id=?",INSTALLATION);
+        clearInvocations(source,sql);
+        long events=jdbc.queryForObject("SELECT count(*) FROM change_event",Long.class);
+        try(var browser=new Browser()) {
+            assertThat(browser.request("GET","/api/v1/integration-health",null,true).statusCode()).isEqualTo(401);
+            browser.login();
+            var response=browser.request("GET","/api/v1/integration-health",null,true);
+            assertThat(response.statusCode()).isEqualTo(200);
+            var value=json.readTree(response.body());
+            assertThat(value.path("state").asString()).isEqualTo("UNAVAILABLE");
+            assertThat(value.path("refreshes").get(0).path("reasonCode").asString()).isEqualTo("FULL_REFRESH_FAILED");
+            assertThat(value.path("refreshes").get(1).path("state").asString()).isEqualTo("PILOT");
+            assertThat(response.body()).doesNotContain("private-full-source-detail","fixture.host","fixture_reader",INSTALLATION.toString(),permitHash);
+            jdbc.update("UPDATE inventory_snapshot_state SET last_error=NULL WHERE installation_id=?",INSTALLATION);
+            jdbc.update("UPDATE pilot_refresh_status SET last_error='private-reading-source-detail' WHERE id=1");
+            response=browser.request("GET","/api/v1/integration-health",null,true);
+            assertThat(json.readTree(response.body()).path("connectors").get(0).path("reasonCode").asString()).isEqualTo("PILOT_REFRESH_FAILED");
+            assertThat(response.body()).doesNotContain("private-reading-source-detail");
+            jdbc.update("UPDATE user_role SET role_code='VIEWER' WHERE user_id=?",actor.userId());
+            response=browser.request("GET","/api/v1/integration-health",null,true);
+            assertThat(response.statusCode()).isEqualTo(200);
+            assertThat(response.body()).doesNotContain("private-reading-source-detail","private-full-source-detail",INSTALLATION.toString(),permitHash);
+            assertThat(browser.request("GET","/api/v1/administration/integration-health",null,true).statusCode()).isEqualTo(403);
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM change_event",Long.class)).isEqualTo(events);
+            verifyNoInteractions(source,sql);
         }
     }
 

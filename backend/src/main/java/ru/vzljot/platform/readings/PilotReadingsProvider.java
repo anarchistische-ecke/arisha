@@ -39,7 +39,7 @@ public class PilotReadingsProvider implements ReadingsProvider {
         if (!times[0].equals(properties.start()) || !times[1].equals(properties.end()))
             throw UnavailableReadingsProvider.unavailable();
         var warnings=new ArrayList<Warning>();
-        warnings.add(new Warning("PILOT_SNAPSHOT", "Пилотный снимок Vzljot: обновляется администратором. Показаны исходные SourceTime в МСК без сдвига; смысл границ интервала ещё проверяется."));
+        warnings.add(new Warning("PILOT_SNAPSHOT", "Пилотный архив Vzljot. Состояние обновления показано в разделе «Интеграции». Показаны исходные SourceTime в МСК без сдвига; смысл границ интервала ещё проверяется."));
         warnings.add(new Warning("QUALITY_NOT_DECODED", "Флаги качества прибора не расшифрованы: числовые значения имеют качество UNKNOWN, а не OK."));
         if(times[2].isBefore(clock.instant().minusSeconds(600))) warnings.add(new Warning("PILOT_SNAPSHOT_OLD", "Снимок получен более 10 минут назад; это сохранённые данные, не текущий опрос Vzljot."));
         return new Channels(device.id(),device.vzljotDeviceId(),CHANNELS,List.of("RAW_HOURLY"),

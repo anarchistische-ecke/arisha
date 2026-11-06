@@ -25,7 +25,7 @@ export function PilotPanel({ onRefresh }: { onRefresh: () => void }) {
     try {
       if (refresh) {
         const result = await api<Result>('/administration/pilot/refresh', { method: 'POST' })
-        setMessage(`Снимок обновлён: ${result.devices} приборов, ${result.readings} архивных строк. ${healthTime(result.observedAt)}`)
+        setMessage(`Пилотные показания обновлены: ${result.devices} приборов, ${result.readings} архивных строк. ${healthTime(result.observedAt)}`)
       } else {
         setCandidates(await api<Candidate[]>('/administration/pilot/candidates'))
       }
@@ -33,12 +33,12 @@ export function PilotPanel({ onRefresh }: { onRefresh: () => void }) {
     finally { setBusy(false); onRefresh() }
   }
   return <section className="panel health-panel" aria-label="Пилот Vzljot">
-    <h2>Пилот: СПТ940</h2>
-    <p>До трёх приборов, до семи дней, температуры t1/t2. Архив сохраняется локально; запись в Vzljot не выполняется.</p>
+    <h2>Пилотные показания: СПТ940</h2>
+    <p>До трёх приборов, до 31 дня, температуры t1/t2. Архив сохраняется локально; запись в Vzljot не выполняется.</p>
     {settings && <p>{settings.enabled ? `Приборы: ${settings.deviceIds.join(', ')}. ${healthTime(settings.start)} — ${healthTime(settings.end)}.`
       : 'Пилот отключён. Для настройки выберите прибор и период вместе с администратором сервера.'}</p>}
     <button className="secondary" disabled={busy} onClick={() => void run(false)}>Найти приборы СПТ940</button>{' '}
-    <button className="secondary" disabled={busy || !settings?.enabled} onClick={() => void run(true)}>{busy ? 'Запрос выполняется…' : 'Обновить пилотный снимок'}</button>
+    <button className="secondary" disabled={busy || !settings?.enabled} onClick={() => void run(true)}>{busy ? 'Запрос выполняется…' : 'Обновить пилотные показания'}</button>
     {problem && <p className="alert error" role="alert">{problem}</p>}
     {message && <p role="status">{message}</p>}
     {candidates && <><p>Первые 25 подходящих приборов; автоматический выбор не выполняется.</p>

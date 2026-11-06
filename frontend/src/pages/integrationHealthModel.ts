@@ -34,9 +34,13 @@ export type HealthView = ReturnType<typeof useIntegrationStatus>
 export function statusLabel({ health, failed }: HealthView) {
   if (failed) return 'Статус неизвестен'
   if (!health) return 'Проверяем состояние…'
-  return { PILOT: 'Пилотный снимок Vzljot', DISABLED: 'Интеграции отключены', STALE: 'Снимок устарел', UNAVAILABLE: 'Интеграции недоступны' }[health.state]
+  return { HEALTHY: 'Обновления работают', PILOT: 'Есть данные с ручным обновлением', DEGRADED: 'Обновления требуют внимания', UNKNOWN: 'Состояние обновления неизвестно', DISABLED: 'Интеграции отключены', STALE: 'Данные устарели', UNAVAILABLE: 'Интеграции недоступны' }[health.state]
 }
 
 export function healthTime(value?: string | null) {
   return value ? new Intl.DateTimeFormat('ru-RU', { dateStyle: 'short', timeStyle: 'medium', timeZone: 'Europe/Moscow' }).format(new Date(value)) + ' МСК' : 'Нет подтверждённых данных'
+}
+
+export function healthTone(state?: IntegrationStatus['state'], failed = false) {
+  return failed || !state || state === 'UNKNOWN' ? 'warning' : state === 'UNAVAILABLE' ? 'error' : state === 'HEALTHY' ? '' : 'warning'
 }

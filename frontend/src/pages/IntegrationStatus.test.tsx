@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { api, type IntegrationStatus, type Session } from '../api/client'
 import { IntegrationStatusPage } from './IntegrationStatus'
@@ -10,7 +10,7 @@ import { Workspace } from './Workspace'
 vi.mock('../api/client', () => ({ api: vi.fn() }))
 const mockApi = vi.mocked(api)
 const health: IntegrationStatus = {
-  checkedAt: '2026-09-21T12:00:00Z', state: 'DISABLED',
+  checkedAt: '2026-09-21T12:00:00Z', state: 'DISABLED', refreshes: [],
   connectors: [
     { code: 'VZLJOT_READ', state: 'DISABLED', reasonCode: 'DISABLED_BY_CONFIGURATION' },
     { code: 'VZLJOT_WRITE', state: 'DISABLED', reasonCode: 'WRITE_GATE_LOCKED' },
@@ -85,4 +85,44 @@ it('keeps requested unimplemented connectors unavailable and displays mixed stal
   expect(screen.getByText(/рабочий адаптер ещё не реализован/)).toBeInTheDocument()
   expect(screen.getByRole('heading', { name: 'Снимок содержит учебные данные' })).toBeInTheDocument()
   expect(screen.getByText('Есть наблюдения старше 10 минут')).toBeInTheDocument()
+})
+
+it('shows automatic FULL inventory and independent reading freshness with disabled optional writes', () => {
+  const value: IntegrationStatus = { ...health, state: 'HEALTHY',
+    connectors: [{ code: 'VZLJOT_READ', state: 'HEALTHY', reasonCode: 'FULL_SNAPSHOT_CURRENT' }, ...health.connectors.slice(1)],
+    refreshes: [
+      { code: 'FULL_INVENTORY', mode: 'AUTOMATIC', state: 'HEALTHY', reasonCode: 'FULL_SNAPSHOT_CURRENT', monitoredInstallations: 2, sourceAgeSeconds: 45.9, staleAfterSeconds: 180 },
+      { code: 'PILOT_READINGS', mode: 'AUTOMATIC', state: 'HEALTHY', reasonCode: 'PILOT_AUTOMATIC_CURRENT', monitoredInstallations: 1, sourceAgeSeconds: 121, staleAfterSeconds: 300 },
+    ],
+  }
+  render(<IntegrationStatusPage view={{ health: value, failed: false, refresh: vi.fn() }} />)
+  const full = within(screen.getByRole('article', { name: 'Полный реестр Vzljot' }))
+  const readings = within(screen.getByRole('article', { name: 'Пилотные показания СПТ940' }))
+  expect(full.getByText('Автоматическое обновление')).toBeInTheDocument()
+  expect(full.getByText('45 с назад на момент проверки')).toBeInTheDocument()
+  expect(full.getByText('3 мин')).toBeInTheDocument()
+  expect(readings.getByText('5 мин')).toBeInTheDocument()
+  expect(readings.getByText(/сам архив относится к сегодняшнему дню/)).toBeInTheDocument()
+  expect(screen.getAllByText('Отключено')).toHaveLength(2)
+  expect(screen.getByText(/Обновления работают/)).toBeInTheDocument()
+  expect(screen.queryByText(/Обновление вручную; текущее соединение/)).not.toBeInTheDocument()
+})
+
+it('preserves a failed FULL lane alongside healthy readings and labels paused manual evidence', () => {
+  const refreshes: IntegrationStatus['refreshes'] = [
+    { code: 'FULL_INVENTORY', mode: 'MANUAL', state: 'DEGRADED', reasonCode: 'FULL_PAUSED', monitoredInstallations: 1, sourceAgeSeconds: null, staleAfterSeconds: 180 },
+    { code: 'PILOT_READINGS', mode: 'AUTOMATIC', state: 'HEALTHY', reasonCode: 'PILOT_AUTOMATIC_CURRENT', monitoredInstallations: 1, sourceAgeSeconds: 15, staleAfterSeconds: 300 },
+  ]
+  const view = { health: { ...health, state: 'DEGRADED' as const, refreshes }, failed: false, refresh: vi.fn() }
+  const { rerender } = render(<IntegrationStatusPage view={view} />)
+  expect(within(screen.getByRole('article', { name: 'Полный реестр Vzljot' })).getByText('Ручное обновление')).toBeInTheDocument()
+  expect(screen.getByText(/Обновление полного реестра приостановлено/)).toBeInTheDocument()
+  expect(screen.getByText('Нет подтверждённых данных')).toBeInTheDocument()
+  rerender(<IntegrationStatusPage view={{ ...view, health: { ...view.health, state: 'UNAVAILABLE', refreshes: [
+    { ...refreshes[0], state: 'UNAVAILABLE', reasonCode: 'FULL_REFRESH_FAILED' }, refreshes[1],
+  ] } }} />)
+  expect(screen.getByText(/Обновление полного реестра не удалось/)).toBeInTheDocument()
+  expect(within(screen.getByRole('article', { name: 'Пилотные показания СПТ940' })).getByText('Работает')).toBeInTheDocument()
+  rerender(<IntegrationStatusPage view={{ ...view, failed: true }} />)
+  expect(screen.getByRole('alert')).toHaveTextContent('Ниже показан последний полученный ответ')
 })

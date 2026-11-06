@@ -2082,21 +2082,38 @@ export interface components {
             /** Format: date-time */
             observedAt: string;
         };
+        /**
+         * @description Local refresh evidence only, not a live connection probe. Known failure takes precedence over stale/degraded, unknown, manual pilot and healthy states. Disabled optional connectors do not degrade active refreshes.
+         * @enum {string}
+         */
+        IntegrationRefreshState: "DISABLED" | "HEALTHY" | "PILOT" | "UNKNOWN" | "DEGRADED" | "STALE" | "UNAVAILABLE";
+        /** @enum {string} */
+        IntegrationReasonCode: "DISABLED_BY_CONFIGURATION" | "LIVE_ADAPTER_NOT_IMPLEMENTED" | "WRITE_GATE_LOCKED" | "SOURCE_READ_DISABLED" | "PILOT_NOT_REFRESHED" | "PILOT_REFRESH_FAILED" | "PILOT_SNAPSHOT_ONLY" | "PILOT_AUTOMATIC_CURRENT" | "PILOT_CLOCK_INVALID" | "PILOT_REFRESH_STALE" | "FULL_OWNER_CONFLICT" | "FULL_ACTIVATION_CONFLICT" | "FULL_SNAPSHOT_INVALID" | "FULL_REFRESH_FAILED" | "FULL_CLOCK_INVALID" | "FULL_PAUSED" | "FULL_AUTOMATIC_DISABLED" | "FULL_REFRESH_STALE" | "FULL_LEASE_EXPIRED" | "FULL_RUNTIME_MISSING" | "FULL_RUNTIME_EPOCH_MISMATCH" | "FULL_EPOCH_MISMATCH" | "FULL_NOT_REFRESHED" | "FULL_STATE_UNKNOWN" | "FULL_SNAPSHOT_CURRENT";
+        IntegrationRefresh: {
+            /** @enum {string} */
+            code: "FULL_INVENTORY" | "PILOT_READINGS";
+            /** @enum {string} */
+            mode: "AUTOMATIC" | "MANUAL" | "DISABLED";
+            state: components["schemas"]["IntegrationRefreshState"];
+            reasonCode: components["schemas"]["IntegrationReasonCode"];
+            /** Format: int64 */
+            monitoredInstallations: number;
+            /** @description Maximum age of successful current-epoch FULL publication, or the pilot reading publication age, at checkedAt. Null means unavailable or future evidence; attempts never renew success age. */
+            sourceAgeSeconds: number | null;
+            /** @enum {integer} */
+            staleAfterSeconds: 180 | 300;
+        };
         IntegrationStatus: {
             /** Format: date-time */
             checkedAt: string;
-            /**
-             * @description Unavailable requested connector or unknown freshness takes precedence over stale snapshot, then disabled connectors. PILOT means a manually captured limited snapshot; it does not assert current external availability.
-             * @enum {string}
-             */
-            state: "DISABLED" | "STALE" | "UNAVAILABLE" | "PILOT";
+            state: components["schemas"]["IntegrationRefreshState"];
+            /** @description Independent FULL topology and allowlisted pilot reading refresh. Every monitored FULL installation is included in the aggregate. No identifiers, source payloads or raw errors are returned. This request only reads local PostgreSQL, at one consistent snapshot, and never refreshes the vendor or changes ownership/schedules. */
+            refreshes: components["schemas"]["IntegrationRefresh"][];
             connectors: {
                 /** @enum {string} */
                 code: "VZLJOT_READ" | "VZLJOT_WRITE" | "GOOGLE_SHEETS";
-                /** @enum {string} */
-                state: "DISABLED" | "UNAVAILABLE" | "PILOT";
-                /** @enum {string} */
-                reasonCode: "DISABLED_BY_CONFIGURATION" | "LIVE_ADAPTER_NOT_IMPLEMENTED" | "WRITE_GATE_LOCKED" | "PILOT_NOT_REFRESHED" | "PILOT_REFRESH_FAILED" | "PILOT_SNAPSHOT_ONLY";
+                state: components["schemas"]["IntegrationRefreshState"];
+                reasonCode: components["schemas"]["IntegrationReasonCode"];
             }[];
             /** @description Active rows across Address, Node, MeasureScheme, Equip and NodeEquip; not a UUTE/device count. Observation timestamps describe local evidence age, not last successful complete refresh or last source modification. Synthetic records use the reserved development installation UUID. */
             snapshot: {

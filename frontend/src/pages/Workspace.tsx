@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { api, type IntegrationHealth, type Problem, type Session } from '../api/client'
 import { Mark } from '../components/Mark'
 import { DeviceRegistry, UuteRegistry } from './InventoryPages'
-import { IntegrationBanner, IntegrationStatusPage } from './IntegrationStatus'
-import { healthTime, statusLabel, useIntegrationStatus, type HealthView } from './integrationHealthModel'
+import { IntegrationBanner, IntegrationConnectors, IntegrationStatusPage } from './IntegrationStatus'
+import { healthTime, healthTone, statusLabel, useIntegrationStatus, type HealthView } from './integrationHealthModel'
 import { JobsTray } from './JobsTray'
 import { AddressPage } from './AddressPage'
 import { GlobalSearch, type SearchTarget } from './GlobalSearch'
@@ -83,7 +83,7 @@ export function Workspace({ session, onSignedOut }: { session: Session; onSigned
           ))}
         </nav>
         <button className="integration-summary" onClick={() => navigate('integrations')} aria-label={`Состояние интеграций: ${statusLabel(integrationStatus)}`}>
-          <span className={`status-dot ${integrationStatus.failed || integrationStatus.health?.state === 'UNAVAILABLE' ? 'error' : 'warning'}`} aria-hidden="true" />
+          <span className={`status-dot ${healthTone(integrationStatus.health?.state, integrationStatus.failed)}`} aria-hidden="true" />
           <span><strong>Интеграции</strong><small>{statusLabel(integrationStatus)}</small></span>
         </button>
       </aside>
@@ -99,7 +99,7 @@ export function Workspace({ session, onSignedOut }: { session: Session; onSigned
         {page === 'history' && <HistoryPage />}
         {page === 'issues' && <IssuesPage key={searchTarget ? `${searchTarget.id}:${searchTarget.revision}` : issueScope ? `scope:${issueScope.revision}` : 'issues'} initialScope={issueScope ?? undefined} initialDetailId={searchTarget?.kind === 'ISSUE' ? searchTarget.id : undefined} session={session} onUute={id => navigate('uutes', { kind: 'UUTE', id })} onDevice={id => navigate('devices', { kind: 'DEVICE', id })} />}
         {page === 'reports' && <ModulePage page={page} />}
-        {page === 'admin' && <AdminPage session={session} />}
+        {page === 'admin' && <AdminPage session={session} view={integrationStatus} />}
       </main>
     </div>
   )
@@ -158,7 +158,7 @@ function ModulePage({ page }: { page: 'issues' | 'reports' }) {
   return <><div className="page-heading"><div><p className="breadcrumbs">Главная / {copy.title}</p><h1>{copy.title}</h1><p>{copy.description}</p></div><span className="phase-pill">{copy.phase}</span></div><section className="panel module-empty"><div className="module-symbol">◇</div><h2>Модуль подготовлен</h2><p>Пустое состояние показано намеренно: реальные внешние данные не используются до завершения проверки и сопоставления.</p></section></>
 }
 
-function AdminPage({ session }: { session: Session }) {
+function AdminPage({ session, view }: { session: Session; view: HealthView }) {
   const [health, setHealth] = useState<IntegrationHealth | null>(null)
   const [problem, setProblem] = useState<Problem | null>(null)
   useEffect(() => {
@@ -175,12 +175,9 @@ function AdminPage({ session }: { session: Session }) {
     {session.permissions.includes('integrations.manage') && <OperationalDashboard />}
     {problem && <div className="alert error" role="alert">{problem.detail}</div>}
     {session.permissions.includes('integrations.manage') && <section className="panel admin-panel"><div className="panel-heading"><div><p className="eyebrow dark">БЕЗОПАСНОСТЬ</p><h2>Интеграции</h2></div></div>
-      {!health ? <p className="muted">{problem ? 'Сведения недоступны.' : 'Загружаем состояние…'}</p> : <div className="capability-list">
-        <p className="muted">Переключатели конфигурации не подтверждают работоспособность подключения.</p>
-        <IntegrationRow name="Vzljot / MSSQL · чтение" enabled={health.vzljotReadEnabled} />
-        <IntegrationRow name="Vzljot / MSSQL · запись" enabled={health.vzljotWriteEnabled} locked />
-        <IntegrationRow name="Google Sheet · синхронизация" enabled={health.googleSheetsEnabled} />
-      </div>}
+      {view.failed && <p className="alert error" role="alert">Состояние обновлений неизвестно. Последние сведения могут быть устаревшими.</p>}
+      <IntegrationConnectors view={view} />
+      <p className="muted">Показаны результаты обновлений. Подробности полного реестра и пилотных показаний — в разделе «Интеграции».</p>
       <div className="safety-note"><strong>Запись во Vzljot заблокирована кодом конфигурации.</strong><p>Её нельзя включить переменной окружения до реализации и проверки отдельного capability-gate.</p></div>
     </section>}
     {health && <section className="panel health-panel"><h2>Сохранённая диагностика</h2>
@@ -201,10 +198,6 @@ function AdminPage({ session }: { session: Session }) {
         <p>Проверено: {healthTime(capability.checkedAt)}</p><pre>{capability.evidence}</pre>
       </details>)}
     </section>}</>
-}
-
-function IntegrationRow({ name, enabled, locked = false }: { name: string; enabled: boolean; locked?: boolean }) {
-  return <div className="integration-row"><span className="status-dot warning" /><strong>{name}</strong><span className="state-pill">{locked ? 'Заблокировано' : enabled ? 'Подключение запрошено' : 'Отключено'}</span>{locked && <span className="lock-note">зафиксировано</span>}</div>
 }
 
 function roleLabel(role?: string) {

@@ -23,7 +23,7 @@ import ru.vzljot.platform.integration.IntegrationStatusService;
 import ru.vzljot.platform.readings.ReadingsService;
 
 /** Actual default deadline, transactions and host-monitor SQL; synthetic source only. */
-@SpringBootTest(properties={"app.exports.worker-enabled=false","app.bootstrap-admin.enabled=false",
+@SpringBootTest(properties={"app.vzljot-sql.enabled=true","app.exports.worker-enabled=false","app.bootstrap-admin.enabled=false",
     "app.pilot.enabled=true","app.pilot.auto-refresh-enabled=false","app.pilot.device-ids=9401",
     "app.pilot.start=2026-09-20T00:00:00Z","app.pilot.end=2026-09-20T03:00:00Z"})
 @EnabledIfEnvironmentVariable(named="TEST_POSTGRES_URL",matches=".+")
@@ -37,6 +37,8 @@ class PilotCaptureFailureIntegrationTest {
     @Autowired ReadingsService readings;
     @Autowired IntegrationStatusService health;
     @Autowired MeterRegistry metrics;
+    // The enabled source is the local fixture; no external SQL connection may run.
+    @MockitoBean ru.vzljot.platform.integration.VzljotSqlConnection sql;
     @MockitoBean PilotGateway gateway;
     String monitorSql;
     @DynamicPropertySource static void database(DynamicPropertyRegistry r) {

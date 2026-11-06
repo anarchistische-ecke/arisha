@@ -63,14 +63,58 @@ test.describe.serial('real backend authentication', () => {
     expect(cookie.value).not.toBe(oldCookie.value)
     expect((await page.request.get('/api/v1/devices')).status()).toBe(200)
     await page.getByRole('button', { name: /Состояние интеграций:/ }).click()
-    await expect(page.getByRole('heading', { name: 'Пилот: СПТ940' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Обновить пилотный снимок' })).toBeDisabled()
+    await expect(page.getByRole('heading', { name: 'Пилотные показания: СПТ940' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Обновить пилотные показания' })).toBeDisabled()
     await page.getByRole('button', { name: 'Найти приборы СПТ940' }).click()
     await expect(page.getByRole('alert')).toContainText('Подключение Vzljot отключено.')
     await page.getByRole('button', { name: /Verification Admin/ }).click()
     await page.getByRole('button', { name: 'Выйти из системы' }).click()
     await expect(page.getByRole('heading', { name: 'Вход в систему' })).toBeVisible()
     expect((await page.request.get('/api/v1/devices')).status()).toBe(401)
+  })
+
+  test('shows independent FULL and reading refresh states and preserves unknown evidence', async ({ page }, testInfo) => {
+    let stage: 'healthy' | 'failed' | 'unknown' | 'paused' = 'healthy'
+    // Presentation fixture only. Authentication and the underlying health request
+    // use the real disposable backend; no source settings or business rows change.
+    await page.route('**/api/v1/integration-health', async route => {
+      if (stage === 'unknown') { await route.abort('failed'); return }
+      const response = await route.fetch()
+      const base = await response.json()
+      const full = { code: 'FULL_INVENTORY', mode: stage === 'paused' ? 'MANUAL' : 'AUTOMATIC',
+        state: stage === 'failed' ? 'UNAVAILABLE' : stage === 'paused' ? 'DEGRADED' : 'HEALTHY',
+        reasonCode: stage === 'failed' ? 'FULL_REFRESH_FAILED' : stage === 'paused' ? 'FULL_PAUSED' : 'FULL_SNAPSHOT_CURRENT',
+        monitoredInstallations: 2, sourceAgeSeconds: 45, staleAfterSeconds: 180 }
+      const readings = { code: 'PILOT_READINGS', mode: 'AUTOMATIC', state: 'HEALTHY', reasonCode: 'PILOT_AUTOMATIC_CURRENT',
+        monitoredInstallations: 1, sourceAgeSeconds: 100, staleAfterSeconds: 300 }
+      await route.fulfill({ response, json: { ...base, checkedAt: new Date().toISOString(), state: full.state,
+        connectors: [{ code: 'VZLJOT_READ', state: full.state, reasonCode: full.reasonCode }, ...base.connectors.slice(1)],
+        refreshes: [full, readings] } })
+    })
+    await page.setViewportSize({ width: 1280, height: 1000 })
+    await login(page, password + '-changed')
+    await page.getByRole('button', { name: /Состояние интеграций:/ }).click()
+    const full = page.getByRole('article', { name: 'Полный реестр Vzljot' })
+    const readings = page.getByRole('article', { name: 'Пилотные показания СПТ940' })
+    await expect(full.getByText('Работает', { exact: true })).toBeVisible()
+    await expect(full.getByText('3 мин', { exact: true })).toBeVisible()
+    await expect(readings.getByText('5 мин', { exact: true })).toBeVisible()
+    await page.screenshot({ path: testInfo.outputPath('staff-refresh-health-desktop.png'), fullPage: true })
+    stage = 'failed'
+    await page.getByRole('button', { name: 'Обновить состояние', exact: true }).click()
+    await expect(full.getByText('Недоступно', { exact: true })).toBeVisible()
+    await expect(readings.getByText('Работает', { exact: true })).toBeVisible()
+    stage = 'unknown'
+    await page.getByRole('button', { name: 'Обновить состояние', exact: true }).click()
+    await expect(page.getByRole('alert')).toContainText('Ниже показан последний полученный ответ')
+    stage = 'paused'
+    await page.getByRole('button', { name: 'Обновить состояние', exact: true }).click()
+    await expect(full.getByText('Ручное обновление', { exact: true })).toBeVisible()
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expect(full.getByText('Требует внимания', { exact: true })).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true)
+    await page.screenshot({ path: testInfo.outputPath('staff-refresh-health-mobile.png'), fullPage: true })
   })
 
   test('opens real history and compares saved-view changes through the browser', async ({ page, context }, testInfo) => {

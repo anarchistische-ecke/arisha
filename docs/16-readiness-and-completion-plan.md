@@ -16,6 +16,11 @@ The updated archived recovery exercise passes in 532.25 seconds. Broader
 readiness gates remain open, including disk capacity and truthful staff-facing
 FULL/readings health. The measured backup configuration guard is now deployed
 and passes a fresh encrypted backup.
+The [staff refresh-health candidate](workspace/staff-refresh-health-2026-11-06.md)
+now reports FULL inventory and independent pilot readings, automatic/manual mode,
+failure/unknown/stale evidence and shared administration status. Targeted backend
+and frontend checks pass. Complete verification and the next guarded image release
+remain pending; the live staff-facing gap is not yet closed.
 
 The [operational-profile candidate](workspace/operational-profiles-2026-11-04.md)
 adds versioned manual editing, controlled dictionaries, conflict resolution and

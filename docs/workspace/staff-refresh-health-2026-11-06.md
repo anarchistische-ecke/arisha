@@ -1,0 +1,55 @@
+# Staff integration refresh health — 6 November 2026
+
+The shared staff health endpoint previously inspected only the pilot receipt and
+always described a manually captured pilot snapshot. A healthy pilot could hide
+a failed FULL inventory publication, and the administration read-switch row could
+say disabled even while the independently configured native publisher worked.
+
+The candidate adds separate, sanitized FULL inventory and pilot-reading evidence
+to `/api/v1/integration-health`. It uses the existing canonical inventory
+diagnostics aggregate, including audited authority, ownership epochs, publication
+validity and runtime/lease evidence. That repository's visibility changes; its SQL
+and classification do not. The service reads local PostgreSQL at a read-only,
+repeatable-read snapshot with a five-second transaction limit. No vendor query,
+new scheduler, refresh, control transition or persistent write is performed.
+
+FULL health covers every monitored installation; one broken installation cannot
+be masked by another fresh one. It uses the existing three-minute publication
+boundary. Pilot readings have their independent five-minute boundary. The maximum
+successful publication age is reported separately from active registry rows'
+existing ten-minute observation-age summary. Attempts do not renew success age.
+Reading freshness describes retrieval, not the dates inside the historical archive.
+
+The response distinguishes automatic, manual and disabled refresh, with fixed
+reason codes for failures, pauses, missing/future/obsolete evidence, expired
+leases and disabled source access. Automatic FULL operation requires both native
+switches and the production profile; pilot automatic mode uses its own switch.
+Configured-off SQL reads cannot look healthy. Optional disabled write/Sheet
+connectors do not degrade healthy read refreshes; writes remain locked.
+
+The page, sidebar, register banner and administration connectors share the result.
+The worst enabled refresh state determines the read connector; neither a healthy
+pilot nor healthy FULL publication conceals the other's failure. The page shows
+the two modes, ages and thresholds, continues its thirty-second polling and
+labels failed requests unknown while retaining the last response as old evidence.
+Only fixed states, counts and times are exposed to inventory viewers; installation
+identities, fingerprints, source payload and raw errors remain excluded.
+
+Targeted backend verification passes 43 tests without skips. It includes actual
+PostgreSQL publication/control evidence, live HTTP authentication and demotion
+to Viewer, independent failures in both directions, fixed-code privacy and no
+source calls or History changes from health reads. The pilot regression fixtures
+now explicitly enable their mocked read source rather than implying that a
+configured-off source is operational. Frontend lint/build and all 159 frontend
+tests pass. The additional browser scenario uses real disposable authentication
+and a clearly identified synthetic health presentation response for independent
+FULL/readings, failure, unknown/recovery, desktop and mobile views; it does not
+claim a live source or exercise production mutations.
+
+All 23 protected source-capture/authority files remain byte-identical to the live
+runtime source `d9350202bdb16b3af8d0e2972927f8ec6fb2710e`. Complete verification
+and release preparation remain pending. This candidate is not deployed; the live
+application remains image `424ff5b7…`. Carrying the original approval through the
+current V20 image to the next verified image/fallback pair requires the technical
+upgrade chain to be extended and rehearsed; no new business-scope approval is
+being requested or manufactured. Broader readiness acceptance remains open.

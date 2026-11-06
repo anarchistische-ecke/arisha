@@ -10,7 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /** One bounded aggregate statement over local state; no source identities or payload are selected. */
 @Repository
-class InventoryDiagnosticsRepository {
+public class InventoryDiagnosticsRepository {
     private final JdbcTemplate jdbc;
     InventoryDiagnosticsRepository(JdbcTemplate jdbc) { this.jdbc=jdbc; }
     static final String SQL="""

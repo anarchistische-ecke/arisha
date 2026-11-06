@@ -53,10 +53,35 @@ class IntegrationStatusServiceTest {
         assertThat(status(new IntegrationProperties(false, false, false), NOW.minusSeconds(601)).state()).isEqualTo("STALE");
     }
 
+    @Test void healthyFullRefreshDoesNotBecomePilotOrDisabledWhenReadingsAreDisabled() {
+        var full=new IntegrationRefreshHealth.Refresh("FULL_INVENTORY","AUTOMATIC","HEALTHY","FULL_SNAPSHOT_CURRENT",1,10.0,180);
+        var result=status(new IntegrationProperties(false,false,false),NOW,java.util.List.of(full));
+        assertThat(result.state()).isEqualTo("HEALTHY");assertThat(result.connectors().getFirst().state()).isEqualTo("HEALTHY");
+        assertThat(result.refreshes()).containsExactly(full);
+    }
+
+    @Test void neitherHealthyRefreshCanConcealTheOtherFailureRegardlessOfOrder() {
+        var full=new IntegrationRefreshHealth.Refresh("FULL_INVENTORY","AUTOMATIC","HEALTHY","FULL_SNAPSHOT_CURRENT",1,10.0,180);
+        var readings=new IntegrationRefreshHealth.Refresh("PILOT_READINGS","AUTOMATIC","UNAVAILABLE","PILOT_REFRESH_FAILED",1,10.0,300);
+        for(var lanes:java.util.List.of(java.util.List.of(full,readings),java.util.List.of(readings,full))) {
+            var result=status(new IntegrationProperties(false,false,false),NOW,lanes);
+            assertThat(result.state()).isEqualTo("UNAVAILABLE");assertThat(result.connectors().getFirst().reasonCode()).isEqualTo("PILOT_REFRESH_FAILED");
+        }
+        var failedFull=new IntegrationRefreshHealth.Refresh("FULL_INVENTORY","AUTOMATIC","UNAVAILABLE","FULL_REFRESH_FAILED",1,10.0,180);
+        var healthyReadings=new IntegrationRefreshHealth.Refresh("PILOT_READINGS","AUTOMATIC","HEALTHY","PILOT_AUTOMATIC_CURRENT",1,10.0,300);
+        assertThat(status(new IntegrationProperties(false,false,false),NOW,java.util.List.of(failedFull,healthyReadings)).connectors().getFirst().reasonCode()).isEqualTo("FULL_REFRESH_FAILED");
+    }
+
     private IntegrationStatusService.Status status(IntegrationProperties properties, Instant oldest) {
+        return status(properties,oldest,java.util.List.of());
+    }
+    private IntegrationStatusService.Status status(IntegrationProperties properties, Instant oldest,
+            java.util.List<IntegrationRefreshHealth.Refresh> lanes) {
         var jdbc = mock(JdbcTemplate.class);
         when(jdbc.queryForObject(anyString(), org.mockito.ArgumentMatchers.<RowMapper<IntegrationStatusService.Snapshot>>any()))
                 .thenReturn(IntegrationStatusService.snapshot(18, 18, oldest, NOW, NOW));
-        return new IntegrationStatusService(jdbc, properties, Clock.fixed(NOW, ZoneOffset.UTC), new ru.vzljot.platform.pilot.PilotProperties(false, java.util.List.of(), null, null)).status();
+        var refresh = mock(IntegrationRefreshHealth.class);
+        when(refresh.collect(NOW)).thenReturn(lanes);
+        return new IntegrationStatusService(jdbc, properties, Clock.fixed(NOW, ZoneOffset.UTC), refresh).status();
     }
 }

@@ -27,7 +27,7 @@ import ru.vzljot.platform.readings.*;
 import static ru.vzljot.platform.readings.ReadingModels.*;
 import static ru.vzljot.platform.pilot.PilotSnapshot.*;
 
-@SpringBootTest(properties={"app.exports.worker-enabled=false", "app.bootstrap-admin.enabled=false",
+@SpringBootTest(properties={"app.vzljot-sql.enabled=true","app.exports.worker-enabled=false", "app.bootstrap-admin.enabled=false",
         "app.pilot.enabled=true", "app.pilot.device-ids=9401", "app.pilot.start=2026-09-20T00:00:00Z", "app.pilot.end=2026-09-20T03:00:00Z"})
 @EnabledIfEnvironmentVariable(named="TEST_POSTGRES_URL",matches=".+")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -42,6 +42,8 @@ public class PilotIntegrationTest {
     @Autowired ReadingsService readings;
     @Autowired IntegrationStatusService health;
     @Autowired WebApplicationContext context;
+    // The enabled source is the local fixture; no external SQL connection may run.
+    @MockitoBean ru.vzljot.platform.integration.VzljotSqlConnection sql;
     @MockitoBean PilotGateway gateway;
     @DynamicPropertySource static void properties(DynamicPropertyRegistry r) {
         r.add("spring.datasource.url",()->System.getenv("TEST_POSTGRES_URL")+"?currentSchema="+SCHEMA);
