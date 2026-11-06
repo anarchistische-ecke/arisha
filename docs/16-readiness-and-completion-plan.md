@@ -7,6 +7,13 @@ summary does not substitute for owner or technical approval.
 
 ## Current position
 
+V20 is now deployed and healthy on Linux, with structured issues, comments/work
+logs, assignment, lifecycle/history, global search and registry/card summaries.
+The [6 November release record](workspace/native-image-upgrade-2026-11-06.md)
+contains the guarded populated recovery and live verification. FULL refresh is
+ACTIVE epoch 9; all 182 reviewed records and 8,008 original cells are retained.
+The updated archived recovery exercise and broader readiness gates remain open.
+
 The [operational-profile candidate](workspace/operational-profiles-2026-11-04.md)
 adds versioned manual editing, controlled dictionaries, conflict resolution and
 shared/embedded audit history. Its full gate (401 backend tests with zero skips,
@@ -83,22 +90,27 @@ declared resources. The final native and encrypted retained-data drills verify
 all their named and anonymous mounts removed and Docker reachable. No global
 volume prune or deletion of an unattributed residual was performed.
 
-Production remains V19 with 182 approved bindings. On resumption it was healthy,
-FULL ACTIVE epoch 5, generation 2,062, no source error and 56-second source age.
-The technical permit upgrade preserves the original owner decision and changes
-only candidate/fallback/proof bindings. Authenticated control is temporarily
-PAUSED epoch 8 for fresh populated encrypted upgrade/fallback/exact recovery
-preparation. The earlier owner-paused preparation is retained as incomplete and
-is not reused. Actual deployment and post-release recovery remain pending.
+The guarded technical upgrade preserves the original owner decision and changes
+only candidate/fallback/proof bindings. Fresh populated V19-to-V20 migration,
+candidate restart, V19 fallback and V20 return pass in 1,365.18 seconds; fresh
+exact V19 restore passes in 308.76 seconds. The live guarded migration/image
+switch passes in 421.02 seconds with runtime roles, HTTPS and all six assets.
+Authenticated control is resumed at ACTIVE epoch 9 and scheduling is enabled.
+At 11:34 UTC, generation 2,081 is error-free with five-second source age; complete
+topology counts and all 182 detailed bindings, summaries, 8,008 cells and business
+hashes reconcile. Public HTTPS passes. No production test issue was created.
+The earlier owner-paused preparation remains incomplete and was not reused.
+The fresh V20 encrypted point is verified; its updated archived recovery
+bundle/exercise remains pending.
 
 The [reviewed УУТЭ baseline importer](workspace/reviewed-uute-baseline-import-2026-11-04.md)
-is live within V19. Its earlier retained-data rehearsal, fallback/return and
+remains live within V20. Its earlier retained-data rehearsal, fallback/return and
 archived-bundle recovery pass. The current 182-row import uses the actual FULL
 publication pointer and preserves original approval instants. The earlier
 183-unchanged result remains historical; the changed approval is not imported.
 
 The [public service-status release](workspace/public-service-status-2026-11-04.md)
-remains available within V19. The login indicator refreshes automatically and opens a
+remains available within V20. The login indicator refreshes automatically and opens a
 separate page with overall/component availability, recorded minute checks and
 7/30/90-day history. Its independent collector, encrypted history snapshot,
 application rollback/return and archived-bundle restore were verified. History
@@ -140,7 +152,7 @@ inferred, and wider channel/time/report semantics still need review.
 | 2 — Current discovery and business mapping | Both source logins verified for exactly 9,445 read columns on 103 tables; retained metadata and 792 bounded rows across eleven hourly families pass intake; fresh 4 November identities retain 182 unchanged original approvals and identify one changed approval requiring review | Review the changed prior approval, resolve 225 pending UUTE content rows and review exclusions, supply product/build and consistency evidence, approve channel/unit/time/quality semantics using current samples and desktop examples, and obtain trusted generator/golden evidence. |
 | 3 — Read-only foundation | Registries with a frozen №/ЖЭС/РСО/address/UUTE identity block and saved collapsible reference groups, cell keyboard navigation and preserved focus/scroll/filter/selection when returning from details or readings, saved views, selection/sorting, exact ЖЭС/РСО/type and inclusive next-verification filters with known/unknown dates and matching XLSX, grouped global search with address/device/UUTE detail navigation, pilot charts/table, durable CSV/XLSX reading exports with shared filtered/paginated jobs tray and session-guarded SSE refetch hints, bounded current-snapshot device XLSX download including exact selected-device bulk export, and observed device/attachment history on each pilot refresh; opt-in two-minute automatic refresh for the same allowlisted pilot | Reviewed wider-inventory five-minute failure detection and automatic refresh; supported device families; reference-workbook compatibility and reviewed wider inventory exports; complete workspaces, notifications for additional modules and wider integration metrics. |
 | 4 — Accept Phase 1 | Narrow pilot numerical/browser/restart/failure checks passed; isolated two-times-source-size device, address and node inventory/detail load passed the two-second p95 target with 25 authenticated accounts | Reviewed scoped source reconciliation and representative business distributions; all Phase 1 exit criteria and owner acceptance. Current Linux synthetic UUTE/31-day/concurrent-export performance passes; source semantics and acceptance remain separate. |
-| 5 — Operational workflows | Versioned manual operational profiles and controlled dictionaries are live on V19. The merged V20 candidate adds structured issues, comments/work logs, assignment, exact transitions, draft/conflict recovery, unified History, global search and read-only register/card summaries; its complete gate, representative warm load and saved-image recovery pass. Transactional outbox remains disabled until a real consumer exists | Complete the guarded V20 rollout and populated recovery, reviewed historical OPS/issue normalization, staff acceptance, real outbox consumers and alert delivery. |
+| 5 — Operational workflows | Versioned manual operational profiles and controlled dictionaries are live on V19. The merged V20 candidate adds structured issues, comments/work logs, assignment, exact transitions, draft/conflict recovery, unified History, global search and read-only register/card summaries; its complete gate, representative warm load and saved-image recovery pass. Transactional outbox remains disabled until a real consumer exists | Updated archived V20 recovery exercise, reviewed historical OPS/issue normalization, staff acceptance, real outbox consumers and alert delivery. |
 | 6 — Google Sheets coexistence | Original field map and reconciliation/review tooling; approved 182-row live baseline import with all 8,008 original cells, decisions and source inputs retained and recovered | Stable Sheet IDs/versions, staging event capture and processing, shadow projection, conflicts, reconciliation and no-loop recovery, followed by scoped two-way pilot acceptance. |
 | 7 — Guarded device changes | Source writes remain disabled | Preview, concurrency/idempotency, reauthentication, verification/recovery and safe reassignment tested against a restored source database. |
 | 8 — Reporting and handover | Export job infrastructure and offline report-comparison tools | TGK01 profiles/schedules/bulk utilities, two reporting cycles of parity, monitoring/manuals/support ownership and departmental UAT. |

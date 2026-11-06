@@ -4,8 +4,10 @@ The issue workflow is merged into main at `aa487ad`. The current release candida
 is the exact tested `d935020…` source and saved Linux image `424ff5b7…`; the
 [6 November technical upgrade record](native-image-upgrade-2026-11-06.md) contains
 the final full gate, byte identity, direct native rollback and encrypted retained
-recovery evidence. Fresh populated release preparation is running; production
-still uses V19 with complete read-only inventory and 182 reviewed УУТЭ records.
+recovery evidence. The guarded V20 deployment and authenticated FULL-refresh
+resumption pass, preserving complete read-only inventory, all 182 reviewed УУТЭ
+records, original cells and business hashes. The archived V20 recovery exercise
+is the remaining release-recovery step.
 The earlier candidates, failures and passing gates below remain historical
 evidence. Older drill cleanup claims cover declared resources; the final native
 and encrypted drills additionally verify named/anonymous mounted volumes absent.
@@ -190,28 +192,17 @@ bindings, one retained import, FULL ACTIVE generation 419, no source error,
 
 ## Remaining work
 
-A Linux candidate is built/inspected/saved from this verified source, but not
-deployed. Revised-image native FULL and retained-baseline/OPS/issue restart and
-fallback checks pass. The first expanded load found a write-latency failure; the
-latest image's warm-load repeat passes; guarded permit upgrade and populated
-recovery evidence remain before release. The live native permit is still bound to the verified
-V19/V18 image pair; this gate does not authorize replacing it with an unverified
-image or silently broadening source scope.
+V20 is deployed after the native technical permit upgrade, fresh populated
+upgrade/fallback/return and exact restore, live migration, trusted/public HTTPS,
+all static assets, authenticated register/detail/summary checks and FULL refresh
+resumption. The original owner scope/date decision is unchanged. See the
+[6 November record](native-image-upgrade-2026-11-06.md) for exact source, image,
+proofs, original cells and business fingerprints. The updated V20 standalone
+bundle/bootstrap exercise remains pending.
 
-Reviewed historical operational/issue baseline normalization, Sheets event capture,
-projection/conflict handling, guarded source changes, reading/report parity and
-full-host/human acceptance remain part of the original readiness plan. No historical
-fault cell is silently turned into a current issue and no Sheet/vendor write was
-enabled by this implementation.
-
-The native image upgrade must carry forward the existing explicit owner decision
-and original reviewer/time for the unchanged complete/source-local policy. The
-current permit is bound to `b63fb1da…/49336a7a…`; the verified candidate/fallback
-pair is `359c34c2…/b63fb1da…`. Existing preparation deliberately rejects simply
-substituting a new image into the old review packet. A strict technical upgrade
-path must verify the original approved packet/decision/retirement and source
-identity, identical policy/projection and the new native proof; preserve the
-original scope/date decision hash; and record operator/image-binding evidence
-separately. Authenticated pause/resume and release preflight must still validate
-the actual audited control. This is unfinished engineering, not a request to
-repeat the owner's already supplied scope approval.
+Reviewed historical operational/issue baseline normalization, Sheets event
+capture/projection/conflicts, guarded source changes, reading/report parity and
+full-host/human acceptance remain part of the readiness plan. Historical fault
+cells do not become current issues automatically; Sheet/vendor writes remain
+disabled. The staff integration page still describes manual pilot refresh and
+needs truthful FULL-inventory and independent reading-refresh health.

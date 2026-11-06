@@ -1,0 +1,56 @@
+{
+  "checkedAtUtc": "2026-11-06T11:34:10.270557+00:00",
+  "status": "DEPLOYED_VERIFIED",
+  "path": "artifacts/releases/issues-deployment-20261106/execution.json",
+  "sha256": "03416615635a1d7ab7307d98ddc78755a816f640ce0f2d9165c3ee7c5b6e04d9",
+  "applicationImageId": "sha256:424ff5b7ee46c15a84c79ae2818d26be89e4dfe416e33b862debd2458169b4a3",
+  "applicationSourceCommit": "d9350202bdb16b3af8d0e2972927f8ec6fb2710e",
+  "elapsedSeconds": 421.02,
+  "migrationContractVerified": true,
+  "candidateHttps": {
+    "result": "PASS",
+    "trustedCaSha256": "394c86e054607083c9f5c52db70215e701e33a9519aba944f454d4843328d3d2",
+    "verifiedStaticFiles": 6,
+    "entrypoint": "PASS",
+    "readiness": "UP",
+    "anonymousSession": "PASS",
+    "redirectsAccepted": false
+  },
+  "roleBoundaryChecks": "PASS",
+  "schema": 20,
+  "native": {
+    "state": "ACTIVE",
+    "ownerEpoch": 9,
+    "auditValid": true,
+    "sourceValid": true,
+    "originalApprovalSha256": "ff9def47abfbc95f88065197f9eaf155d6a1c32249b28774b9bddb5499272efb",
+    "permitSha256": "48fc1812069319e1ceb39642706e9d7b8a28ec3e928bc2eff987df4524b25b26"
+  },
+  "source": {
+    "generation": 2081,
+    "lastError": null,
+    "sourceAgeSeconds": 5
+  },
+  "inventory": {
+    "addresses": 40,
+    "nodes": 386,
+    "devices": 2247,
+    "attachments": 2269,
+    "schemes": 385
+  },
+  "reviewedUutes": 182,
+  "sourceCells": 8008,
+  "businessHashesUnchanged": true,
+  "reviewedDetailsVerified": 182,
+  "issueRollupRecordsVerified": 182,
+  "productionTestIssuesCreated": false,
+  "vendorWritesEnabled": false,
+  "sheetWritesEnabled": false,
+  "publicHttps": {
+    "result": "PASS",
+    "verifiedStaticFiles": 6,
+    "readiness": "UP",
+    "anonymousSession": "PASS"
+  },
+  "rawProductionDataTransferred": false
+}

@@ -2,8 +2,9 @@
 
 This work is merged into main. The [6 November release record](native-image-upgrade-2026-11-06.md)
 contains the final candidate and supersedes the early remaining-release statements
-below. Live production still uses V19 while guarded populated recovery preparation
-runs. No retained workbook operational/issue cell is promoted by these reads.
+below. Live production uses V20 after guarded populated recovery and deployment;
+all 182 reviewed details and summaries reconcile. No retained workbook
+operational/issue cell is promoted by these reads.
 
 ## Summary contract
 

@@ -1,11 +1,13 @@
 # Native image upgrade and issue recovery — 6 November 2026
 
-Fresh populated encrypted release preparation is running after the owner resumed
-the goal. Production remains the healthy V19 image `b63fb1da…` with 182 reviewed
-УУТЭ bindings. Authenticated native control is PAUSED epoch 8 with scheduling held
-during preparation. The schema, approved source/date scope and password are
-unchanged. The original owner approval remains authoritative; no repeated
-approval was requested. The V20 candidate has not been deployed.
+V20 is deployed and healthy on image `424ff5b7…`, application source `d935020…`.
+The guarded apply passes in 421.02 seconds after populated encrypted
+upgrade/fallback/return (1,365.18 seconds) and fresh exact V19 restore (308.76
+seconds). Migration, runtime roles, original-root HTTPS and all six static assets
+pass. FULL is ACTIVE epoch 9 with scheduling resumed and a successful new source
+capture. All 182 reviewed details and summaries reconcile, and business hashes
+and all 8,008 original cells are unchanged. No production test issue was created.
+Source/date scope, original owner decision and password remain unchanged.
 
 ## Technical approval carry-forward
 
@@ -94,7 +96,7 @@ and 8,008 original cells. Both drills publish verified named/anonymous volume
 cleanup audits; Docker reachability is checked and no global prune is used.
 
 The final source is merged into main at `aa487ad`. The deployed-image provenance
-will remain the exact tested `d935020…` revision rather than the merge commit.
+is the exact tested `d935020…` revision rather than the merge commit.
 
 The earlier production permit was prepared but never activated: it preserved
 approval hash `ff9def47…` and changed only the three technical binding fields.
@@ -129,8 +131,27 @@ overwrite old operator records. The pre-release read-only business fingerprints
 include all bindings, original import rows/decisions/cells, reference profiles and
 operational profiles/receipts.
 
-Remaining release work is fresh populated exact/upgrade/fallback recovery
-preparation, the actual image switch and post-release source refresh and recovery
-bundle. Broader readings/report parity, Sheets
+Private deployment evidence is `issues-deployment-20261106/execution.json`;
+preparation is `issues-preparation-20261106-resumed/preparation.json`. At the
+11:34 UTC check the inventory is 40 addresses, 386 nodes, 2,247 devices, 2,269
+attachments and 385 schemes, generation 2,081 with no error and five-second source
+age. The technical permit `48fc1812…` and original decision `ff9def47…` remain
+bound. Authenticated administrator access, all 182 details and both rollup batches
+pass before and after resuming refresh; the issue register is empty as expected.
+Public HTTPS and the six served assets also match the tested release.
+
+A fresh V20 encrypted point `20261106T112259.606054Z.tar.gz.age` is verified on
+Linux and the app recovers healthy. The actual archived standalone recovery
+bundle/exercise remains to be completed. The separate
+[public refresh ownership correction](status-refresh-ownership-2026-11-06.md)
+checks FULL inventory and independent pilot readings together; its final source
+is `c70950e…`, with unchanged application/frontend sources and static assets.
+That operator's full gate passes 437 backend tests without skips, 153 discovery,
+362 operator, 157 frontend and 17 browser flows, with 652 source files and six
+static assets. Source-bound installation passes: FULL inventory and independent
+pilot readings both report healthy. The prior 3,550-minute history prefix is
+hash-verified unchanged; no historical observations were rewritten.
+
+Broader readings/report parity, Sheets
 coexistence, guarded vendor edits, human/full-host acceptance and the
 rest of the readiness plan remain open.

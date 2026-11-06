@@ -26,7 +26,14 @@ The corrected composition now has 17 focused tests, including failures in either
 direction, disabled historical reading evidence, pauses, invalid authority,
 missing/clock/runtime evidence, multiple installations, stale boundaries, source
 switch parsing and collection failure. A fresh complete gate and source-bound
-replacement of that first operator candidate remain required.
+replacement of that first operator candidate now pass on `c70950e…`:
+437 backend tests without skips, 153 discovery, 362 operator, 157 frontend and
+17 browser workflows; 652 source files and six static assets match. The operator
+was installed from its verified source archive after confirming application,
+frontend and static sources unchanged. Both live lanes and their combined status
+are healthy. A 3,550-minute earlier-history prefix is hash-verified unchanged.
+The fresh V20 standalone bundle uses this operator source; its archived bootstrap
+exercise is running.
 
 The staff integrations page separately still describes manual pilot refresh.
 Updating that backend/API/UI view to report FULL ownership and automatic refresh

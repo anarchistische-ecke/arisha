@@ -1,0 +1,65 @@
+{
+  "status": "PREPARED_NOT_DEPLOYED",
+  "path": "artifacts/releases/issues-preparation-20261106-resumed/preparation.json",
+  "sha256": "8473e233afa04439d2f8e0ae6ebb0bf67c7afb49859ac967299c90f0f1f8a664",
+  "candidateImageId": "sha256:424ff5b7ee46c15a84c79ae2818d26be89e4dfe416e33b862debd2458169b4a3",
+  "validUntilUtc": "2026-11-07T10:55:15.388197+00:00",
+  "proofs": {
+    "upgrade": {
+      "path": "artifacts/releases/issues-preparation-20261106-resumed/upgrade/restore-verification.json",
+      "sha256": "dae3aeb06d04faaf613e023e9b8408596abc4ee048c8d3e0eeb06ac94dafe7d6",
+      "point": {
+        "archive": "20261106T103117.912998Z.tar.gz.age",
+        "sha256": "13ef7979fa1bc6035fc83201389fc6e8aa4c355367c935f52f0145e2f5455416"
+      },
+      "result": "PASS",
+      "restoreElapsedSeconds": 1365.18,
+      "roleBoundaryChecks": "PASS",
+      "baselinePreservation": {
+        "status": "PRESERVED_VERIFIED",
+        "verifiedImports": 1
+      },
+      "schemaBefore": 19,
+      "schemaAfter": 20,
+      "resourcesRemoved": true,
+      "productionModified": false,
+      "rollbackPhases": [
+        {
+          "phase": "candidate-restart",
+          "quiescentRetention": "PASS",
+          "activeRetention": "PASS"
+        },
+        {
+          "phase": "fallback",
+          "quiescentRetention": "PASS",
+          "activeRetention": "PASS"
+        },
+        {
+          "phase": "candidate-return",
+          "quiescentRetention": "PASS",
+          "activeRetention": "PASS"
+        }
+      ]
+    },
+    "exact": {
+      "path": "artifacts/releases/issues-preparation-20261106-resumed/exact/restore-verification.json",
+      "sha256": "ffb523294fc9ca70a558abc57d985747426a1c5a443f0a2785d7ae184c5e19bf",
+      "point": {
+        "archive": "20261106T105510.303588Z.tar.gz.age",
+        "sha256": "d4325ec85c0e64a63c4c51edebfce57ab9699bf8f6c656b4589cd44a3860444f"
+      },
+      "result": "PASS",
+      "restoreElapsedSeconds": 308.76,
+      "roleBoundaryChecks": "PASS",
+      "baselinePreservation": {
+        "status": "PRESERVED_VERIFIED",
+        "verifiedImports": 1
+      },
+      "schemaBefore": 19,
+      "schemaAfter": 19,
+      "resourcesRemoved": true,
+      "productionModified": false
+    }
+  },
+  "rawProductionDataTransferred": false
+}

@@ -3,7 +3,8 @@
 The V20 backend and SPA for product scope section 5.6 are merged into main.
 The [6 November release record](native-image-upgrade-2026-11-06.md) supersedes the
 early verification and remaining-release statements below. Saved image `424ff5b7…`
-is in guarded populated recovery preparation; live production still uses V19.
+is deployed on V20 after guarded populated recovery, live migration, HTTPS/static
+verification and authenticated source-refresh resumption.
 
 ## Implemented backend
 
