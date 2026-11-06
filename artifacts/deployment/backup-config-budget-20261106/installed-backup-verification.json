@@ -1,0 +1,47 @@
+{
+  "checkedAtUtc": "2026-11-06T12:48:10.707213+00:00",
+  "installation": {
+    "status": "INSTALLED_AND_ADMITTED",
+    "sourceCommit": "a76f323a917c86859801aeb3e229b91bd7f439a6",
+    "verification": "20261106T121856Z-bigwork-verify-13c1be44b24d",
+    "verifiedSourceFiles": 660,
+    "applicationAndStaticUnchanged": true,
+    "files": {
+      "tools/operations/backup.py": {
+        "beforeSha256": "c659658f18b64d26a86a9a50c01894c5b78dc99a37158dd910cea505089db86a",
+        "afterSha256": "836386fd7dae9daf3b61b36143a0f64a7552dc4be37d6326268d69d9bb36f5b2"
+      },
+      "tools/operations/encrypted_backup.py": {
+        "beforeSha256": "80da9773f31db29083d5cd320914a2d205bdb789dc30428f47320f327bc57e46",
+        "afterSha256": "355c9f953d008ffafe6d5f3d56ec9848973dd824642567ebbf883be1c1ea85c4"
+      }
+    },
+    "budget": {
+      "configurationBytes": 82666384,
+      "statusHistoryUpperBytes": 380928,
+      "databaseBytes": 33035967,
+      "artifactBytes": 163840,
+      "proxyDataBytes": 212992,
+      "sourceEstimateBytes": 133237327,
+      "requiredFreeBytes": 1606691132
+    },
+    "freshInterpreterCanary": true,
+    "appStoppedByInstallation": false,
+    "vendorSourceQueried": false
+  },
+  "installationSha256": "38d573ea21c567c15ad279dda2ddf1b651af68ad8dc2849ae64c693fa52cb333",
+  "backup": {
+    "status": "VERIFIED_LOCAL",
+    "archive": "20261106T124043.357687Z.tar.gz.age",
+    "finishedAtUtc": "2026-11-06T12:41:35.363189+00:00",
+    "offServerConfirmed": false,
+    "retained": 7,
+    "deleted": 1,
+    "maxBytes": 15000000000,
+    "keepDays": 7,
+    "retainedBytes": 452051637
+  },
+  "archiveBytes": 74881459,
+  "archiveSha256": "db3cf75cb80dbd993bba3218654e573238857854dde318fea4cb66390270a84e",
+  "rawProductionDataTransferred": false
+}

@@ -1,0 +1,20 @@
+{
+  "checkedAtUtc": "2026-11-06T12:48:14.384704+00:00",
+  "status": "PASS",
+  "publicHttps": "PASS",
+  "staticFiles": 6,
+  "readiness": "UP",
+  "anonymousSession": "PASS",
+  "statusGeneratedAt": "2026-11-06T12:48:02.126862Z",
+  "historyStartedAt": "2026-11-04T00:23:00Z",
+  "current": {
+    "overall": "up",
+    "application": "up",
+    "database": "up",
+    "storage": "up",
+    "refresh": "up",
+    "exports": "up"
+  },
+  "applicationUnchanged": true,
+  "rawProductionDataTransferred": false
+}

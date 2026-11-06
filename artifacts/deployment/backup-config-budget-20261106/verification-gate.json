@@ -1,0 +1,37 @@
+{
+  "status": "PASS",
+  "source": {
+    "version": "release-source-v1",
+    "source_commit": "a76f323a917c86859801aeb3e229b91bd7f439a6",
+    "verification": "20261106T121856Z-bigwork-verify-13c1be44b24d",
+    "nativeActivationAllowed": false,
+    "verifiedSourceFiles": 660,
+    "verifiedStaticFiles": 6,
+    "source_tar_gz_sha256": "0b6782e09834464ffc6863143efd649fa5c8f2eb7a0d6da27a666c23d51a86cb",
+    "source_bundle_sha256": "1f6eb08d995064006a8b9722352081f038ee87e5234c25196e82262e4ea8f5c3",
+    "verification_tar_gz_sha256": "f8a2a8dc41800aa869580c1f5af4b496398e9fcd9c4791cf26e58cf16c016734",
+    "expected-static_json_sha256": "e1fb2af6d1279d193aaab13c13319e134bd0d0c2cd809adb2d3c7e562e56b763"
+  },
+  "sourceManifestSha256": "ca3a48ea0bcf7620892f1bb8ee9a374fc2e10d2554f352cd4b4b1406e6860e5a",
+  "backend": {
+    "tests": 437,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "discoveryTests": 153,
+  "operatorTests": 369,
+  "frontendTests": 157,
+  "browserWorkflows": 17,
+  "workspaceComparison": "MATCH",
+  "verificationEvidenceSha256": {
+    "SUCCESS.txt": "381b49680329226421a702b97908e32f195694ad733714118d817401e1cc6fa9",
+    "operations-tests.log": "f55a39c2ffaab11db4d75d386ab16b45e0038dbffd092434162cdf1208ec7339",
+    "discovery.log": "0c21e560d06a9670740fb6ae8b2ab746f72570370afdac6f3139728139b35497",
+    "frontend-tests.log": "0e602ce56489935054bb57a72a4b76ad746ea713e067480945721e9e38cc3997",
+    "browser-tests.log": "2cab81969a17744f0ffe37251e04d6cffec140b5edfa1f23a4680e10d16c08de",
+    "workspace-comparison.json": "3e281fa2f4cd52a697bd09d60fad83b09f233346c7920cda88a3dd45ebb9166a",
+    "postgres-role-boundary.log": "bfdaa39f8850296312356757c793df5e2def17d1ef37fece8b537bd3d15dd52e"
+  },
+  "rawProductionDataTransferred": false
+}

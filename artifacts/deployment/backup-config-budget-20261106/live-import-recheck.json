@@ -1,0 +1,31 @@
+{
+  "inventory": {
+    "addresses": 40,
+    "nodes": 386,
+    "devices": 2247,
+    "attachments": 2269,
+    "schemes": 385
+  },
+  "reviewedUutes": 182,
+  "referenceProfiles": 182,
+  "imports": 1,
+  "importedRows": 182,
+  "originalCells": 8008,
+  "originalApprovalInstantsPreserved": 182,
+  "native": [
+    {
+      "owner": "FULL",
+      "ownerEpoch": 9,
+      "control": "ACTIVE",
+      "auditValid": true,
+      "sourceValid": true,
+      "generation": 2156,
+      "lastErrorPresent": false,
+      "ageSeconds": 45
+    }
+  ],
+  "checkedAtUtc": "2026-11-06T12:55:35.552954+00:00",
+  "vendorSourceQueried": false,
+  "databaseMutationPerformed": false,
+  "rawProductionDataTransferred": false
+}

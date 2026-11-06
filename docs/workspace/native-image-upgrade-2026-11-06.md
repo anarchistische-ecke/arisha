@@ -171,11 +171,21 @@ Exact unused project build-cache closures were removed after validating their
 ancestry and unshared/reclaimable state; critical runtime and mount identities
 were preserved. Historical image/proof archives and unattributed volumes remain.
 
-The next backup-guard correction is concrete: the copied configuration currently
-has 72 files / 82,666,384 bytes, while `encrypted_backup.ensure_space` assumes a
-fixed 16 MiB configuration allowance. Current backups pass with ample reserve,
-but the guard underestimates staging at low free space. It must measure the
-actual copied configuration before admitting a future backup.
+The [backup staging correction](backup-configuration-budget-2026-11-06.md)
+is now deployed from fully verified source `a76f323…`. Capture and admission
+share the bounded configuration input set, measuring 72 files / 82,666,384 bytes
+and optional status-history/WAL bytes while retaining the existing four-copy
+multiplier, overhead and 1 GiB free reserve. A fresh encrypted backup finishes
+`VERIFIED_LOCAL` at 12:41 UTC; post-backup external HTTPS, all assets, readiness
+and public component checks pass. The application image is unchanged. The
+already exercised V20 standalone bundle still retains `c70950e…` operator tools;
+repackaging it with this guard remains separate work. Disk capacity remains open.
+The later bounded cache cleanup preserves all saved archives, volume identities,
+loaded recovery images and the application's runtime. Fourteen unused image
+cache copies are unloaded, one archive reload is verified, and 22 exact unshared
+project JAR/chown build-cache entries are reclaimed. Observed free space rises
+by 2.05 GB to about 7.11 GB. The full monitor at 13:04 UTC has no deferred checks
+and retains only `DISK_80_PERCENT`; external assets/readiness/status still pass.
 
 Broader readings/report parity, Sheets
 coexistence, guarded vendor edits, human/full-host acceptance and the

@@ -1,0 +1,14 @@
+{
+  "status": {
+    "checkedAtUtc": "2026-11-06T13:04:20.480735+00:00",
+    "status": "ALERT",
+    "failures": [
+      "DISK_80_PERCENT"
+    ],
+    "deferredChecks": []
+  },
+  "monitorStatusSha256": "ed39c0925a206262cfa0b44016ad610540855ea2d032935d4fc1dff0abe0cc6f",
+  "backupHashProbeCompleted": true,
+  "checkedAtUtc": "2026-11-06T13:05:02.042310+00:00",
+  "rawProductionDataTransferred": false
+}

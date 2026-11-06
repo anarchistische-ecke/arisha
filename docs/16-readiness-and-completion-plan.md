@@ -13,8 +13,9 @@ The [6 November release record](workspace/native-image-upgrade-2026-11-06.md)
 contains the guarded populated recovery and live verification. FULL refresh is
 ACTIVE epoch 9; all 182 reviewed records and 8,008 original cells are retained.
 The updated archived recovery exercise passes in 532.25 seconds. Broader
-readiness gates remain open, including disk capacity, the backup configuration
-size guard and truthful staff-facing FULL/readings health.
+readiness gates remain open, including disk capacity and truthful staff-facing
+FULL/readings health. The measured backup configuration guard is now deployed
+and passes a fresh encrypted backup.
 
 The [operational-profile candidate](workspace/operational-profiles-2026-11-04.md)
 adds versioned manual editing, controlled dictionaries, conflict resolution and
@@ -108,9 +109,21 @@ HTTPS, exports/jobs and History. The exact deployed image is bundled with
 verified operator source `c70950e…`. The public collector now checks independent
 FULL inventory and pilot-reading refresh together, with earlier history retained.
 Final external readiness, all six assets and all public component states pass.
-The local monitor retains `DISK_80_PERCENT` with about 5.22 GB free. The copied
-configuration is 82.7 MB against the backup guard's fixed 16 MiB allowance;
-measuring that real configuration is the next backup-safety correction.
+The local monitor retains `DISK_80_PERCENT`. The
+[backup staging correction](workspace/backup-configuration-budget-2026-11-06.md)
+now measures the actual 82.7 MB configuration and optional status-history WAL,
+sharing capture's bounded input validation. Source `a76f323…` passes the complete
+gate (437 backend, 153 discovery, 369 operator, 157 frontend, 17 browser flows;
+660 source files / six assets). Source-bound operator installation and a new
+encrypted point at 12:41 UTC pass; external HTTPS/assets/readiness and all public
+components pass at 12:48 UTC. The previously exercised standalone V20 bundle
+still contains `c70950e…` tools; a new bundle with the guard is not yet claimed.
+Subsequent bounded cleanup unloads 14 archive-backed unused project images and
+removes 22 exact unshared JAR/chown build-cache entries, preserving loaded
+recovery images, archives, volumes and application runtime. One archived image
+reload passes. The cache cleanup recovers 2.05 GB, leaving about 7.11 GB free;
+monitor utilization remains 85.46%. At 13:04 UTC only `DISK_80_PERCENT` remains
+with no deferred checks; backup hash and external HTTPS/assets/status checks pass.
 
 The [reviewed УУТЭ baseline importer](workspace/reviewed-uute-baseline-import-2026-11-04.md)
 remains live within V20. Its earlier retained-data rehearsal, fallback/return and

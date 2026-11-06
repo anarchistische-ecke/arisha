@@ -1,0 +1,89 @@
+{
+  "checkedAtUtc": "2026-11-06T13:04:21.258753+00:00",
+  "status": "VERIFIED",
+  "imageCache": {
+    "removedExactImageIds": [
+      "sha256:77b144bfc4d7ded423e4cfb8370ded137655aba6d3ce0d72a6adfa5e09356c56",
+      "sha256:0b821be7a8fbb84a9d06d15911a8f99c17747e4cf833b61bdeab66df86b22a37",
+      "sha256:b73c0c6eb421d838e985fbe265d1ebe27066fee3af74fd259aed6e46b062e7f9",
+      "sha256:075087bcc84002f23fddb0822f022b27fd6c4cf7f5006fcf8ad84e1978119c43",
+      "sha256:e9e6466d3302a5c6ac87af6548344e792110ee93cb31b773d32ae629804bc539",
+      "sha256:f3dba0be4aa9de68272eaa6966bec052d6d4592e476a689535f31926437fd3c2",
+      "sha256:e07c581779dc0c10c69c631338989cd9f5bea87dc9feb14747146d037741070f",
+      "sha256:359c34c2f259d18f363625d8c7f63760fc63da3bdbfab73d7c2f9b5c994484fb",
+      "sha256:cf64de687f254ff661c233594ae9bce2110dc67ce29d11d69ef6ad3b0e97138a",
+      "sha256:017ae67e87e39d408c9917e013fa5012bdca4247d2cbe298c8957016bab28491",
+      "sha256:1d4e7f8bae5faf6b857d6d784550222a8b26c21d31b655f7edbcbf877b77f09d",
+      "sha256:386dceb8176385f5b985e14de056fd76aaae7330751e7816deed3ac7e3c01cbd",
+      "sha256:ea932fde5a36a66633ef6c8c3735f7b134c1896f7855a8c156cd0c00382e8661",
+      "sha256:bccda47cc88aa56b6eef829187e83336255c3d10c43d8660ab86247a13594930"
+    ],
+    "retainedRecoveryReferences": 2,
+    "protectedLoadedImages": 9,
+    "retainedPointsChecked": 7,
+    "reloadCheck": {
+      "status": "PASS",
+      "imageId": "sha256:77b144bfc4d7ded423e4cfb8370ded137655aba6d3ce0d72a6adfa5e09356c56",
+      "archiveSha256": "1985be699b024c7f23f30d5a37cbaab6c87479db8795849dfdc062c3e03ccd6c"
+    },
+    "observedFreeIncreaseBytes": 217088,
+    "parentImagePruningDisabled": true
+  },
+  "buildCache": {
+    "removedExactCacheIds": [
+      "lczewxvtayglwrylv4l56sy4x",
+      "ff1cmhyds1raxgh8421pf2z5x",
+      "tivopnslqo4u7j8xezi8yz431",
+      "teovnctemn5amwag4gct0oyg6",
+      "oo15yej1i5kmthhoox1fsre2d",
+      "537o4sv9yooqip2ivkmt4ezx1",
+      "6i8e8ey1sx4uta2l57clfj7jo",
+      "a3093n3ow7n57oncl3m7naam5",
+      "miboscnn06by0l47undoiq0lt",
+      "uc07djnynvk8f7y0y9zdzh1sc",
+      "ici4v2xmr1nbx8npyoaqfuhxm",
+      "awg40nqwtn4tfv4zo8j0eg0pd",
+      "cyk37muq5ojfgceysw3pwjr3i",
+      "uakf0i98cm5e61ztngxnyde7d",
+      "ftta4mfszj4p3j0y43hbsx468",
+      "mi3qs2pzwuyyyiofx4c07jgsz",
+      "re5lsu8x8b4f6uwb9ivwwcmwm",
+      "ys00dn172w9xnz6iiuvng6w5t",
+      "1kufa1tfy3mgqowhyx3q3xk4n",
+      "lxyd36j2aue9v0vvqpg2qxh8x",
+      "jnzn6soaut2zo1thma6606ugc",
+      "s33uthacezi8g93kxs8m1ubkx"
+    ],
+    "scope": "EXACT_UNSHARED_PROJECT_JAR_AND_CHOWN_PAIRS",
+    "exactFilterCanary": true,
+    "observedFreeIncreaseBytes": 2047631360,
+    "allLoadedImageIdsPreserved": true
+  },
+  "disk": {
+    "totalBytes": 48887476224,
+    "freeBytes": 7107039232,
+    "monitorUsedPercent": 85.46
+  },
+  "criticalRuntimePreserved": true,
+  "volumeIdentitiesPreserved": true,
+  "globalPruneUsed": false,
+  "forceImageRemovalUsed": false,
+  "archiveDeletionPerformed": false,
+  "volumeDeletionPerformed": false,
+  "priorAttempt": {
+    "status": "STOPPED_WITH_JOURNAL",
+    "imagesRemoved": 0,
+    "cause": "UNRELATED_AUTONOMOUS_RESTART_AND_MOUNT_ORDERING",
+    "correctedScope": "ALL_IDENTITIES_AND_MOUNTS_PLUS_PRIMARY_LIFECYCLE"
+  },
+  "evidenceSha256": {
+    "image-cache-plan.json": "a7a1bb70b54cafea2db7795eb122166b3ec6f66676eeb346f5d62eb4b741f45c",
+    "image-cache-execution.json": "b4360e5d329834634a8fe5a680bd14500ad0685f5a72dbf6637da4736730bb9d",
+    "image-cache-execution-r2.json": "b00950801a78141c0cfbc8e11f1bd33e802be2fbe62f671437b6e14c83d6a5d0",
+    "scoped-runtime-build-cache.json": "84eab69d9dacd4f17f4f881343733d2a5a8918d58b2c91c58fa3d70493a53e41",
+    "plan-image-cache.py": "1a3341a06678adcf532e0002f7f2b15f9aca0286a9968037f4a5c4e2584c8555",
+    "unload-image-cache-r2.py": "4d21f631ff709d2f860cf691735060c8eed831e513a916a67426d90d1426b575",
+    "reclaim-project-runtime-cache.py": "4c732953e21fff356810106476fcef37d4e91415136850fc883ade113fcfafcb"
+  },
+  "rawProductionDataTransferred": false
+}
