@@ -11,7 +11,7 @@ import re
 import shutil
 import subprocess
 import sys
-from backup import ROOT, COMPOSE, capture, file_sha256
+from backup import ROOT, COMPOSE, capture, file_sha256, configuration_inputs, public_status_size
 from owned_process import install_termination_handler
 
 STAMP = re.compile(r'^\d{8}T\d{6}\.\d{6}Z\.tar\.gz\.age$')
@@ -69,16 +69,21 @@ def cleanup_staging(root, now=None):
 
 def ensure_space(max_bytes):
     # Reserve for dump, copied artifacts/config, compressed and encrypted staging.
+    _, configuration = configuration_inputs(ROOT)
+    status_history = public_status_size(ROOT)
     database = int(subprocess.check_output([*COMPOSE, 'exec', '-T', 'postgres', 'psql', '-X', '-At',
                    '-U', 'vzljot_app', '-d', 'vzljot_operations', '-c', 'SELECT pg_database_size(current_database())'], text=True))
     sizes = []
     for service, path in [('app', '/app/artifacts'), ('proxy', '/data')]:
         sizes.append(int(subprocess.check_output([*COMPOSE, 'exec', '-T', service, 'du', '-sk', path], text=True).split()[0]) * 1024)
-    estimate = database + sum(sizes) + 16 * 1024 * 1024
+    estimate = database + sum(sizes) + configuration + status_history + 16 * 1024 * 1024
     if estimate > max_bytes:
         raise RuntimeError('Source size exceeds backup storage budget; increase the reviewed limit')
     if shutil.disk_usage(ROOT).free < 1024 ** 3 + 4 * estimate:
         raise RuntimeError('Insufficient free space for safe staging plus 1 GiB reserve')
+    return {'configurationBytes': configuration, 'statusHistoryUpperBytes': status_history,
+            'databaseBytes': database, 'artifactBytes': sizes[0], 'proxyDataBytes': sizes[1],
+            'sourceEstimateBytes': estimate, 'requiredFreeBytes': 1024 ** 3 + 4 * estimate}
 
 
 def verify_encryption(age, identity, encrypted, expected):
