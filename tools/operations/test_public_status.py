@@ -61,15 +61,15 @@ class PublicStatusTest(unittest.TestCase):
 
     def test_stale_missing_and_failed_refresh_are_never_healthy(self):
         values = payload()
-        self.assertEqual(status.from_metrics(values, False)['refresh'], 'disabled')
-        self.assertEqual(status.from_metrics(values, True)['refresh'], 'unknown')
+        self.assertEqual(status.from_metrics(values, {'pilot': False, 'native': False})['refresh'], 'disabled')
+        self.assertEqual(status.from_metrics(values, {'pilot': True, 'native': False})['refresh'], 'unknown')
         values['pilot'].update(success_age_seconds=301)
-        self.assertEqual(status.from_metrics(values, True)['refresh'], 'degraded')
+        self.assertEqual(status.from_metrics(values, {'pilot': True, 'native': False})['refresh'], 'degraded')
         values['pilot']['failed'] = True
-        self.assertEqual(status.from_metrics(values, True)['refresh'], 'down')
+        self.assertEqual(status.from_metrics(values, {'pilot': True, 'native': False})['refresh'], 'down')
         values['pilot']['clock_invalid'] = True
-        self.assertEqual(status.from_metrics(values, True)['refresh'], 'unknown')
-        self.assertEqual(status.from_metrics(values, True)['exports'], 'unknown')
+        self.assertEqual(status.from_metrics(values, {'pilot': True, 'native': False})['refresh'], 'unknown')
+        self.assertEqual(status.from_metrics(values, {'pilot': True, 'native': False})['exports'], 'unknown')
 
     def test_caddy_destination_never_mounts_private_history(self):
         with patch.object(status.subprocess, 'run') as run:
@@ -79,9 +79,76 @@ class PublicStatusTest(unittest.TestCase):
         self.assertNotIn('history.sqlite3', command[-1])
         self.assertEqual(json.loads(run.call_args.kwargs['input']), {'safe': True})
 
+    def native(self):
+        values = payload()
+        values['inventory'].update(monitored=1, full_owners=1, fresh=1, snapshot_age=20)
+        return values
+
+    def test_full_ownership_replaces_pilot_age_and_failure(self):
+        values = self.native()
+        values['pilot'].update(success_age_seconds=86400, failed=True)
+        scheduled = {'pilot': True, 'native': True}
+        self.assertEqual(status.from_metrics(values, scheduled)['refresh'], 'up')
+        values['pilot'].update(success_age_seconds=1, failed=False)
+        values['inventory'].update(failed=1, fresh=0)
+        self.assertEqual(status.from_metrics(values, scheduled)['refresh'], 'down')
+
+    def test_full_pause_disabled_scheduler_and_broken_authority_are_not_green(self):
+        scheduled = {'pilot': True, 'native': True}
+        for key in ('paused', 'stale', 'lease_expired', 'runtime_missing', 'runtime_epoch_mismatch'):
+            with self.subTest(key=key):
+                values = self.native();values['inventory'][key] = 1
+                self.assertEqual(status.from_metrics(values, scheduled)['refresh'], 'degraded')
+        self.assertEqual(status.from_metrics(self.native(), scheduled | {'native': False})['refresh'], 'degraded')
+        for key in ('owner_conflict', 'activation_conflict', 'snapshot_invalid'):
+            with self.subTest(key=key):
+                values = self.native();values['inventory'][key] = 1
+                self.assertEqual(status.from_metrics(values, scheduled)['refresh'], 'down')
+
+    def test_missing_unknown_or_inconsistent_native_evidence_never_uses_green_pilot(self):
+        scheduled = {'pilot': True, 'native': True}
+        values = payload();values['pilot']['success_age_seconds'] = 1
+        self.assertEqual(status.from_metrics(values, scheduled)['refresh'], 'unknown')
+        for changes in ({'clock_invalid': 1}, {'runtime_clock_invalid': 1}, {'epoch_mismatch': 1},
+                        {'never_refreshed': 1}, {'snapshot_age': None}, {'fresh': 0}, {'full_owners': 0},
+                        {'monitored': 2}):
+            with self.subTest(changes=changes):
+                values = self.native();values['inventory'].update(changes)
+                self.assertEqual(status.from_metrics(values, scheduled)['refresh'], 'unknown')
+
+    def test_native_stale_boundary_and_multiple_installations(self):
+        scheduled = {'pilot': False, 'native': True};values = self.native()
+        values['inventory'].update(monitored=2, full_owners=2, fresh=2, snapshot_age=179.999)
+        self.assertEqual(status.from_metrics(values, scheduled)['refresh'], 'up')
+        values['inventory']['snapshot_age'] = 180
+        self.assertEqual(status.from_metrics(values, scheduled)['refresh'], 'degraded')
+        values['inventory'].update(snapshot_age=20, fresh=1, failed=1)
+        self.assertEqual(status.from_metrics(values, scheduled)['refresh'], 'down')
+
+    def test_configuration_reads_both_schedule_lanes_without_publishing_other_fields(self):
+        root = Path(self.temp.name)
+        (root / '.env.production').write_text('VZLJOT_INVENTORY_ENABLED=true\n'
+            'VZLJOT_INVENTORY_SCHEDULE_ENABLED="true"\nVZLJOT_PILOT_ENABLED=true\n'
+            'VZLJOT_PILOT_AUTO_REFRESH_ENABLED=false\nUNRELATED_PRIVATE_VALUE=not-retained\n')
+        with patch.object(status, 'ROOT', root):
+            self.assertEqual(status.refresh_schedules(), {'native': True, 'pilot': False})
+
+    def test_capture_uses_native_lane_and_keeps_missing_native_metrics_unknown(self):
+        with patch.object(status, 'observe_health', return_value='up'), \
+             patch.object(status, 'refresh_schedules', return_value={'pilot': False, 'native': True}), \
+             patch.object(status.metrics, 'probe', return_value=self.native()):
+            self.assertEqual(status.capture()['refresh'], 'up')
+        with patch.object(status, 'observe_health', return_value='up'), \
+             patch.object(status, 'refresh_schedules', return_value={'pilot': False, 'native': True}), \
+             patch.object(status.metrics, 'probe', side_effect=ValueError('unavailable')), \
+             patch.object(status.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, b'1', b'')):
+            observed = status.capture()
+        self.assertEqual(observed['database'], 'up')
+        self.assertEqual(observed['refresh'], 'unknown')
+
     def test_timed_out_database_probe_still_reports_other_components(self):
         with patch.object(status, 'observe_health', return_value='up'), \
-             patch.object(status, 'refresh_enabled', return_value=False), \
+             patch.object(status, 'refresh_schedules', return_value={'pilot': False, 'native': False}), \
              patch.object(status.metrics, 'probe', side_effect=ValueError('unavailable')), \
              patch.object(status.subprocess, 'run', side_effect=subprocess.TimeoutExpired('probe', 8)):
             observed = status.capture()
@@ -109,7 +176,7 @@ class PublicStatusTest(unittest.TestCase):
 
     def test_gateway_outage_preserves_successfully_observed_storage(self):
         with patch.object(status, 'observe_health', side_effect=lambda group: 'down' if group == 'liveness' else 'up'), \
-             patch.object(status, 'refresh_enabled', return_value=False), \
+             patch.object(status, 'refresh_schedules', return_value={'pilot': False, 'native': False}), \
              patch.object(status.metrics, 'probe', return_value=payload()):
             observed = status.capture()
         self.assertEqual(observed['storage'], 'up')

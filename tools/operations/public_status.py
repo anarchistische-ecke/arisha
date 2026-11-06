@@ -72,23 +72,53 @@ def observe_health(group):
         return 'down'
 
 
-def refresh_enabled():
+def refresh_schedules():
     # Read only boolean switches; never retain or serialize the environment.
     switches = {}
     for line in (ROOT / '.env.production').read_text().splitlines():
         key, _, value = line.partition('=')
-        if key in ('VZLJOT_PILOT_ENABLED', 'VZLJOT_PILOT_AUTO_REFRESH_ENABLED'):
+        if key in ('VZLJOT_PILOT_ENABLED', 'VZLJOT_PILOT_AUTO_REFRESH_ENABLED',
+                   'VZLJOT_INVENTORY_ENABLED', 'VZLJOT_INVENTORY_SCHEDULE_ENABLED'):
             switches[key] = value.strip().strip('\"\'').lower() == 'true'
-    return all(switches.get(k, False) for k in ('VZLJOT_PILOT_ENABLED', 'VZLJOT_PILOT_AUTO_REFRESH_ENABLED'))
+    return {
+        'pilot': all(switches.get(k, False) for k in ('VZLJOT_PILOT_ENABLED', 'VZLJOT_PILOT_AUTO_REFRESH_ENABLED')),
+        'native': all(switches.get(k, False) for k in ('VZLJOT_INVENTORY_ENABLED', 'VZLJOT_INVENTORY_SCHEDULE_ENABLED')),
+    }
 
 
-def from_metrics(payload, scheduled):
-    states = {'database': 'up', 'refresh': 'disabled' if not scheduled else 'unknown', 'exports': 'unknown'}
-    if scheduled:
-        pilot = payload['pilot']
-        age = pilot['success_age_seconds']
-        states['refresh'] = ('unknown' if pilot['clock_invalid'] else 'down' if pilot['failed']
-                             else 'unknown' if age is None else 'degraded' if age >= 300 else 'up')
+def refresh_state(payload, schedules):
+    inventory = payload['inventory']
+    if inventory['monitored'] or inventory['full_owners']:
+        # Audited FULL ownership fences the old pilot. Never use its age to
+        # report the governed inventory lane, including a disabled/paused lane.
+        if any(inventory[k] for k in ('owner_conflict', 'activation_conflict', 'snapshot_invalid', 'failed')):
+            return 'down'
+        if inventory['clock_invalid'] or inventory['runtime_clock_invalid']:
+            return 'unknown'
+        if inventory['paused'] or not schedules['native']:
+            return 'degraded'
+        if any(inventory[k] for k in ('stale', 'lease_expired', 'runtime_missing', 'runtime_epoch_mismatch')):
+            return 'degraded'
+        age = inventory['snapshot_age']
+        if inventory['epoch_mismatch'] or inventory['never_refreshed'] or age is None:
+            return 'unknown'
+        if age >= 180:
+            return 'degraded'
+        return ('up' if inventory['monitored'] == inventory['full_owners'] == inventory['fresh']
+                and inventory['monitored'] > 0 else 'unknown')
+    if schedules['native']:
+        # Configuration alone does not establish audited native ownership.
+        return 'unknown'
+    if not schedules['pilot']:
+        return 'disabled'
+    pilot = payload['pilot']
+    age = pilot['success_age_seconds']
+    return ('unknown' if pilot['clock_invalid'] else 'down' if pilot['failed']
+            else 'unknown' if age is None else 'degraded' if age >= 300 else 'up')
+
+
+def from_metrics(payload, schedules):
+    states = {'database': 'up', 'refresh': refresh_state(payload, schedules), 'exports': 'unknown'}
     operations = payload['operations']
     if operations and operations['snapshot'] and -30 <= operations['sampleAgeSeconds'] < 180:
         queues = operations['snapshot']['jobs'].values()
@@ -103,11 +133,11 @@ def capture():
         app = pool.submit(observe_health, 'liveness')
         storage = pool.submit(observe_health, 'storage')
         try:
-            scheduled = refresh_enabled()
-            if not scheduled:
+            schedules = refresh_schedules()
+            if not any(schedules.values()):
                 states['refresh'] = 'disabled'
             try:
-                states.update(from_metrics(metrics.probe(), scheduled))
+                states.update(from_metrics(metrics.probe(), schedules))
             except (OSError, ValueError, TypeError, subprocess.SubprocessError):
                 # Missing telemetry is not proof that PostgreSQL is unavailable.
                 try:

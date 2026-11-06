@@ -23,10 +23,18 @@ independent host collector it correctly displays unknown status and no history.
   when those metrics cannot be read.
 - Report storage: the status-only storage health group, which actually checks
   writes, reads, atomic publication and minimum free space.
-- Scheduled Vzljot refresh: latest pilot refresh success, failure and age. It is
-  disabled when automatic pilot refresh is disabled; it does not claim that an
-  unapproved native integration is active. Five minutes without a successful
-  refresh is degraded. No additional source queries are generated.
+- Scheduled Vzljot refresh: the local audited FULL inventory metrics take
+  precedence over the pilot after ownership handoff. Every monitored installation
+  must have valid ownership/control, a current epoch, fresh snapshot and healthy
+  runtime evidence before this component is healthy. A paused FULL lane or
+  disabled native scheduler is degraded; invalid authority, snapshot or a recorded
+  failure is unavailable. Clock or missing evidence is unknown. Native freshness
+  uses the canonical three-minute diagnostics boundary. Without FULL evidence,
+  configured native scheduling remains unknown rather than trusting a fresh
+  pilot. Otherwise the pilot retains its five-minute freshness rule and is
+  disabled when its automatic refresh is disabled. No additional source queries
+  are generated. Earlier observations remain as recorded; this change does not
+  retrospectively correct pilot-only observations after handoff.
 - Report generation: telemetry less than three minutes old and no running jobs
   past their worker lease or queued jobs older than five minutes. This observes
   queues, rather than proving every possible report can be generated.
