@@ -32,8 +32,11 @@ replacement of that first operator candidate now pass on `c70950e…`:
 was installed from its verified source archive after confirming application,
 frontend and static sources unchanged. Both live lanes and their combined status
 are healthy. A 3,550-minute earlier-history prefix is hash-verified unchanged.
-The fresh V20 standalone bundle uses this operator source; its archived bootstrap
-exercise is running.
+The fresh V20 standalone bundle uses this operator source; its actual archived
+bootstrap passes in 532.25 seconds. External checks at 12:00 UTC show current
+application/database/storage/refresh/export and overall states UP, with the
+original monitoring start time retained. Whole-host replacement acceptance and
+external Internet-path monitoring remain separate from this host-local history.
 
 The staff integrations page separately still describes manual pilot refresh.
 Updating that backend/API/UI view to report FULL ownership and automatic refresh

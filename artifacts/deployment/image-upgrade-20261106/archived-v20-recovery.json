@@ -1,0 +1,49 @@
+{
+  "status": "ARCHIVED_BOOTSTRAP_PASS",
+  "path": "artifacts/releases/issues-v20-archived-recovery-20261106/exercise.json",
+  "sha256": "31d26044bb8265646c6cfa355a69b94eed8a1e4ab7ee29bf20b7c565690272f7",
+  "elapsedSeconds": 532.25,
+  "toolsSourceCommit": "c70950edb3da799b397d148825f57564d967eaf5",
+  "bundlePath": "backups/recovery-bundles/issues-v20-20261106",
+  "bundleManifestSha256": "990beac647aed184fe3dc6119f72f684895d1f04cf319bdd082f3bbbdd8a3bdd",
+  "backupImageId": "sha256:424ff5b7ee46c15a84c79ae2818d26be89e4dfe416e33b862debd2458169b4a3",
+  "recoveryPoint": "20261106T112259.606054Z.tar.gz.age",
+  "encryptedArchiveSha256": "7630506037276d4517ba6d935050d201d3bc26f2f1e93ccb5e20e89c87ee2f9e",
+  "encryptedBytes": 74875895,
+  "roleBoundaryChecks": "PASS",
+  "baselinePreservation": {
+    "status": "PRESERVED_VERIFIED",
+    "verifiedImports": 1
+  },
+  "migrationVersion": 20,
+  "originalRows": {
+    "uute_binding": 182,
+    "uute_reference_profile": 182,
+    "uute_baseline_import": 1,
+    "uute_baseline_import_row": 182,
+    "issue": 0
+  },
+  "durableInventory": {
+    "result": "PASS",
+    "queuedRestart": true,
+    "immutableRetry": true,
+    "liveChangeExcludedFromFrozenWorkbook": true,
+    "databaseArtifactRecovery": true,
+    "restoredPendingGeneration": true,
+    "verifiedWorkbooks": 2,
+    "operationalHistoryRecovery": true,
+    "operationalReceiptDeduplication": true,
+    "simulatedReceipts": 2,
+    "sourceFixtureRestored": false,
+    "productionModified": false,
+    "vendorSourceAccessed": false
+  },
+  "resourcesRemoved": true,
+  "productionModified": false,
+  "fullHostReplacementAcceptanceProven": false,
+  "freeBytesAfterExercise": 5222440960,
+  "remainingMonitorCodes": [
+    "DISK_80_PERCENT"
+  ],
+  "rawProductionDataTransferred": false
+}

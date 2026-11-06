@@ -141,8 +141,13 @@ pass before and after resuming refresh; the issue register is empty as expected.
 Public HTTPS and the six served assets also match the tested release.
 
 A fresh V20 encrypted point `20261106T112259.606054Z.tar.gz.age` is verified on
-Linux and the app recovers healthy. The actual archived standalone recovery
-bundle/exercise remains to be completed. The separate
+Linux and the app recovers healthy. Standalone bundle
+`backups/recovery-bundles/issues-v20-20261106` and its actual archived bootstrap
+pass in 532.25 seconds, using operator source `c70950e…` and the exact deployed
+image. V20 migration contract, runtime roles, original preserved baseline,
+HTTPS, frozen/retried exports, jobs, History and operational receipts pass;
+temporary containers/networks are removed. This is isolated archived recovery,
+not replacement-host/human acceptance. The separate
 [public refresh ownership correction](status-refresh-ownership-2026-11-06.md)
 checks FULL inventory and independent pilot readings together; its final source
 is `c70950e…`, with unchanged application/frontend sources and static assets.
@@ -151,6 +156,26 @@ That operator's full gate passes 437 backend tests without skips, 153 discovery,
 static assets. Source-bound installation passes: FULL inventory and independent
 pilot readings both report healthy. The prior 3,550-minute history prefix is
 hash-verified unchanged; no historical observations were rewritten.
+
+The private handoff helper's `restore-original` recovery is now restricted to
+schema V19. Synthetic control-flow checks prove V20 is rejected before any
+configuration write or transition, while V19 recovery still works. After V20
+migration, a fallback to the verified `b63fb1da…` image must retain permit
+`48fc1812…` and its V20/current-V19 verified pair; do not reactivate the original
+V19/V18 permit. The helper version used for rollout is retained separately.
+
+Final external checks at 12:00 UTC verify all six assets, readiness UP and all
+public component states UP. Host monitoring has one remaining warning:
+`DISK_80_PERCENT`, with approximately 5.22 GB free after the archived exercise.
+Exact unused project build-cache closures were removed after validating their
+ancestry and unshared/reclaimable state; critical runtime and mount identities
+were preserved. Historical image/proof archives and unattributed volumes remain.
+
+The next backup-guard correction is concrete: the copied configuration currently
+has 72 files / 82,666,384 bytes, while `encrypted_backup.ensure_space` assumes a
+fixed 16 MiB configuration allowance. Current backups pass with ample reserve,
+but the guard underestimates staging at low free space. It must measure the
+actual copied configuration before admitting a future backup.
 
 Broader readings/report parity, Sheets
 coexistence, guarded vendor edits, human/full-host acceptance and the

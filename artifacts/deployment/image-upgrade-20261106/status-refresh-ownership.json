@@ -1,0 +1,47 @@
+{
+  "installation": {
+    "status": "INSTALLED_VERIFIED",
+    "sourceCommit": "c70950edb3da799b397d148825f57564d967eaf5",
+    "verification": "20261106T112251Z-bigwork-verify-8e8351a8cf51",
+    "verifiedSourceFiles": 652,
+    "verifiedStaticFiles": 6,
+    "oldSha256": "eb092e21e8c3322a1af61657efc97bdef51df80aa19d16aad383094ce2881de8",
+    "newSha256": "9b7163f26df9c48f92f94ecbefad2f20650ec4641fd26f538d58a0b95a0baa6d",
+    "applicationSourceAndStaticUnchanged": true,
+    "nativeState": "up",
+    "pilotReadingsState": "up",
+    "combinedRefreshState": "up",
+    "ownerEpoch": 9,
+    "originalApprovalSha256": "ff9def47abfbc95f88065197f9eaf155d6a1c32249b28774b9bddb5499272efb",
+    "historyPrefix": {
+      "beforeMinute": 1793964780,
+      "rows": 3550,
+      "sha256": "69e556f8e1fe219849f6abd7983e144a56f517f7451d65aad6794c92a85f7d89"
+    },
+    "historyRewritten": false,
+    "vendorSourceQueried": false
+  },
+  "historyPreservation": {
+    "status": "HISTORY_PREFIX_UNCHANGED_VERIFIED",
+    "rows": 3550,
+    "beforeMinute": 1793964780,
+    "sha256": "69e556f8e1fe219849f6abd7983e144a56f517f7451d65aad6794c92a85f7d89",
+    "historyRewritten": false
+  },
+  "fullGate": {
+    "sourceCommit": "c70950edb3da799b397d148825f57564d967eaf5",
+    "verification": "20261106T112251Z-bigwork-verify-8e8351a8cf51",
+    "backendTests": 437,
+    "skippedDatabaseTests": 0,
+    "discoveryTests": 153,
+    "operatorTests": 362,
+    "frontendTests": 157,
+    "browserWorkflows": 17,
+    "sourceMatch": "MATCH",
+    "verifiedSourceFiles": 652,
+    "verifiedStaticFiles": 6
+  },
+  "sourceArchiveSha256": "7d270b67792f177cef5508e32fa37cf6c8ae561b8c192a99348364300e683ca2",
+  "verificationArchiveSha256": "a9cc162f6cd2bad3f7b4581e3f26efe73cd2b34d8bfb3ec30b42066cf837be36",
+  "rawProductionDataTransferred": false
+}

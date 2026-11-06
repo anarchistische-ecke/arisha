@@ -1,0 +1,48 @@
+{
+  "cacheClosures": [
+    {
+      "path": "artifacts/releases/issues-live-rollout-20261106-v3/scoped-cache-dependency-closure.json",
+      "sha256": "c423b8d02eedc412bf378ac2570fa410a02278667f7d0fbec97878b30522ae2b",
+      "removedExactCacheEntries": 39,
+      "criticalRuntimePreserved": true,
+      "globalPruneUsed": false
+    },
+    {
+      "path": "artifacts/releases/issues-live-rollout-20261106-v3/scoped-cache-recovery-reserve.json",
+      "sha256": "b7f630787579b1b9778ac46112dce33c67bae6590fadfba9ec0b8fa7ec80f55e",
+      "removedExactCacheEntries": 35,
+      "criticalRuntimePreserved": true,
+      "globalPruneUsed": false
+    },
+    {
+      "path": "artifacts/releases/issues-live-rollout-20261106-v3/scoped-frontend-cache-reserve.json",
+      "sha256": "1ae83de2c7d72667d8c1e7883c8b06f9760a0ae60caacdde2bfb667457dbe401",
+      "removedExactCacheEntries": 28,
+      "criticalRuntimePreserved": true,
+      "globalPruneUsed": false
+    }
+  ],
+  "olderUnattributedVolumesDeleted": false,
+  "historicalImageArchivesDeleted": false,
+  "remainingMonitorCodes": [
+    "DISK_80_PERCENT"
+  ],
+  "backupConfigurationBudgetFinding": {
+    "configurationFiles": 72,
+    "actualCopiedConfigurationBytes": 82666384,
+    "fixedConfigurationAllowanceBytes": 16777216,
+    "correctionRequired": true
+  },
+  "privateRecoveryGuard": {
+    "status": "VERIFIED",
+    "actualSchema": 20,
+    "originalPermitRecoveryRequiresSchema": 19,
+    "v20RejectedBeforeAnyMutation": true,
+    "v19RecoveryFixturePassed": true,
+    "usedOperatorSha256": "e00cb7be0cae8d2aea89157050b355a549c2c51c99797b41eae072237d3afe8e",
+    "guardedOperatorSha256": "d9cc50c887ebe37d37311da29ee9d169f77a725db48e01e0577384d4617ba51b",
+    "productionModified": false,
+    "postV20FallbackMustRetainVerifiedNewPermit": true
+  },
+  "rawProductionDataTransferred": false
+}

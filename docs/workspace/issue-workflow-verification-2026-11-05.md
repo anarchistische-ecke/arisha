@@ -7,7 +7,7 @@ the final full gate, byte identity, direct native rollback and encrypted retaine
 recovery evidence. The guarded V20 deployment and authenticated FULL-refresh
 resumption pass, preserving complete read-only inventory, all 182 reviewed УУТЭ
 records, original cells and business hashes. The archived V20 recovery exercise
-is the remaining release-recovery step.
+also passes in 532.25 seconds on the exact deployed image.
 The earlier candidates, failures and passing gates below remain historical
 evidence. Older drill cleanup claims cover declared resources; the final native
 and encrypted drills additionally verify named/anonymous mounted volumes absent.
@@ -198,7 +198,8 @@ all static assets, authenticated register/detail/summary checks and FULL refresh
 resumption. The original owner scope/date decision is unchanged. See the
 [6 November record](native-image-upgrade-2026-11-06.md) for exact source, image,
 proofs, original cells and business fingerprints. The updated V20 standalone
-bundle/bootstrap exercise remains pending.
+bundle/bootstrap exercise passes in 532.25 seconds, with restored baseline,
+runtime roles, HTTPS and durable workflows; owned resources are removed.
 
 Reviewed historical operational/issue baseline normalization, Sheets event
 capture/projection/conflicts, guarded source changes, reading/report parity and
