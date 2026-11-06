@@ -82,13 +82,15 @@ class PublicStatusTest(unittest.TestCase):
     def native(self):
         values = payload()
         values['inventory'].update(monitored=1, full_owners=1, fresh=1, snapshot_age=20)
+        values['pilot']['success_age_seconds'] = 20
         return values
 
-    def test_full_ownership_replaces_pilot_age_and_failure(self):
+    def test_full_inventory_and_independent_pilot_reading_failures_are_observed(self):
         values = self.native()
         values['pilot'].update(success_age_seconds=86400, failed=True)
         scheduled = {'pilot': True, 'native': True}
-        self.assertEqual(status.from_metrics(values, scheduled)['refresh'], 'up')
+        self.assertEqual(status.from_metrics(values, scheduled)['refresh'], 'down')
+        self.assertEqual(status.from_metrics(values, scheduled | {'pilot': False})['refresh'], 'up')
         values['pilot'].update(success_age_seconds=1, failed=False)
         values['inventory'].update(failed=1, fresh=0)
         self.assertEqual(status.from_metrics(values, scheduled)['refresh'], 'down')
@@ -124,6 +126,16 @@ class PublicStatusTest(unittest.TestCase):
         self.assertEqual(status.from_metrics(values, scheduled)['refresh'], 'degraded')
         values['inventory'].update(snapshot_age=20, fresh=1, failed=1)
         self.assertEqual(status.from_metrics(values, scheduled)['refresh'], 'down')
+
+    def test_native_freshness_cannot_hide_missing_stale_or_clock_invalid_readings(self):
+        scheduled = {'pilot': True, 'native': True}
+        for changes, expected in (({'success_age_seconds': None}, 'unknown'),
+                                  ({'success_age_seconds': 300}, 'degraded'),
+                                  ({'clock_invalid': True}, 'unknown')):
+            with self.subTest(changes=changes):
+                values = self.native();values['pilot'].update(changes)
+                self.assertEqual(status.from_metrics(values, scheduled)['refresh'], expected)
+                self.assertEqual(status.from_metrics(values, scheduled | {'pilot': False})['refresh'], 'up')
 
     def test_configuration_reads_both_schedule_lanes_without_publishing_other_fields(self):
         root = Path(self.temp.name)

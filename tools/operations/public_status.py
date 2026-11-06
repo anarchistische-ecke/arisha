@@ -86,16 +86,13 @@ def refresh_schedules():
     }
 
 
-def refresh_state(payload, schedules):
-    inventory = payload['inventory']
+def native_refresh_state(inventory, scheduled):
     if inventory['monitored'] or inventory['full_owners']:
-        # Audited FULL ownership fences the old pilot. Never use its age to
-        # report the governed inventory lane, including a disabled/paused lane.
         if any(inventory[k] for k in ('owner_conflict', 'activation_conflict', 'snapshot_invalid', 'failed')):
             return 'down'
         if inventory['clock_invalid'] or inventory['runtime_clock_invalid']:
             return 'unknown'
-        if inventory['paused'] or not schedules['native']:
+        if inventory['paused'] or not scheduled:
             return 'degraded'
         if any(inventory[k] for k in ('stale', 'lease_expired', 'runtime_missing', 'runtime_epoch_mismatch')):
             return 'degraded'
@@ -106,15 +103,24 @@ def refresh_state(payload, schedules):
             return 'degraded'
         return ('up' if inventory['monitored'] == inventory['full_owners'] == inventory['fresh']
                 and inventory['monitored'] > 0 else 'unknown')
-    if schedules['native']:
-        # Configuration alone does not establish audited native ownership.
-        return 'unknown'
-    if not schedules['pilot']:
+    return 'unknown' if scheduled else 'disabled'
+
+
+def pilot_refresh_state(pilot, scheduled):
+    if not scheduled:
         return 'disabled'
-    pilot = payload['pilot']
     age = pilot['success_age_seconds']
     return ('unknown' if pilot['clock_invalid'] else 'down' if pilot['failed']
             else 'unknown' if age is None else 'degraded' if age >= 300 else 'up')
+
+
+def refresh_state(payload, schedules):
+    # FULL fences pilot topology publication, while allowlisted pilot readings
+    # continue independently. Neither active lane may conceal the other's failure.
+    lanes = (native_refresh_state(payload['inventory'], schedules['native']),
+             pilot_refresh_state(payload['pilot'], schedules['pilot']))
+    rank = {'disabled': 0, 'up': 1, 'unknown': 2, 'degraded': 3, 'down': 4}
+    return max(lanes, key=rank.get)
 
 
 def from_metrics(payload, schedules):

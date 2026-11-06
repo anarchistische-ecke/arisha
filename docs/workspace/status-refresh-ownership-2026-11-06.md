@@ -1,28 +1,32 @@
 # Availability refresh ownership — 6 November 2026
 
-The public collector previously selected only the automatic pilot lane. FULL
-ownership fences pilot publication, so a healthy native inventory could appear
-degraded because of old pilot evidence; a fresh pilot could also conceal a failed
-native lane. Both `.env.production` switches and the already validated local
-aggregate are now used to select the actual governed lane. This never performs
+The public collector previously selected only the automatic pilot lane, allowing
+a fresh pilot to conceal a failed FULL inventory refresh. FULL ownership fences
+pilot topology publication, while allowlisted pilot reading refresh continues
+independently. Both `.env.production` schedule switches and the already validated
+local aggregate are now used to check both active lanes. This never performs
 an additional Vzljot query or enables a scheduler/source/write capability.
 
 FULL health checks every monitored installation, audited ownership/control,
 snapshot validity, epoch and runtime evidence. Pauses or disabled native scheduling
-remain degraded, missing/clock evidence unknown, known authority/source failures
-unavailable. The native boundary remains the canonical three minutes. Only when
-native scheduling and governed inventory are absent can pilot evidence determine
-refresh health. Existing five-minute pilot behavior and unknown history gaps stay.
+remain degraded, missing snapshot/clock evidence unknown, known authority/source
+failures unavailable. Missing/expired runtime evidence degrades native refresh.
+The native boundary remains the canonical three minutes. Pilot readings retain
+their independent five-minute check when scheduled. The combined component uses
+the worst enabled-lane state, preserving unknown history gaps.
 
 The fixed public payload still contains only component states/times and daily
 counts. No source identity or failure text is added. Existing history is retained
 as recorded; this does not rewrite earlier misclassified observations.
 
-This operator change is isolated from the in-progress V20 app preparation and is
-not installed on Linux. Focused tests cover handoff precedence, failed/paused or
-disabled FULL refresh, invalid ownership, missing/clock/runtime evidence, multiple
-installations, exact stale boundaries, source switch parsing and collection
-failure. A complete gate and source-bound operator deployment remain required.
+The first operator candidate (`55b3c77`) passed its complete gate and was installed
+after the V20 application release. Its live audit found both lanes healthy, but
+code inspection showed its FULL-only precedence could conceal reading failures.
+The corrected composition now has 17 focused tests, including failures in either
+direction, disabled historical reading evidence, pauses, invalid authority,
+missing/clock/runtime evidence, multiple installations, stale boundaries, source
+switch parsing and collection failure. A fresh complete gate and source-bound
+replacement of that first operator candidate remain required.
 
 The staff integrations page separately still describes manual pilot refresh.
 Updating that backend/API/UI view to report FULL ownership and automatic refresh
