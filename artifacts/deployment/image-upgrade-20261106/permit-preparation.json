@@ -1,0 +1,18 @@
+{
+  "status": "PERMIT_PREPARED_REQUIRES_AUTHENTICATED_HANDOFF",
+  "permitSha256": "996906e16653d21b4774c9bfdd0071c438500975a809276f79be317cc0d9f7cb",
+  "policySha256": "ffd174b7b46567ec6642747d8382489750f23d70e08489cb7612c1430a48d8eb",
+  "reviewerAuthenticatedByTool": false,
+  "ownershipChanged": false,
+  "runtimeActivationAllowed": false,
+  "changedFields": [
+    "applicationImageSha256",
+    "compatibilityEvidenceSha256",
+    "compatibleRollbackImageSha256"
+  ],
+  "originalApprovalSha256": "ff9def47abfbc95f88065197f9eaf155d6a1c32249b28774b9bddb5499272efb",
+  "productionModified": false,
+  "upgradeRecordSha256": "5840b12b41b1a32e28109733e4dc394a60ea5460f724d0ffa1af8bd92affc4c7",
+  "candidateImage": "cf64de687f254ff661c233594ae9bce2110dc67ce29d11d69ef6ad3b0e97138a",
+  "rollbackImage": "b63fb1da5b52bf1008577a796c0df9373efadfb32dc790e5baac01edd3982967"
+}

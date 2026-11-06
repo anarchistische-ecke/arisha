@@ -1,8 +1,9 @@
 # Read-only issue summaries and linked registers — 5 November 2026
 
-This work is on `codex/readiness-issues-20261104` and is not deployed. The live
-system remains V19 with complete approved source inventory and 182 reviewed УУТЭ
-bindings. No retained workbook operational/issue cell is promoted by these reads.
+This work is merged into main. The [6 November release record](native-image-upgrade-2026-11-06.md)
+contains the final candidate and supersedes the early remaining-release statements
+below. Live production still uses V19 while guarded populated recovery preparation
+runs. No retained workbook operational/issue cell is promoted by these reads.
 
 ## Summary contract
 

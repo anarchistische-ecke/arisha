@@ -1,0 +1,23 @@
+{
+  "status": "VERIFIED",
+  "container": "vzljot-restore-cf41d6686744",
+  "validationData": "EMPTY_SYNTHETIC_SCHEMA",
+  "productionModified": false,
+  "mountedVolumes": [
+    {
+      "name": "b7759c67a1cd13ea713323f8f3aff65432c1589cb3fe20765d5b0a41792f0867",
+      "destination": "/var/lib/postgresql"
+    }
+  ],
+  "noNewVolumesLeft": true,
+  "volumeInventoryUnchanged": true,
+  "containerVolumeCleanup": {
+    "containerVolumesRemoved": [
+      "b7759c67a1cd13ea713323f8f3aff65432c1589cb3fe20765d5b0a41792f0867"
+    ],
+    "dockerReachabilityVerified": true,
+    "globalVolumePruneUsed": false,
+    "status": "VERIFIED"
+  },
+  "privateEvidence": "artifacts/releases/issues-volume-cleanup-fixed-20261106/probe.json"
+}

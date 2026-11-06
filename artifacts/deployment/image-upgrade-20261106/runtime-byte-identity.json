@@ -1,0 +1,23 @@
+{
+  "status": "BYTE_IDENTICAL_RUNTIME_VERIFIED",
+  "previousImage": "sha256:cf64de687f254ff661c233594ae9bce2110dc67ce29d11d69ef6ad3b0e97138a",
+  "candidateImage": "sha256:424ff5b7ee46c15a84c79ae2818d26be89e4dfe416e33b862debd2458169b4a3",
+  "applicationJarSha256": "569df99b3d7bd810364bf7b9d1e74ddc6276257ce6a8010b0c2c09c4f3aafb1e",
+  "rootFilesystemSha256": "f094635da4fdb71cba2eab73020b389db85c8ab4de34c21e8229dc62aa54a72c",
+  "runtimeConfigurationSha256": "1b77bd27505c7ae15c260e6263fcb5385c248e89011b307699859f1dcd84f549",
+  "onlyRuntimeMetadataChange": "org.opencontainers.image.revision",
+  "workloadInputsSha256": {
+    "tools/operations/representative_fixture.py": "936b35adc6f830fe269373ac0b21ac1490ab4b72ab089493bccb376e146332d6",
+    "tools/operations/representative_requests.py": "bc51566273e60e89c8196c73fed276768f3b107450f16c3b63589cd3f88f8c6c",
+    "tools/operations/representative_load_drill.py": "678663742f4ce09360623e559528fc0a1f5b57b9a1ba6350bbf3cd7662ef26ee",
+    "tools/operations/representative_issue_load.py": "dfff7f4d94f48657adeeceeffe6cc6cda0dc112988078a302da790179e8d1c08",
+    "tools/operations/export_claim_gate.py": "b70373ea717208833bc5fb9b041833f831ac6184cbb4e714432994ae75467e36",
+    "deploy/sql/postgres-roles.sql": "20448c37c7b67344a8c5b33b52f40bffde50d57a9179ca43a2d76f32d2075a64"
+  },
+  "retainedWarmLoadProof": "artifacts/releases/issues-representative-load-20261106/representative-load.json",
+  "retainedWarmLoadProofSha256": "de3c654a46dd9479cead9bf3b834d3b3ee3ed25651c1e67adefc460c8e02f95f",
+  "newPerformanceMeasurementPerformed": false,
+  "measuredImage": "sha256:cf64de687f254ff661c233594ae9bce2110dc67ce29d11d69ef6ad3b0e97138a",
+  "newNativeImageBindingStillRequiresDirectProof": true,
+  "productionModified": false
+}

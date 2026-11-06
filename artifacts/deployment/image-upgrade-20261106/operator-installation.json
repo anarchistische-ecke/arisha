@@ -1,0 +1,28 @@
+{
+  "status": "MATCH",
+  "sourceCommit": "cc3d830e30d3cd2395a23dc1d38bf3c48a2b5006",
+  "checkedFiles": 76,
+  "changed": {
+    "tools/operations/inventory_health_drill.py": {
+      "before": "87a75098e142332c978358f0301edd8c79a8999201cfd7d92bc52a3d3f52fe0b",
+      "after": "7694f14d16e9e1b3a4f61aa413c99c7c11629e0486df42e6211de79ffcf6b890"
+    },
+    "tools/operations/recovery_install.py": {
+      "before": "340343e5d894ebdf5e9ab7b0e4acdeaa798d8c76ba1c9024e2be27d8cd24ba8d",
+      "after": "c7fbf255ea5ea376b1e7d553277f722fbb29fb782d5e9568bcd5265a0434a1eb"
+    },
+    "tools/operations/restore_drill.py": {
+      "before": "be7a77f624f37f9f1cd5a01c11449b4710e926095e32bd478e6694ac07b7b015",
+      "after": "45c5b48a30590d5a2cb10d92248778eaa6012ab34a15ae82c14a7f7fb2a40f57"
+    },
+    "deploy/sql/postgres-roles.sql": {
+      "before": "88bac35d2e3c5fa15289829c598c4208ef1bef5377784354e0d86f054563328f",
+      "after": "20448c37c7b67344a8c5b33b52f40bffde50d57a9179ca43a2d76f32d2075a64"
+    },
+    "tools/verification/check_postgres_roles.py": {
+      "before": "ff2804899a69b4e3560ca8fff861471d9ac792acf79bf3a870be8ff9aaac2e7a",
+      "after": "5cffbe926e620b887b5f449db861fdd0d8b7c9c2c149a0f29a6b618b8304ad87"
+    }
+  },
+  "productionDatabaseModified": false
+}

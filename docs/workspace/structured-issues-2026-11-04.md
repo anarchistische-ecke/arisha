@@ -1,8 +1,9 @@
 # Structured issue workflow — development record
 
-The isolated branch `codex/readiness-issues-20261104` implements the V20 backend and SPA
-for the issue workflow in product scope section 5.6. It is not deployed or merged
-into the production release. The live operational-profile release remains V19.
+The V20 backend and SPA for product scope section 5.6 are merged into main.
+The [6 November release record](native-image-upgrade-2026-11-06.md) supersedes the
+early verification and remaining-release statements below. Saved image `424ff5b7…`
+is in guarded populated recovery preparation; live production still uses V19.
 
 ## Implemented backend
 

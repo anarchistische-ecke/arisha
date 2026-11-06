@@ -1,6 +1,6 @@
 # Project readiness and completion plan
 
-Current assessment: 5 November 2026 (Moscow). Historical assessments and implementation
+Current assessment: 6 November 2026 (Moscow). Historical assessments and implementation
 records remain in Git and the [deployment record](../deploy/homeserver.md).
 The [delivery plan](07-delivery-and-verification.md) defines acceptance; this
 summary does not substitute for owner or technical approval.
@@ -45,7 +45,7 @@ owned temporary resources removed. Full replacement-host acceptance remains open
 reading/report/business semantics.
 
 The [structured issue workflow, search and registry/card rollups](workspace/issue-workflow-verification-2026-11-05.md)
-are implemented on isolated branch `codex/readiness-issues-20261104`. Saved Linux
+are implemented and merged into main. Earlier saved Linux
 candidate `359c34c2…`, runtime source `a8174da…`, passes its full gate: 437 backend
 tests without skips, roles, 153 discovery, 341 operator, 157 frontend and all 17
 Chromium workflows; 612 source files and six static assets match. Native FULL
@@ -65,13 +65,31 @@ commands, 250 retries, 3,178 final issues and 50 workbooks reconcile. Device p95
 Margins are narrow. Earlier cold-start/load failures and separate warm-up/startup
 metrics remain retained; a cold first-page two-second target is not proven.
 
-Live production remains healthy V19 with 182 approved reviewed bindings, FULL
-ACTIVE refresh and no issue table (generation 419, no source error at the last
-check). All temporary drill resources are removed. Exact scoped unused project
-Maven-cache cleanup recovered 4.38 GB with image/container/volume inventories
-preserved. The candidate is not deployed. A guarded technical image-permit
-upgrade preserving the existing owner scope/date approval, populated recovery,
-Sheet bridge and broader workflow acceptance remain unfinished.
+The [technical upgrade and recovery record](workspace/native-image-upgrade-2026-11-06.md)
+supersedes the earlier candidate for release. Final saved image `424ff5b7…` from
+`d935020…` passes its full gate (437 backend without skips, 153 discovery, 355
+operator, 157 frontend, 17 real-browser workflows, 617 source files and six static
+assets). Its entire runtime filesystem/configuration matches the measured
+`cf64de68…` image except the revision label. That image's 25-account warm load
+passes in 441.62 seconds, including all commands/retries and 50 workbooks; device
+p95 is 1.996 seconds and issue writes 1.605–1.709 seconds. This is recorded byte
+identity, not a new performance measurement or a cold-first-page latency claim.
+Direct final-digest native FULL restart/fallback/return passes in 356.43 seconds;
+encrypted nonempty baseline/OPS/issue recovery passes in 513.64 seconds.
+
+An anonymous-volume cleanup defect in older drills was reproduced and fixed.
+Their business/rollback results remain evidence, but their cleanup claims cover
+declared resources. The final native and encrypted retained-data drills verify
+all their named and anonymous mounts removed and Docker reachable. No global
+volume prune or deletion of an unattributed residual was performed.
+
+Production remains V19 with 182 approved bindings. On resumption it was healthy,
+FULL ACTIVE epoch 5, generation 2,062, no source error and 56-second source age.
+The technical permit upgrade preserves the original owner decision and changes
+only candidate/fallback/proof bindings. Authenticated control is temporarily
+PAUSED epoch 8 for fresh populated encrypted upgrade/fallback/exact recovery
+preparation. The earlier owner-paused preparation is retained as incomplete and
+is not reused. Actual deployment and post-release recovery remain pending.
 
 The [reviewed УУТЭ baseline importer](workspace/reviewed-uute-baseline-import-2026-11-04.md)
 is live within V19. Its earlier retained-data rehearsal, fallback/return and
@@ -122,8 +140,8 @@ inferred, and wider channel/time/report semantics still need review.
 | 2 — Current discovery and business mapping | Both source logins verified for exactly 9,445 read columns on 103 tables; retained metadata and 792 bounded rows across eleven hourly families pass intake; fresh 4 November identities retain 182 unchanged original approvals and identify one changed approval requiring review | Review the changed prior approval, resolve 225 pending UUTE content rows and review exclusions, supply product/build and consistency evidence, approve channel/unit/time/quality semantics using current samples and desktop examples, and obtain trusted generator/golden evidence. |
 | 3 — Read-only foundation | Registries with a frozen №/ЖЭС/РСО/address/UUTE identity block and saved collapsible reference groups, cell keyboard navigation and preserved focus/scroll/filter/selection when returning from details or readings, saved views, selection/sorting, exact ЖЭС/РСО/type and inclusive next-verification filters with known/unknown dates and matching XLSX, grouped global search with address/device/UUTE detail navigation, pilot charts/table, durable CSV/XLSX reading exports with shared filtered/paginated jobs tray and session-guarded SSE refetch hints, bounded current-snapshot device XLSX download including exact selected-device bulk export, and observed device/attachment history on each pilot refresh; opt-in two-minute automatic refresh for the same allowlisted pilot | Reviewed wider-inventory five-minute failure detection and automatic refresh; supported device families; reference-workbook compatibility and reviewed wider inventory exports; complete workspaces, notifications for additional modules and wider integration metrics. |
 | 4 — Accept Phase 1 | Narrow pilot numerical/browser/restart/failure checks passed; isolated two-times-source-size device, address and node inventory/detail load passed the two-second p95 target with 25 authenticated accounts | Reviewed scoped source reconciliation and representative business distributions; all Phase 1 exit criteria and owner acceptance. Current Linux synthetic UUTE/31-day/concurrent-export performance passes; source semantics and acceptance remain separate. |
-| 5 — Operational workflows | Database scaffolding; shared transactional History writer and owner-scoped reader/UI for existing pilot and personal-operation events; claim/retry outbox dispatcher and idempotent-consumer tests, disabled until a real consumer exists | Real outbox consumers and alerting, profiles/dictionaries, issue lifecycle, comments, assignments and timeline coverage for these additional modules. |
-| 6 — Google Sheets coexistence | Historical reconciliation/field-map/review tooling | Reviewed current import, identity protection, event processing/projection, conflict resolution and no-loop recovery tests. |
+| 5 — Operational workflows | Versioned manual operational profiles and controlled dictionaries are live on V19. The merged V20 candidate adds structured issues, comments/work logs, assignment, exact transitions, draft/conflict recovery, unified History, global search and read-only register/card summaries; its complete gate, representative warm load and saved-image recovery pass. Transactional outbox remains disabled until a real consumer exists | Complete the guarded V20 rollout and populated recovery, reviewed historical OPS/issue normalization, staff acceptance, real outbox consumers and alert delivery. |
+| 6 — Google Sheets coexistence | Original field map and reconciliation/review tooling; approved 182-row live baseline import with all 8,008 original cells, decisions and source inputs retained and recovered | Stable Sheet IDs/versions, staging event capture and processing, shadow projection, conflicts, reconciliation and no-loop recovery, followed by scoped two-way pilot acceptance. |
 | 7 — Guarded device changes | Source writes remain disabled | Preview, concurrency/idempotency, reauthentication, verification/recovery and safe reassignment tested against a restored source database. |
 | 8 — Reporting and handover | Export job infrastructure and offline report-comparison tools | TGK01 profiles/schedules/bulk utilities, two reporting cycles of parity, monitoring/manuals/support ownership and departmental UAT. |
 

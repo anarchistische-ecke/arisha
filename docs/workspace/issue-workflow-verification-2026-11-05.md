@@ -1,11 +1,14 @@
 # Issue workflow and search verification — 5 November 2026
 
-The isolated branch `codex/readiness-issues-20261104` now has revised candidate
-source `a8174da640b174fb8c52583a9b0075349dd9d893` and saved Linux image `359c34c2…`.
-Its complete gate passes 437 backend tests and the real concurrency checks below.
-It is not deployed or merged into the production release. Production remains the
-verified V19 image with complete read-only inventory and 182 reviewed УУТЭ records.
-The original feature gate on `422ad608…` is retained below as historical evidence.
+The issue workflow is merged into main at `aa487ad`. The current release candidate
+is the exact tested `d935020…` source and saved Linux image `424ff5b7…`; the
+[6 November technical upgrade record](native-image-upgrade-2026-11-06.md) contains
+the final full gate, byte identity, direct native rollback and encrypted retained
+recovery evidence. Fresh populated release preparation is running; production
+still uses V19 with complete read-only inventory and 182 reviewed УУТЭ records.
+The earlier candidates, failures and passing gates below remain historical
+evidence. Older drill cleanup claims cover declared resources; the final native
+and encrypted drills additionally verify named/anonymous mounted volumes absent.
 
 ## Verified behavior
 

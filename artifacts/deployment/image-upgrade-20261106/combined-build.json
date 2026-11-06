@@ -1,0 +1,20 @@
+{
+  "version": "release-source-v1",
+  "source_commit": "cc3d830e30d3cd2395a23dc1d38bf3c48a2b5006",
+  "verification": "20261105T055622Z-bigwork-verify-0ec34c99a520",
+  "nativeActivationAllowed": false,
+  "verifiedSourceFiles": 617,
+  "verifiedStaticFiles": 6,
+  "source_tar_gz_sha256": "ad042683e6c77591e3833f2bd183caf4697f1948767e6f321cab69f260eecd69",
+  "source_bundle_sha256": "528b9be3ed1bc89cb62c471e80423e243f09e261560edfc24b72c9896eaddfb2",
+  "verification_tar_gz_sha256": "5c65397a2b017fb846315695c2ada3a19e3b68c9bf04021b2a78eeef4d750ebe",
+  "expected-static_json_sha256": "e1fb2af6d1279d193aaab13c13319e134bd0d0c2cd809adb2d3c7e562e56b763",
+  "buildVersion": "release-build-v1",
+  "image": "vzljot-operations:issues-20261105-r4",
+  "image_id": "sha256:cf64de687f254ff661c233594ae9bce2110dc67ce29d11d69ef6ad3b0e97138a",
+  "image_archive_sha256": "ba3ac57ccfa598bca691721c160c6c33bd30878cc7ec3062d2c426cfae6ba479",
+  "applicationJarSha256": "569df99b3d7bd810364bf7b9d1e74ddc6276257ce6a8010b0c2c09c4f3aafb1e",
+  "status": "BUILT_VERIFIED_NOT_DEPLOYED",
+  "static_files_verified": 6,
+  "builtAtUtc": "2026-11-05T21:45:59.506277+00:00"
+}

@@ -1,0 +1,306 @@
+{
+  "status": "VERIFIED",
+  "imageSha256": "cf64de687f254ff661c233594ae9bce2110dc67ce29d11d69ef6ad3b0e97138a",
+  "productionModified": false,
+  "vendorSourceAccessed": false,
+  "resourcesRemoved": true,
+  "issues": {
+    "allCommandsReconciled": true,
+    "baselineIssues": 2928,
+    "commandsPerNewIssue": 4,
+    "counts": {
+      "applicationIssues": 250,
+      "commandEventLinks": 1000,
+      "commands": 1000,
+      "comments": 250,
+      "history": 1000,
+      "issues": 3178,
+      "outbox": 1000,
+      "outboxEventLinks": 1000,
+      "transitions": 250,
+      "versionThree": 250
+    },
+    "replayedCreates": 250,
+    "validationData": "SYNTHETIC"
+  },
+  "interactive": {
+    "elapsedSeconds": 202.42,
+    "finishedEpoch": 1793916423.6230738,
+    "passed": true,
+    "requestMix": "25 distinct TLS sessions; ten requests per route per account; new TLS connection per request",
+    "routes": {
+      "addressDetail": {
+        "maxMs": 1513.11,
+        "meanMs": 588.57,
+        "p95Ms": 1002.94,
+        "passed": true,
+        "requests": 250,
+        "targetMs": 2000
+      },
+      "addressNodes": {
+        "maxMs": 1627.32,
+        "meanMs": 729.18,
+        "p95Ms": 1156.31,
+        "passed": true,
+        "requests": 250,
+        "targetMs": 2000
+      },
+      "addresses": {
+        "maxMs": 1912.3,
+        "meanMs": 753.54,
+        "p95Ms": 1272.57,
+        "passed": true,
+        "requests": 250,
+        "targetMs": 2000
+      },
+      "deviceDetail": {
+        "maxMs": 1488.59,
+        "meanMs": 714.12,
+        "p95Ms": 1233.73,
+        "passed": true,
+        "requests": 250,
+        "targetMs": 2000
+      },
+      "devices": {
+        "maxMs": 2816.58,
+        "meanMs": 1028.93,
+        "p95Ms": 1995.81,
+        "passed": true,
+        "requests": 250,
+        "targetMs": 2000
+      },
+      "issueComment": {
+        "maxMs": 2776.17,
+        "meanMs": 979.07,
+        "p95Ms": 1709.37,
+        "passed": true,
+        "requests": 250,
+        "targetMs": 2000
+      },
+      "issueComments": {
+        "maxMs": 1722.96,
+        "meanMs": 754.66,
+        "p95Ms": 1297.51,
+        "passed": true,
+        "requests": 250,
+        "targetMs": 2000
+      },
+      "issueCreate": {
+        "maxMs": 3039.25,
+        "meanMs": 949.95,
+        "p95Ms": 1654.53,
+        "passed": true,
+        "requests": 250,
+        "targetMs": 2000
+      },
+      "issueDetail": {
+        "maxMs": 2149.48,
+        "meanMs": 717.26,
+        "p95Ms": 1432.78,
+        "passed": true,
+        "requests": 250,
+        "targetMs": 2000
+      },
+      "issueEdit": {
+        "maxMs": 2118.39,
+        "meanMs": 921.9,
+        "p95Ms": 1605.48,
+        "passed": true,
+        "requests": 250,
+        "targetMs": 2000
+      },
+      "issueHistory": {
+        "maxMs": 2850.63,
+        "meanMs": 860.37,
+        "p95Ms": 1807.94,
+        "passed": true,
+        "requests": 250,
+        "targetMs": 2000
+      },
+      "issueList": {
+        "maxMs": 2125.38,
+        "meanMs": 852.99,
+        "p95Ms": 1662.91,
+        "passed": true,
+        "requests": 250,
+        "targetMs": 2000
+      },
+      "issueRetry": {
+        "maxMs": 2068.72,
+        "meanMs": 839.12,
+        "p95Ms": 1601.51,
+        "passed": true,
+        "requests": 250,
+        "targetMs": 2000
+      },
+      "issueRollup": {
+        "maxMs": 2618.9,
+        "meanMs": 795.93,
+        "p95Ms": 1601.61,
+        "passed": true,
+        "requests": 250,
+        "targetMs": 2000
+      },
+      "issueTransition": {
+        "maxMs": 2860.87,
+        "meanMs": 988.39,
+        "p95Ms": 1611.86,
+        "passed": true,
+        "requests": 250,
+        "targetMs": 2000
+      },
+      "nodeDetail": {
+        "maxMs": 1322.35,
+        "meanMs": 611.01,
+        "p95Ms": 1070.21,
+        "passed": true,
+        "requests": 250,
+        "targetMs": 2000
+      },
+      "readings31Days": {
+        "maxMs": 2620.29,
+        "meanMs": 975.77,
+        "p95Ms": 1769.57,
+        "passed": true,
+        "requests": 250,
+        "targetMs": 5000
+      },
+      "uuteDetail": {
+        "maxMs": 2618.67,
+        "meanMs": 689.01,
+        "p95Ms": 1390.41,
+        "passed": true,
+        "requests": 250,
+        "targetMs": 2000
+      },
+      "uuteDevices": {
+        "maxMs": 2367.79,
+        "meanMs": 670.23,
+        "p95Ms": 1542.52,
+        "passed": true,
+        "requests": 250,
+        "targetMs": 2000
+      },
+      "uutes": {
+        "maxMs": 1602.01,
+        "meanMs": 797.69,
+        "p95Ms": 1290.7,
+        "passed": true,
+        "requests": 250,
+        "targetMs": 2000
+      }
+    },
+    "startedEpoch": 1793916221.207343
+  },
+  "warmup": {
+    "accounts": 25,
+    "bothQueuesHeldUntilWarmupComplete": true,
+    "claimGate": {
+      "fencesVerified": true,
+      "inventoryKey": 7246031103,
+      "readingKey": 7246031101
+    },
+    "coldReadinessSeconds": 33.4,
+    "measuredProcessRestartedAfterWarmup": false,
+    "routes": {
+      "addressDetail": {
+        "maxMs": 993.62,
+        "meanMs": 749.65,
+        "p95Ms": 981.95,
+        "passed": true,
+        "requests": 25,
+        "targetMs": 2000
+      },
+      "addressNodes": {
+        "maxMs": 1511.77,
+        "meanMs": 983.76,
+        "p95Ms": 1425.77,
+        "passed": true,
+        "requests": 25,
+        "targetMs": 2000
+      },
+      "addresses": {
+        "maxMs": 1798.25,
+        "meanMs": 1102.71,
+        "p95Ms": 1631.87,
+        "passed": true,
+        "requests": 25,
+        "targetMs": 2000
+      },
+      "deviceDetail": {
+        "maxMs": 1275.55,
+        "meanMs": 864.01,
+        "p95Ms": 1272.08,
+        "passed": true,
+        "requests": 25,
+        "targetMs": 2000
+      },
+      "devices": {
+        "maxMs": 1844.32,
+        "meanMs": 1424.06,
+        "p95Ms": 1839.54,
+        "passed": true,
+        "requests": 25,
+        "targetMs": 2000
+      },
+      "nodeDetail": {
+        "maxMs": 1248.87,
+        "meanMs": 750.42,
+        "p95Ms": 1084.42,
+        "passed": true,
+        "requests": 25,
+        "targetMs": 2000
+      },
+      "readings31Days": {
+        "maxMs": 2008.75,
+        "meanMs": 1215.75,
+        "p95Ms": 1990.91,
+        "passed": true,
+        "requests": 25,
+        "targetMs": 5000
+      },
+      "uuteDetail": {
+        "maxMs": 2177.01,
+        "meanMs": 1505.29,
+        "p95Ms": 2032.62,
+        "passed": false,
+        "requests": 25,
+        "targetMs": 2000
+      },
+      "uuteDevices": {
+        "maxMs": 1710.8,
+        "meanMs": 1276.63,
+        "p95Ms": 1591.63,
+        "passed": true,
+        "requests": 25,
+        "targetMs": 2000
+      },
+      "uutes": {
+        "maxMs": 1294.09,
+        "meanMs": 917.5,
+        "p95Ms": 1290.19,
+        "passed": true,
+        "requests": 25,
+        "targetMs": 2000
+      }
+    }
+  },
+  "generation": {
+    "inventory": {
+      "jobs": 25,
+      "maxQueueToFinishSeconds": 323.154969,
+      "overlappedInteractive": 7,
+      "succeeded": 25
+    },
+    "readings": {
+      "jobs": 25,
+      "maxQueueToFinishSeconds": 323.117224,
+      "overlappedInteractive": 6,
+      "succeeded": 25
+    }
+  },
+  "verifiedInventoryWorkbooks": 25,
+  "verifiedReadingWorkbooks": 25,
+  "elapsedSeconds": 441.62,
+  "privateEvidence": "artifacts/releases/issues-representative-load-20261106/representative-load.json"
+}

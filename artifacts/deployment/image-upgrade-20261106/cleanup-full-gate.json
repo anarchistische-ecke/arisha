@@ -1,0 +1,15 @@
+{
+  "sourceCommit": "d9350202bdb16b3af8d0e2972927f8ec6fb2710e",
+  "verification": "20261105T222909Z-bigwork-verify-8699e16fadca",
+  "status": "PASS",
+  "backendTests": 437,
+  "backendSkipped": 0,
+  "discoveryTests": 153,
+  "operatorTests": 355,
+  "frontendTests": 157,
+  "browserWorkflows": 17,
+  "verifiedSourceFiles": 617,
+  "verifiedStaticFiles": 6,
+  "productionModified": false,
+  "cleanupFix": "Remove anonymous volumes on owned container deletion and verify all mounted volumes absent, with daemon reachability checked"
+}

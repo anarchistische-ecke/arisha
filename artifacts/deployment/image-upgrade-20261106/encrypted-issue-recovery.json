@@ -1,0 +1,39 @@
+{
+  "result": "PASS",
+  "productionModified": false,
+  "candidateImageSha256": "cf64de687f254ff661c233594ae9bce2110dc67ce29d11d69ef6ad3b0e97138a",
+  "sourceCommit": "cc3d830e30d3cd2395a23dc1d38bf3c48a2b5006",
+  "operatorSha256": "e801cec59c5e7bc08e9a68a50376439ee0ca9a111f61aaa45cce6b9f56218838",
+  "registeredUutes": 182,
+  "encryptedNonemptyIssueRecovery": {
+    "status": "PASS",
+    "scope": "POSTGRES_LOGICAL_DUMP_NONEMPTY_ISSUE_BASELINE_OPS",
+    "plaintextSha256": "aabb9b7bd523f9cd821dd9ab8796c4d77bc32c3890441a21f30caa5e26c533e4",
+    "encryptedSha256": "fe380321b675e474413c2b5e191cf7462a0dc3485e6b09f3a4c9bd9f5bb5eace",
+    "encryptedBytes": 858810,
+    "sourceTopologyAndBusinessHashesPreserved": true,
+    "migrationContractPreserved": true,
+    "reviewedUutes": 182,
+    "retainedCells": 8008,
+    "issueEvidence": {
+      "counts": {
+        "issue": 1,
+        "issue_comment": 1,
+        "issue_transition": 3,
+        "issue_command": 6,
+        "change_event": 6,
+        "outbox_event": 6
+      },
+      "sha256": "7344877a7bd79bedfe34df2fd0f52c934335b752d5def84f80dba366a9196ebf"
+    },
+    "authenticatedIssueTimelineAndReplayVerified": true,
+    "runtimeEvidencePrivilegesVerified": true,
+    "baselineAndOperationalReplaysVerified": true,
+    "allReviewedDetailsVerified": true,
+    "productionModified": false,
+    "vendorSourceAccessed": false
+  },
+  "elapsedSeconds": 318.57,
+  "privateEvidence": "artifacts/releases/issues-encrypted-retained-rehearsal-20261106/execution.json",
+  "cleanupScope": "Old drill teardown verified declared resources only; anonymous-volume cleanup defect discovered separately"
+}

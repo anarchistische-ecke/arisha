@@ -1,0 +1,26 @@
+{
+  "result": "PASS",
+  "productionModified": false,
+  "candidateImageSha256": "cf64de687f254ff661c233594ae9bce2110dc67ce29d11d69ef6ad3b0e97138a",
+  "sourceCommit": "cc3d830e30d3cd2395a23dc1d38bf3c48a2b5006",
+  "registeredUutes": 182,
+  "rawProvenanceReconciled": true,
+  "originalApprovalInstantsReconciled": true,
+  "issueCommandsAndEvidence": {
+    "counts": {
+      "issue": 1,
+      "issue_comment": 1,
+      "issue_transition": 3,
+      "issue_command": 6,
+      "change_event": 6,
+      "outbox_event": 6
+    },
+    "sha256": "4fe0c203af9fc82a09899a3cb126d2938f5050745cb95bb6e605c34b3b7c70c9"
+  },
+  "candidateRestartAllRowsAndEvidenceVerified": true,
+  "rollbackAllRowsAndEvidenceVerified": true,
+  "candidateReturnAllRowsAndEvidenceVerified": true,
+  "resourcesRemoved": true,
+  "elapsedSeconds": 419.72,
+  "privateEvidence": "artifacts/releases/issues-retained-rehearsal-20261106/execution.json"
+}

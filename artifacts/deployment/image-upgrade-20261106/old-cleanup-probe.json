@@ -1,0 +1,17 @@
+{
+  "container": "vzljot-restore-cd4ab4840f56",
+  "autoRemove": false,
+  "mountedVolumes": [
+    {
+      "name": "a7cfe1932dbb135cf5966589951a2d29f7e5773fd9942398015fe34d507bad28",
+      "destination": "/var/lib/postgresql"
+    }
+  ],
+  "validationData": "EMPTY_SYNTHETIC_SCHEMA",
+  "productionModified": false,
+  "survivedOldCleanup": [
+    "a7cfe1932dbb135cf5966589951a2d29f7e5773fd9942398015fe34d507bad28"
+  ],
+  "probeResidualsRemoved": true,
+  "privateEvidence": "artifacts/releases/issues-volume-cleanup-probe-20261106/probe.json"
+}

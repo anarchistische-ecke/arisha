@@ -1,0 +1,65 @@
+{
+  "candidateImageSha256": "424ff5b7ee46c15a84c79ae2818d26be89e4dfe416e33b862debd2458169b4a3",
+  "sourceCommit": "d9350202bdb16b3af8d0e2972927f8ec6fb2710e",
+  "nativeFull": {
+    "path": "artifacts/releases/issues-native-full-20261106-volume-verified/compatibility.json",
+    "sha256": "77c8c77f1f2aafef25b3c1f7c7af8ce800401ea281941925b169d1430ec24486",
+    "status": "VERIFIED",
+    "elapsedSeconds": 356.43,
+    "cleanup": {
+      "containerVolumesRemoved": [
+        "18c0ea099b111d29163d5d7e790fab50f8934a9d4428cb360601f9ccfb83b67a",
+        "vzljot-restore-ef6b77bba8ee-artifacts",
+        "vzljot-restore-ef6b77bba8ee-caddy"
+      ],
+      "dockerReachabilityVerified": true,
+      "globalVolumePruneUsed": false,
+      "status": "VERIFIED"
+    }
+  },
+  "encryptedRetainedRecovery": {
+    "path": "artifacts/releases/issues-encrypted-retained-rehearsal-20261106-r2/execution.json",
+    "sha256": "d52252762ef93d18b87ae9e5a03f977371f4a45463e61c99174955083f3d47a4",
+    "result": "PASS",
+    "elapsedSeconds": 513.64,
+    "recovery": {
+      "status": "PASS",
+      "scope": "POSTGRES_LOGICAL_DUMP_NONEMPTY_ISSUE_BASELINE_OPS",
+      "plaintextSha256": "3654e2c64aed5628aee8062d48324ae8d7586028262450a4ba46e9a3a137ba68",
+      "encryptedSha256": "dd2c0321e3edd13af4f8d2190aaaeda7050fcaa09ed930121bf0892c95bf0446",
+      "encryptedBytes": 858783,
+      "sourceTopologyAndBusinessHashesPreserved": true,
+      "migrationContractPreserved": true,
+      "reviewedUutes": 182,
+      "retainedCells": 8008,
+      "issueEvidence": {
+        "counts": {
+          "issue": 1,
+          "issue_comment": 1,
+          "issue_transition": 3,
+          "issue_command": 6,
+          "change_event": 6,
+          "outbox_event": 6
+        },
+        "sha256": "8d4233fdccc0eec74dc2ab8fd9a6927210cd361c728da576e03af0c90d7f6504"
+      },
+      "authenticatedIssueTimelineAndReplayVerified": true,
+      "runtimeEvidencePrivilegesVerified": true,
+      "baselineAndOperationalReplaysVerified": true,
+      "allReviewedDetailsVerified": true,
+      "productionModified": false,
+      "vendorSourceAccessed": false
+    },
+    "cleanup": {
+      "containerVolumesRemoved": [
+        "c58763d3d7ba22338183f01e593547b0b92e6a705ef7c872b689666f2935fbfe",
+        "vzljot-restore-ba3a5b9c8301-artifacts",
+        "vzljot-restore-ba3a5b9c8301-caddy"
+      ],
+      "dockerReachabilityVerified": true,
+      "globalVolumePruneUsed": false,
+      "status": "VERIFIED"
+    }
+  },
+  "rawProductionDataTransferred": false
+}
