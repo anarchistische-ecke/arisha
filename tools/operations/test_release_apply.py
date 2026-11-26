@@ -141,6 +141,10 @@ class ReleaseApplyTest(unittest.TestCase):
         self.assertEqual(0o600,(self.output/'migration_logs.log').stat().st_mode & 0o777)
         self.assertNotIn('SYNTHETIC_PRIVATE_MIGRATION_LOG_SENTINEL',(self.output/'execution.json').read_text())
         stages = [stage for stage,_ in self.commands]
+        migration_args = dict(self.commands)['MIGRATION_CREATE']
+        self.assertNotIn('--pull', migration_args)
+        migration_service = json.loads((self.output/'migration-compose.json').read_text())['services']['migrate']
+        self.assertEqual({'image': 'sha256:'+'a'*64, 'pull_policy': 'never'}, migration_service)
         self.assertLess(stages.index('MIGRATION_CLEANUP'), stages.index('CANDIDATE_START'))
         self.assertEqual([], [r for r in self.containers.values() if r['Id']=='f'*64])
         self.assertEqual(0o600, (self.root/apply.RELEASE_OVERLAY).stat().st_mode & 0o777)

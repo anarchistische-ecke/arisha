@@ -295,8 +295,9 @@ def apply(root, prepared, output, execute=run_owned, collect_schema=preparation.
             preparation.require(inspect_container(migration_name, absent=True) is None, 'Migration name is already owned')
             journal['migrationAttempted'] = True;save()
             try:
+                # The verified override sets pull_policy=never. Compose 2.26 does not accept run --pull.
                 command([*compose(root), '-f', str(migration_overlay), '--profile', 'maintenance', 'run', '-d', '--no-deps',
-                    '--pull', 'never', '--name', migration_name, 'migrate'], 'MIGRATION_CREATE', 60)
+                    '--name', migration_name, 'migrate'], 'MIGRATION_CREATE', 60)
                 owned_migration = migration_guard(inspect_container(migration_name), migration_name,
                     releases['candidate']['imageId'], migration_environment)
                 journal['migrationContainerId'] = owned_migration;save()
