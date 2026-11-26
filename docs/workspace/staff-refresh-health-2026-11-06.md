@@ -74,5 +74,8 @@ pull policy. Full verification passes with 458 backend tests, zero skips,
 the corrected migration command on this host using a disposable PostgreSQL
 database. The actual migration ran under the limited migration role, produced
 the same V20 schema contract and left no test containers, volumes or networks.
-The corrected release remains staged while its native compatibility and
-populated recovery checks complete.
+Native compatibility passed in 212.87 seconds. The populated encrypted backup
+exercise passed in 1,680.20 seconds with candidate restart, V20 fallback and
+candidate return. It verified the original import and removed the temporary
+resources while live V20 remained healthy. The exact corrected image and
+technical permit are staged for authenticated apply.

@@ -69,8 +69,12 @@ The corrected source passes the full verification gate with 458 backend tests,
 zero skips, 375 operator tests and 18 Chromium workflows. Its saved Linux image
 `f295291c…` completed migration as `vzljot_migrator` under the production Compose
 version in an isolated PostgreSQL project. The resulting schema matched live
-V20 and all owned test resources were removed. Isolated native compatibility
-and populated encrypted-backup rehearsals for this exact image are in progress.
+V20 and all owned test resources were removed. The exact image passed isolated
+native compatibility in 212.87 seconds and populated encrypted recovery in
+1,680.20 seconds. The populated candidate restart, V20 fallback and candidate
+return retained the reviewed inputs and left the live container identities
+unchanged. The corrected release and technical permit are staged for
+authenticated apply.
 
 The 59-minute refresh incident on 25 November affected both the FULL inventory
 and pilot-reading lanes. Host logs record Vzljot read failures, and both lanes
