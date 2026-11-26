@@ -95,6 +95,16 @@ records. Their reviewed source relations and address, device and scheme context
 matched published inventory generation 29,545. The audit used the last
 publication while FULL refresh was paused for authenticated release preparation.
 
+The 27 November owner-supplied sheet was reconciled against live FULL generation
+29,573 using column F (`адрес`) and column L (`№ Вычислителя на УУТЭ`). Exact
+serials plus corroborated street and building matched 235 of the 409 content
+rows. Of those, 150 have an existing reviewed binding and 83 additional candidates
+have one active device attachment and measurement scheme. The candidate groups
+cover five of the 19 equipped Vzljot address records that lack a reviewed УУТЭ.
+Four further records have unique-address serial candidates that need address
+confirmation. One has a house-number conflict and nine have no candidate in this
+sheet. The private review on Linux retains the actual row and relation evidence.
+
 The [operational-profile candidate](workspace/operational-profiles-2026-11-04.md)
 adds versioned manual editing, controlled dictionaries, conflict resolution and
 shared/embedded audit history. Its full gate (401 backend tests with zero skips,
