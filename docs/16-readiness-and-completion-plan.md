@@ -37,9 +37,10 @@ The rehearsal stopped before switching to the fallback. Production container
 identities and sampled health remained stable. Commit `9122080` makes the guard
 verify the operations age and count limits while protecting unexpired telemetry,
 pending alerts, and retained business rows. A disposable PostgreSQL exercise
-accepted expiry under the policy and rejected business-row loss. The updated
-release needs a fresh verification gate, rebuilt image and populated rehearsal
-before authenticated production preparation.
+accepted expiry under the policy and rejected business-row loss. The revised
+source passed 458 backend tests without skips, 375 operator tests and 18 browser
+workflows. The exact-image rebuild and populated rehearsal remain prerequisites
+for authenticated production preparation.
 
 The 59-minute refresh incident on 25 November affected both the FULL inventory
 and pilot-reading lanes. Host logs record Vzljot read failures, and both lanes
