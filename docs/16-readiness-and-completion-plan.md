@@ -1,7 +1,7 @@
 # Project readiness and completion plan
 
-Current assessment: 6 November 2026 (Moscow). Historical assessments and implementation
-records remain in Git and the [deployment record](../deploy/homeserver.md).
+The current assessment is dated 26 November 2026, Moscow time. Historical assessments
+and implementation records remain in Git and the [deployment record](../deploy/homeserver.md).
 The [delivery plan](07-delivery-and-verification.md) defines acceptance; this
 summary does not substitute for owner or technical approval.
 
@@ -12,15 +12,39 @@ logs, assignment, lifecycle/history, global search and registry/card summaries.
 The [6 November release record](workspace/native-image-upgrade-2026-11-06.md)
 contains the guarded populated recovery and live verification. FULL refresh is
 ACTIVE epoch 9; all 182 reviewed records and 8,008 original cells are retained.
-The updated archived recovery exercise passes in 532.25 seconds. Broader
-readiness gates remain open, including disk capacity and truthful staff-facing
-FULL/readings health. The measured backup configuration guard is now deployed
-and passes a fresh encrypted backup.
-The [staff refresh-health candidate](workspace/staff-refresh-health-2026-11-06.md)
-now reports FULL inventory and independent pilot readings, automatic/manual mode,
-failure/unknown/stale evidence and shared administration status. Targeted backend
-and frontend checks pass. Complete verification and the next guarded image release
-remain pending; the live staff-facing gap is not yet closed.
+The updated archived recovery exercise passes in 532.25 seconds. The measured
+backup configuration guard is deployed. The host's latest scheduled encrypted
+backup checksum and release staging-space check both passed on 26 November.
+
+The root volume on `homeserver-ts` grew online by 16 GiB using free extents in
+`vg0`. Free root filesystem space rose from 4.8 GiB to about 20 GiB and usage
+dropped from 89% to 66%. The host monitor cleared the disk warning and confirmed
+normal checks after the resize. The RAID1 array reported zero degraded members.
+
+The [staff refresh-health release](workspace/staff-refresh-health-2026-11-06.md)
+reports FULL inventory and independent pilot readings, their modes and freshness,
+and the shared administration status. Source `64c9dac` passed the full gate with
+458 backend tests, zero skips, 371 operator tests and 18 browser workflows. Saved
+Linux image `7547a143…` passed isolated candidate restart, fallback to the live
+`424ff5b7…` V20 image and return with the same retained inventory and issue state.
+The exact candidate is loaded on the host. Its verified technical permit carries
+forward the original source and date approval. The guarded production rollout
+awaits administrator authentication, with V20 still serving staff.
+
+The 59-minute refresh incident on 25 November affected both the FULL inventory
+and pilot-reading lanes. Host logs record Vzljot read failures, and both lanes
+later recovered. The underlying SQL Server or network cause remains open. The
+separate diagnostics commit `52bd80d` records the failure phase, a fixed cause
+category and validated SQLSTATE in operator logs. Real JDBC loopback tests
+distinguished a timeout from a refused connection. Its full gate passed 459
+backend tests with zero skips and 18 browser workflows.
+
+The private owner review queue at `artifacts/discovery/review-20261126-owner-queue/`
+on `homeserver-ts` puts the changed prior УУТЭ approval first and groups the
+remaining 225 unresolved rows into 14 decision templates in total. It uses the
+retained 4 November evidence and the original packet and row hashes. The 652
+exclusions remain outside this queue. Decisions still require owner review and
+revalidation against the active publication before import.
 
 The [operational-profile candidate](workspace/operational-profiles-2026-11-04.md)
 adds versioned manual editing, controlled dictionaries, conflict resolution and
