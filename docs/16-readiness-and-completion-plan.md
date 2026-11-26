@@ -39,8 +39,10 @@ verify the operations age and count limits while protecting unexpired telemetry,
 pending alerts, and retained business rows. A disposable PostgreSQL exercise
 accepted expiry under the policy and rejected business-row loss. The revised
 source passed 458 backend tests without skips, 375 operator tests and 18 browser
-workflows. The exact-image rebuild and populated rehearsal remain prerequisites
-for authenticated production preparation.
+workflows. The rebuilt image `8deaae0a…` passed the four-phase native compatibility
+rehearsal with V20 as the fallback. The image and validated permit are staged on
+the Linux host. A repeat of the populated backup exercise is running, and
+authenticated production preparation awaits its result.
 
 The 59-minute refresh incident on 25 November affected both the FULL inventory
 and pilot-reading lanes. Host logs record Vzljot read failures, and both lanes
