@@ -32,11 +32,12 @@ def enrich(report, inventory):
         c=cells.get(f'{column}{row}',{})
         return c.get('cached') if c.get('type')=='f' else c.get('raw')
     output=[]
+    alias_columns = ('F',) if report.get('primaryAddressOnly') is True else ('F','G','H','K')
     for row in report['rows']:
         if row['disposition'] in ('excluded','matched'):
             continue
         item={**row,'reviewCategory':row['disposition'].upper(),'sourceDevices':[], 'sourceNodes':[], 'sourceSchemes':[],
-              'workbookAliases':{col:cell(col,row['sourceRow']) for col in ['F','G','H','K']},
+              'workbookAliases':{col:cell(col,row['sourceRow']) for col in alias_columns},
               'workbookType':cell('S',row['sourceRow'])}
         for device_id in row['candidateDeviceIds']:
             d=devices[device_id]

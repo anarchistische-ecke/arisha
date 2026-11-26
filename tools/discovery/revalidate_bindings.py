@@ -32,7 +32,8 @@ def replay_rows(report, identity):
         if not 1 <= column <= 44 or row not in values:
             raise ValueError('Cell outside retained primary rows')
         values[row][column - 1] = cell.get('cached') if cell.get('type') == 'f' else cell['raw']
-    result = candidates([{'sourceRow': row, 'values': values[row]} for row in source_rows], identity)
+    result = candidates([{'sourceRow': row, 'values': values[row]} for row in source_rows], identity,
+                        primary_address_only=report.get('primaryAddressOnly') is True)
     content_rows = {int(re.search(r'[0-9]+$', cell).group()) for cell in seen}
     for row in result:
         if row['sourceRow'] in content_rows and row['disposition'] == 'excluded':

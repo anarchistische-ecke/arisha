@@ -9,6 +9,8 @@ from pathlib import Path
 import re
 import unicodedata
 
+from primary_address import compare_building
+
 
 def text(value):
     if value is None:
@@ -27,7 +29,37 @@ def serial(value):
     return ''.join(normalize(value).split())
 
 
-def candidates(rows, inventory):
+def match_primary_address(out, matches, links, schemes, nodes, addresses):
+    checked = []
+    for device in matches:
+        for link in links[device['Id']]:
+            node = nodes.get(link['NodeId'])
+            address = addresses.get(node['AddressId']) if node else None
+            comparison = compare_building(out['rawAddress'], address['Name'], node['Name']) if address else None
+            checked.append((link, comparison))
+    confirmed = [link for link, comparison in checked
+                 if comparison in ('EXACT_NORMALIZED', 'STREET_AND_BUILDING')]
+    if not confirmed:
+        reason = ('primary address has a different house number for this serial'
+                  if checked and all(comparison == 'DIFFERENT_HOUSE_NUMBER' for _, comparison in checked)
+                  else 'exact serial exists but its linked node does not corroborate the primary address')
+        out.update(disposition='ambiguous', reasons=[reason])
+        return
+    attached_schemes = sorted({scheme['Id'] for link in confirmed for scheme in schemes[link['NodeId']]
+                               if scheme.get('NodeEquipId') == link['Id'] and scheme.get('TimeEnd') is None})
+    out.update(candidateDeviceIds=sorted({link['EquipId'] for link in confirmed}),
+               candidateNodeIds=sorted({link['NodeId'] for link in confirmed}),
+               candidateAttachmentIds=sorted({link['Id'] for link in confirmed}),
+               candidateSchemeIds=attached_schemes)
+    if len(confirmed) != 1 or len(attached_schemes) != 1:
+        out.update(disposition='ambiguous',
+                   reasons=['primary address and serial match but do not identify one attachment and active scheme'])
+    else:
+        out.update(disposition='matched',
+                   reasons=['primary address and exact serial identify one attachment and active scheme'])
+
+
+def candidates(rows, inventory, *, primary_address_only=False):
     by_serial=defaultdict(list)
     links=defaultdict(list)
     schemes=defaultdict(list)
@@ -63,6 +95,8 @@ def candidates(rows, inventory):
                 out['reasons'].append('no exact normalized serial match in backup')
         elif not matches:
             out['reasons']=['no exact normalized serial match in backup']
+        elif primary_address_only:
+            match_primary_address(out, matches, links, schemes, nodes, addresses)
         elif len(matches)>1:
             out.update(disposition='ambiguous',reasons=['multiple devices have this normalized serial'])
         else:
@@ -104,7 +138,7 @@ def candidates(rows, inventory):
     return result
 
 
-def audit(source, inventory_file, output, field_map, source_context=None):
+def audit(source, inventory_file, output, field_map, source_context=None, *, primary_address_only=False):
     from openpyxl import load_workbook
     from openpyxl.utils import get_column_letter,column_index_from_string
     formulas=load_workbook(source,read_only=True,data_only=False)
@@ -142,7 +176,7 @@ def audit(source, inventory_file, output, field_map, source_context=None):
                 helper_cells+=1
         # Retain formula-only rows even when the export has no cached value.
         rows.append({'sourceRow':number,'values':rowvalues,'hasPrimaryContent':any(c.value is not None for c in rawrow[:44])})
-    reconciled=candidates(rows,json.loads(inventory_file.read_text()))
+    reconciled=candidates(rows,json.loads(inventory_file.read_text()), primary_address_only=primary_address_only)
     for row,out in zip(rows,reconciled):
         if row['hasPrimaryContent'] and out['disposition']=='excluded':
             out.update(disposition='unmatched',reasons=['primary formulas have no usable cached identity; review required'])
@@ -152,6 +186,8 @@ def audit(source, inventory_file, output, field_map, source_context=None):
             'backupDate':'2026-08-18','temporalMismatch':True,'automaticImportAllowed':False,'headerReview':header_review,
             'summary':{'rowsExamined':len(rows),'primaryContentRows':sum(r['hasPrimaryContent'] for r in rows),'populatedPrimaryCells':len(cells),'unmappedPrimaryCells':sum(not c['mapped'] for c in cells),'formulaCells':formula_count,'helperCellsExcluded':helper_cells,'dispositions':dict(Counter(r['disposition'] for r in reconciled))},
             'rows':reconciled,'cells':cells}
+    if primary_address_only:
+        report['primaryAddressOnly'] = True
     if source_context is not None:
         report['sourceContext'] = source_context
         report['backupDate'] = None
@@ -170,4 +206,6 @@ if __name__=='__main__':
     p.add_argument('source',type=Path);p.add_argument('inventory',type=Path);p.add_argument('output',type=Path)
     p.add_argument('--field-map',type=Path,default=Path('docs/11-uute-sheet-field-map.md'))
     p.add_argument('--source-context', help='Capture/source identifier for a fresh DBA identity export; never implies approval')
-    args=p.parse_args();audit(args.source,args.inventory,args.output,args.field_map,args.source_context)
+    p.add_argument('--primary-address-only', action='store_true', help='Match addresses from F and calculator serials from L')
+    args=p.parse_args();audit(args.source,args.inventory,args.output,args.field_map,args.source_context,
+                              primary_address_only=args.primary_address_only)
