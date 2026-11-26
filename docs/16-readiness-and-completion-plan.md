@@ -41,8 +41,12 @@ accepted expiry under the policy and rejected business-row loss. The revised
 source passed 458 backend tests without skips, 375 operator tests and 18 browser
 workflows. The rebuilt image `8deaae0a…` passed the four-phase native compatibility
 rehearsal with V20 as the fallback. The image and validated permit are staged on
-the Linux host. A repeat of the populated backup exercise is running, and
-authenticated production preparation awaits its result.
+the Linux host. The repeat from the 26 November encrypted backup passed in
+1,677.93 seconds. Candidate restart, V20 fallback and candidate return all
+preserved retained business data, role boundaries, and durable workbook workflows.
+The verifier accounted for 20 telemetry samples expired by policy. Temporary
+resources were removed and production container identities matched before and
+after the rehearsal. An authenticated production preparation began later that day.
 
 The 59-minute refresh incident on 25 November affected both the FULL inventory
 and pilot-reading lanes. Host logs record Vzljot read failures, and both lanes
@@ -58,6 +62,12 @@ remaining 225 unresolved rows into 14 decision templates in total. It uses the
 retained 4 November evidence and the original packet and row hashes. The 652
 exclusions remain outside this queue. Decisions still require owner review and
 revalidation against the active publication before import.
+
+A separate read-only audit on 26 November reconciled all 182 existing imported
+bindings, the 8,008 original cells, approval instants, and corresponding History
+records. Their reviewed source relations and address, device and scheme context
+matched published inventory generation 29,545. The audit used the last
+publication while FULL refresh was paused for authenticated release preparation.
 
 The [operational-profile candidate](workspace/operational-profiles-2026-11-04.md)
 adds versioned manual editing, controlled dictionaries, conflict resolution and
