@@ -28,8 +28,18 @@ and the shared administration status. Source `64c9dac` passed the full gate with
 Linux image `7547a143…` passed isolated candidate restart, fallback to the live
 `424ff5b7…` V20 image and return with the same retained inventory and issue state.
 The exact candidate is loaded on the host. Its verified technical permit carries
-forward the original source and date approval. The guarded production rollout
-awaits administrator authentication, with V20 still serving staff.
+forward the original source and date approval. V20 still serves staff.
+
+A populated precheck restored the scheduled 26 November backup in isolation.
+The candidate passed the quiescent restart check. Active sampling then pruned
+operational telemetry, which the rollback verifier treated as retained data loss.
+The rehearsal stopped before switching to the fallback. Production container
+identities and sampled health remained stable. Commit `9122080` makes the guard
+verify the operations age and count limits while protecting unexpired telemetry,
+pending alerts, and retained business rows. A disposable PostgreSQL exercise
+accepted expiry under the policy and rejected business-row loss. The updated
+release needs a fresh verification gate, rebuilt image and populated rehearsal
+before authenticated production preparation.
 
 The 59-minute refresh incident on 25 November affected both the FULL inventory
 and pilot-reading lanes. Host logs record Vzljot read failures, and both lanes
