@@ -3,6 +3,7 @@ package ru.vzljot.platform.integration;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import java.net.SocketTimeoutException;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -12,8 +13,12 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import ru.vzljot.platform.common.ApiException;
 
+@ExtendWith(OutputCaptureExtension.class)
 class VzljotSqlConnectionTest {
     private VzljotSqlProperties properties(boolean enabled) {
         return new VzljotSqlProperties(enabled, "sql.internal", 1433, "VzljotSp", "reader", "secret", "", "");
@@ -141,6 +146,35 @@ class VzljotSqlConnectionTest {
         doThrow(new SQLException("private")).doNothing().when(connection).close();
         assertEquals("VZLJOT_READ_FAILED", assertThrows(ApiException.class, () -> source.read(c -> "close")).code());
         assertEquals("recovered", source.read(c -> "recovered"));
+    }
+
+    @Test void readFailureLogsIdentifyPhaseWithoutLeakingDriverDetails(CapturedOutput output) throws Exception {
+        var ds = mock(DataSource.class);
+        var connection = mock(Connection.class);
+        var statement = mock(Statement.class);
+        when(ds.getConnection()).thenThrow(new SQLException("private-driver-message", "08S01",
+                new SocketTimeoutException("private-transport-message"))).thenReturn(connection);
+        when(connection.createStatement()).thenReturn(statement);
+        when(statement.execute("SET LOCK_TIMEOUT 3000"))
+                .thenThrow(new SQLException("private-setup-message", "private-state\n")).thenReturn(false);
+        var source = new VzljotSqlConnection(properties(true), ds);
+        var connectionFailure = assertThrows(ApiException.class, () -> source.read(c -> "unused"));
+        assertEquals("VZLJOT_READ_FAILED", connectionFailure.code());
+        assertNull(connectionFailure.getCause());
+        assertThrows(ApiException.class, () -> source.read(c -> "unused"));
+        assertThrows(ApiException.class, () -> source.read(c -> {
+            throw new SQLException("private-query-message", "28000");
+        }));
+        doThrow(new SQLException("private-close-message", "08006")).doNothing().when(connection).close();
+        assertThrows(ApiException.class, () -> source.read(c -> "closed"));
+        assertEquals("recovered", source.read(c -> "recovered"));
+
+        String log = output.getAll();
+        assertTrue(log.contains("phase=CONNECT category=TIMEOUT sqlState=08S01"));
+        assertTrue(log.contains("phase=SESSION_SETUP category=UNCLASSIFIED sqlState=UNKNOWN"));
+        assertTrue(log.contains("phase=QUERY category=AUTHENTICATION sqlState=28000"));
+        assertTrue(log.contains("phase=CLOSE category=TRANSPORT sqlState=08006"));
+        assertFalse(log.contains("private-"));
     }
 
     @Test void nestedReadCannotCreateAnotherConnection() throws Exception {
