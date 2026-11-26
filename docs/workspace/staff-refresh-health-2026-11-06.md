@@ -46,10 +46,33 @@ and a clearly identified synthetic health presentation response for independent
 FULL/readings, failure, unknown/recovery, desktop and mobile views; it does not
 claim a live source or exercise production mutations.
 
-All 23 protected source-capture/authority files remain byte-identical to the live
-runtime source `d9350202bdb16b3af8d0e2972927f8ec6fb2710e`. Complete verification
-and release preparation remain pending. This candidate is not deployed; the live
-application remains image `424ff5b7…`. Carrying the original approval through the
-current V20 image to the next verified image/fallback pair requires the technical
-upgrade chain to be extended and rehearsed; no new business-scope approval is
-being requested or manufactured. Broader readiness acceptance remains open.
+All 23 protected source-capture and authority files matched V20 runtime source
+`d9350202bdb16b3af8d0e2972927f8ec6fb2710e` at the first checkpoint. The technical
+upgrade chain now carries the original scope and date approval through successive
+verified image and fallback pairs.
+
+## Production attempt on 27 November
+
+Source `9122080` passed the full gate with 458 backend tests, 375 operator tests
+and 18 Chromium workflows. Candidate image `8deaae0a…` passed an exact populated
+restart, V20 fallback and return in 1,622.79 seconds. The separate fresh backup
+restored the original image `424ff5b7…` in 378.21 seconds. The original import,
+database roles and durable workbook checks passed in both exercises.
+
+The host's Docker Compose 2.26.1 rejected `run --pull` before creating the
+migration container. The exact schema, Postgres role boundary and original
+release override were verified before restarting the existing V20 app and proxy.
+Public HTTPS returned ready and served all six V20 assets byte for byte.
+Authenticated recovery restored the original FULL permit at active epoch 13.
+Both scheduled refreshes cleared all monitor alerts by 00:49 Moscow time. Hashes
+for the 182 reviewed bindings and original import rows matched the pre-attempt
+baseline, and preserved source inputs verified again.
+
+The release-tool fix in `d8a091d` uses the pinned local image and Compose service
+pull policy. Full verification passes with 458 backend tests, zero skips,
+375 operator tests and 18 Chromium workflows. Rebuilt image `f295291c…` passed
+the corrected migration command on this host using a disposable PostgreSQL
+database. The actual migration ran under the limited migration role, produced
+the same V20 schema contract and left no test containers, volumes or networks.
+The corrected release remains staged while its native compatibility and
+populated recovery checks complete.

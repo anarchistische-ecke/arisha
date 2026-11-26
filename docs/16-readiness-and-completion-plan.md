@@ -1,6 +1,6 @@
 # Project readiness and completion plan
 
-The current assessment is dated 26 November 2026, Moscow time. Historical assessments
+The current assessment is dated 27 November 2026, Moscow time. Historical assessments
 and implementation records remain in Git and the [deployment record](../deploy/homeserver.md).
 The [delivery plan](07-delivery-and-verification.md) defines acceptance; this
 summary does not substitute for owner or technical approval.
@@ -10,8 +10,9 @@ summary does not substitute for owner or technical approval.
 V20 is now deployed and healthy on Linux, with structured issues, comments/work
 logs, assignment, lifecycle/history, global search and registry/card summaries.
 The [6 November release record](workspace/native-image-upgrade-2026-11-06.md)
-contains the guarded populated recovery and live verification. FULL refresh is
-ACTIVE epoch 9; all 182 reviewed records and 8,008 original cells are retained.
+contains the guarded populated recovery and live verification. All 182 reviewed
+records and 8,008 original cells are retained. The latest refresh position is
+recorded below.
 The updated archived recovery exercise passes in 532.25 seconds. The measured
 backup configuration guard is deployed. The host's latest scheduled encrypted
 backup checksum and release staging-space check both passed on 26 November.
@@ -46,7 +47,30 @@ the Linux host. The repeat from the 26 November encrypted backup passed in
 preserved retained business data, role boundaries, and durable workbook workflows.
 The verifier accounted for 20 telemetry samples expired by policy. Temporary
 resources were removed and production container identities matched before and
-after the rehearsal. An authenticated production preparation began later that day.
+after the rehearsal.
+
+The authenticated rollout passed its new populated candidate restart, V20
+fallback and candidate return in 1,622.79 seconds. A second fresh encrypted
+backup restored the exact V20 image in 378.21 seconds. Both exercises verified
+the preserved source inputs for the committed import, database roles and two
+durable workbooks. Production apply then stopped before a migration container
+started. Docker Compose 2.26.1 rejected the `run --pull` option. The automatic
+fallback left the app and proxy stopped because migration completion could not
+be established from the apply journal. A read-only check matched the exact
+original schema, roles, release override and container identities. The existing
+V20 app and proxy restarted, and public HTTPS readiness and all six asset hashes
+matched. The authenticated recovery restored the original FULL permit and active
+scheduling at epoch 13. The host and public monitors showed both refreshes
+healthy by 00:49 Moscow time. Post-recovery row hashes matched the pre-attempt
+reviewed data, and the original import evidence verified again.
+
+Commit `d8a091d` uses the pinned migration service's verified `pull_policy: never`.
+The corrected source passes the full verification gate with 458 backend tests,
+zero skips, 375 operator tests and 18 Chromium workflows. Its saved Linux image
+`f295291c…` completed migration as `vzljot_migrator` under the production Compose
+version in an isolated PostgreSQL project. The resulting schema matched live
+V20 and all owned test resources were removed. Isolated native compatibility
+and populated encrypted-backup rehearsals for this exact image are in progress.
 
 The 59-minute refresh incident on 25 November affected both the FULL inventory
 and pilot-reading lanes. Host logs record Vzljot read failures, and both lanes
@@ -54,7 +78,9 @@ later recovered. The underlying SQL Server or network cause remains open. The
 separate diagnostics commit `52bd80d` records the failure phase, a fixed cause
 category and validated SQLSTATE in operator logs. Real JDBC loopback tests
 distinguished a timeout from a refused connection. Its full gate passed 459
-backend tests with zero skips and 18 browser workflows.
+backend tests with zero skips and 18 browser workflows. The combined diagnostics
+and retention-verifier source `c979e93` passed the same gate with 375 operator
+tests. It is available on the diagnostics branch for a later release.
 
 The private owner review queue at `artifacts/discovery/review-20261126-owner-queue/`
 on `homeserver-ts` puts the changed prior УУТЭ approval first and groups the
