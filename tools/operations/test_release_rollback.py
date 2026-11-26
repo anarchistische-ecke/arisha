@@ -55,6 +55,73 @@ class RollbackFingerprintTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'disappeared'): rollback.retained(before, {'table': Counter({'a'*64: 1})})
         with self.assertRaisesRegex(ValueError, 'table set'): rollback.retained(before, {})
 
+    def test_active_operations_fingerprints_annotate_age_and_alert_lifecycle_inside_the_snapshot(self):
+        calls = []
+        hashes = {
+            'operational_telemetry': ['5:' + 'a' * 64],
+            'operational_alert': ['2:pending:00000000-0000-0000-0000-000000000001:' + 'b' * 64],
+        }
+        def sql(statement):
+            calls.append(statement)
+            if statement.startswith('SELECT tablename'):
+                return '\n'.join(hashes)
+            return '\n'.join(json.dumps({'table': table, 'rows': rows}) for table, rows in hashes.items())
+        result = rollback.database(sql, self.accounts, True)
+        self.assertEqual({table: Counter(rows) for table, rows in hashes.items()}, result)
+        self.assertIn('extract(epoch FROM t.sampled_at)', calls[-1])
+        self.assertIn('extract(epoch FROM coalesce(t.delivered_at,t.superseded_at))', calls[-1])
+        self.assertIn('jsonb_build_array(t.id,t.code,t.generation,t.transition,t.created_at)', calls[-1])
+        with self.assertRaisesRegex(ValueError, 'Invalid database row fingerprint'):
+            rollback.database(sql, self.accounts, False)
+        self.assertNotIn('extract(epoch FROM', calls[-1])
+
+    def test_telemetry_retention_requires_a_new_sample_and_preserves_window_boundary(self):
+        name = 'operational_telemetry'
+        def sample(at, byte='a'):
+            return f'{at}:' + byte * 64
+        horizon = rollback.OPERATIONS_RETENTION_US + 2
+        before = {name: Counter([sample(1), sample(2)])}
+        after = {name: Counter([sample(2), sample(horizon)])}
+        self.assertEqual(1, rollback.retained(before, after, horizon)['expiredTelemetryRows'])
+        with self.assertRaisesRegex(ValueError, 'without a new telemetry sample'):
+            rollback.retained(before, {name: Counter([sample(2)])}, horizon)
+        with self.assertRaisesRegex(ValueError, 'without a new telemetry sample'):
+            rollback.retained(before, after, horizon - 1)
+        with self.assertRaisesRegex(ValueError, 'within its retention window'):
+            rollback.retained(before, {name: Counter([sample(horizon)])}, horizon)
+        with self.assertRaisesRegex(ValueError, 'telemetry changed'):
+            rollback.retained(before, {name: Counter([sample(1, 'b'), sample(2), sample(horizon)])}, horizon)
+
+    def test_operations_caps_explain_only_rows_ranked_below_retained_newer_rows(self):
+        telemetry, alert = 'operational_telemetry', 'operational_alert'
+        def sample(at):
+            return f'{at}:' + 'a' * 64
+        def closed(created, suffix):
+            return f'{created}:4:00000000-0000-0000-0000-{suffix:012d}:' + 'b' * 64
+        before = {telemetry: Counter([sample(1), sample(2)]), alert: Counter([closed(2, 1), closed(2, 2)])}
+        after = {telemetry: Counter([sample(2), sample(5)]), alert: Counter([closed(2, 2), closed(4, 3)])}
+        with patch.object(rollback, 'TELEMETRY_LIMIT', 2), patch.object(rollback, 'CLOSED_ALERT_LIMIT', 2):
+            self.assertEqual({'expiredTelemetryRows':1, 'expiredClosedAlerts':1}, rollback.retained(before, after, 6))
+            with self.assertRaisesRegex(ValueError, 'within its retention window'):
+                rollback.retained(before, {**after, telemetry: Counter([sample(5)])}, 6)
+            with self.assertRaisesRegex(ValueError, 'retained closed operational alerts disappeared'):
+                rollback.retained(before, {**after, alert: Counter([closed(2, 1), closed(4, 3)])}, 6)
+
+    def test_only_old_closed_alerts_may_expire_by_age_and_shared_alerts_preserve_inputs(self):
+        telemetry, alert = 'operational_telemetry', 'operational_alert'
+        horizon = rollback.OPERATIONS_RETENTION_US + 2
+        sample = 'a' * 64
+        expired = '1:1:00000000-0000-0000-0000-000000000001:' + 'b' * 64
+        pending = '1:pending:00000000-0000-0000-0000-000000000002:' + 'c' * 64
+        completed = pending.replace('pending', str(horizon))
+        before = {telemetry: Counter([f'3:{sample}']), alert: Counter([expired, pending])}
+        after = {telemetry: Counter([f'3:{sample}', f'{horizon}:{sample}']), alert: Counter([completed])}
+        self.assertEqual(1, rollback.retained(before, after, horizon)['expiredClosedAlerts'])
+        with self.assertRaisesRegex(ValueError, 'Pending or retained closed'):
+            rollback.retained(before, {**after, alert: Counter()}, horizon)
+        with self.assertRaisesRegex(ValueError, 'alert identity or inputs changed'):
+            rollback.retained(before, {**after, alert: Counter([completed[:-1] + 'd'])}, horizon)
+
     def test_table_injection_incomplete_or_invalid_hashes_and_nonprobe_accounts_are_refused(self):
         with self.assertRaises(ValueError): rollback.database(lambda _: 'table";DROP', self.accounts)
         for raw in ('', json.dumps({'table': 'table', 'rows': ['secret']}),

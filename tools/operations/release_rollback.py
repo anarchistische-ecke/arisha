@@ -31,6 +31,18 @@ JOB_INPUTS = {
 PROPERTY_FILE = 'restore-worker.properties'
 MAX_ROWS = 2_000_000
 MAX_METADATA = 160 * 1024 * 1024
+# Match the bounded retention in OperationalTelemetry. These limits apply only
+# after an active test has recorded a new telemetry sample in the restored DB.
+TELEMETRY_LIMIT = 20_160
+CLOSED_ALERT_LIMIT = 1_000
+OPERATIONS_RETENTION_US = 14 * 86_400 * 1_000_000
+ROW_HASH = r'[a-f0-9]{64}'
+TIMESTAMP = r'-?[0-9]{1,19}'
+ALERT_ID = r'[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}'
+ACTIVE_FINGERPRINTS = {
+    'operational_telemetry': re.compile(rf'{TIMESTAMP}:{ROW_HASH}'),
+    'operational_alert': re.compile(rf'{TIMESTAMP}:(?:{TIMESTAMP}|pending):{ALERT_ID}:{ROW_HASH}'),
+}
 ARTIFACT_SCRIPT = ('set -eu; test -z "$(find /data ! -type f ! -type d -print -quit)"; '
                   'find /data -type f -exec sh -c \'for file do '
                   'printf "%s\\0" "${file#/data/}"; stat -c "%s" "$file"; sha256sum < "$file"; done\' sh {} +')
@@ -43,9 +55,9 @@ def require(condition, message):
 def database(sql, accounts, retained=False):
     """One read-only transaction; hash rows inside PostgreSQL, including duplicates.
 
-Quiescent comparisons include all durable columns. During active work only the
-documented mutable job/incident/signal columns are projected out. Existing audit,
-outbox, frozen inputs, users, source topology and artifacts must still survive.
+    Quiescent comparisons include all durable columns. Active comparisons project
+    out documented mutable columns and annotate operations fingerprints for the
+    retention check. Audit, outbox, users, topology and frozen inputs still survive.
 """
     require(len(accounts) == 2 and len(set(accounts)) == 2 and all(
         re.fullmatch(r'restore_(?:probe|metrics)_[a-f0-9]{16}', name) for name in accounts),
@@ -64,6 +76,12 @@ outbox, frozen inputs, users, source topology and artifacts must still survive.
             # Building explicit inputs also refuses a fallback missing a required column.
             value = 'jsonb_build_array(' + ','.join('t.' + name for name in JOB_INPUTS[table]) + ')'
         row = "encode(sha256(convert_to((" + value + ")::text,'UTF8')),'hex')"
+        if retained and table == 'operational_telemetry':
+            row = "(extract(epoch FROM t.sampled_at)*1000000)::bigint::text || ':' || " + row
+        elif retained and table == 'operational_alert':
+            row = ("(extract(epoch FROM t.created_at)*1000000)::bigint::text || ':' || "
+                   "coalesce((extract(epoch FROM coalesce(t.delivered_at,t.superseded_at))*1000000)::bigint::text,'pending') "
+                   "|| ':' || t.id::text || ':' || " + row)
         queries.append("SELECT jsonb_build_object('table','" + table + "','rows',coalesce(jsonb_agg(h ORDER BY h),'[]'::jsonb))::text "
                        "FROM (SELECT " + row + ' h FROM public."' + table + '" t) hashes;')
     counts = ' + '.join('(SELECT count(*) FROM public."' + table + '")' for table in tables if table not in EPHEMERAL)
@@ -77,9 +95,11 @@ outbox, frozen inputs, users, source topology and artifacts must still survive.
     for line in raw.splitlines():
         item = json.loads(line)
         require(set(item) == {'table', 'rows'} and item['table'] in set(tables) - EPHEMERAL
-                and item['table'] not in result and isinstance(item['rows'], list)
-                and all(isinstance(value, str) and re.fullmatch(r'[a-f0-9]{64}', value) for value in item['rows']),
+                and item['table'] not in result and isinstance(item['rows'], list),
                 'Invalid database state fingerprint')
+        pattern = ACTIVE_FINGERPRINTS.get(item['table'], ROW_HASH) if retained else ROW_HASH
+        require(all(isinstance(value, str) and re.fullmatch(pattern, value) for value in item['rows']),
+                'Invalid database row fingerprint')
         total += len(item['rows'])
         require(total <= MAX_ROWS, 'Restore row fingerprint count exceeds bounds')
         result[item['table']] = Counter(item['rows'])
@@ -92,10 +112,59 @@ def metadata_summary(state):
             'tables': len(state), 'rows': sum(sum(rows.values()) for rows in state.values())}
 
 
-def retained(before, after):
+def operational_rows(fingerprints, table):
+    rows = {}
+    pattern = ACTIVE_FINGERPRINTS[table]
+    for encoded, count in fingerprints.items():
+        require(count == 1 and pattern.fullmatch(encoded), 'Invalid operations retention fingerprint')
+        if table == 'operational_telemetry':
+            timestamp, checksum = encoded.split(':')
+            key = int(timestamp)
+            value = checksum
+        else:
+            created, closed, key, checksum = encoded.split(':')
+            value = (int(created), None if closed == 'pending' else int(closed), checksum)
+        require(key not in rows, 'Duplicate operations retention identity')
+        rows[key] = value
+    return rows
+
+
+def retained_operations(before, after, observed_until):
+    telemetry_name, alert_name = 'operational_telemetry', 'operational_alert'
+    samples = operational_rows(before.get(telemetry_name, {}), telemetry_name)
+    current_samples = operational_rows(after.get(telemetry_name, {}), telemetry_name)
+    alerts = operational_rows(before.get(alert_name, {}), alert_name)
+    current_alerts = operational_rows(after.get(alert_name, {}), alert_name)
+    require(all(samples[key] == current_samples[key] for key in samples.keys() & current_samples.keys()),
+            'Retained operational telemetry changed')
+    require(all(alerts[key][0] == current_alerts[key][0] and alerts[key][2] == current_alerts[key][2]
+                for key in alerts.keys() & current_alerts.keys()),
+            'Retained operational alert identity or inputs changed')
+    lost_samples = samples.keys() - current_samples.keys()
+    lost_alerts = alerts.keys() - current_alerts.keys()
+    if lost_samples or lost_alerts:
+        require(observed_until is not None and current_samples
+                and max(samples, default=0) < max(current_samples) <= observed_until,
+                'Operations rows disappeared without a new telemetry sample inside the exercise')
+        cutoff = max(current_samples) - OPERATIONS_RETENTION_US
+        ranked_samples = sorted(current_samples, reverse=True)
+        require(all(timestamp < cutoff or (len(ranked_samples) >= TELEMETRY_LIMIT
+                    and timestamp < ranked_samples[TELEMETRY_LIMIT - 1]) for timestamp in lost_samples),
+                'Operational telemetry disappeared within its retention window')
+        ranked_closed = sorted(((row[0], key) for key, row in current_alerts.items() if row[1] is not None), reverse=True)
+        require(all(alerts[key][1] is not None and (alerts[key][1] < cutoff
+                    or (len(ranked_closed) >= CLOSED_ALERT_LIMIT
+                        and (alerts[key][0], key) < ranked_closed[CLOSED_ALERT_LIMIT - 1])) for key in lost_alerts),
+                'Pending or retained closed operational alerts disappeared')
+    return {'expiredTelemetryRows': len(lost_samples), 'expiredClosedAlerts': len(lost_alerts)}
+
+
+def retained(before, after, observed_until=None):
     require(set(before) == set(after), 'Retained table set changed during active rollback work')
     for table, rows in before.items():
-        require(not rows - after[table], 'Retained database rows changed or disappeared: ' + table)
+        if table not in ACTIVE_FINGERPRINTS:
+            require(not rows - after[table], 'Retained database rows changed or disappeared: ' + table)
+    return retained_operations(before, after, observed_until)
 
 
 def artifact_metadata(raw):
@@ -306,11 +375,11 @@ def run_round_trip(root, directory, candidate_path, fallback_path, name, network
                     'Rollback active durable workflow did not provide complete evidence')
             stop(current);properties(False)
             final, final_files = state(current, True)
-            retained(original, final)
+            expired_operations = retained(original, final, time.time_ns() // 1000)
             require(all(final_files.get(path) == value for path, value in original_files.items()),
                     'Retained artifacts changed or disappeared during active rollback work')
             phase.update(activeDurableWorkflow=durable, activeRetention='PASS',
-                         retainedInputs=metadata_summary(final));save()
+                         retainedInputs=metadata_summary(final), expiredOperations=expired_operations);save()
         recheck(current)
         report.update(result='PASS', elapsedSeconds=round(time.monotonic() - started, 2),
                       finalImageId=current, applicationStopped=True)
