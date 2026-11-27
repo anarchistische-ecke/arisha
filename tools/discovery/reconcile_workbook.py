@@ -5,11 +5,22 @@ from collections import Counter, defaultdict
 from datetime import date, datetime
 import hashlib
 import json
+import math
 from pathlib import Path
 import re
 import unicodedata
 
 from primary_address import compare_building
+
+BASELINE_MAPPING = 'uute-sheet-baseline-v1'
+CURRENT_MAPPING = 'uute-sheet-google-2026-11-v2'
+
+
+def workbook_columns(mapping):
+    if mapping not in (BASELINE_MAPPING, CURRENT_MAPPING):
+        raise ValueError('Unsupported workbook field mapping')
+    count = 45 if mapping == CURRENT_MAPPING else 44
+    return [chr(64 + n) if n <= 26 else 'A' + chr(64 + n - 26) for n in range(1, count + 1)]
 
 
 def text(value):
@@ -138,9 +149,13 @@ def candidates(rows, inventory, *, primary_address_only=False):
     return result
 
 
-def audit(source, inventory_file, output, field_map, source_context=None, *, primary_address_only=False):
+def audit(source, inventory_file, output, field_map, source_context=None, *,
+          primary_address_only=False, mapping=BASELINE_MAPPING):
     from openpyxl import load_workbook
     from openpyxl.utils import get_column_letter,column_index_from_string
+    columns=workbook_columns(mapping)
+    if mapping == CURRENT_MAPPING:
+        primary_address_only=True
     formulas=load_workbook(source,read_only=True,data_only=False)
     cached=load_workbook(source,read_only=True,data_only=True)
     sheet='Текущее состояние УУТЭ'
@@ -154,12 +169,20 @@ def audit(source, inventory_file, output, field_map, source_context=None, *, pri
             col=parts[1].strip()
             if column_index_from_string(col)<=44:
                 expected[col]=parts[2].strip().strip('`')
+    if mapping == CURRENT_MAPPING:
+        current_headers={}
+        for col,label in expected.items():
+            index=column_index_from_string(col)
+            current_headers[get_column_letter(index+1 if index>=24 else index)]=label
+        expected=current_headers | {'D': 'З', 'Q': 'Numeric portal tally', 'X': '*(blank)*'}
     header_review=[]
     for col,want in expected.items():
         actual=headers[column_index_from_string(col)-1]
         acceptable=not text(actual) if want=='*(blank)*' else normalize(actual)==normalize(want)
         if col=='P' and re.fullmatch(r'Состояние УУТЭ на \d{2}\.\d{2}\.\d{4}',text(actual)):
             acceptable=True
+        if mapping == CURRENT_MAPPING and col == 'Q':
+            acceptable=type(actual) in (int,float) and math.isfinite(actual) and actual>=0 and int(actual)==actual
         header_review.append({'column':col,'expected':want,'actual':actual,'compatible':acceptable})
     rows=[]; cells=[]; helper_cells=0; formula_count=0
     for number,rawrow in enumerate(raw[1:],2):
@@ -167,7 +190,7 @@ def audit(source, inventory_file, output, field_map, source_context=None, *, pri
         rowvalues=[]
         for index,cell in enumerate(rawrow):
             value=cachedrow[index] if cell.data_type=='f' else cell.value
-            if index<44:
+            if index<len(columns):
                 rowvalues.append(value)
                 if cell.value is not None:
                     formula_count+=cell.data_type=='f'
@@ -175,7 +198,8 @@ def audit(source, inventory_file, output, field_map, source_context=None, *, pri
             elif cell.value is not None:
                 helper_cells+=1
         # Retain formula-only rows even when the export has no cached value.
-        rows.append({'sourceRow':number,'values':rowvalues,'hasPrimaryContent':any(c.value is not None for c in rawrow[:44])})
+        rows.append({'sourceRow':number,'values':rowvalues,
+                     'hasPrimaryContent':any(c.value is not None for c in rawrow[:len(columns)])})
     reconciled=candidates(rows,json.loads(inventory_file.read_text()), primary_address_only=primary_address_only)
     for row,out in zip(rows,reconciled):
         if row['hasPrimaryContent'] and out['disposition']=='excluded':
@@ -188,6 +212,8 @@ def audit(source, inventory_file, output, field_map, source_context=None, *, pri
             'rows':reconciled,'cells':cells}
     if primary_address_only:
         report['primaryAddressOnly'] = True
+    if mapping == CURRENT_MAPPING:
+        report.update(mappingVersion=mapping, scope='A:AS retained; J spacer; AT:AZ excluded')
     if source_context is not None:
         report['sourceContext'] = source_context
         report['backupDate'] = None
@@ -207,5 +233,6 @@ if __name__=='__main__':
     p.add_argument('--field-map',type=Path,default=Path('docs/11-uute-sheet-field-map.md'))
     p.add_argument('--source-context', help='Capture/source identifier for a fresh DBA identity export; never implies approval')
     p.add_argument('--primary-address-only', action='store_true', help='Match addresses from F and calculator serials from L')
+    p.add_argument('--mapping', choices=(BASELINE_MAPPING, CURRENT_MAPPING), default=BASELINE_MAPPING)
     args=p.parse_args();audit(args.source,args.inventory,args.output,args.field_map,args.source_context,
-                              primary_address_only=args.primary_address_only)
+                              primary_address_only=args.primary_address_only,mapping=args.mapping)

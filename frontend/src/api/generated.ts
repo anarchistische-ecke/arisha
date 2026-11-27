@@ -1431,8 +1431,8 @@ export interface components {
             /** Format: uuid */
             installationId: string;
             evidence: {
-                /** @constant */
-                mappingVersion: "uute-sheet-baseline-v1";
+                /** @enum {string} */
+                mappingVersion: "uute-sheet-baseline-v1" | "uute-sheet-google-2026-11-v2";
                 /** @constant */
                 sheet: "Текущее состояние УУТЭ";
                 workbookSha256: string;
@@ -1490,7 +1490,7 @@ export interface components {
                     reason: string;
                     originalRowEvidenceSha256: string;
                 };
-                /** @description Exactly A through AR, with empty J retained only as provenance. AS through AZ helpers are rejected. */
+                /** @description Exactly A through AR for the baseline mapping or A through AS for the November Google Sheet mapping. J is always empty. */
                 cells: {
                     [key: string]: {
                         /** @enum {string} */

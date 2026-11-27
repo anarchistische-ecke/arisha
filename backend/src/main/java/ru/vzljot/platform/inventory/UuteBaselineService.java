@@ -33,7 +33,7 @@ public class UuteBaselineService {
     private final Clock clock;
     private static final int MAX_ROWS=5000, MAX_BYTES=8*1024*1024;
     private static final String ACTION="inventory.import";
-    private static final Set<String> COLUMNS=columns();
+    private static final Set<String> COLUMNS=columns(44), GOOGLE_2026_11_COLUMNS=columns(45);
     UuteBaselineService(JdbcTemplate jdbc,ObjectMapper json,HistoryWriter history,
                         InventoryPublicationOwnership ownership,Clock clock) {
         this.jdbc=jdbc;this.json=json;this.history=history;this.ownership=ownership;this.clock=clock;
@@ -86,7 +86,7 @@ public class UuteBaselineService {
                 INSERT INTO uute_binding(id,node_id,measure_scheme_id,review_state,mapping_source,reviewed_at,active,created_at,updated_at)
                 VALUES (?,?,?,'REVIEWED','SHEET_BASELINE',?,true,?,?)
                 """,id,node,scheme,Timestamp.from(entry.approval().decidedAt()),ts(),ts());
-            var raw=Map.of("mappingVersion",MAPPING,"importId",batch,"evidence",plan.evidence(),"approval",entry.approval(),"cells",entry.cells(),"reviewedIdentity",entry.reviewedIdentity());
+            var raw=Map.of("mappingVersion",plan.evidence().mappingVersion(),"importId",batch,"evidence",plan.evidence(),"approval",entry.approval(),"cells",entry.cells(),"reviewedIdentity",entry.reviewedIdentity());
             jdbc.update("""
                 INSERT INTO uute_reference_profile(uute_binding_id,legacy_display_ordinal,contract_number,settlement_center,
                   zhes,rso,raw_sheet_address,gup_tek_address,two_k_address,eirc_erp_address,two_k_heat_center_type,
@@ -178,14 +178,19 @@ public class UuteBaselineService {
         if(plan==null || plan.installationId()==null || plan.evidence()==null || plan.inventory()==null
             || plan.entries()==null || plan.entries().isEmpty() || plan.entries().size()>MAX_ROWS)throw invalid();
         var evidence=plan.evidence();var inventory=plan.inventory();
-        if(!MAPPING.equals(evidence.mappingVersion()) || !SHEET.equals(evidence.sheet())
-            || inventory.generation()==null || inventory.generation()<1 || inventory.ownerEpoch()==null || inventory.ownerEpoch()<0)throw invalid();
+        if(!SHEET.equals(evidence.sheet()) || inventory.generation()==null || inventory.generation()<1
+            || inventory.ownerEpoch()==null || inventory.ownerEpoch()<0)throw invalid();
+        var columns=switch(optional(evidence.mappingVersion())) {
+            case MAPPING -> COLUMNS;
+            case GOOGLE_2026_11_MAPPING -> GOOGLE_2026_11_COLUMNS;
+            default -> throw invalid();
+        };
         for(var value:List.of(optional(evidence.workbookSha256()),optional(evidence.fieldMapSha256()),optional(evidence.originalPacketSha256()),
             optional(evidence.decisionsSha256()),optional(evidence.currentPacketSha256()),optional(evidence.revalidationSha256()),optional(inventory.contentHash()),optional(inventory.schemaFingerprint())))sha(value);
         var sourceRows=new HashSet<Integer>();var targets=new HashSet<UUID>();
         for(var entry:plan.entries()) {
             if(entry==null || entry.sourceRow()==null || entry.sourceRow()<2 || !sourceRows.add(entry.sourceRow())
-                || entry.binding()==null || entry.approval()==null || entry.cells()==null || !entry.cells().keySet().equals(COLUMNS) || entry.reviewedIdentity()==null)throw invalid();
+                || entry.binding()==null || entry.approval()==null || entry.cells()==null || !entry.cells().keySet().equals(columns) || entry.reviewedIdentity()==null)throw invalid();
             sha(entry.rowEvidenceSha256());sha(entry.approval().originalRowEvidenceSha256());
             var approval=entry.approval();
             if(approval.decidedAt()==null || approval.decidedAt().isAfter(clock.instant()))throw invalid();
@@ -256,8 +261,8 @@ public class UuteBaselineService {
             return Objects.equals(scheme.start(),start) && Objects.equals(scheme.start()==null?null:scheme.start().toLocalDate(),date);
         } catch(DateTimeParseException malformed) {return false;}
     }
-    private static Set<String> columns() {
-        var result=new HashSet<String>();for(int i=1;i<=44;i++)result.add(i<=26?String.valueOf((char)('A'+i-1)):"A"+(char)('A'+i-27));return Set.copyOf(result);
+    private static Set<String> columns(int count) {
+        var result=new HashSet<String>();for(int i=1;i<=count;i++)result.add(i<=26?String.valueOf((char)('A'+i-1)):"A"+(char)('A'+i-27));return Set.copyOf(result);
     }
     static UUID bindingId(UUID installation,Binding binding) {
         return UUID.nameUUIDFromBytes((installation+"/uute/"+binding.nodeId()+"/"+Objects.toString(binding.schemeId(),"NODE")).getBytes(StandardCharsets.UTF_8));

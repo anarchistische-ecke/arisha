@@ -1952,7 +1952,7 @@ components:
           type: object
           required: [mappingVersion, sheet, workbookSha256, fieldMapSha256, originalPacketSha256, decisionsSha256, currentPacketSha256, revalidationSha256]
           properties:
-            mappingVersion: { type: string, const: uute-sheet-baseline-v1 }
+            mappingVersion: { type: string, enum: [uute-sheet-baseline-v1, uute-sheet-google-2026-11-v2] }
             sheet: { type: string, const: Текущее состояние УУТЭ }
             workbookSha256: { type: string, pattern: '^[a-f0-9]{64}$' }
             fieldMapSha256: { type: string, pattern: '^[a-f0-9]{64}$' }
@@ -2029,10 +2029,10 @@ components:
                   originalRowEvidenceSha256: { type: string, pattern: '^[a-f0-9]{64}$' }
               cells:
                 type: object
-                description: Exactly A through AR, with empty J retained only as provenance. AS through AZ helpers are rejected.
+                description: Exactly A through AR for the baseline mapping or A through AS for the November Google Sheet mapping. J is always empty.
                 minProperties: 44
-                maxProperties: 44
-                propertyNames: { pattern: '^(?:[A-Z]|A[A-R])$' }
+                maxProperties: 45
+                propertyNames: { pattern: '^(?:[A-Z]|A[A-S])$' }
                 additionalProperties:
                   type: object
                   required: [type, raw, cached]

@@ -6,6 +6,7 @@ from datetime import datetime
 from html import escape
 from pathlib import Path
 from discovery_bundle import digest, read, sha, utcnow, write_new
+from reconcile_workbook import BASELINE_MAPPING, CURRENT_MAPPING
 from review_exceptions import enrich
 
 
@@ -44,9 +45,14 @@ def packet(report, identity, hashes, evidence_scope):
                                    'Choose reviewed node/scheme identity, exclude with reason, or defer; candidate is not approval')
         row['rowEvidenceSha256'] = digest({'inputs': hashes, 'evidence': row})
         rows.append(row)
-    return {'reviewVersion': 1, 'createdAtUtc': utcnow(), 'evidenceScope': evidence_scope,
+    result = {'reviewVersion': 1, 'createdAtUtc': utcnow(), 'evidenceScope': evidence_scope,
             'inputHashes': dict(hashes), 'sourceSheet': report['sheet'], 'automaticImportAllowed': False,
             'counts': dict(Counter(r['reviewCategory'] for r in rows)), 'rows': rows}
+    if report.get('mappingVersion', BASELINE_MAPPING) == CURRENT_MAPPING:
+        if report.get('primaryAddressOnly') is not True:
+            raise ValueError('Current workbook review requires primary address and serial matching')
+        result.update(mappingVersion=CURRENT_MAPPING, primaryAddressOnly=True)
+    return result
 
 
 def validate_decisions(packet_data, packet_hash, decisions, current_hashes, identity):

@@ -12,10 +12,11 @@ from uuid import UUID
 
 from binding_review import inputs, packet, validate_decisions
 from discovery_bundle import read, sha, write_new
+from reconcile_workbook import BASELINE_MAPPING, CURRENT_MAPPING, workbook_columns
 from revalidate_bindings import binding_context, compare_approved, reconcile_retained
 
 SHEET = 'Текущее состояние УУТЭ'
-COLUMNS = [chr(64 + n) if n <= 26 else 'A' + chr(64 + n - 26) for n in range(1, 45)]
+COLUMNS = workbook_columns(BASELINE_MAPPING)
 INPUT_ROLES = ('old_report', 'old_identity', 'old_packet', 'decisions', 'current_identity',
                'current_report', 'current_packet', 'revalidation', 'workbook', 'inventory', 'field_map')
 
@@ -23,11 +24,17 @@ INPUT_ROLES = ('old_report', 'old_identity', 'old_packet', 'decisions', 'current
 def build_plan(report, current_packet, decisions, continuity, inventory, evidence, identity=None):
     if report.get('sheet') != SHEET or current_packet.get('sourceSheet') != SHEET:
         raise ValueError('Only the reviewed baseline sheet is supported')
+    mapping = report.get('mappingVersion', BASELINE_MAPPING)
+    columns = workbook_columns(mapping)
+    if current_packet.get('mappingVersion', BASELINE_MAPPING) != mapping or (
+            mapping == CURRENT_MAPPING and (report.get('primaryAddressOnly') is not True
+                                            or current_packet.get('primaryAddressOnly') is not True)):
+        raise ValueError('Workbook and review mapping differ')
     headers = report.get('headerReview')
-    if not isinstance(headers, list) or len(headers) != 44 or (
-            {row.get('column') for row in headers} != set(COLUMNS)) or any(
+    if not isinstance(headers, list) or len(headers) != len(columns) or (
+            {row.get('column') for row in headers} != set(columns)) or any(
             row.get('compatible') is not True for row in headers):
-        raise ValueError('All A:AR baseline headers must match the retained field map')
+        raise ValueError('Workbook headers must match the retained field map')
     if identity is None:
         raise ValueError('Current reviewed source identity is required')
     UUID(inventory['installationId'])
@@ -44,8 +51,8 @@ def build_plan(report, current_packet, decisions, continuity, inventory, evidenc
     retained = {}
     for cell in report['cells']:
         match = re.fullmatch(r'([A-Z]{1,2})([1-9][0-9]*)', cell['cell'])
-        if not match or match[1] not in COLUMNS:
-            raise ValueError('Cell outside A:AR baseline')
+        if not match or match[1] not in columns:
+            raise ValueError('Cell outside the reviewed workbook layout')
         key = (int(match[2]), match[1])
         if key in retained or key[0] not in rows:
             raise ValueError('Duplicate or unknown source coordinate')
@@ -83,7 +90,7 @@ def build_plan(report, current_packet, decisions, continuity, inventory, evidenc
                        'typeId': context['device']['EquipTypeId'], 'typeName': context['type']['Name']},
             'scheme': None if scheme is None else {'name': scheme['Name'], 'definitionId': scheme['SchemeId'], 'start': start}}
         cells = {column: retained.get((number, column), {'type': 'blank', 'raw': None, 'cached': None})
-                 for column in COLUMNS}
+                 for column in columns}
         if cells['J']['raw'] not in (None, ''):
             raise ValueError('Baseline separator is not empty')
         entries.append({'sourceRow': number, 'rowEvidenceSha256': rows[number]['rowEvidenceSha256'],
@@ -95,7 +102,7 @@ def build_plan(report, current_packet, decisions, continuity, inventory, evidenc
     if not 1 <= len(entries) <= 5000:
         raise ValueError('No eligible bounded import batch')
     plan = {'installationId': inventory['installationId'], 'evidence': {
-        'mappingVersion': 'uute-sheet-baseline-v1', 'sheet': SHEET, **evidence},
+        'mappingVersion': mapping, 'sheet': SHEET, **evidence},
         'inventory': {k: inventory[k] for k in ('generation', 'ownerEpoch', 'contentHash', 'schemaFingerprint')},
         'entries': entries}
     summary = {'eligibleRows': len(entries), 'previouslyApprovedRowsNeedingReview': deferred,

@@ -8,30 +8,33 @@ import re
 
 from binding_review import inputs, packet, validate_decisions
 from discovery_bundle import digest, identity_errors, read, sha, utcnow, write_new
-from reconcile_workbook import candidates
+from reconcile_workbook import BASELINE_MAPPING, CURRENT_MAPPING, candidates, workbook_columns
 
 
 def replay_rows(report, identity):
     """Reuse the hashed workbook cell export without moving or decoding the source workbook."""
     if report.get('reconciliationVersion') != 2:
         raise ValueError('Unsupported retained reconciliation')
+    mapping = report.get('mappingVersion', BASELINE_MAPPING)
+    columns = workbook_columns(mapping)
+    if mapping == CURRENT_MAPPING and report.get('primaryAddressOnly') is not True:
+        raise ValueError('Current workbook layout requires primary address and serial matching')
     source_rows = [row['sourceRow'] for row in report['rows']]
     if any(type(row) is not int or row < 2 for row in source_rows) or len(set(source_rows)) != len(source_rows):
         raise ValueError('Duplicate or invalid workbook row')
-    values = {row: [None] * 44 for row in source_rows}
+    values = {row: [None] * len(columns) for row in source_rows}
+    offsets = {col: index for index, col in enumerate(columns)}
     seen = set()
     for cell in report['cells']:
         match = re.fullmatch(r'([A-Z]{1,2})([1-9][0-9]*)', cell['cell'])
         if not match or cell['cell'] in seen:
             raise ValueError('Duplicate or invalid workbook cell')
         seen.add(cell['cell'])
-        column = 0
-        for letter in match[1]:
-            column = column * 26 + ord(letter) - ord('A') + 1
+        column = offsets.get(match[1])
         row = int(match[2])
-        if not 1 <= column <= 44 or row not in values:
+        if column is None or row not in values:
             raise ValueError('Cell outside retained primary rows')
-        values[row][column - 1] = cell.get('cached') if cell.get('type') == 'f' else cell['raw']
+        values[row][column] = cell.get('cached') if cell.get('type') == 'f' else cell['raw']
     result = candidates([{'sourceRow': row, 'values': values[row]} for row in source_rows], identity,
                         primary_address_only=report.get('primaryAddressOnly') is True)
     content_rows = {int(re.search(r'[0-9]+$', cell).group()) for cell in seen}

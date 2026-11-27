@@ -8,7 +8,7 @@ import unittest
 from binding_review import inputs, packet
 from discovery_bundle import sha
 from prepare_uute_import import COLUMNS, SHEET, build_plan, prepare
-from reconcile_workbook import candidates
+from reconcile_workbook import CURRENT_MAPPING, candidates, workbook_columns
 from revalidate_bindings import compare_approved, reconcile_retained, replay_rows
 from test_discovery_bundle import identity
 
@@ -110,6 +110,33 @@ class ImportPlanTests(unittest.TestCase):
         prepare(self.args)
         plan = json.loads((self.args.output / 'plan.json').read_text())
         self.assertEqual(plan['entries'][0]['reviewedIdentity']['scheme']['start'], '2026-01-01T23:59:59.1234567')
+
+    def test_current_layout_retains_extra_cells_and_replays_primary_address(self):
+        columns = workbook_columns(CURRENT_MAPPING)
+        self.report.update(mappingVersion=CURRENT_MAPPING, primaryAddressOnly=True,
+                           headerReview=[{'column': col, 'compatible': True} for col in columns])
+        self.report['cells'].extend([
+            {'cell': 'H2', 'type': 's', 'raw': 'Different 2К address', 'cached': None},
+            {'cell': 'X2', 'type': 's', 'raw': 'Unlabelled column', 'cached': None},
+            {'cell': 'AS2', 'type': 'f', 'raw': '=NEVER_EXECUTE()', 'cached': 'Shifted original tail'},
+        ])
+        self.report['rows'] = replay_rows(self.report, self.original)
+        self.save(self.args.old_report, self.report)
+        hashes = inputs(self.args.old_report, self.args.old_identity, self.args.workbook, self.args.field_map)
+        self.packet = packet(self.report, self.original, hashes, 'original fixture')
+        self.save(self.args.old_packet, self.packet)
+        self.decisions['packetSha256'] = sha(self.args.old_packet)
+        self.decisions['decisions'][0]['rowEvidenceSha256'] = self.packet['rows'][0]['rowEvidenceSha256']
+        self.save(self.args.decisions, self.decisions)
+        self.revalidate(self.original)
+        self.assertEqual(prepare(self.args)['eligibleRows'], 1)
+        plan = json.loads((self.args.output / 'plan.json').read_text())
+        self.assertEqual(plan['evidence']['mappingVersion'], CURRENT_MAPPING)
+        cells = plan['entries'][0]['cells']
+        self.assertEqual(set(cells), set(columns))
+        self.assertEqual(cells['X']['raw'], 'Unlabelled column')
+        self.assertEqual(cells['AS']['cached'], 'Shifted original tail')
+        self.assertEqual(self.packet['rows'][0]['workbookAliases'], {'F': 'Street 7'})
 
     def test_changed_context_does_not_become_an_importable_approval(self):
         changed = copy.deepcopy(self.original)

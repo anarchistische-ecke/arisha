@@ -168,6 +168,34 @@ class UuteBaselineIntegrationTest {
         code(()->imports.apply(actor,KEY,new Apply(altered,preview.previewSha256(),PROOF)),"UUTE_IMPORT_KEY_REUSED");
         assertThat(imports.preview(actor,plan).blockers()).contains("BASELINE_ALREADY_IMPORTED");
     }
+    @Test void currentGoogleLayoutAddsBindingsAndKeepsBothLayoutsSourceCoordinates() {
+        var original=plan();
+        apply(new Plan(installation,original.evidence(),original.inventory(),List.of(entry(1))));
+        var currentEvidence=new Evidence(GOOGLE_2026_11_MAPPING,SHEET,SHA,SHA,SHA,SHA,SHA,SHA);
+        var second=entry(2);
+        var incomplete=new Plan(installation,currentEvidence,original.inventory(),List.of(second));
+        code(()->imports.preview(actor,incomplete),"UUTE_IMPORT_INVALID");
+        var cells=new TreeMap<>(second.cells());
+        cells.put("X",cell("s","Extra sheet column"));
+        cells.put("AS",cell("s","Tail moved one column"));
+        var reviewed=new Entry(second.sourceRow(),SHA,second.binding(),second.approval(),cells,second.reviewedIdentity());
+        var current=new Plan(installation,currentEvidence,original.inventory(),List.of(reviewed));
+        var preview=imports.preview(actor,current);
+        assertThat(preview.canApply()).isTrue();
+        var proof="current-sheet-import-proof";
+        proof(proof,"inventory.import",session);
+        var receipt=imports.apply(actor,"current-sheet-fixture-01",new Apply(current,preview.previewSha256(),proof));
+        assertThat(receipt.importedRows()).isEqualTo(1);
+        assertThat(count("uute_binding")).isEqualTo(2);
+        assertThat(jdbc.queryForList("SELECT source_evidence->>'mappingVersion' FROM uute_baseline_import",String.class))
+            .containsExactlyInAnyOrder(MAPPING,GOOGLE_2026_11_MAPPING);
+        assertThat(jdbc.queryForObject("SELECT source_cells->'AS'->>'raw' FROM uute_baseline_import_row WHERE import_id=?",
+            String.class,receipt.id())).isEqualTo("Tail moved one column");
+        assertThat(jdbc.queryForObject("SELECT source_cells->'X'->>'raw' FROM uute_baseline_import_row WHERE import_id=?",
+            String.class,receipt.id())).isEqualTo("Extra sheet column");
+        assertThat(jdbc.queryForObject("SELECT raw_import->>'mappingVersion' FROM uute_reference_profile WHERE raw_calculator_number='0002'",
+            String.class)).isEqualTo(GOOGLE_2026_11_MAPPING);
+    }
     @Test void changedPublicationAndChangedRelationshipsRefuseTheWholeBatch() {
         var plan=plan();var preview=imports.preview(actor,plan);
         jdbc.update("UPDATE vz_measure_scheme_ref SET external_node_equip_id=2 WHERE external_measure_scheme_id=1");

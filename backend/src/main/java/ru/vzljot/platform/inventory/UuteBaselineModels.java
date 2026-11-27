@@ -12,6 +12,7 @@ import tools.jackson.databind.JsonNode;
 public final class UuteBaselineModels {
     private UuteBaselineModels() {}
     public static final String MAPPING = "uute-sheet-baseline-v1";
+    public static final String GOOGLE_2026_11_MAPPING = "uute-sheet-google-2026-11-v2";
     public static final String SHEET = "Текущее состояние УУТЭ";
     public record Evidence(String mappingVersion, String sheet, String workbookSha256,
         String fieldMapSha256, String originalPacketSha256, String decisionsSha256,
