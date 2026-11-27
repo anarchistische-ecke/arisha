@@ -7,8 +7,9 @@ summary does not substitute for owner or technical approval.
 
 ## Current position
 
-V20 is now deployed and healthy on Linux, with structured issues, comments/work
-logs, assignment, lifecycle/history, global search and registry/card summaries.
+The staff refresh-health release is deployed and healthy on the V20 schema on
+`homeserver-ts`. It includes structured issues, comments and work logs,
+assignment, lifecycle history, global search and registry and card summaries.
 The [6 November release record](workspace/native-image-upgrade-2026-11-06.md)
 contains the guarded populated recovery and live verification. All 182 reviewed
 records and 8,008 original cells are retained. The latest refresh position is
@@ -28,8 +29,8 @@ and the shared administration status. Source `64c9dac` passed the full gate with
 458 backend tests, zero skips, 371 operator tests and 18 browser workflows. Saved
 Linux image `7547a143…` passed isolated candidate restart, fallback to the live
 `424ff5b7…` V20 image and return with the same retained inventory and issue state.
-The exact candidate is loaded on the host. Its verified technical permit carries
-forward the original source and date approval. V20 still serves staff.
+This initial candidate established the technical permit chain that carries
+forward the original source and date approval.
 
 A populated precheck restored the scheduled 26 November backup in isolation.
 The candidate passed the quiescent restart check. Active sampling then pruned
@@ -41,8 +42,7 @@ pending alerts, and retained business rows. A disposable PostgreSQL exercise
 accepted expiry under the policy and rejected business-row loss. The revised
 source passed 458 backend tests without skips, 375 operator tests and 18 browser
 workflows. The rebuilt image `8deaae0a…` passed the four-phase native compatibility
-rehearsal with V20 as the fallback. The image and validated permit are staged on
-the Linux host. The repeat from the 26 November encrypted backup passed in
+rehearsal with V20 as the fallback. The repeat from the 26 November encrypted backup passed in
 1,677.93 seconds. Candidate restart, V20 fallback and candidate return all
 preserved retained business data, role boundaries, and durable workbook workflows.
 The verifier accounted for 20 telemetry samples expired by policy. Temporary
@@ -73,8 +73,22 @@ V20 and all owned test resources were removed. The exact image passed isolated
 native compatibility in 212.87 seconds and populated encrypted recovery in
 1,680.20 seconds. The populated candidate restart, V20 fallback and candidate
 return retained the reviewed inputs and left the live container identities
-unchanged. The corrected release and technical permit are staged for
-authenticated apply.
+unchanged.
+
+The authenticated rollout deployed `f295291c…` on 27 November at 02:19 Moscow
+time. The populated compatibility and separate exact V20 recovery checks passed
+in 1,653.89 and 358.77 seconds, respectively, from fresh encrypted copies.
+The guarded apply verified the migration, runtime roles, trusted HTTPS and all
+six static files. FULL ownership is active under the original source approval
+at epoch 17. The FULL inventory and pilot-reading lanes report healthy automatic
+refresh with separate three- and five-minute freshness windows. The original
+182 reviewed bindings and the committed source inputs verified after the switch.
+The public status page, readiness and all six public assets were independently
+rechecked on 27 November.
+The automatic 03:30 Moscow backup restored the exact deployed image in 410.47
+seconds. The isolated exercise verified the original import, application roles
+and two durable workbooks. It removed its temporary resources and preserved the
+live application, proxy and database container identities.
 
 The 59-minute refresh incident on 25 November affected both the FULL inventory
 and pilot-reading lanes. Host logs record Vzljot read failures, and both lanes
@@ -108,6 +122,22 @@ cover five of the 19 equipped Vzljot address records that lack a reviewed УУТ
 Four further records have unique-address serial candidates that need address
 confirmation. One has a house-number conflict and nine have no candidate in this
 sheet. The private review on Linux retains the actual row and relation evidence.
+
+The project owner approved all 27 rows across the five matched address groups
+on 27 November at 22:11 Moscow time. The approval and source snapshot are
+retained privately on `homeserver-ts`. A fresh Sheet export and FULL publication
+recheck confirmed the same address and serial values and the same active device
+attachments and measurement schemes. The existing import remains at 182 rows
+until the reviewed additive import is applied.
+
+The November Google Sheet layout inserts content at X and shifts the final 21
+headers by one column. Its D label and Q tally heading also differ from the
+August layout. The workbook-import candidate `4d6faba` validates all 45 current
+headers, retains the original A:AS coordinates and matches only F and L for this
+layout. Tests cover additive import alongside the 44-column format and retention
+of original values and approval evidence. The full gate passed with 459 backend
+tests and no skips. The actual XLSX also passed the 45-header and 27-row checks
+on Linux. This code is a separate candidate from the deployed staff refresh release.
 
 The [operational-profile candidate](workspace/operational-profiles-2026-11-04.md)
 adds versioned manual editing, controlled dictionaries, conflict resolution and

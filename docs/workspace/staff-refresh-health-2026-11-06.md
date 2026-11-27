@@ -77,5 +77,18 @@ the same V20 schema contract and left no test containers, volumes or networks.
 Native compatibility passed in 212.87 seconds. The populated encrypted backup
 exercise passed in 1,680.20 seconds with candidate restart, V20 fallback and
 candidate return. It verified the original import and removed the temporary
-resources while live V20 remained healthy. The exact corrected image and
-technical permit are staged for authenticated apply.
+resources while the previous V20 image served production.
+
+The corrected image `f295291c…` was deployed on 27 November at 02:19 Moscow time.
+The authenticated run repeated the populated round trip on a fresh backup
+(1,653.89 seconds) and restored exact V20 from a second fresh backup (358.77
+seconds). The guarded apply verified migration, role boundaries, HTTPS and six
+static files. FULL ownership resumed at epoch 17 with the original source scope.
+Inventory and pilot readings both reported healthy automatic refresh, and the
+original import verified. On 27 November a separate public HTTPS check matched
+all six deployed static files and confirmed healthy readiness and status.
+
+The automatic 03:30 Moscow encrypted backup booted the exact deployed image in
+isolation in 410.47 seconds. It verified the original import and its inputs,
+the database role boundary and two durable workbook workflows. It removed its
+temporary resources and verified the live service container identities.
