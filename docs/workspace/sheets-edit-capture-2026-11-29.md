@@ -102,6 +102,18 @@ The number is the first physical row in the event log. The first event
 normally starts at row 2. Keep exported raw events in restricted storage.
 [Sheets API value rendering](https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets.values/get)
 
+The read-only exporter reads by numeric tab ID, checks the hidden log's
+headings and saves a private JSON request body. Supply a short-lived staging
+Google OAuth token with the `spreadsheets.readonly` scope on standard input.
+The token file and output belong in the restricted staging environment.
+
+```sh
+python3 tools/sheets/read_staging_events.py \
+  --staging-workbook-id STAGING_WORKBOOK_ID --event-tab-id EVENT_TAB_ID \
+  --first-log-row 2 --limit 100 --output /private/staging-events.json \
+  < /private/staging-google-access-token
+```
+
 The endpoint accepts up to 500 rows and 2 MiB per request. Each response
 contains the new checkpoint and counts by classification. A matching
 version describes the observed application state. The intake performs no
