@@ -863,6 +863,7 @@ paths:
               schema: { $ref: '#/components/schemas/SheetShadowCheckpoint' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
     post:
       operationId: ingestSheetShadowEvents
@@ -893,6 +894,7 @@ paths:
               schema: { $ref: '#/components/schemas/SheetShadowIntakeResult' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
         '413': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
