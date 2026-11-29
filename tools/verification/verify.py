@@ -109,6 +109,7 @@ def main():
         run('operations-tests', [sys.executable, '-m', 'unittest', 'discover', '-s', 'tools/operations', '-p', 'test_*.py'])
         run('security-tools-tests', [sys.executable, '-m', 'unittest', 'discover', '-s', 'tools/security', '-p', 'test_*.py'])
         run('verification-tests', [sys.executable, '-m', 'unittest', 'discover', '-s', 'tools/verification', '-p', 'test_*.py'])
+        run('sheet-capture-tests', ['node', '--test', 'tools/sheets/test_capture.mjs'])
         frontend = ROOT / 'frontend'
         run('npm-ci', ['npm', 'ci'], frontend)
         with tempfile.TemporaryDirectory(prefix='bigwork-contract-') as temporary:
