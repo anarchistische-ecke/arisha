@@ -135,6 +135,16 @@ wrapper hashes are now retained, but the generator was not built or run here.
 SQL-procedure output differences are reference differences, not instructions to
 replace the selected Java behavior.
 
+On 29 November a clean export of that pinned commit built with Gradle 8.5 and
+Java 21 and passed all nine reference unit tests. Its JAR SHA-256 is
+`b75a9d509c0df04368d7aea3cbff70458cfbc9dda4bb4a054810b01814057757`.
+All 23 class files match the existing local JAR with SHA-256
+`2f1817a08ee402d175913a892bbb0a7ad7a390a17366ac03dc9babf874b40f8f`.
+The build and class comparison used no database or report inputs. The installed
+generator's provenance and configuration, trusted report outputs and parity
+remain open. The local verification record is
+`artifacts/verification/report-reference-20261129T193744Z/build-summary.json`.
+
 ## Verification
 
 - Discovery suite: 84 tests passed at implementation verification,
