@@ -98,7 +98,7 @@ class OperationalMonitoringIntegrationTest {
         advance(60);assertThat(telemetry.sample().reasonCodes()).contains("HTTP_SERVER_ERRORS");
     }
     @Test void simulatedRetryAfterReceiptHasOneDestinationEffectAndSanitizedFailure(){
-        queued(360);telemetry.sample();var calls=new AtomicInteger();var simulated=new OperationalAlertDelivery(jdbc,clock,transactions,"SIMULATED",id->{
+        queued(360);telemetry.sample();var calls=new AtomicInteger();var simulated=new OperationalAlertDelivery(jdbc,clock,transactions,"SIMULATED",(id,code,transition,createdAt)->{
             jdbc.update("INSERT INTO operational_alert_simulated_receipt(alert_id,received_at) VALUES (?,?) ON CONFLICT(alert_id) DO NOTHING",id,Timestamp.from(now.get()));
             if(calls.incrementAndGet()==1)throw new IllegalStateException("private destination credentials");});
         simulated.runOnce();var failed=simulated.status();assertThat(failed.pendingCount()).isEqualTo(1);assertThat(failed.items().getFirst().lastError()).isEqualTo("DELIVERY_FAILED");privateCheck(failed);
@@ -108,7 +108,34 @@ class OperationalMonitoringIntegrationTest {
     @Test void expiredDeliveryClaimCannotAcknowledgeItsReplacement(){
         queued(360);telemetry.sample();var simulated=new OperationalAlertDelivery(jdbc,clock,transactions,"SIMULATED");var first=transactions.execute(status->simulated.claim().orElseThrow());advance(301);var next=transactions.execute(status->simulated.claim().orElseThrow());
         assertThat(next.id()).isEqualTo(first.id());assertThat(next.token()).isNotEqualTo(first.token());assertThatThrownBy(()->transactions.executeWithoutResult(status->simulated.acknowledge(first))).isInstanceOf(IllegalStateException.class);
-        simulated.receiver.deliver(next.id());transactions.executeWithoutResult(status->simulated.acknowledge(next));assertThat(simulated.status().pendingCount()).isZero();
+        simulated.receiver.deliver(next.id(),next.code(),next.transition(),next.createdAt());transactions.executeWithoutResult(status->simulated.acknowledge(next));assertThat(simulated.status().pendingCount()).isZero();
+    }
+    @Test void webhookRetriesTheSameTransitionOutsideTheClaimTransaction(){
+        queued(360);
+        var sampledAt=telemetry.sample().sampledAt();
+        var alert=delivery.status().items().getFirst();
+        var attempts=new ArrayList<UUID>();
+        var webhook=new OperationalAlertDelivery(jdbc,clock,transactions,"WEBHOOK",(id,code,transition,createdAt)->{
+            assertThat(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
+            assertThat(code).isEqualTo("EXPORT_QUEUE_STALE");
+            assertThat(transition).isEqualTo("OPENED");
+            assertThat(createdAt).isEqualTo(sampledAt);
+            attempts.add(id);
+            if(attempts.size()==1)throw new IllegalStateException("private receiver response");
+        });
+        webhook.runOnce();
+        assertThat(webhook.status().pendingCount()).isEqualTo(1);
+        assertThat(webhook.status().items().getFirst().lastError()).isEqualTo("DELIVERY_FAILED");
+        privateCheck(webhook.status());
+        webhook.runOnce();
+        assertThat(attempts).containsExactly(alert.id());
+        advance(3);
+        webhook.runOnce();
+        assertThat(attempts).containsExactly(alert.id(),alert.id());
+        assertThat(webhook.status().destination()).isEqualTo("WEBHOOK");
+        assertThat(webhook.status().pendingCount()).isZero();
+        assertThat(webhook.status().items().getFirst().attemptCount()).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM operational_alert_simulated_receipt",Long.class)).isZero();
     }
     @Test void unavailableDestinationCoalescesOldEpisodesIntoABoundedPendingQueue(){
         for(int i=0;i<25;i++){var id=queued(360);advance(60);telemetry.sample();cancel(id);advance(60);telemetry.sample();}

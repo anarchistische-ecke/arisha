@@ -17,5 +17,5 @@ final class OperationalModels {
     record Alert(UUID id,String code,String transition,Instant createdAt,Instant deliveredAt,Instant supersededAt,
                  int attemptCount,Instant nextAttemptAt,String lastError) {}
     record Delivery(List<Alert> items,long pendingCount,String destination) {}
-    record Claim(UUID id,UUID token,int attempt) {}
+    record Claim(UUID id,UUID token,int attempt,String code,String transition,Instant createdAt) {}
 }

@@ -54,6 +54,8 @@ app:
     sampling-enabled: ${OPERATIONS_SAMPLING_ENABLED:true}
     sample-delay-ms: 60000
     alert-destination: ${OPERATIONS_ALERT_DESTINATION:DISABLED}
+    alert-webhook-url: ${OPERATIONS_ALERT_WEBHOOK_URL:}
+    alert-webhook-token: ${OPERATIONS_ALERT_WEBHOOK_TOKEN:}
     alert-poll-delay-ms: 5000
   pilot:
     enabled: ${VZLJOT_PILOT_ENABLED:false}

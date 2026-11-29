@@ -2223,7 +2223,7 @@ components:
           maxItems: 50
           items: { $ref: '#/components/schemas/OperationalAlert' }
         pendingCount: { type: integer, minimum: 0 }
-        destination: { type: string, enum: [DISABLED, SIMULATED] }
+        destination: { type: string, enum: [DISABLED, SIMULATED, WEBHOOK] }
     InventoryExportRequest:
       type: object
       required: [mode]

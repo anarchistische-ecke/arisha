@@ -12,6 +12,11 @@ const reasons: Record<string, string> = {
   EXPORT_QUEUE_STALE: 'Очередь экспорта задерживается', HTTP_SERVER_ERRORS: 'Новые ошибки сервера',
 }
 const stateLabels = { OK: 'Проверки в норме', WARNING: 'Требуется внимание', UNKNOWN: 'Состояние неизвестно' }
+const deliveryLabels: Record<OperationalDelivery['destination'], string> = {
+  DISABLED: 'Доставка отключена. Реальный получатель не настроен.',
+  SIMULATED: 'Учебный получатель. Внешняя доставка не настроена.',
+  WEBHOOK: 'Настроена отправка на внешний HTTPS-получатель.',
+}
 function metric(value: OperationalMetric | undefined, divisor = 1, suffix = '') {
   return value?.available && value.value != null ? `${(value.value / divisor).toLocaleString('ru-RU', { maximumFractionDigits: 1 })}${suffix}` : 'Нет данных'
 }
@@ -60,8 +65,8 @@ export function OperationalDashboard() {
     </details>
     <details><summary>Доставка эксплуатационных сигналов</summary>
       {delivery.error && <p role="alert">Доставка неизвестна: {delivery.error}</p>}
-      {delivery.data && <><p>{delivery.data.destination === 'SIMULATED' ? 'Учебный получатель. Внешняя доставка не настроена.' : 'Доставка отключена. Реальный получатель не настроен.'} В ожидании: {delivery.data.pendingCount}.</p>
-        <ul>{delivery.data.items.map(alert => <li key={alert.id}>{reasons[alert.code] ?? 'Неизвестная проверка'} · {alert.transition === 'OPENED' ? 'Отклонение обнаружено' : 'Работа восстановлена'} · {healthTime(alert.createdAt)} · {alert.deliveredAt ? 'Учебный получатель принял' : alert.supersededAt ? 'Замещено новым состоянием' : alert.lastError ? 'Повтор после ошибки доставки' : 'Ожидает доставки'} · Попыток: {alert.attemptCount}</li>)}</ul></>}
+      {delivery.data && <><p>{deliveryLabels[delivery.data.destination]} В ожидании: {delivery.data.pendingCount}.</p>
+        <ul>{delivery.data.items.map(alert => <li key={alert.id}>{reasons[alert.code] ?? 'Неизвестная проверка'} · {alert.transition === 'OPENED' ? 'Отклонение обнаружено' : 'Работа восстановлена'} · {healthTime(alert.createdAt)} · {alert.deliveredAt ? 'Принято получателем' : alert.supersededAt ? 'Замещено новым состоянием' : alert.lastError ? 'Повтор после ошибки доставки' : 'Ожидает доставки'} · Попыток: {alert.attemptCount}</li>)}</ul></>}
     </details>
   </section>
 }

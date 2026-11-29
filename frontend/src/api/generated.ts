@@ -1667,7 +1667,7 @@ export interface components {
             items: components["schemas"]["OperationalAlert"][];
             pendingCount: number;
             /** @enum {string} */
-            destination: "DISABLED" | "SIMULATED";
+            destination: "DISABLED" | "SIMULATED" | "WEBHOOK";
         };
         /** @description SELECTED requires 1–500 different deviceIds and no filters/order. FILTERED accepts the registry filters/order and no selected IDs. All filters use the same semantics as the device registry. */
         InventoryExportRequest: {

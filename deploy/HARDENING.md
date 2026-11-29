@@ -91,6 +91,25 @@ No remote transfers, Mac notifications or Mac recovery key are required.
 
 ## Local operations monitor
 
+The application's separate operational-alert queue supports delivery to an
+approved HTTPS receiver. Keep `OPERATIONS_ALERT_DESTINATION=DISABLED` until
+the support owner has verified the receiver and its escalation path.
+`SIMULATED` writes local test receipts. For real delivery, set
+`OPERATIONS_ALERT_DESTINATION=WEBHOOK`, `OPERATIONS_ALERT_WEBHOOK_URL` and
+`OPERATIONS_ALERT_WEBHOOK_TOKEN` in the private production environment file.
+The URL accepts a hostname and path over HTTPS without credentials or query
+parameters. Use a certificate trusted by the application JVM. The token is a
+dedicated bearer credential.
+
+The receiver accepts a JSON POST with `alertId`, `code`, `transition` and
+`createdAt` (UTC). It must deduplicate by the `Idempotency-Key` header and
+acknowledge a durable acceptance with HTTP 2xx. Arisha retries failed or
+unacknowledged attempts with the same key. The administration dashboard shows
+queued, retried and accepted events. A 2xx confirms receiver acceptance.
+Separately verify that the intended person received both the incident and
+recovery notices. Before falling back to an application image that predates
+webhook support, set the destination to `DISABLED`.
+
 `tools/operations/monitor.py` checks the current encrypted recovery point (present,
 verified metadata, at most 26 hours old), disk use (80/90 percent), Compose
 PostgreSQL/application/proxy state, and the pilot refresh error/age when automatic

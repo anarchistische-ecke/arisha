@@ -3,6 +3,7 @@ package ru.vzljot.platform.administration;
 import static ru.vzljot.platform.administration.OperationalModels.*;
 import java.sql.Timestamp;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.springframework.beans.factory.annotation.Value;
@@ -11,43 +12,71 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.ObjectMapper;
 
-/** Operational transitions only. Real recipient transport remains an external integration gate. */
+/** Claims and delivers durable operational transitions outside the claim transaction. */
 @Component
 class OperationalAlertDelivery {
-    interface Destination { void deliver(UUID alertId); }
+    interface Destination { void deliver(UUID id,String code,String transition,Instant createdAt); }
     final JdbcTemplate jdbc;final Clock clock;final TransactionTemplate transactions;final String destination;
     final Destination receiver;final AtomicBoolean active=new AtomicBoolean();
     @org.springframework.beans.factory.annotation.Autowired
     OperationalAlertDelivery(JdbcTemplate jdbc,Clock clock,TransactionTemplate transactions,
-            @Value("${app.operations.alert-destination:DISABLED}") String destination){
+            ObjectMapper json,
+            @Value("${app.operations.alert-destination:DISABLED}") String destination,
+            @Value("${app.operations.alert-webhook-url:}") String webhookUrl,
+            @Value("${app.operations.alert-webhook-token:}") String webhookToken){
+        this(jdbc,clock,transactions,destination,
+            "WEBHOOK".equals(destination) ? new OperationalAlertWebhook(webhookUrl,webhookToken,json)::deliver : null);
+    }
+    OperationalAlertDelivery(JdbcTemplate jdbc,Clock clock,TransactionTemplate transactions,String destination){
         this(jdbc,clock,transactions,destination,null);
     }
     OperationalAlertDelivery(JdbcTemplate jdbc,Clock clock,TransactionTemplate transactions,String destination,Destination receiver){
-        if(!Set.of("DISABLED","SIMULATED").contains(destination))throw new IllegalArgumentException("Operational destination unsupported");
+        if(!Set.of("DISABLED","SIMULATED","WEBHOOK").contains(destination))throw new IllegalArgumentException("Operational destination unsupported");
+        if(destination.equals("WEBHOOK")&&receiver==null)throw new IllegalArgumentException("Operational webhook receiver required");
         this.jdbc=new JdbcTemplate(Objects.requireNonNull(jdbc.getDataSource()));this.jdbc.setQueryTimeout(5);this.clock=clock;this.destination=destination;
         this.transactions=new TransactionTemplate(Objects.requireNonNull(transactions.getTransactionManager()));this.transactions.setTimeout(10);
-        var receiptTransactions=new TransactionTemplate(Objects.requireNonNull(transactions.getTransactionManager()));
-        receiptTransactions.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);receiptTransactions.setTimeout(10);
-        this.receiver=receiver==null?id->receiptTransactions.executeWithoutResult(status->this.jdbc.update("INSERT INTO operational_alert_simulated_receipt(alert_id,received_at) VALUES (?,?) ON CONFLICT(alert_id) DO NOTHING",id,Timestamp.from(clock.instant()))):receiver;
+        if(receiver==null&&destination.equals("SIMULATED")){
+            var receiptTransactions=new TransactionTemplate(Objects.requireNonNull(transactions.getTransactionManager()));
+            receiptTransactions.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+            receiptTransactions.setTimeout(10);
+            this.receiver=(id,code,transition,createdAt)->receiptTransactions.executeWithoutResult(status->
+                this.jdbc.update("INSERT INTO operational_alert_simulated_receipt(alert_id,received_at) VALUES (?,?) ON CONFLICT(alert_id) DO NOTHING",
+                    id,Timestamp.from(clock.instant())));
+        }else this.receiver=receiver;
     }
     @Scheduled(scheduler="operationalAlertScheduler",fixedDelayString="${app.operations.alert-poll-delay-ms:5000}")
     void runOnce(){
-        if(!destination.equals("SIMULATED")||!active.compareAndSet(false,true))return;
+        if(destination.equals("DISABLED")||!active.compareAndSet(false,true))return;
         try{
-            var claim=transactions.execute(status->claim());
-            if(claim.isEmpty())return;
-            try{receiver.deliver(claim.get().id());transactions.executeWithoutResult(status->acknowledge(claim.get()));}
-            catch(RuntimeException unavailable){transactions.executeWithoutResult(status->failed(claim.get()));}
+            var pending=transactions.execute(status->claim());
+            if(pending.isEmpty())return;
+            var claim=pending.get();
+            try{
+                receiver.deliver(claim.id(),claim.code(),claim.transition(),claim.createdAt());
+                transactions.executeWithoutResult(status->acknowledge(claim));
+            }catch(RuntimeException unavailable){
+                transactions.executeWithoutResult(status->failed(claim));
+            }
         }catch(RuntimeException unavailable){org.slf4j.LoggerFactory.getLogger(getClass()).warn("Operational alert delivery unavailable");}
         finally{active.set(false);}
     }
     Optional<Claim> claim(){
         var now=Timestamp.from(clock.instant());
-        var ids=jdbc.query("SELECT id FROM operational_alert WHERE delivered_at IS NULL AND superseded_at IS NULL AND next_attempt_at<=? AND (claim_until IS NULL OR claim_until<=?) ORDER BY next_attempt_at,created_at,id FOR UPDATE SKIP LOCKED LIMIT 1",(rs,n)->rs.getObject(1,UUID.class),now,now);
-        if(ids.isEmpty())return Optional.empty();var id=ids.getFirst();var token=UUID.randomUUID();
-        jdbc.update("UPDATE operational_alert SET claim_token=?,claim_until=?,attempt_count=attempt_count+1 WHERE id=?",token,Timestamp.from(clock.instant().plusSeconds(300)),id);
-        return Optional.of(new Claim(id,token,jdbc.queryForObject("SELECT attempt_count FROM operational_alert WHERE id=?",Integer.class,id)));
+        var token=UUID.randomUUID();
+        var claims=jdbc.query("""
+            SELECT id,code,transition,created_at,attempt_count FROM operational_alert
+            WHERE delivered_at IS NULL AND superseded_at IS NULL AND next_attempt_at<=?
+              AND (claim_until IS NULL OR claim_until<=?)
+            ORDER BY next_attempt_at,created_at,id FOR UPDATE SKIP LOCKED LIMIT 1
+            """,(rs,n)->new Claim(rs.getObject(1,UUID.class),token,rs.getInt(5)+1,
+                rs.getString(2),rs.getString(3),rs.getTimestamp(4).toInstant()),now,now);
+        if(claims.isEmpty())return Optional.empty();
+        var claim=claims.getFirst();
+        jdbc.update("UPDATE operational_alert SET claim_token=?,claim_until=?,attempt_count=? WHERE id=?",
+            token,Timestamp.from(clock.instant().plusSeconds(300)),claim.attempt(),claim.id());
+        return Optional.of(claim);
     }
     void acknowledge(Claim claim){
         if(jdbc.update("UPDATE operational_alert SET delivered_at=?,claim_token=NULL,claim_until=NULL,last_error=NULL WHERE id=? AND claim_token=? AND delivered_at IS NULL AND superseded_at IS NULL AND claim_until>?",Timestamp.from(clock.instant()),claim.id(),claim.token(),Timestamp.from(clock.instant()))!=1)throw new IllegalStateException("Operational alert claim lost");
