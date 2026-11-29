@@ -1,8 +1,9 @@
 # Google Sheets edit capture in staging
 
-The edit trigger records observations in a copied workbook. PostgreSQL field
-updates, projection, conflict resolution and reconciliation remain separate
-delivery steps.
+The edit trigger records observations in a copied workbook. The staging intake
+keeps the event-log checkpoint and classifies each observation against the
+application's current version. PostgreSQL field updates, projection, conflict
+resolution and reconciliation remain separate delivery steps.
 
 ## Prepare the staging workbook
 
@@ -83,9 +84,40 @@ After an ambiguous append result, inspect the protected event log before
 handling the edit through reconciliation. A script lock serializes append
 operations. It cannot serialize human edits to the original workbook cells.
 
+## Import observations on the application staging instance
+
+Apply the current schema on an isolated application instance and set
+`SHEET_SHADOW_ENABLED=true`. Set `SHEET_SHADOW_WORKBOOK_ID`,
+`SHEET_SHADOW_EVENT_TAB_ID` and the applicable `SHEET_SHADOW_UUTE_TAB_ID` and
+`SHEET_SHADOW_ISSUE_TAB_ID` to the same staging IDs. The application defaults
+to disabled. Leave `SHEET_SHADOW_ALLOW_ACTOR_EMAIL` disabled unless the test
+scope authorizes collection and the trigger's capture setting matches.
+
+An authenticated application administrator can read the checkpoint at
+`GET /api/v1/administration/sheets/shadow`. Read consecutive `A:Q` rows from
+`_sync_events` as `UNFORMATTED_VALUE` using a staging-only Google Sheets read
+grant. Submit the event rows as the JSON array body to the same endpoint with
+`POST`, the normal session CSRF header and the query parameter `firstLogRow`.
+The number is the first physical row in the event log. The first event
+normally starts at row 2. Keep exported raw events in restricted storage.
+[Sheets API value rendering](https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets.values/get)
+
+The endpoint accepts up to 500 rows and 2 MiB per request. Each response
+contains the new checkpoint and counts by classification. A matching
+version describes the observed application state. The intake performs no
+profile or issue edits. It classifies stale or ahead versions, missing
+targets, ineligible targets, formulas and unbound cells. Replay the last
+known row with the next page to detect changes at the previous checkpoint.
+An exact replay or duplicate event ID with the same content is safe. A gap
+or changed event fails the entire request and leaves the checkpoint intact.
+Each staging log retains up to 100,000 observations and 64 MiB of normalized
+payload. Keep the workbook intact for reconciliation.
+
 Run the offline capture checks with
 `node --test tools/sheets/test_capture.mjs`. These checks stub Google
 services and verify RAW output, trigger and tab scope, both УУТЭ positions,
 protected columns, batching, uncertain values and failure behavior. A copied
 Google workbook exercise is required to verify permissions, trigger behavior,
-actual API quotas and the project handoff.
+actual API quotas and the project handoff. The full application gate also
+exercises the intake using PostgreSQL, a test administrator session and the
+real HTTP authorization and CSRF filters.

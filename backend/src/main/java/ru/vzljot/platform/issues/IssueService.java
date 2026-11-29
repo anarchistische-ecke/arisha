@@ -37,9 +37,12 @@ public class IssueService {
     }
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
     public Issue get(UUID id) {
-        var rows=jdbc.query("SELECT i.*,u.display_name assignee_name FROM issue i LEFT JOIN app_user u ON u.id=i.assignee_user_id WHERE i.id=?",this::issue,id);
-        if(rows.isEmpty())throw new ApiException(HttpStatus.NOT_FOUND,"ISSUE_NOT_FOUND","Неисправность не найдена.");
-        return rows.getFirst();
+        return find(id).orElseThrow(()->new ApiException(HttpStatus.NOT_FOUND,"ISSUE_NOT_FOUND","Неисправность не найдена."));
+    }
+    @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
+    public Optional<Issue> find(UUID id) {
+        return jdbc.query("SELECT i.*,u.display_name assignee_name FROM issue i LEFT JOIN app_user u ON u.id=i.assignee_user_id WHERE i.id=?",this::issue,id)
+            .stream().findFirst();
     }
     @Transactional
     @PreAuthorize("hasAuthority('issues.edit')")

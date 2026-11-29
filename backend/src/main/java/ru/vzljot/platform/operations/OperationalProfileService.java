@@ -35,17 +35,22 @@ public class OperationalProfileService {
 
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
     public Profile get(UUID id) {
+        return find(id).orElseThrow(()->new ApiException(HttpStatus.NOT_FOUND,"UUTE_NOT_FOUND","УУТЭ не найден."));
+    }
+
+    @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
+    public Optional<Profile> find(UUID id) {
         var bindings=jdbc.queryForList("""
             SELECT b.version,b.active,b.review_state,p.field_values,p.updated_by,p.updated_at
             FROM uute_binding b LEFT JOIN uute_operational_profile p ON p.uute_binding_id=b.id WHERE b.id=?
             """,id);
-        if(bindings.isEmpty())throw new ApiException(HttpStatus.NOT_FOUND,"UUTE_NOT_FOUND","УУТЭ не найден.");
+        if(bindings.isEmpty())return Optional.empty();
         var row=bindings.getFirst();var fields=new TreeMap<String,JsonNode>();
         fields.put("portalLoaded",json.valueToTree("UNKNOWN"));
         if(row.get("field_values")!=null)json.readTree(row.get("field_values").toString()).properties().forEach(e->fields.put(e.getKey(),e.getValue()));
-        return new Profile(id,((Number)row.get("version")).intValue(),row.get("field_values")!=null,
+        return Optional.of(new Profile(id,((Number)row.get("version")).intValue(),row.get("field_values")!=null,
             Boolean.TRUE.equals(row.get("active")) && "REVIEWED".equals(row.get("review_state")),Map.copyOf(fields),comparison(fields),
-            (UUID)row.get("updated_by"),row.get("updated_at")==null?null:((Timestamp)row.get("updated_at")).toInstant());
+            (UUID)row.get("updated_by"),row.get("updated_at")==null?null:((Timestamp)row.get("updated_at")).toInstant()));
     }
 
     @Transactional

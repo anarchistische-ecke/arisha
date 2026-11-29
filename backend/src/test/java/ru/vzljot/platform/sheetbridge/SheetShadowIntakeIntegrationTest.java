@@ -1,0 +1,197 @@
+package ru.vzljot.platform.sheetbridge;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.time.Instant;
+import java.util.Set;
+import java.util.UUID;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
+import ru.vzljot.platform.common.Sha256;
+import ru.vzljot.platform.identity.AuthenticatedUser;
+import ru.vzljot.platform.identity.RoleCode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+
+@SpringBootTest(properties = {
+    "app.sheet-shadow.enabled=true", "app.sheet-shadow.workbook-id=synthetic-stage-workbook",
+    "app.sheet-shadow.event-tab-id=123", "app.sheet-shadow.uute-tab-id=0", "app.sheet-shadow.issue-tab-id=5",
+    "app.operations.sampling-enabled=false", "app.bootstrap-admin.enabled=false",
+    "spring.flyway.locations=classpath:db/migration,classpath:db/devmigration"
+})
+@EnabledIfEnvironmentVariable(named = "TEST_POSTGRES_URL", matches = ".+")
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+class SheetShadowIntakeIntegrationTest {
+    private static final String SCHEMA = "sheet_shadow_" + UUID.randomUUID().toString().replace("-", "");
+    private static final String PATH = "/api/v1/administration/sheets/shadow";
+    private static final UUID USER = UUID.randomUUID();
+    private static final UUID SESSION = UUID.randomUUID();
+    @Autowired JdbcTemplate jdbc;
+    @Autowired ObjectMapper json;
+    @Autowired WebApplicationContext context;
+    private UUID binding;
+    private MockMvc mvc;
+
+    @DynamicPropertySource
+    static void properties(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", () -> System.getenv("TEST_POSTGRES_URL") + "?currentSchema=" + SCHEMA);
+        registry.add("spring.datasource.username", () -> System.getenv().getOrDefault("TEST_POSTGRES_USER", "vzljot_app"));
+        registry.add("spring.datasource.password", () -> System.getenv().getOrDefault("TEST_POSTGRES_PASSWORD", "vzljot_dev_only"));
+        registry.add("spring.flyway.schemas", () -> SCHEMA);
+        registry.add("spring.flyway.default-schema", () -> SCHEMA);
+    }
+
+    @BeforeAll
+    void seed() {
+        mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        jdbc.update("""
+            INSERT INTO app_user(id,username,display_name,password_hash,force_password_change,password_changed_at,created_at,updated_at)
+            VALUES (?,'sheet-staging-admin','Staging admin','unused',false,now(),now(),now())
+            """, USER);
+        jdbc.update("INSERT INTO user_role(user_id,role_code,granted_at) VALUES (?,'ADMINISTRATOR',now())", USER);
+        jdbc.update("""
+            INSERT INTO application_session(id,token_hash,user_id,created_at,last_seen_at,idle_expires_at,absolute_expires_at)
+            VALUES (?,?,?,now(),now(),now()+interval '1 hour',now()+interval '2 hours')
+            """, SESSION, Sha256.hex(SESSION.toString()), USER);
+        binding = jdbc.queryForObject("SELECT id FROM uute_binding WHERE active AND review_state='REVIEWED' ORDER BY id LIMIT 1", UUID.class);
+    }
+
+    @BeforeEach
+    void reset() {
+        jdbc.execute("TRUNCATE sheet_shadow_observation,sheet_shadow_checkpoint");
+    }
+
+    @AfterAll
+    void clean() {
+        jdbc.execute("DROP SCHEMA " + SCHEMA + " CASCADE");
+    }
+
+    private UsernamePasswordAuthenticationToken actor(RoleCode role) {
+        return UsernamePasswordAuthenticationToken.authenticated(
+            new AuthenticatedUser(USER, SESSION, "sheet-staging-admin", "Staging admin",
+                Set.of(role), role.permissions(), false),
+            null, role.permissions().stream().map(SimpleGrantedAuthority::new).toList());
+    }
+
+    @Test
+    void classifiesVersionsAndUnsafeObservationsWithoutEditingBusinessState() throws Exception {
+        int version = jdbc.queryForObject("SELECT version FROM uute_binding WHERE id=?", Integer.class, binding);
+        assertThat(version).isGreaterThanOrEqualTo(0);
+        var matching = event(binding, version, " 007 ");
+        var ahead = event(binding, version + 1, "future");
+        var missing = event(UUID.randomUUID(), 0, "no binding");
+        var formula = event(binding, version, "=1+1");
+        formula.set(15, json.valueToTree("CELL_FORMULA"));
+        var unbound = event(binding, version, "");
+        unbound.set(5, json.valueToTree(""));
+        unbound.set(7, json.valueToTree(""));
+        unbound.set(16, json.valueToTree("UNBOUND"));
+
+        var outcomes = send(2, matching, ahead, missing, formula, unbound);
+        outcomes.andExpect(status().isOk()).andExpect(jsonPath("$.lastLogRow").value(6))
+            .andExpect(jsonPath("$.states.VERSION_MATCH").value(1))
+            .andExpect(jsonPath("$.states.BASE_AHEAD").value(1))
+            .andExpect(jsonPath("$.states.TARGET_MISSING").value(1))
+            .andExpect(jsonPath("$.states.FORMULA").value(1))
+            .andExpect(jsonPath("$.states.UNBOUND").value(1));
+        String raw = jdbc.queryForObject(
+            "SELECT payload->>'newRawValue' FROM sheet_shadow_observation WHERE log_row=2", String.class);
+        assertThat(raw).isEqualTo(" 007 ");
+        assertThat(jdbc.queryForObject("SELECT version FROM uute_binding WHERE id=?", Integer.class, binding)).isEqualTo(version);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM uute_operational_profile WHERE uute_binding_id=?", Long.class, binding)).isZero();
+    }
+
+    @Test
+    void acceptsExactReplayAndDuplicateEventWhileRefusingChangedOrMissingLogRows() throws Exception {
+        var first = event(binding, 0, "original");
+        send(2, first).andExpect(status().isOk()).andExpect(jsonPath("$.ingestedRows").value(1));
+        send(2, first, first).andExpect(status().isOk()).andExpect(jsonPath("$.replayedRows").value(1))
+            .andExpect(jsonPath("$.states.DUPLICATE_EVENT").value(1));
+        send(5, event(binding, 0, "gap")).andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("SHEET_SHADOW_LOG_GAP"));
+        var changed = first.deepCopy();
+        changed.set(14, json.valueToTree("edited append-only event"));
+        send(2, changed).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("SHEET_SHADOW_LOG_CHANGED"));
+        send(4, event(binding, 0, "rollback this insert"), changed).andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("SHEET_SHADOW_EVENT_CHANGED"));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM sheet_shadow_observation", Long.class)).isEqualTo(2);
+        mvc.perform(get(PATH).with(authentication(actor(RoleCode.ADMINISTRATOR))))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.lastLogRow").value(3));
+    }
+
+    @Test
+    void requiresCsrfActiveAdministratorAndConfiguredWorkbookScope() throws Exception {
+        var event = event(binding, 0, "staging");
+        var body = json.createArrayNode().add(event).toString();
+        mvc.perform(post(PATH).param("firstLogRow", "2").contentType(MediaType.APPLICATION_JSON).content(body)
+                .with(authentication(actor(RoleCode.ADMINISTRATOR))))
+            .andExpect(status().isForbidden());
+        mvc.perform(post(PATH).param("firstLogRow", "2").contentType(MediaType.APPLICATION_JSON).content(body)
+                .with(authentication(actor(RoleCode.VIEWER))).with(csrf()))
+            .andExpect(status().isForbidden());
+        event.set(3, json.valueToTree("unconfigured-workbook"));
+        send(2, event).andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.code").value("SHEET_SHADOW_INVALID"));
+        event.set(3, json.valueToTree("synthetic-stage-workbook"));
+        event.set(9, json.valueToTree("not-authorized@example.test"));
+        send(2, event).andExpect(status().isUnprocessableContent());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM sheet_shadow_observation", Long.class)).isZero();
+    }
+
+    @Test
+    void classifiesStaleAndTerminalIssueEditsWithoutChangingTheIssue() throws Exception {
+        var issue = UUID.randomUUID();
+        jdbc.update("""
+            INSERT INTO issue(id,uute_binding_id,state,field_values,detected_at,origin,version,created_at,updated_at)
+            VALUES (?,?,'OPEN','{"description":"seed issue","priority":"NORMAL"}',now(),'IMPORT',3,now(),now())
+            """, issue, binding);
+        var stale = event(issue, 2, "stale edit");
+        stale.set(4, json.valueToTree(5));
+        stale.set(6, json.valueToTree("description"));
+        send(2, stale).andExpect(status().isOk()).andExpect(jsonPath("$.states.STALE_BASE").value(1));
+        jdbc.update("UPDATE issue SET state='CANCELLED',version=4 WHERE id=?", issue);
+        var terminal = event(issue, 4, "terminal edit");
+        terminal.set(4, json.valueToTree(5));
+        terminal.set(6, json.valueToTree("description"));
+        send(3, terminal).andExpect(status().isOk()).andExpect(jsonPath("$.states.TARGET_NOT_EDITABLE").value(1));
+        assertThat(jdbc.queryForObject("SELECT field_values->>'description' FROM issue WHERE id=?", String.class, issue))
+            .isEqualTo("seed issue");
+    }
+
+    private ArrayNode event(UUID id, int version, String value) {
+        return json.createArrayNode()
+            .add(1).add(UUID.randomUUID().toString()).add(UUID.randomUUID().toString())
+            .add("synthetic-stage-workbook").add(0).add(id.toString()).add("accessNotes")
+            .add(version).add(Instant.now().toString()).add("").add(2).add(20)
+            .add("").add(false).add(value).add("CELL_DISPLAY").add("BOUND");
+    }
+
+    private org.springframework.test.web.servlet.ResultActions send(int firstRow, ArrayNode... events) throws Exception {
+        var rows = json.createArrayNode();
+        for (var event : events) rows.add(event);
+        return mvc.perform(post(PATH).param("firstLogRow", Integer.toString(firstRow))
+            .contentType(MediaType.APPLICATION_JSON).content(rows.toString())
+            .with(authentication(actor(RoleCode.ADMINISTRATOR))).with(csrf()));
+    }
+}

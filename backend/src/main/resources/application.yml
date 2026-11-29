@@ -40,6 +40,13 @@ management:
           show-details: never
 
 app:
+  sheet-shadow:
+    enabled: ${SHEET_SHADOW_ENABLED:false}
+    workbook-id: ${SHEET_SHADOW_WORKBOOK_ID:}
+    event-tab-id: ${SHEET_SHADOW_EVENT_TAB_ID:-1}
+    uute-tab-id: ${SHEET_SHADOW_UUTE_TAB_ID:-1}
+    issue-tab-id: ${SHEET_SHADOW_ISSUE_TAB_ID:-1}
+    allow-actor-email: ${SHEET_SHADOW_ALLOW_ACTOR_EMAIL:false}
   inventory:
     production:
       enabled: ${VZLJOT_INVENTORY_ENABLED:false}

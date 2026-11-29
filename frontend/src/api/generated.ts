@@ -573,6 +573,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/administration/sheets/shadow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Administrator-only staging checkpoint for the configured workbook event log. */
+        get: operations["getSheetShadowCheckpoint"];
+        put?: never;
+        /** @description Administrator-only staging intake of consecutive A:Q event-log rows, in UNFORMATTED_VALUE cell order. Records observations and version classifications without applying edits. */
+        post: operations["ingestSheetShadowEvents"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/administration/integration-health": {
         parameters: {
             query?: never;
@@ -1668,6 +1686,18 @@ export interface components {
             pendingCount: number;
             /** @enum {string} */
             destination: "DISABLED" | "SIMULATED" | "WEBHOOK";
+        };
+        SheetShadowCheckpoint: {
+            lastLogRow: number;
+            retainedBytes: number;
+        };
+        SheetShadowIntakeResult: {
+            lastLogRow: number;
+            ingestedRows: number;
+            replayedRows: number;
+            states: {
+                [key: string]: number;
+            };
         };
         /** @description SELECTED requires 1–500 different deviceIds and no filters/order. FILTERED accepts the registry filters/order and no selected IDs. All filters use the same semantics as the device registry. */
         InventoryExportRequest: {
@@ -3587,6 +3617,61 @@ export interface operations {
             };
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getSheetShadowCheckpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Last observed log position and retained payload bytes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetShadowCheckpoint"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    ingestSheetShadowEvents: {
+        parameters: {
+            query: {
+                firstLogRow: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": (string | number | boolean | null)[][];
+            };
+        };
+        responses: {
+            /** @description Checkpoint and classification counts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetShadowIntakeResult"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            413: components["responses"]["Problem"];
             422: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
         };

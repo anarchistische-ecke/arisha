@@ -1,0 +1,66 @@
+package ru.vzljot.platform.sheetbridge;
+
+import jakarta.servlet.http.HttpServletRequest;
+import java.io.IOException;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.dao.DataAccessException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.transaction.TransactionException;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import ru.vzljot.platform.common.ApiException;
+import ru.vzljot.platform.identity.AuthenticatedUser;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+
+@RestController
+@RequestMapping("/api/v1/administration/sheets/shadow")
+@ConditionalOnProperty(name = "app.sheet-shadow.enabled", havingValue = "true")
+@PreAuthorize("hasAuthority('integrations.manage')")
+class SheetShadowController {
+    private static final int MAX_REQUEST_BYTES = 2 * 1024 * 1024;
+    private final SheetShadowIntake intake;
+    private final ObjectMapper json;
+
+    SheetShadowController(SheetShadowIntake intake, ObjectMapper json) {
+        this.intake = intake;
+        this.json = json;
+    }
+
+    @GetMapping
+    public SheetShadowIntake.Checkpoint status() {
+        try {
+            return intake.status();
+        } catch (DataAccessException unavailable) {
+            throw unavailable();
+        }
+    }
+
+    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
+    public SheetShadowIntake.IntakeResult ingest(@AuthenticationPrincipal AuthenticatedUser actor,
+            @RequestParam int firstLogRow, HttpServletRequest request) {
+        try {
+            byte[] body = request.getInputStream().readNBytes(MAX_REQUEST_BYTES + 1);
+            if (body.length > MAX_REQUEST_BYTES) {
+                throw new ApiException(HttpStatus.PAYLOAD_TOO_LARGE, "SHEET_SHADOW_BATCH_TOO_LARGE",
+                    "Уменьшите размер пакета событий Google Таблиц.");
+            }
+            return intake.ingest(actor, firstLogRow, json.readTree(body));
+        } catch (IOException | JacksonException invalid) {
+            throw SheetShadowIntake.invalid();
+        } catch (DataAccessException | TransactionException unavailable) {
+            throw unavailable();
+        }
+    }
+
+    private static ApiException unavailable() {
+        return new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "SHEET_SHADOW_UNAVAILABLE",
+            "Журнал стенда Google Таблиц временно недоступен.");
+    }
+}

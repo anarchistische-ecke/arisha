@@ -35,10 +35,12 @@ def main(container):
         CREATE TABLE public.issue_comment (id integer PRIMARY KEY);
         CREATE TABLE public.issue_transition (id integer PRIMARY KEY);
         CREATE TABLE public.issue_command (id integer PRIMARY KEY);
+        CREATE TABLE public.sheet_shadow_checkpoint (id integer PRIMARY KEY);
+        CREATE TABLE public.sheet_shadow_observation (id integer PRIMARY KEY);
     ''', 'vzljot_migrator')
     sql((ROOT / 'deploy/sql/postgres-roles.sql').read_text())
     for table in ('uute_baseline_import', 'uute_baseline_import_row', 'uute_operational_command',
-                  'issue_comment','issue_transition','issue_command'):
+                  'issue_comment','issue_transition','issue_command','sheet_shadow_observation'):
         sql(f'INSERT INTO public.{table} VALUES (1); SELECT id FROM public.{table}', 'vzljot_runtime')
         for operation in (f'UPDATE public.{table} SET id=id WHERE false',
                           f'DELETE FROM public.{table} WHERE false', f'TRUNCATE public.{table}'):
@@ -46,6 +48,10 @@ def main(container):
     sql('INSERT INTO public.issue VALUES (1); UPDATE public.issue SET id=2 WHERE id=1; SELECT id FROM public.issue', 'vzljot_runtime')
     for operation in ('DELETE FROM public.issue WHERE false','TRUNCATE public.issue'):
         sql(operation,'vzljot_runtime',expected=False)
+    sql('INSERT INTO public.sheet_shadow_checkpoint VALUES (1); UPDATE public.sheet_shadow_checkpoint SET id=2',
+        'vzljot_runtime')
+    for operation in ('DELETE FROM public.sheet_shadow_checkpoint WHERE false', 'TRUNCATE public.sheet_shadow_checkpoint'):
+        sql(operation, 'vzljot_runtime', expected=False)
     sql('''
         SELECT id FROM public.change_event;
         INSERT INTO public.change_event VALUES (2);
