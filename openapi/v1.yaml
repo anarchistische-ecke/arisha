@@ -2413,10 +2413,10 @@ components:
         workbookId: { type: string, minLength: 10, maxLength: 128 }
         tabId: { type: integer, minimum: 0 }
         fieldCodes:
-          description: Managed operational or issue fields and optional protected UUTE reference fields.
+          description: Managed operational or issue fields and optional protected UUTE reference and issue rollup fields.
           type: array
           minItems: 1
-          maxItems: 34
+          maxItems: 41
           uniqueItems: true
           items: { type: string }
         rows:

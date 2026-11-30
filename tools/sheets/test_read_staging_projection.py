@@ -136,3 +136,22 @@ class StagingProjectionReaderTest(unittest.TestCase):
             }
             with self.subTest(column=column), self.assertRaises(ExportError):
                 tab_mapping(config, WORKBOOK, 0)
+
+    def test_rollups_use_reviewed_columns_in_each_layout(self):
+        for layout, action_column, other_layout_column in (('uute-sheet-baseline-v1', 30, 31), (NOVEMBER, 31, 30)):
+            with self.subTest(layout=layout):
+                config = copy.deepcopy(CONFIG)
+                tab = config['tabs'][0]
+                tab['layout'] = layout
+                if layout != NOVEMBER:
+                    tab['fields']['25'] = tab['fields'].pop('26')
+                tab['projectionRollupFields'] = {
+                    '23': {'code': 'rollupFaultSummary', 'header': 'Faults'},
+                    str(action_column): {'code': 'rollupRequiredAction', 'header': 'Action'},
+                }
+                columns = tab_mapping(config, WORKBOOK, 0)[-1]
+                self.assertEqual(columns[23], ('rollupFaultSummary', 'Faults'))
+                self.assertEqual(columns[action_column], ('rollupRequiredAction', 'Action'))
+                tab['projectionRollupFields'][str(other_layout_column)] = tab['projectionRollupFields'].pop(str(action_column))
+                with self.assertRaises(ExportError):
+                    tab_mapping(config, WORKBOOK, 0)

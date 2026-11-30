@@ -8,7 +8,8 @@ import sys
 from urllib.parse import urlencode
 
 from read_staging_events import ExportError, HEADERS, read_token, request, write_private
-from read_staging_projection import KIND_NAMES, MAX_TAB, NOVEMBER, REFERENCE_COLUMNS, tab_mapping
+from read_staging_projection import (BASELINE_ROLLUP_COLUMNS, KIND_NAMES, MAX_TAB, REFERENCE_COLUMNS,
+                                     tab_mapping, uute_column_for_layout)
 from reconcile_staging_projection import read_json
 from staging_protection_geometry import column_gaps, subtract
 
@@ -17,7 +18,7 @@ FIELDS = ('spreadsheetId,sheets(properties(sheetId,title,sheetType,hidden,gridPr
           'editors(users,groups,domainUsersCanEdit)))')
 EMAIL = re.compile(r'[^\s@,;]+@[^\s@,;]+')
 RANGE_AXES = ('startRowIndex', 'endRowIndex', 'startColumnIndex', 'endColumnIndex')
-BASELINE_COMPUTED = {23, 24, 30, 31, 32, 33, 34, 35, 44}
+BASELINE_CALCULATED = {24, 44}
 
 
 def approved_editors(policy):
@@ -113,8 +114,8 @@ def tab_requirements(config, workbook, source, row_count, column_count):
     if kind == 'UUTE':
         protected.update(REFERENCE_COLUMNS)
         protected.update(range(53, 57))
-        protected.update(column + 1 if layout == NOVEMBER and column > 23 else column
-                         for column in BASELINE_COMPUTED)
+        protected.update(uute_column_for_layout(column, layout)
+                         for column in BASELINE_CALCULATED | BASELINE_ROLLUP_COLUMNS.keys())
     additional = source.get('additionalProtectedColumns', [])
     if not isinstance(additional, list) or len(additional) > 100 or any(
             type(column) is not int or not 1 <= column <= 100 for column in additional):

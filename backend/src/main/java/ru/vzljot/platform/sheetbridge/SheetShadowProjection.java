@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
+import ru.vzljot.platform.issues.IssueRollupService;
 import ru.vzljot.platform.issues.IssueService;
 import ru.vzljot.platform.operations.OperationalDictionaryService;
 import ru.vzljot.platform.operations.OperationalProfileService;
@@ -19,20 +20,22 @@ import tools.jackson.databind.ObjectMapper;
 @Component
 class SheetShadowProjection {
     private static final int MAX_ROWS = 100;
-    private static final int MAX_FIELDS = 34;
+    private static final int MAX_FIELDS = 41;
     private final ObjectMapper json;
     private final OperationalProfileService profiles;
     private final IssueService issues;
     private final OperationalDictionaryService dictionaries;
     private final SheetUuteReferences references;
+    private final IssueRollupService rollups;
 
     SheetShadowProjection(ObjectMapper json, OperationalProfileService profiles, IssueService issues,
-            OperationalDictionaryService dictionaries, SheetUuteReferences references) {
+            OperationalDictionaryService dictionaries, SheetUuteReferences references, IssueRollupService rollups) {
         this.json = json;
         this.profiles = profiles;
         this.issues = issues;
         this.dictionaries = dictionaries;
         this.references = references;
+        this.rollups = rollups;
     }
 
     Comparison compare(SheetShadowIntake.Kind kind, int tabId, JsonNode fields, JsonNode rows) {
@@ -43,8 +46,9 @@ class SheetShadowProjection {
         boolean uute = kind == SheetShadowIntake.Kind.UUTE;
         for (var field : fields) {
             String code = field.asText();
-            boolean reference = uute && SheetUuteReferences.FIELDS.contains(code);
-            if (!field.isString() || (!kind.allows(code) && !reference) || !seen.add(code)) {
+            boolean protectedField = uute && (SheetUuteReferences.FIELDS.contains(code)
+                || SheetIssueRollupCells.FIELDS.contains(code));
+            if (!field.isString() || (!kind.allows(code) && !protectedField) || !seen.add(code)) {
                 throw SheetShadowIntake.invalid();
             }
             codes.add(code);
@@ -64,14 +68,27 @@ class SheetShadowProjection {
         for (var item : dictionaries.list().items()) {
             labels.put(new DictionaryCode(item.dictionary(), item.code()), item.label());
         }
+        var targets = new HashMap<UUID, Target>();
+        for (var input : inputs) {
+            if (input.id() == null || counts.get(input.id()) > 1) continue;
+            var target = target(uute, input.id());
+            if (target != null) targets.put(input.id(), target);
+        }
+        var eligible = targets.entrySet().stream().filter(entry -> entry.getValue().eligible())
+            .map(Map.Entry::getKey).collect(Collectors.toSet());
         var referenceValues = uute && codes.stream().anyMatch(SheetUuteReferences.FIELDS::contains)
-            ? references.snapshot(counts.entrySet().stream().filter(entry -> entry.getValue() == 1)
-                .map(Map.Entry::getKey).collect(Collectors.toSet()))
+            ? references.snapshot(eligible)
             : Map.<UUID, Map<String, JsonNode>>of();
+        var rollupValues = new HashMap<UUID, IssueRollupService.Rollup>();
+        if (uute && !eligible.isEmpty() && codes.stream().anyMatch(SheetIssueRollupCells.FIELDS::contains)) {
+            for (var rollup : rollups.get("UUTE", List.copyOf(eligible)).items()) {
+                rollupValues.put(rollup.entityId(), rollup);
+            }
+        }
         var result = inputs.stream().map(input -> {
             if (input.id() == null) return withoutFields(input, RowState.UNBOUND, null);
             if (counts.get(input.id()) > 1) return withoutFields(input, RowState.DUPLICATE_BINDING, null);
-            var target = target(uute, input.id());
+            var target = targets.get(input.id());
             if (target == null) return withoutFields(input, RowState.TARGET_MISSING, null);
             if (!target.eligible()) return withoutFields(input, RowState.TARGET_NOT_REVIEWED, target.version());
             int versionOrder = Integer.compare(input.version(), target.version());
@@ -79,10 +96,15 @@ class SheetShadowProjection {
                 : versionOrder > 0 ? RowState.VERSION_AHEAD : RowState.VERSION_MATCH;
             var cells = new LinkedHashMap<String, Cell>();
             for (var code : codes) {
-                var expected = SheetUuteReferences.FIELDS.contains(code)
-                    ? referenceValues.getOrDefault(input.id(), Map.of()).get(code)
-                    : SheetProjectionCells.expected(json, uute, target.fields(), code,
+                JsonNode expected;
+                if (SheetUuteReferences.FIELDS.contains(code)) {
+                    expected = referenceValues.getOrDefault(input.id(), Map.of()).get(code);
+                } else if (SheetIssueRollupCells.FIELDS.contains(code)) {
+                    expected = SheetIssueRollupCells.expected(json, rollupValues.get(input.id()), code);
+                } else {
+                    expected = SheetProjectionCells.expected(json, uute, target.fields(), code,
                         (dictionary, value) -> labels.get(new DictionaryCode(dictionary, value)));
+                }
                 cells.put(code, compareCell(input.cells().get(code), expected));
             }
             return new ComparedRow(input.row(), input.id(), input.version(), target.version(), state, cells);

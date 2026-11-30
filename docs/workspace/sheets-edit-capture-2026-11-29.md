@@ -264,6 +264,24 @@ unprojectable. Columns L and S compare the retained source aliases.
 Reconciliation can report drift in these fields. The edit intake continues
 to accept only editable field codes.
 
+For the legacy issue summaries, add a separate `projectionRollupFields`
+object with the exact copied workbook headings. It uses the same
+column-to-field shape. The expected values come from the application's
+structured issue rollups, including its bounded active-issue summaries
+and the latest resolved issue evidence where applicable.
+
+| Original column | November column | Comparison code |
+| --- | --- | --- |
+| W | W | `rollupFaultSummary` |
+| AD | AE | `rollupRequiredAction` |
+| AE | AF | `rollupVerificationResult` |
+| AF | AG | `rollupMaterialNeed` |
+| AG | AH | `rollupRequiredEquipment` |
+| AH | AI | `rollupProcurementStatus` |
+| AI | AJ | `rollupWorkDateSummary` |
+
+Keep rollup columns protected and outside the editable `fields` object.
+
 ## Reconcile an approved interval
 
 Use the same capture configuration and a fresh read-only Google token.

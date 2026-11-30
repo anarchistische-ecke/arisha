@@ -412,6 +412,52 @@ class SheetShadowIntakeIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM sheet_shadow_observation", Long.class)).isZero();
     }
 
+    @Test
+    void comparesProtectedRollupsFromStructuredIssuesByReviewedBinding() throws Exception {
+        var issue = UUID.randomUUID();
+        long number = jdbc.queryForObject("""
+            INSERT INTO issue(id,uute_binding_id,state,field_values,detected_at,origin,version,created_at,updated_at)
+            VALUES (?,?,'OPEN','{"description":"No pressure","requiredAction":"Inspect pump","priority":"HIGH",
+                "equipmentName":"Pump","equipmentQuantity":2,"plannedWorkDate":"2026-12-01"}',
+                now(),'IMPORT',0,now(),now()) RETURNING sequence_number
+            """, Long.class, issue, binding);
+        int version = jdbc.queryForObject("SELECT version FROM uute_binding WHERE id=?", Integer.class, binding);
+        var request = """
+            {"workbookId":"synthetic-stage-workbook","tabId":0,
+             "fieldCodes":["rollupFaultSummary","rollupRequiredAction","rollupRequiredEquipment",
+                "rollupWorkDateSummary","rollupMaterialNeed"],"rows":[
+              {"row":2,"recordId":"%s","version":%d,"cells":{
+                "rollupFaultSummary":{"stringValue":"INC-%d: No pressure"},
+                "rollupRequiredAction":{"formulaValue":"=B2"},"rollupRequiredEquipment":null,
+                "rollupWorkDateSummary":null,"rollupMaterialNeed":null}},
+              {"row":3,"recordId":"%s","version":0,"cells":{"rollupFaultSummary":null,
+                "rollupRequiredAction":null,"rollupRequiredEquipment":null,"rollupWorkDateSummary":null,
+                "rollupMaterialNeed":null}}
+             ]}
+            """.formatted(binding, version, number, UUID.randomUUID());
+        var compare = PATH + "/projection/compare";
+        mvc.perform(post(compare).contentType(MediaType.APPLICATION_JSON).content(request).with(csrf())
+                .with(authentication(actor(RoleCode.ADMINISTRATOR))))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.rows[0].state").value("VERSION_MATCH"))
+            .andExpect(jsonPath("$.rows[0].cells.rollupFaultSummary.state").value("MATCH"))
+            .andExpect(jsonPath("$.rows[0].cells.rollupRequiredAction.state").value("FORMULA"))
+            .andExpect(jsonPath("$.rows[0].cells.rollupRequiredAction.expected").value("INC-" + number + ": Inspect pump"))
+            .andExpect(jsonPath("$.rows[0].cells.rollupRequiredEquipment.expected").value("INC-" + number + ": Pump × 2"))
+            .andExpect(jsonPath("$.rows[0].cells.rollupWorkDateSummary.expected").value("INC-" + number + ": план: 2026-12-01"))
+            .andExpect(jsonPath("$.rows[0].cells.rollupMaterialNeed.expected").value(nullValue()))
+            .andExpect(jsonPath("$.rows[0].cells.rollupMaterialNeed.state").value("MATCH"))
+            .andExpect(jsonPath("$.rows[1].state").value("TARGET_MISSING"));
+        mvc.perform(post(compare).contentType(MediaType.APPLICATION_JSON)
+                .content(request.replace("\"tabId\":0", "\"tabId\":5")).with(csrf())
+                .with(authentication(actor(RoleCode.ADMINISTRATOR))))
+            .andExpect(status().isUnprocessableContent());
+        var forbidden = event(binding, version, "cannot become an issue");
+        forbidden.set(6, json.valueToTree("rollupFaultSummary"));
+        send(2, forbidden).andExpect(status().isUnprocessableContent());
+        assertThat(jdbc.queryForObject("SELECT version FROM issue WHERE id=?", Integer.class, issue)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM sheet_shadow_observation", Long.class)).isZero();
+    }
+
     private tools.jackson.databind.node.ObjectNode decision(String choice, int version) {
         return json.createObjectNode().put("choice", choice).put("expectedVersion", version)
             .put("reason", "Reviewed against staging evidence");
