@@ -940,6 +940,28 @@ paths:
         '413': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
+  /administration/sheets/shadow/detected-resolution:
+    post:
+      operationId: resolveDetectedSheetShadowDifference
+      description: Records an administrator's decision on a freshly reviewed unexplained staging difference. Requires the normal session and CSRF protection.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SheetShadowDetectedResolutionRequest' }
+      responses:
+        '200':
+          description: Recorded or replayed staging decision
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SheetShadowResolution' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '413': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
   /administration/sheets/shadow/projection/compare:
     post:
       operationId: compareSheetShadowProjection
@@ -2607,6 +2629,25 @@ components:
         resolvedBy: { type: string, format: uuid }
         resolvedAt: { type: string, format: date-time }
         historyEventId: { type: string, format: uuid }
+    SheetShadowDetectedResolutionRequest:
+      type: object
+      required: [workbookId, tabId, row, recordId, fieldCode, observed, decision]
+      additionalProperties: false
+      properties:
+        workbookId: { type: string, pattern: '^[A-Za-z0-9_-]{10,128}$' }
+        tabId: { type: integer, minimum: 0, maximum: 2147483647 }
+        row: { type: integer, minimum: 2, maximum: 100001 }
+        recordId: { type: string, format: uuid }
+        fieldCode: { type: string }
+        observed:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [stringValue]
+              additionalProperties: false
+              properties:
+                stringValue: { type: string, maxLength: 50000 }
+        decision: { $ref: '#/components/schemas/SheetShadowResolutionRequest' }
     SheetShadowApplicationValue:
       type: object
       required: [version, editable, value, updatedBy, updatedAt]

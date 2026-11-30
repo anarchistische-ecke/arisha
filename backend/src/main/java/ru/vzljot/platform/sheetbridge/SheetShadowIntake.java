@@ -162,17 +162,9 @@ class SheetShadowIntake {
         var event = row.event();
         if (event.recordId() == null || sourceTabs.get(event.tabId()) != row.kind()
                 || !row.kind().allows(event.fieldCode())) throw notResolvable();
-        String lock = row.kind() == Kind.UUTE
-            ? "SELECT id FROM uute_binding WHERE id=? FOR UPDATE"
-            : "SELECT id FROM issue WHERE id=? FOR UPDATE";
-        if (jdbc.queryForList(lock, event.recordId()).isEmpty()) throw notResolvable();
-        var before = applicationValue(row.kind(), event);
-        if (before == null) throw notResolvable();
-        if (request.expectedVersion() != before.version()) {
-            throw ApiException.conflict("SHEET_SHADOW_VERSION_CONFLICT",
-                "Запись изменилась. Сравните значения перед подтверждением.", before);
-        }
-        var after = applyResolution(actor, row.kind(), event, request, before);
+        var before = lockVersion(row.kind(), event.recordId(), event.fieldCode(), request.expectedVersion());
+        var sheetValue = canUseSheet(row.kind(), event) ? event.newRawValue() : null;
+        var after = applyResolution(actor, row.kind(), event.recordId(), event.fieldCode(), sheetValue, request, before);
         var at = clock.instant().truncatedTo(ChronoUnit.MICROS);
         var historyEvent = history.record(new HistoryWriter.Change(row.kind().name(), event.recordId(),
             "SHEET_SHADOW_CONFLICT_RESOLVED", "APPLICATION", actor.userId(), at, "EXACT", null, at,
@@ -186,6 +178,108 @@ class SheetShadowIntake {
             """, workbookId, eventTabId, logRow, request.choice().name(), hash, before.version(), after.version(),
             actor.userId(), Timestamp.from(at), historyEvent);
         return new Resolution(request.choice(), before.version(), after.version(), actor.userId(), at, historyEvent);
+    }
+
+    @PreAuthorize("hasAuthority('integrations.manage') and hasAuthority('sheet_conflicts.resolve')")
+    @Transactional(timeout = 25)
+    public Resolution resolveDetected(AuthenticatedUser actor, JsonNode body) {
+        requireResolutionEnabled();
+        actors.lock(actor, "integrations.manage");
+        actors.lock(actor, "sheet_conflicts.resolve");
+        var finding = detection(body);
+        var kind = sourceTabs.get(finding.tab());
+        var decision = finding.decision();
+        var fingerprint = Sha256.hex(json.writeValueAsString(List.of(finding.tab(), finding.id(), finding.field(),
+            decision.expectedVersion(), finding.raw())));
+        var requestHash = Sha256.hex(json.writeValueAsString(List.of(fingerprint, finding.row(), decision)));
+        ensureCheckpoint();
+        checkpoint(true);
+        var prior = jdbc.query("""
+            SELECT request_sha256,choice,version_before,version_after,resolved_by,resolved_at,history_event_id
+            FROM sheet_shadow_detected_resolution
+            WHERE workbook_id=? AND event_tab_id=? AND finding_sha256=?
+            """, (rs, n) -> new DetectedReceipt(rs.getString(1),
+                new Resolution(Choice.valueOf(rs.getString(2)), rs.getInt(3), rs.getInt(4),
+                    rs.getObject(5, UUID.class), rs.getTimestamp(6).toInstant(), rs.getObject(7, UUID.class))),
+            workbookId, eventTabId, fingerprint).stream().findFirst().orElse(null);
+        if (prior != null) {
+            if (prior.resolution().resolvedBy().equals(actor.userId()) && requestHash.equals(prior.requestHash())) {
+                return prior.resolution();
+            }
+            throw ApiException.conflict("SHEET_SHADOW_ALREADY_RESOLVED", "По этому расхождению уже принято решение.",
+                prior.resolution());
+        }
+        var before = lockVersion(kind, finding.id(), finding.field(), decision.expectedVersion());
+        var sample = json.createObjectNode().put("row", finding.row()).put("recordId", finding.id().toString())
+            .put("version", decision.expectedVersion());
+        sample.putObject("cells").set(finding.field(), finding.observed());
+        var comparison = projection.compare(workbookId, eventTabId, kind, finding.tab(),
+            json.createArrayNode().add(finding.field()), json.createArrayNode().add(sample));
+        var evidence = comparison.rows().getFirst().cells().get(finding.field());
+        if (evidence == null || evidence.editEvidence() != SheetShadowProjection.EditEvidence.UNEXPLAINED_EDIT) {
+            throw new ApiException(HttpStatus.CONFLICT, "SHEET_SHADOW_FINDING_CHANGED",
+                "Расхождение изменилось или уже зарегистрировано. Выполните сверку повторно.");
+        }
+        var sheetValue = safeLiteral(kind, finding.field(), finding.raw()) ? finding.raw() : null;
+        var after = applyResolution(actor, kind, finding.id(), finding.field(), sheetValue, decision, before);
+        var at = clock.instant().truncatedTo(ChronoUnit.MICROS);
+        var historyEvent = history.record(new HistoryWriter.Change(kind.name(), finding.id(),
+            "SHEET_SHADOW_CONFLICT_RESOLVED", "APPLICATION", actor.userId(), at, "EXACT", null, at,
+            fieldValue(finding.field(), before), fieldValue(finding.field(), after),
+            Map.of("evidenceSource", "RECONCILIATION_REVIEW", "findingSha256", fingerprint,
+                "sheetTabId", finding.tab(), "sheetRow", finding.row(), "choice", decision.choice(),
+                "field", finding.field(), "reason", decision.reason()), Map.of()));
+        jdbc.update("""
+            INSERT INTO sheet_shadow_detected_resolution(workbook_id,event_tab_id,finding_sha256,choice,request_sha256,
+                observed_raw,version_before,version_after,resolved_by,resolved_at,history_event_id)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?)
+            """, workbookId, eventTabId, fingerprint, decision.choice().name(), requestHash, finding.raw(), before.version(),
+            after.version(), actor.userId(), Timestamp.from(at), historyEvent);
+        return new Resolution(decision.choice(), before.version(), after.version(), actor.userId(), at, historyEvent);
+    }
+
+    private Detection detection(JsonNode body) {
+        if (body == null || !body.isObject() || body.size() != 7 || !body.path("workbookId").isString()
+                || !workbookId.equals(body.path("workbookId").asText())) {
+            throw invalid();
+        }
+        var tab = body.path("tabId");
+        var row = body.path("row");
+        var field = body.path("fieldCode");
+        var record = body.path("recordId");
+        var observed = body.path("observed");
+        if (!tab.isIntegralNumber() || !tab.canConvertToInt() || !row.isIntegralNumber() || !row.canConvertToInt()
+                || row.intValue() < 2 || row.intValue() > MAX_LOG_ROW || !field.isString()
+                || !record.isString() || record.asText().length() != 36
+                || !observed.isNull() && (!observed.isObject() || observed.size() != 1
+                    || !observed.path("stringValue").isString())) throw invalid();
+        var kind = sourceTabs.get(tab.intValue());
+        String raw = observed.isNull() ? "" : observed.path("stringValue").asText();
+        if (kind == null || !kind.allows(field.asText()) || raw.length() > 50_000
+                || raw.codePoints().anyMatch(value -> value == 0
+                    || value >= Character.MIN_SURROGATE && value <= Character.MAX_SURROGATE)) throw invalid();
+        UUID id;
+        try {
+            id = UUID.fromString(record.asText());
+        } catch (IllegalArgumentException invalidId) {
+            throw invalid();
+        }
+        if (!id.toString().equalsIgnoreCase(record.asText())) throw invalid();
+        return new Detection(tab.intValue(), row.intValue(), id, field.asText(), observed, raw,
+            resolutionRequest(body.path("decision")));
+    }
+
+    private ApplicationValue lockVersion(Kind kind, UUID id, String field, int version) {
+        String lock = kind == Kind.UUTE ? "SELECT id FROM uute_binding WHERE id=? FOR UPDATE"
+            : "SELECT id FROM issue WHERE id=? FOR UPDATE";
+        if (jdbc.queryForList(lock, id).isEmpty()) throw notResolvable();
+        var before = applicationValue(kind, id, field);
+        if (before == null) throw notResolvable();
+        if (before.version() != version) {
+            throw ApiException.conflict("SHEET_SHADOW_VERSION_CONFLICT",
+                "Запись изменилась. Сравните значения перед подтверждением.", before);
+        }
+        return before;
     }
 
     void requireResolutionEnabled() {
@@ -217,38 +311,42 @@ class SheetShadowIntake {
         return new ResolutionRequest(selected, version.intValue(), reason.asText().strip(), corrected);
     }
 
-    private ApplicationValue applyResolution(AuthenticatedUser actor, Kind kind, SheetEditEvent event,
-            ResolutionRequest request, ApplicationValue before) {
+    private ApplicationValue applyResolution(AuthenticatedUser actor, Kind kind, UUID id, String field,
+            String sheetValue, ResolutionRequest request, ApplicationValue before) {
         if (request.choice() == Choice.KEEP_APPLICATION) return before;
         if (!before.editable()) throw notResolvable();
         var value = request.correctedValue();
         if (request.choice() == Choice.USE_SHEET) {
-            if (!canUseSheet(kind, event)) {
+            if (sheetValue == null) {
                 throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "SHEET_SHADOW_CORRECTION_REQUIRED",
                     "Для этого события введите проверенное значение или сохраните значение приложения.");
             }
-            value = json.valueToTree(event.newRawValue());
+            value = json.valueToTree(sheetValue);
         }
         if (Objects.equals(value, before.value()) || value.isNull() && before.value() == null) return before;
-        var changes = Map.of(event.fieldCode(), value);
+        var changes = Map.of(field, value);
         var key = "sheet-resolution-" + UUID.randomUUID();
         if (kind == Kind.UUTE) {
-            var updated = profiles.edit(actor, event.recordId(), key,
+            var updated = profiles.edit(actor, id, key,
                 new OperationalProfileModels.Edit(before.version(), changes, request.reason()));
-            return new ApplicationValue(updated.version(), updated.editable(), updated.fields().get(event.fieldCode()),
+            return new ApplicationValue(updated.version(), updated.editable(), updated.fields().get(field),
                 updated.updatedBy(), updated.updatedAt());
         }
-        var updated = issues.edit(actor, event.recordId(), key,
+        var updated = issues.edit(actor, id, key,
             new IssueModels.Edit(before.version(), changes, false, null, request.reason()));
         return new ApplicationValue(updated.version(), !IssuePolicy.terminal(updated.state()),
-            updated.fields().get(event.fieldCode()), updated.updatedBy(), updated.updatedAt());
+            updated.fields().get(field), updated.updatedBy(), updated.updatedAt());
     }
 
     private static boolean canUseSheet(Kind kind, SheetEditEvent event) {
+        return event.newValueSource() == SheetEditEvent.ValueSource.EDIT_EVENT
+            && safeLiteral(kind, event.fieldCode(), event.newRawValue());
+    }
+
+    private static boolean safeLiteral(Kind kind, String field, String raw) {
         var text = kind == Kind.UUTE ? OperationalProfileFields.TEXT : IssueFields.TEXT;
-        return text.containsKey(event.fieldCode()) && event.newValueSource() == SheetEditEvent.ValueSource.EDIT_EVENT
-            && !event.newRawValue().isBlank() && !event.newRawValue().stripLeading().startsWith("=")
-            && event.newRawValue().length() <= text.get(event.fieldCode());
+        return text.containsKey(field) && !raw.isBlank() && !raw.stripLeading().startsWith("=")
+            && raw.length() <= text.get(field);
     }
 
     private Map<String, Object> fieldValue(String fieldCode, ApplicationValue snapshot) {
@@ -298,10 +396,7 @@ class SheetShadowIntake {
             throw invalid();
         }
 
-        jdbc.update("""
-            INSERT INTO sheet_shadow_checkpoint(workbook_id,event_tab_id) VALUES (?,?)
-            ON CONFLICT DO NOTHING
-            """, workbookId, eventTabId);
+        ensureCheckpoint();
         var before = checkpoint(true);
         if (firstLogRow > before.lastLogRow() + 1) throw logConflict("SHEET_SHADOW_LOG_GAP");
         int last = before.lastLogRow();
@@ -341,6 +436,13 @@ class SheetShadowIntake {
                 """, last, retained, workbookId, eventTabId);
         }
         return new IntakeResult(last, last - before.lastLogRow(), replayed, Map.copyOf(states));
+    }
+
+    private void ensureCheckpoint() {
+        jdbc.update("""
+            INSERT INTO sheet_shadow_checkpoint(workbook_id,event_tab_id) VALUES (?,?)
+            ON CONFLICT DO NOTHING
+            """, workbookId, eventTabId);
     }
 
     private Checkpoint checkpoint(boolean lock) {
@@ -391,14 +493,17 @@ class SheetShadowIntake {
     }
 
     private ApplicationValue applicationValue(Kind kind, SheetEditEvent event) {
-        if (event.recordId() == null) return null;
+        return event.recordId() == null ? null : applicationValue(kind, event.recordId(), event.fieldCode());
+    }
+
+    private ApplicationValue applicationValue(Kind kind, UUID id, String field) {
         if (kind == Kind.UUTE) {
-            return profiles.find(event.recordId()).map(profile -> new ApplicationValue(profile.version(),
-                profile.editable(), profile.fields().get(event.fieldCode()), profile.updatedBy(), profile.updatedAt()))
+            return profiles.find(id).map(profile -> new ApplicationValue(profile.version(),
+                profile.editable(), profile.fields().get(field), profile.updatedBy(), profile.updatedAt()))
                 .orElse(null);
         }
-        return issues.find(event.recordId()).map(issue -> new ApplicationValue(issue.version(),
-            !IssuePolicy.terminal(issue.state()), issue.fields().get(event.fieldCode()), issue.updatedBy(), issue.updatedAt()))
+        return issues.find(id).map(issue -> new ApplicationValue(issue.version(),
+            !IssuePolicy.terminal(issue.state()), issue.fields().get(field), issue.updatedBy(), issue.updatedAt()))
             .orElse(null);
     }
 
@@ -447,6 +552,9 @@ class SheetShadowIntake {
     record Resolution(Choice choice, int versionBefore, int versionAfter, UUID resolvedBy, Instant resolvedAt,
         UUID historyEventId) {}
     private record ResolutionRequest(Choice choice, int expectedVersion, String reason, JsonNode correctedValue) {}
+    private record Detection(int tab, int row, UUID id, String field, JsonNode observed, String raw,
+        ResolutionRequest decision) {}
+    private record DetectedReceipt(String requestHash, Resolution resolution) {}
     private record Observation(SheetEditEvent event, Kind kind, String payload, String hash) {}
     private record RecordKey(Kind kind, UUID id) {}
     private record Current(Integer version, boolean editable) {}

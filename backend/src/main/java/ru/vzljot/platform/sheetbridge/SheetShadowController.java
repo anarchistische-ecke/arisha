@@ -65,19 +65,39 @@ class SheetShadowController {
         var intake = intake();
         intake.requireResolutionEnabled();
         try {
-            byte[] body = request.getInputStream().readNBytes(MAX_RESOLUTION_BYTES + 1);
-            if (body.length > MAX_RESOLUTION_BYTES) {
-                throw new ApiException(HttpStatus.PAYLOAD_TOO_LARGE, "SHEET_SHADOW_RESOLUTION_TOO_LARGE",
-                    "Уменьшите размер предлагаемого значения.");
-            }
-            var decision = json.reader().with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS,
-                DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY).readTree(body);
-            return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(intake.resolve(actor, logRow, decision));
+            return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(intake.resolve(actor, logRow, readResolution(request)));
         } catch (IOException | JacksonException invalid) {
             throw SheetShadowIntake.invalid();
         } catch (DataAccessException | TransactionException unavailable) {
             throw unavailable();
         }
+    }
+
+    @PostMapping(path = "/detected-resolution", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @PreAuthorize("hasAuthority('integrations.manage') and hasAuthority('sheet_conflicts.resolve')")
+    public ResponseEntity<SheetShadowIntake.Resolution> resolveDetected(
+            @AuthenticationPrincipal AuthenticatedUser actor, HttpServletRequest request) {
+        var intake = intake();
+        intake.requireResolutionEnabled();
+        try {
+            return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(intake.resolveDetected(actor, readResolution(request)));
+        } catch (IOException | JacksonException invalid) {
+            throw SheetShadowIntake.invalid();
+        } catch (DataAccessException | TransactionException unavailable) {
+            throw unavailable();
+        }
+    }
+
+    private JsonNode readResolution(HttpServletRequest request) throws IOException {
+        byte[] body = request.getInputStream().readNBytes(MAX_RESOLUTION_BYTES + 1);
+        if (body.length > MAX_RESOLUTION_BYTES) {
+            throw new ApiException(HttpStatus.PAYLOAD_TOO_LARGE, "SHEET_SHADOW_RESOLUTION_TOO_LARGE",
+                "Уменьшите размер предлагаемого значения.");
+        }
+        return json.reader().with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS,
+            DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY).readTree(body);
     }
 
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)

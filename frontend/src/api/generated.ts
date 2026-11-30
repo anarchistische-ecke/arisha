@@ -625,6 +625,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/administration/sheets/shadow/detected-resolution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Records an administrator's decision on a freshly reviewed unexplained staging difference. Requires the normal session and CSRF protection. */
+        post: operations["resolveDetectedSheetShadowDifference"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/administration/sheets/shadow/projection/compare": {
         parameters: {
             query?: never;
@@ -1900,6 +1917,18 @@ export interface components {
             resolvedAt: string;
             /** Format: uuid */
             historyEventId: string;
+        };
+        SheetShadowDetectedResolutionRequest: {
+            workbookId: string;
+            tabId: number;
+            row: number;
+            /** Format: uuid */
+            recordId: string;
+            fieldCode: string;
+            observed: null | {
+                stringValue: string;
+            };
+            decision: components["schemas"]["SheetShadowResolutionRequest"];
         };
         SheetShadowApplicationValue: {
             version: number;
@@ -3936,6 +3965,37 @@ export interface operations {
         };
         responses: {
             /** @description Recorded staging decision */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetShadowResolution"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            413: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    resolveDetectedSheetShadowDifference: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SheetShadowDetectedResolutionRequest"];
+            };
+        };
+        responses: {
+            /** @description Recorded or replayed staging decision */
             200: {
                 headers: {
                     [name: string]: unknown;

@@ -409,6 +409,49 @@ Formula cells, numbers, booleans, protected columns and mismatched
 versions retain their ordinary discrepancy codes. Reconciliation reports
 the findings for review and leaves the ledger and business fields intact.
 
+### Resolve a reviewed unexplained edit
+
+Run intake and reconcile the approved interval again. Confirm the row's
+stable ID is unique, the version matches, and the same literal difference
+is still unexplained. Read the exact staging literal and keep the sample
+in private staging storage. The administrator attests to this workbook
+evidence. The application rechecks the version and ledger against the
+submitted sample.
+
+With the staging resolution switch enabled, send the finding to
+`POST /api/v1/administration/sheets/shadow/detected-resolution` using the
+administrator session and its normal CSRF token. Use the tab and physical
+source row from the verified sample. The request has this shape.
+
+```json
+{
+  "workbookId": "STAGING_WORKBOOK_ID",
+  "tabId": 0,
+  "row": 12,
+  "recordId": "00000000-0000-4000-8000-000000000001",
+  "fieldCode": "accessNotes",
+  "observed": { "stringValue": "Verified staging text" },
+  "decision": {
+    "choice": "USE_SHEET",
+    "expectedVersion": 4,
+    "reason": "Confirmed the unexplained staging edit after intake."
+  }
+}
+```
+
+Use `observed: null` for a blank. The existing resolution choices apply.
+`USE_SHEET` adopts eligible literal text. Use `USE_CORRECTED` with
+`correctedValue` for a typed edit, including an explicit null when the
+domain field can be cleared. `KEEP_APPLICATION` records the decision
+without changing the field. A concurrent application edit or a newly
+retained matching observation requires a fresh review.
+
+The decision records the reviewed literal in the separate private
+receipt and links to History with the evidence source
+`RECONCILIATION_REVIEW`. An identical submission by the same
+administrator returns that receipt. The physical event log and its
+position stay intact.
+
 For a staging runner, configure a dedicated reconciliation credential.
 Generate 32 random bytes and encode them as 43 unpadded base64url
 characters. Store the plaintext only in an owner-only runner JSON file

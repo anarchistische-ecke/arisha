@@ -96,7 +96,7 @@ class SheetShadowIntakeIntegrationTest {
 
     @BeforeEach
     void reset() {
-        jdbc.execute("TRUNCATE sheet_shadow_resolution,sheet_shadow_observation,sheet_shadow_checkpoint");
+        jdbc.execute("TRUNCATE sheet_shadow_detected_resolution,sheet_shadow_resolution,sheet_shadow_observation,sheet_shadow_checkpoint");
     }
 
     @AfterAll
@@ -646,6 +646,63 @@ class SheetShadowIntakeIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT version FROM uute_binding WHERE id=?", Integer.class, binding))
             .isEqualTo(version);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM sheet_shadow_observation", Long.class)).isZero();
+    }
+
+    @Test
+    void resolvesAnUnexplainedLiteralThroughTheDomainAndKeepsAnIndependentReceipt() throws Exception {
+        int version = jdbc.queryForObject("SELECT version FROM uute_binding WHERE id=?", Integer.class, binding);
+        var finding = detectedFinding(version, "  Recovered staging text  ", "USE_SHEET");
+        var result = resolveDetected(finding, RoleCode.ADMINISTRATOR).andExpect(status().isOk())
+            .andExpect(jsonPath("$.versionBefore").value(version))
+            .andExpect(jsonPath("$.versionAfter").value(version + 1)).andReturn().getResponse().getContentAsString();
+        assertThat(resolveDetected(finding, RoleCode.ADMINISTRATOR).andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString()).isEqualTo(result);
+        finding.put("row", 14);
+        resolveDetected(finding, RoleCode.ADMINISTRATOR)
+            .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("SHEET_SHADOW_ALREADY_RESOLVED"));
+        assertThat(jdbc.queryForObject("SELECT observed_raw FROM sheet_shadow_detected_resolution", String.class))
+            .isEqualTo("  Recovered staging text  ");
+        assertThat(jdbc.queryForObject("SELECT last_log_row FROM sheet_shadow_checkpoint", Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM sheet_shadow_observation", Long.class)).isZero();
+        assertThat(jdbc.queryForObject("""
+            SELECT metadata->>'evidenceSource' FROM change_event
+            WHERE id=(SELECT history_event_id FROM sheet_shadow_detected_resolution)
+            """, String.class)).isEqualTo("RECONCILIATION_REVIEW");
+    }
+
+    @Test
+    void refusesRecordedStaleProtectedOrUnauthorizedDetectedDecisions() throws Exception {
+        int version = jdbc.queryForObject("SELECT version FROM uute_binding WHERE id=?", Integer.class, binding);
+        var finding = detectedFinding(version, "fresh retained staging text", "KEEP_APPLICATION");
+        var endpoint = PATH + "/detected-resolution";
+        mvc.perform(post(endpoint).contentType(MediaType.APPLICATION_JSON).content(finding.toString())
+                .with(authentication(actor(RoleCode.ADMINISTRATOR)))).andExpect(status().isForbidden());
+        resolveDetected(finding, RoleCode.VIEWER).andExpect(status().isForbidden());
+        mvc.perform(post(endpoint).contentType(MediaType.APPLICATION_JSON).content(finding.toString()).with(csrf())
+                .header("Authorization", "Bearer " + RUNNER_TOKEN)).andExpect(status().isUnauthorized());
+        resolveDetected(detectedFinding(version + 1, "stale correction", "USE_SHEET"), RoleCode.ADMINISTRATOR)
+            .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("SHEET_SHADOW_VERSION_CONFLICT"));
+        resolveDetected(finding.deepCopy().put("fieldCode", "referenceCanonicalAddress"), RoleCode.ADMINISTRATOR)
+            .andExpect(status().isUnprocessableContent());
+        send(2, event(binding, version, "fresh retained staging text")).andExpect(status().isOk());
+        resolveDetected(finding, RoleCode.ADMINISTRATOR)
+            .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("SHEET_SHADOW_FINDING_CHANGED"));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM sheet_shadow_detected_resolution", Long.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT version FROM uute_binding WHERE id=?", Integer.class, binding)).isEqualTo(version);
+    }
+
+    private tools.jackson.databind.node.ObjectNode detectedFinding(int version, String raw, String choice) {
+        var found = json.createObjectNode().put("workbookId", "synthetic-stage-workbook").put("tabId", 0)
+            .put("row", 2).put("recordId", binding.toString()).put("fieldCode", "accessNotes");
+        found.putObject("observed").put("stringValue", raw);
+        found.set("decision", decision(choice, version));
+        return found;
+    }
+
+    private org.springframework.test.web.servlet.ResultActions resolveDetected(
+            tools.jackson.databind.JsonNode finding, RoleCode role) throws Exception {
+        return mvc.perform(post(PATH + "/detected-resolution").contentType(MediaType.APPLICATION_JSON)
+            .content(finding.toString()).with(authentication(actor(role))).with(csrf()));
     }
 
     private tools.jackson.databind.node.ObjectNode decision(String choice, int version) {

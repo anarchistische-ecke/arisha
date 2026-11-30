@@ -197,6 +197,19 @@ the V24 index in a synthetic 100,000-observation ledger and returned all
 exercise and an audited path to resolve unexplained differences are still
 open.
 
+An administrator can now resolve a reviewed unexplained staging difference
+through the normal business validators. The command rechecks the current
+version and latest ledger observation, records a V25 append-only receipt
+and links the decision to History. The receipt keeps the literal reviewed
+by the operator, and exact retries return the existing receipt. A packaged
+smoke test exercised all three choices through real login and CSRF, verified
+the unchanged physical checkpoint and confirmed the database rejected a
+receipt update. Java 21
+gate `20261130T175350Z-bigwork-verify-abd4d0a6e5cb` passed 488 backend
+tests with zero skips, 379 operator tests, 44 Sheet-tool tests, 161
+frontend tests and 19 Chromium workflows. Live workbook review, a staff
+UI for these findings and application-to-Sheet repair still need evidence.
+
 The [staff and support guide](18-staff-and-support-guide.md) covers the current
 workflows, account and integration checks, escalation and handover evidence.
 The selected Java report reference builds from its pinned source with Java 21.
