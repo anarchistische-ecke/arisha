@@ -60,6 +60,7 @@ class SheetShadowIntakeIntegrationTest {
     private static final String PATH = "/api/v1/administration/sheets/shadow";
     private static final UUID USER = UUID.randomUUID();
     private static final UUID SESSION = UUID.randomUUID();
+    private static final String RUNNER_TOKEN = "a".repeat(43);
     @Autowired JdbcTemplate jdbc;
     @Autowired ObjectMapper json;
     @Autowired WebApplicationContext context;
@@ -73,6 +74,7 @@ class SheetShadowIntakeIntegrationTest {
         registry.add("spring.datasource.password", () -> System.getenv().getOrDefault("TEST_POSTGRES_PASSWORD", "vzljot_dev_only"));
         registry.add("spring.flyway.schemas", () -> SCHEMA);
         registry.add("spring.flyway.default-schema", () -> SCHEMA);
+        registry.add("app.sheet-shadow.reconciliation-token-sha256", () -> Sha256.hex(RUNNER_TOKEN));
     }
 
     @BeforeAll
@@ -566,6 +568,42 @@ class SheetShadowIntakeIntegrationTest {
         jdbc.update("UPDATE pilot_refresh_status SET current_snapshot_version=NULL,last_success_at=? WHERE id=1",
             Timestamp.from(clock.instant()));
         assertThat(status.snapshot(Set.of(reviewed)).get(reviewed).asText()).isEqualTo("NO_PUBLISHED_PILOT");
+    }
+
+    @Test
+    void reconciliationCredentialIsReadOnlyAndBoundToItsMethodAndWorkbook() throws Exception {
+        int version = jdbc.queryForObject("SELECT version FROM uute_binding WHERE id=?", Integer.class, binding);
+        String sample = """
+            {"workbookId":"synthetic-stage-workbook","tabId":0,"fieldCodes":["accessNotes"],"rows":[
+                {"row":2,"recordId":"%s","version":%d,"cells":{"accessNotes":null}}
+            ]}
+            """.formatted(binding, version);
+        var runner = SheetProjectionController.MACHINE_PATH;
+        String auth = "Bearer " + RUNNER_TOKEN;
+        mvc.perform(post(runner).contentType(MediaType.APPLICATION_JSON).content(sample).header("Authorization", auth))
+            .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(jsonPath("$.rows[0].state").value("VERSION_MATCH"));
+        mvc.perform(post(runner).contentType(MediaType.APPLICATION_JSON)
+                .content(sample.replace("synthetic-stage-workbook", "other-workbook")).header("Authorization", auth))
+            .andExpect(status().isUnprocessableContent());
+        for (var bad : List.of("Bearer " + "x".repeat(43), auth + "=", "Bearer  " + RUNNER_TOKEN)) {
+            mvc.perform(post(runner).contentType(MediaType.APPLICATION_JSON).content(sample).header("Authorization", bad))
+                .andExpect(status().isUnauthorized()).andExpect(header().string("WWW-Authenticate", "Bearer"));
+        }
+        mvc.perform(post(runner).contentType(MediaType.APPLICATION_JSON).content(sample).header("Authorization", auth, auth))
+            .andExpect(status().isUnauthorized());
+        mvc.perform(post(runner).contentType(MediaType.APPLICATION_JSON).content(sample))
+            .andExpect(status().isUnauthorized());
+        mvc.perform(get(runner).header("Authorization", auth)).andExpect(status().isUnauthorized());
+        mvc.perform(post(PATH + "/projection/compare").contentType(MediaType.APPLICATION_JSON).content(sample)
+                .header("Authorization", auth).with(csrf()))
+            .andExpect(status().isUnauthorized());
+        mvc.perform(post(PATH).param("firstLogRow", "2").contentType(MediaType.APPLICATION_JSON)
+                .content("[]").header("Authorization", auth).with(csrf()))
+            .andExpect(status().isUnauthorized());
+        assertThat(jdbc.queryForObject("SELECT version FROM uute_binding WHERE id=?", Integer.class, binding))
+            .isEqualTo(version);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM sheet_shadow_observation", Long.class)).isZero();
     }
 
     private tools.jackson.databind.node.ObjectNode decision(String choice, int version) {

@@ -18,11 +18,13 @@ from read_staging_projection import MAX_TAB, read_projection, tab_mapping
 from staging_projection_summary import summarize
 
 COMPARE_PATH = '/api/v1/administration/sheets/shadow/projection/compare'
+RUNNER_COMPARE_PATH = '/api/v1/sheet-reconciliation/compare'
 MAX_PAGES = 100
 MAX_ROWS = 5000
 MAX_SCAN_BYTES = 24 * 1024 * 1024
 MAX_BATCH_BYTES = 2 * 1024 * 1024
 AUTH_TOKEN = re.compile(r'[A-Za-z0-9._~+/-]{1,512}={0,2}')
+RUNNER_TOKEN = re.compile(r'[A-Za-z0-9_-]{43}')
 
 
 def json_bytes(value):
@@ -60,13 +62,18 @@ def staging_origin(value):
 def application_compare(origin, credentials, sample):
     scheme, host, port = origin
     transport = HTTPSConnection if scheme == 'https' else HTTPConnection
-    csrf = credentials['csrf']
-    session = credentials['session']
-    headers = {'Content-Type': 'application/json', 'X-XSRF-TOKEN': csrf,
-               'Cookie': f'VZLJOT_SESSION={session}; XSRF-TOKEN={csrf}'}
+    headers = {'Content-Type': 'application/json'}
+    if 'bearer' in credentials:
+        path = RUNNER_COMPARE_PATH
+        headers['Authorization'] = 'Bearer ' + credentials['bearer']
+    else:
+        path = COMPARE_PATH
+        csrf = credentials['csrf']
+        session = credentials['session']
+        headers.update({'X-XSRF-TOKEN': csrf, 'Cookie': f'VZLJOT_SESSION={session}; XSRF-TOKEN={csrf}'})
     connection = transport(host, port, timeout=30)
     try:
-        connection.request('POST', COMPARE_PATH, json_bytes(sample), headers)
+        connection.request('POST', path, json_bytes(sample), headers)
         with connection.getresponse() as response:
             if response.status != 200:
                 raise ExportError(f'Staging application comparison returned HTTP {response.status}')
@@ -139,7 +146,9 @@ def main():
     parser.add_argument('--tab-id', required=True, type=int)
     parser.add_argument('--capture-config', required=True, type=Path)
     parser.add_argument('--staging-origin', required=True)
-    parser.add_argument('--staging-session', required=True, type=Path)
+    auth = parser.add_mutually_exclusive_group(required=True)
+    auth.add_argument('--staging-session', type=Path)
+    auth.add_argument('--staging-token', type=Path)
     parser.add_argument('--first-row', type=int, default=2)
     parser.add_argument('--last-row', required=True, type=int)
     parser.add_argument('--page-size', type=int, default=100)
@@ -152,11 +161,14 @@ def main():
             raise ExportError('Staging reconciliation output already exists')
         origin = staging_origin(args.staging_origin)
         config = read_json(args.capture_config, 65536)
-        credentials = read_json(args.staging_session, 4096, private=True)
-        if (not isinstance(credentials, dict) or credentials.keys() != {'session', 'csrf'}
-                or any(not isinstance(value, str) or not AUTH_TOKEN.fullmatch(value)
+        runner = args.staging_token is not None
+        credentials = read_json(args.staging_token if runner else args.staging_session, 4096, private=True)
+        required_keys = {'bearer'} if runner else {'session', 'csrf'}
+        token_pattern = RUNNER_TOKEN if runner else AUTH_TOKEN
+        if (not isinstance(credentials, dict) or credentials.keys() != required_keys
+                or any(not isinstance(value, str) or not token_pattern.fullmatch(value)
                        for value in credentials.values())):
-            raise ExportError('The staging session file must contain valid session and csrf values')
+            raise ExportError('The staging credential file has invalid fields or values')
         token = read_token()
         report = reconcile(lambda path: request(token, path),
                            lambda sample: application_compare(origin, credentials, sample),

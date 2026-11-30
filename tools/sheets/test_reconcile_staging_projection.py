@@ -8,7 +8,8 @@ import unittest
 from urllib.parse import parse_qs, urlsplit
 
 from read_staging_events import ExportError
-from reconcile_staging_projection import COMPARE_PATH, application_compare, read_json, reconcile, staging_origin
+from reconcile_staging_projection import (COMPARE_PATH, RUNNER_COMPARE_PATH, application_compare, read_json,
+                                          reconcile, staging_origin)
 from staging_projection_summary import summarize
 from test_read_staging_projection import CONFIG, RECORD_ID, WORKBOOK, fixture, row
 
@@ -108,7 +109,8 @@ class ReconcileStagingProjectionTest(unittest.TestCase):
         class Redirect(BaseHTTPRequestHandler):
             def do_POST(self):
                 body = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
-                captured.append((self.path, self.headers['Cookie'], self.headers['X-XSRF-TOKEN'], body))
+                captured.append((self.path, self.headers['Cookie'], self.headers['X-XSRF-TOKEN'],
+                                 self.headers['Authorization'], body))
                 self.send_response(307)
                 self.send_header('Location', '/other')
                 self.end_headers()
@@ -116,15 +118,17 @@ class ReconcileStagingProjectionTest(unittest.TestCase):
             def log_message(self, *args):
                 pass
 
-        with HTTPServer(('127.0.0.1', 0), Redirect) as server:
-            server.timeout = 5
-            thread = threading.Thread(target=server.handle_request)
-            thread.start()
-            try:
-                with self.assertRaisesRegex(ExportError, 'HTTP 307'):
-                    application_compare(('http', '127.0.0.1', server.server_port),
-                                        {'session': 'fixture-session', 'csrf': 'fixture-csrf'}, {'tabId': 0})
-            finally:
-                thread.join(timeout=6)
-        self.assertEqual(captured, [(COMPARE_PATH, 'VZLJOT_SESSION=fixture-session; XSRF-TOKEN=fixture-csrf',
-                                     'fixture-csrf', {'tabId': 0})])
+        for credentials in ({'session': 'fixture-session', 'csrf': 'fixture-csrf'}, {'bearer': 'a' * 43}):
+            with HTTPServer(('127.0.0.1', 0), Redirect) as server:
+                server.timeout = 5
+                thread = threading.Thread(target=server.handle_request)
+                thread.start()
+                try:
+                    with self.assertRaisesRegex(ExportError, 'HTTP 307'):
+                        application_compare(('http', '127.0.0.1', server.server_port), credentials, {'tabId': 0})
+                finally:
+                    thread.join(timeout=6)
+        self.assertEqual(captured, [
+            (COMPARE_PATH, 'VZLJOT_SESSION=fixture-session; XSRF-TOKEN=fixture-csrf', 'fixture-csrf', None, {'tabId': 0}),
+            (RUNNER_COMPARE_PATH, None, None, 'Bearer ' + 'a' * 43, {'tabId': 0}),
+        ])

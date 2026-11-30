@@ -345,6 +345,24 @@ interval, counts, and discrepancy codes by row and field. It omits
 application record IDs and cell values. Each compared page uses its own
 application snapshot. The command runs once per invocation.
 
+For a staging runner, configure a dedicated reconciliation credential.
+Generate 32 random bytes and encode them as 43 unpadded base64url
+characters. Store the plaintext only in an owner-only runner JSON file
+with a single `bearer` property. Set
+`SHEET_SHADOW_RECONCILIATION_TOKEN_SHA256` on the staging application to
+the lowercase SHA-256 digest of that exact text. The runner endpoint also
+requires the existing staging workbook configuration. Rotate the
+credential by updating the digest and restarting the staging app, then
+replacing the runner credential file.
+
+Use `--staging-token /private/staging-runner-token.json` in place of
+`--staging-session`. The tool sends the bearer credential to
+`POST /api/v1/sheet-reconciliation/compare` on the specified origin.
+The Google access token still comes from standard input. The runner
+credential only authorizes read-only comparison for the configured
+staging workbook and source tabs. Administrator operations continue to
+use the browser session.
+
 Run the offline capture checks with
 `node --test tools/sheets/test_capture.mjs`. These checks stub Google
 services and verify RAW output, trigger and tab scope, both УУТЭ positions,

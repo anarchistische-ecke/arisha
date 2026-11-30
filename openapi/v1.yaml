@@ -969,6 +969,28 @@ paths:
         '413': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
+  /sheet-reconciliation/compare:
+    post:
+      operationId: compareSheetShadowProjectionAsRunner
+      description: Read-only comparison for the configured staging workbook and source tabs using the dedicated runner credential.
+      security:
+        - sheetReconciliationBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SheetShadowProjectionSample' }
+      responses:
+        '200':
+          description: Stable record binding, version and managed-cell comparison
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SheetShadowProjectionComparison' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '413': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
   /administration/integration-health:
     get:
       operationId: getIntegrationHealth
@@ -1727,6 +1749,10 @@ paths:
         '410': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
 components:
+  securitySchemes:
+    sheetReconciliationBearer:
+      type: http
+      scheme: bearer
   parameters:
     VerificationFrom:
       name: verificationFrom

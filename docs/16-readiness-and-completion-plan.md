@@ -132,6 +132,17 @@ identified a freshly captured historical window. Wider reading coverage,
 scheduled reconciliation, the copied-workbook exercise and workbook
 writes remain open.
 
+The staging reconciliation command accepts a dedicated comparison
+credential. The application stores its digest and authenticates it on
+one stateless read-only route. The workbook and tab checks apply to the
+runner as well as the administrator workflow. Java 21 gate
+`20261130T095621Z-bigwork-verify-831088cbee0d` passed 484 backend tests
+with zero skips, 379 operator tests, 27 Sheet-tool tests, 161 frontend
+tests and 19 Chromium workflows. The packaged application compared
+synthetic Sheet data without an administrator cookie and rejected an
+incorrect credential. The runner still requires a read-only Google token
+and an approved staging schedule.
+
 The [staff and support guide](18-staff-and-support-guide.md) covers the current
 workflows, account and integration checks, escalation and handover evidence.
 The selected Java report reference builds from its pinned source with Java 21.

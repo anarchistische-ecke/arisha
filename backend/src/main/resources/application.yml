@@ -48,6 +48,7 @@ app:
     issue-tab-id: ${SHEET_SHADOW_ISSUE_TAB_ID:-1}
     allow-actor-email: ${SHEET_SHADOW_ALLOW_ACTOR_EMAIL:false}
     resolution-enabled: ${SHEET_SHADOW_RESOLUTION_ENABLED:false}
+    reconciliation-token-sha256: ${SHEET_SHADOW_RECONCILIATION_TOKEN_SHA256:}
   inventory:
     production:
       enabled: ${VZLJOT_INVENTORY_ENABLED:false}

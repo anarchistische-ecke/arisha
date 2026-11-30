@@ -93,6 +93,7 @@ class SheetShadowIntake {
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ, timeout = 20)
+    @PreAuthorize("hasAnyAuthority('integrations.manage', 'sheets.reconcile')")
     public SheetShadowProjection.Comparison compareProjection(JsonNode body) {
         var tab = body == null ? null : body.path("tabId");
         if (body == null || !body.isObject() || body.size() != 4 || !tab.isIntegralNumber()

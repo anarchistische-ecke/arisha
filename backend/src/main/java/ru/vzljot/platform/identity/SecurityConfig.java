@@ -2,8 +2,12 @@ package ru.vzljot.platform.identity;
 
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
 import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import java.io.IOException;
 import java.net.URI;
@@ -12,6 +16,8 @@ import java.util.List;
 import java.util.UUID;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -19,18 +25,45 @@ import org.springframework.http.MediaType;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.argon2.Argon2PasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.web.filter.OncePerRequestFilter;
 import ru.vzljot.platform.common.ApiProblem;
+import ru.vzljot.platform.sheetbridge.SheetProjectionController;
 import tools.jackson.databind.ObjectMapper;
 
 @Configuration
 @EnableMethodSecurity
 class SecurityConfig {
+    @Bean
+    @Order(1)
+    SecurityFilterChain sheetReconciliationChain(HttpSecurity http, ObjectMapper mapper,
+            @Value("${app.sheet-shadow.enabled:false}") boolean shadowEnabled,
+            @Value("${app.sheet-shadow.reconciliation-token-sha256:}") String configuredDigest) throws Exception {
+        var token = new SheetReconciliationToken(shadowEnabled ? configuredDigest : "");
+        var route = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, SheetProjectionController.MACHINE_PATH);
+        return http.securityMatcher(route)
+                .csrf(csrf -> csrf.disable())
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .requestCache(cache -> cache.disable())
+                .formLogin(form -> form.disable())
+                .httpBasic(basic -> basic.disable())
+                .addFilterBefore(new SheetReconciliationAuthenticationFilter(token), AnonymousAuthenticationFilter.class)
+                .authorizeHttpRequests(rules -> rules.anyRequest().hasAuthority("sheets.reconcile"))
+                .exceptionHandling(errors -> errors.authenticationEntryPoint((request, response, exception) -> {
+                    response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
+                    writeProblem(response, mapper, HttpStatus.UNAUTHORIZED,
+                        "SHEET_RECONCILIATION_AUTHENTICATION_REQUIRED", "Требуется ключ сверки Google Таблиц.");
+                }))
+                .build();
+    }
+
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, SessionAuthenticationFilter sessionFilter,
                                             ObjectMapper objectMapper) throws Exception {
@@ -122,5 +155,25 @@ class SecurityConfig {
         mapper.writeValue(response.getOutputStream(), new ApiProblem(
                 URI.create("urn:vzljot:problem:" + code.toLowerCase().replace('_', '-')),
                 status.getReasonPhrase(), status.value(), detail, code, List.of(), correlationId, null));
+    }
+
+    private static final class SheetReconciliationAuthenticationFilter extends OncePerRequestFilter {
+        private final SheetReconciliationToken token;
+
+        private SheetReconciliationAuthenticationFilter(SheetReconciliationToken token) {
+            this.token = token;
+        }
+
+        @Override
+        protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+                throws ServletException, IOException {
+            if (token.matches(request.getHeaders(HttpHeaders.AUTHORIZATION))) {
+                var context = SecurityContextHolder.createEmptyContext();
+                context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated("sheet-reconciliation", null,
+                    List.of(new SimpleGrantedAuthority("sheets.reconcile"), new SimpleGrantedAuthority("inventory.read"))));
+                SecurityContextHolder.setContext(context);
+            }
+            chain.doFilter(request, response);
+        }
     }
 }
