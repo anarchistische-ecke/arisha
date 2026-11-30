@@ -1,6 +1,6 @@
 # Project readiness and completion plan
 
-The current assessment is dated 29 November 2026, Moscow time. Historical assessments
+The current assessment is dated 30 November 2026, Moscow time. Historical assessments
 and implementation records remain in Git and the [deployment record](../deploy/homeserver.md).
 The [delivery plan](07-delivery-and-verification.md) defines acceptance; this
 summary does not substitute for owner or technical approval.
@@ -11,6 +11,8 @@ The 29 November engineering candidate `83552fa` passes the complete gate
 `20261129T193500Z-bigwork-verify-5dcf83637065`, with 471 backend tests and zero
 skips, runtime-role checks, 375 operator tests, 10 Sheet capture and five Sheet
 reader tests, OpenAPI contract and frontend checks, and 18 Chromium workflows.
+The same implementation passed again under Java 21 with source `b298030` and
+gate `20261129T195043Z-bigwork-verify-7557ee1ee76b`.
 The verified branch includes the November workbook importer, sanitized Vzljot
 read diagnostics, the opt-in HTTPS application alert receiver, and the
 [Google Sheets staging capture and intake](workspace/sheets-edit-capture-2026-11-29.md).
@@ -29,8 +31,27 @@ All 23 class files match the existing local JAR and all nine reference unit
 tests pass. The effective installed configuration, trusted numerical outputs
 and two production cycles remain open. [Reference evidence](15-phase-0-decision-workspace.md#reading-and-reporting-decisions)
 
-The staff refresh-health release is deployed and healthy on the V20 schema on
-`homeserver-ts`. It includes structured issues, comments and work logs,
+The live V20 workbook-import image `2ddef97d…` from `4d6faba` completed its
+guarded switch on `homeserver-ts` at 22:59 Moscow time on 29 November. Fresh
+encrypted rehearsals passed the populated candidate restart, fallback and return
+in 1,551.66 seconds and exact V20 recovery in 391.32 seconds. The guarded change
+passed in 559.20 seconds. The public readiness response and all six public
+assets matched. FULL and pilot automatic refresh subsequently recovered at
+owner epoch 21. The host monitor and all public status components returned to
+normal.
+
+The first approved import reached the exact V20 preview and completed the
+encrypted preservation check. The final Google CSV export timed out before
+apply. After fresh Google verification, the authenticated import-only retry
+completed at 23:13 Moscow time on 29 November. It verified 16 inputs inside
+the encrypted pre-import backup, applied the same 27 approved rows and
+reconciled 27 History events and all 1,215 November cell coordinates. Live
+PostgreSQL independently confirmed 209 reviewed bindings, two committed
+imports and 9,223 retained source cells. Both automatic refresh lanes
+recovered at epoch 21. A restore of a fresh post-import backup is pending.
+
+The current V20 image retains the staff refresh-health release. It includes
+structured issues, comments and work logs,
 assignment, lifecycle history, global search and registry and card summaries.
 The [6 November release record](workspace/native-image-upgrade-2026-11-06.md)
 contains the guarded populated recovery and live verification. All 182 reviewed
@@ -49,7 +70,7 @@ The [staff refresh-health release](workspace/staff-refresh-health-2026-11-06.md)
 reports FULL inventory and independent pilot readings, their modes and freshness,
 and the shared administration status. Source `64c9dac` passed the full gate with
 458 backend tests, zero skips, 371 operator tests and 18 browser workflows. Saved
-Linux image `7547a143…` passed isolated candidate restart, fallback to the live
+Linux image `7547a143…` passed isolated candidate restart, fallback to the then-live
 `424ff5b7…` V20 image and return with the same retained inventory and issue state.
 This initial candidate established the technical permit chain that carries
 forward the original source and date approval.
