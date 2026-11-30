@@ -252,6 +252,9 @@ export, not the planned background compatibility export.
 
 ### 3.9 Bulk verification and exports
 
+- `POST /bulk-verification-preview` returns a dry-run preview from the
+  current application inventory snapshot. It requires `verification.bulk`
+  and the normal session and CSRF protection.
 - `POST /bulk-verification-jobs` with uploaded CSV/XLSX
 - `GET /bulk-verification-jobs/{id}`
 - `GET /bulk-verification-jobs/{id}/rows`
@@ -260,6 +263,22 @@ export, not the planned background compatibility export.
 - `POST /inventory-exports`
 
 Confirmation requires unchanged preview hash and a reauthentication proof.
+
+For the preview, send the file bytes directly as `text/csv` or as the
+XLSX media type. Columns are equipment name, serial number and next
+verification date. Set `hasHeader=true` to skip the first nonblank row.
+For CSV, use UTF-8 and select `separator=comma` (default) or
+`separator=semicolon`. Quoted multiline fields and a UTF-8 BOM are
+supported. XLSX accepts one worksheet, including zero-padded numeric
+serials and numeric Excel dates. Formula rows are flagged for review.
+The limits are 1 MiB and 500 data rows.
+
+The preview includes the upload hash, a hash of the returned preview
+and one result per input row. A duplicate serial uses the exact
+normalized equipment name as the tie-break. Repeated input for the same
+device is marked invalid. The endpoint reads the local inventory
+snapshot and performs no date updates. The confirmed job routes above
+are part of the planned execution workflow.
 
 ### 3.10 Administration
 

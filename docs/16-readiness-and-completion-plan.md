@@ -1,6 +1,6 @@
 # Project readiness and completion plan
 
-The current assessment is dated 30 November 2026, Moscow time. Historical assessments
+The current assessment is dated 1 December 2026, Moscow time. Historical assessments
 and implementation records remain in Git and the [deployment record](../deploy/homeserver.md).
 The [delivery plan](07-delivery-and-verification.md) defines acceptance; this
 summary does not substitute for owner or technical approval.
@@ -243,6 +243,17 @@ backend tests with zero skips, 379 operator tests, 53 Sheet-tool tests,
 161 frontend tests and 20 Chromium workflows. The same Sheet-tool tests
 passed on Linux. An approved copied-workbook exercise and an unattended
 two-way pilot remain open.
+
+The bulk verification preview API now accepts CSV and XLSX and compares
+each row with one read-only local inventory snapshot. It preserves serial
+leading zeroes, uses the pinned normalization and exact name tie-break,
+flags repeated device rows, and binds the preview to upload and matched
+inventory hashes. A packaged smoke test accepted both formats through
+an authenticated session and CSRF, and verified unchanged inventory dates.
+Java 21 gate `20261130T234603Z-bigwork-verify-699ad0032298` passed 491
+backend tests with zero skips, 379 operator tests, 53 Sheet-tool tests,
+161 frontend tests and 20 Chromium workflows. The staff UI, durable jobs,
+confirmed execution and trusted TGK01 parity remain open.
 
 The [staff and support guide](18-staff-and-support-guide.md) covers the current
 workflows, account and integration checks, escalation and handover evidence.
@@ -568,7 +579,7 @@ inferred, and wider channel/time/report semantics still need review.
 | 5 — Operational workflows | V20 is live with versioned manual operational profiles, controlled dictionaries, structured issues, comments/work logs, assignment, exact transitions, draft/conflict recovery, unified History, global search and read-only register/card summaries. Complete gate, representative warm load, populated upgrade/fallback, live deployment and archived V20 recovery pass. Transactional outbox remains disabled until a real consumer exists | Reviewed historical OPS/issue normalization, staff acceptance, real outbox consumers and alert delivery. |
 | 6 — Google Sheets coexistence | Original field map, reviewed baseline import and source retention. The staged journal supports audited decisions. Read-only reconciliation includes protected fields and evidence from the published reading pilot. The metadata audit checks workbook protections. A Linux cron rehearsal verified scheduled reporting and failure recovery with synthetic data. | Run the audit and exercise ordinary-editor access, capture, intake, review, decisions and scheduled reconciliation in a copied Google workbook. Verify wider reading coverage, no-loop recovery and a scoped two-way pilot. |
 | 7 — Guarded device changes | Source writes remain disabled | Preview, concurrency/idempotency, reauthentication, verification/recovery and safe reassignment tested against a restored source database. |
-| 8 — Reporting and handover | Export job infrastructure and offline report-comparison tools | TGK01 profiles/schedules/bulk utilities, two reporting cycles of parity, monitoring/manuals/support ownership and departmental UAT. |
+| 8 — Reporting and handover | Export job infrastructure, offline report-comparison tools and a read-only CSV/XLSX bulk verification preview API | TGK01 profiles and schedules, the bulk preview UI and confirmed execution, two reporting cycles of parity, monitoring/manuals/support ownership and departmental UAT. |
 
 ## Current-source evidence
 

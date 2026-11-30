@@ -714,6 +714,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/bulk-verification-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Preview verification-date rows against one read-only local inventory snapshot. */
+        post: operations["previewBulkVerificationUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/administration/integration-health": {
         parameters: {
             query?: never;
@@ -1809,6 +1826,37 @@ export interface components {
             pendingCount: number;
             /** @enum {string} */
             destination: "DISABLED" | "SIMULATED" | "WEBHOOK";
+        };
+        BulkVerificationPreview: {
+            sourceSha256: string;
+            previewSha256: string;
+            totalRows: number;
+            counts: {
+                VALID: number;
+                MISSING: number;
+                AMBIGUOUS: number;
+                INVALID: number;
+            };
+            rows: {
+                row: number;
+                name: string;
+                serial: string;
+                /** Format: date */
+                proposedDate: string | null;
+                /** @enum {string} */
+                state: "VALID" | "MISSING" | "AMBIGUOUS" | "INVALID";
+                /** @enum {string} */
+                reason: "READY" | "UNCHANGED" | "DUPLICATE_DEVICE_IN_UPLOAD" | "MISSING_NAME_OR_SERIAL" | "INVALID_DATE" | "INVALID_CELLS" | "SERIAL_NOT_FOUND" | "SERIAL_NOT_UNIQUE";
+                device: null | {
+                    /** Format: uuid */
+                    id: string;
+                    name: string;
+                    serial: string;
+                    /** Format: date */
+                    currentDate: string | null;
+                    sourceHash: string;
+                };
+            }[];
         };
         SheetShadowCheckpoint: {
             lastLogRow: number;
@@ -4201,6 +4249,41 @@ export interface operations {
             401: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             413: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    previewBulkVerificationUpload: {
+        parameters: {
+            query?: {
+                hasHeader?: boolean;
+                /** @description CSV separator. Omit for XLSX. */
+                separator?: "comma" | "semicolon";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "text/csv": string;
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+            };
+        };
+        responses: {
+            /** @description Upload hash, preview hash, and row diagnostics */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkVerificationPreview"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            413: components["responses"]["Problem"];
+            415: components["responses"]["Problem"];
             422: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
         };

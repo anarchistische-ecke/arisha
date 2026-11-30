@@ -1087,6 +1087,37 @@ paths:
         '413': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
+  /bulk-verification-preview:
+    post:
+      operationId: previewBulkVerificationUpload
+      description: Preview verification-date rows against one read-only local inventory snapshot.
+      parameters:
+        - name: hasHeader
+          in: query
+          schema: { type: boolean, default: false }
+        - name: separator
+          in: query
+          description: CSV separator. Omit for XLSX.
+          schema: { type: string, enum: [comma, semicolon] }
+      requestBody:
+        required: true
+        content:
+          text/csv:
+            schema: { type: string, format: binary }
+          application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+            schema: { type: string, format: binary }
+      responses:
+        '200':
+          description: Upload hash, preview hash, and row diagnostics
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BulkVerificationPreview' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '413': { $ref: '#/components/responses/Problem' }
+        '415': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
   /administration/integration-health:
     get:
       operationId: getIntegrationHealth
@@ -2467,6 +2498,45 @@ components:
           items: { $ref: '#/components/schemas/OperationalAlert' }
         pendingCount: { type: integer, minimum: 0 }
         destination: { type: string, enum: [DISABLED, SIMULATED, WEBHOOK] }
+    BulkVerificationPreview:
+      type: object
+      required: [sourceSha256, previewSha256, totalRows, counts, rows]
+      properties:
+        sourceSha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+        previewSha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+        totalRows: { type: integer, minimum: 1, maximum: 500 }
+        counts:
+          type: object
+          required: [VALID, MISSING, AMBIGUOUS, INVALID]
+          properties:
+            VALID: { type: integer, minimum: 0 }
+            MISSING: { type: integer, minimum: 0 }
+            AMBIGUOUS: { type: integer, minimum: 0 }
+            INVALID: { type: integer, minimum: 0 }
+        rows:
+          type: array
+          maxItems: 500
+          items:
+            type: object
+            required: [row, name, serial, proposedDate, state, reason, device]
+            properties:
+              row: { type: integer, minimum: 1 }
+              name: { type: string }
+              serial: { type: string }
+              proposedDate: { type: [string, 'null'], format: date }
+              state: { type: string, enum: [VALID, MISSING, AMBIGUOUS, INVALID] }
+              reason: { type: string, enum: [READY, UNCHANGED, DUPLICATE_DEVICE_IN_UPLOAD, MISSING_NAME_OR_SERIAL, INVALID_DATE, INVALID_CELLS, SERIAL_NOT_FOUND, SERIAL_NOT_UNIQUE] }
+              device:
+                oneOf:
+                  - type: 'null'
+                  - type: object
+                    required: [id, name, serial, currentDate, sourceHash]
+                    properties:
+                      id: { type: string, format: uuid }
+                      name: { type: string }
+                      serial: { type: string }
+                      currentDate: { type: [string, 'null'], format: date }
+                      sourceHash: { type: string }
     SheetShadowCheckpoint:
       type: object
       required: [lastLogRow, retainedBytes]
