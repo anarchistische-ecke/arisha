@@ -608,6 +608,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/administration/sheets/shadow/conflicts/{logRow}/resolution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Records one audited staging decision using the current application version. An exact retry by the same administrator returns the committed receipt. */
+        post: operations["resolveSheetShadowConflict"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/administration/integration-health": {
         parameters: {
             query?: never;
@@ -1748,6 +1765,27 @@ export interface components {
             ingestedAt: string;
             sheetActorEmail: string | null;
             currentApplication: components["schemas"]["SheetShadowApplicationValue"] | null;
+            resolution?: components["schemas"]["SheetShadowResolution"] | null;
+        };
+        /** @enum {string} */
+        SheetShadowResolutionChoice: "KEEP_APPLICATION" | "USE_SHEET" | "USE_CORRECTED";
+        SheetShadowResolutionRequest: {
+            choice: components["schemas"]["SheetShadowResolutionChoice"];
+            expectedVersion: number;
+            reason: string;
+            /** @description Required only with USE_CORRECTED. Null explicitly clears an optional field through the domain validator. */
+            correctedValue?: (string | number | boolean | null) | string[];
+        };
+        SheetShadowResolution: {
+            choice: components["schemas"]["SheetShadowResolutionChoice"];
+            versionBefore: number;
+            versionAfter: number;
+            /** Format: uuid */
+            resolvedBy: string;
+            /** Format: date-time */
+            resolvedAt: string;
+            /** Format: uuid */
+            historyEventId: string;
         };
         SheetShadowApplicationValue: {
             version: number;
@@ -3768,6 +3806,39 @@ export interface operations {
             503: components["responses"]["Problem"];
         };
     };
+    resolveSheetShadowConflict: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                logRow: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SheetShadowResolutionRequest"];
+            };
+        };
+        responses: {
+            /** @description Recorded staging decision */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetShadowResolution"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            413: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
     getIntegrationHealth: {
         parameters: {
             query?: never;
@@ -4530,7 +4601,7 @@ export interface operations {
                 entityType?: "DEVICE" | "UUTE" | "ISSUE" | "OPERATIONAL_DICTIONARY" | "SAVED_VIEW" | "READING_EXPORT" | "DEVICE_LIST_EXPORT" | "INVENTORY_EXPORT";
                 entityId?: string;
                 source?: "APPLICATION" | "VZLJOT_EXTERNAL";
-                eventType?: "SOURCE_FIRST_OBSERVED" | "SOURCE_CHANGED" | "SOURCE_NO_LONGER_OBSERVED" | "SOURCE_REOBSERVED" | "SAVED_VIEW_CREATED" | "SAVED_VIEW_UPDATED" | "SAVED_VIEW_DELETED" | "SAVED_VIEW_DEFAULT_CLEARED" | "READING_EXPORT_REQUESTED" | "READING_EXPORT_SUCCEEDED" | "READING_EXPORT_FAILED" | "READING_EXPORT_CANCELLED" | "READING_EXPORT_DOWNLOAD_REQUESTED" | "DEVICE_LIST_EXPORT_DOWNLOADED" | "INVENTORY_EXPORT_REQUESTED" | "INVENTORY_EXPORT_SUCCEEDED" | "INVENTORY_EXPORT_FAILED" | "INVENTORY_EXPORT_CANCELLED" | "INVENTORY_EXPORT_DOWNLOAD_REQUESTED" | "UUTE_BASELINE_IMPORTED" | "UUTE_OPERATIONAL_PROFILE_CHANGED" | "OPERATIONAL_DICTIONARY_CHANGED" | "ISSUE_CREATED" | "ISSUE_UPDATED" | "ISSUE_STATE_CHANGED" | "ISSUE_COMMENT_ADDED";
+                eventType?: "SOURCE_FIRST_OBSERVED" | "SOURCE_CHANGED" | "SOURCE_NO_LONGER_OBSERVED" | "SOURCE_REOBSERVED" | "SAVED_VIEW_CREATED" | "SAVED_VIEW_UPDATED" | "SAVED_VIEW_DELETED" | "SAVED_VIEW_DEFAULT_CLEARED" | "READING_EXPORT_REQUESTED" | "READING_EXPORT_SUCCEEDED" | "READING_EXPORT_FAILED" | "READING_EXPORT_CANCELLED" | "READING_EXPORT_DOWNLOAD_REQUESTED" | "DEVICE_LIST_EXPORT_DOWNLOADED" | "INVENTORY_EXPORT_REQUESTED" | "INVENTORY_EXPORT_SUCCEEDED" | "INVENTORY_EXPORT_FAILED" | "INVENTORY_EXPORT_CANCELLED" | "INVENTORY_EXPORT_DOWNLOAD_REQUESTED" | "UUTE_BASELINE_IMPORTED" | "UUTE_OPERATIONAL_PROFILE_CHANGED" | "OPERATIONAL_DICTIONARY_CHANGED" | "ISSUE_CREATED" | "ISSUE_UPDATED" | "ISSUE_STATE_CHANGED" | "ISSUE_COMMENT_ADDED" | "SHEET_SHADOW_CONFLICT_RESOLVED";
                 actor?: "ME" | "UNKNOWN";
                 precision?: "EXACT" | "OBSERVATION_ONLY";
                 from?: string;

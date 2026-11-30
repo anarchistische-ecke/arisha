@@ -498,6 +498,12 @@ test.describe.serial('real backend authentication', () => {
     })
     expect(inserted.status()).toBe(200)
     expect((await inserted.json()).states.BASE_AHEAD).toBe(11)
+    const refused = await page.request.post('/api/v1/administration/sheets/shadow/conflicts/2/resolution', {
+      headers: { 'X-XSRF-TOKEN': csrf },
+      data: { choice: 'KEEP_APPLICATION', expectedVersion: profile.version, reason: 'Verification gate keeps resolution off' },
+    })
+    expect(refused.status()).toBe(404)
+    expect((await refused.json()).code).toBe('SHEET_SHADOW_RESOLUTION_DISABLED')
 
     let requested = 0
     page.on('request', request => {
@@ -516,7 +522,7 @@ test.describe.serial('real backend authentication', () => {
     await expect(review.getByText('Пустая строка', { exact: true })).toBeVisible()
     expect(await review.locator('details[open] pre').first().textContent()).toBe('  =1+1  ')
     await review.scrollIntoViewIfNeeded()
-    await testInfo.attach('sheet-conflict-review', { body: await review.screenshot(), contentType: 'image/png' })
+    await review.screenshot({ path: testInfo.outputPath('sheet-conflict-review.png') })
 
     await review.getByRole('button', { name: 'Следующая' }).click()
     await expect(review.getByText(/Строка журнала 12 · УУТЭ/)).toBeVisible()

@@ -921,6 +921,33 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
+  /administration/sheets/shadow/conflicts/{logRow}/resolution:
+    post:
+      operationId: resolveSheetShadowConflict
+      description: Records one audited staging decision using the current application version. An exact retry by the same administrator returns the committed receipt.
+      parameters:
+        - name: logRow
+          in: path
+          required: true
+          schema: { type: integer, minimum: 2, maximum: 100001 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SheetShadowResolutionRequest' }
+      responses:
+        '200':
+          description: Recorded staging decision
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SheetShadowResolution' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '413': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
   /administration/integration-health:
     get:
       operationId: getIntegrationHealth
@@ -1432,7 +1459,7 @@ paths:
           schema: { type: string, enum: [APPLICATION, VZLJOT_EXTERNAL] }
         - in: query
           name: eventType
-          schema: { type: string, enum: [SOURCE_FIRST_OBSERVED, SOURCE_CHANGED, SOURCE_NO_LONGER_OBSERVED, SOURCE_REOBSERVED, SAVED_VIEW_CREATED, SAVED_VIEW_UPDATED, SAVED_VIEW_DELETED, SAVED_VIEW_DEFAULT_CLEARED, READING_EXPORT_REQUESTED, READING_EXPORT_SUCCEEDED, READING_EXPORT_FAILED, READING_EXPORT_CANCELLED, READING_EXPORT_DOWNLOAD_REQUESTED, DEVICE_LIST_EXPORT_DOWNLOADED, INVENTORY_EXPORT_REQUESTED, INVENTORY_EXPORT_SUCCEEDED, INVENTORY_EXPORT_FAILED, INVENTORY_EXPORT_CANCELLED, INVENTORY_EXPORT_DOWNLOAD_REQUESTED, UUTE_BASELINE_IMPORTED, UUTE_OPERATIONAL_PROFILE_CHANGED, OPERATIONAL_DICTIONARY_CHANGED, ISSUE_CREATED, ISSUE_UPDATED, ISSUE_STATE_CHANGED, ISSUE_COMMENT_ADDED] }
+          schema: { type: string, enum: [SOURCE_FIRST_OBSERVED, SOURCE_CHANGED, SOURCE_NO_LONGER_OBSERVED, SOURCE_REOBSERVED, SAVED_VIEW_CREATED, SAVED_VIEW_UPDATED, SAVED_VIEW_DELETED, SAVED_VIEW_DEFAULT_CLEARED, READING_EXPORT_REQUESTED, READING_EXPORT_SUCCEEDED, READING_EXPORT_FAILED, READING_EXPORT_CANCELLED, READING_EXPORT_DOWNLOAD_REQUESTED, DEVICE_LIST_EXPORT_DOWNLOADED, INVENTORY_EXPORT_REQUESTED, INVENTORY_EXPORT_SUCCEEDED, INVENTORY_EXPORT_FAILED, INVENTORY_EXPORT_CANCELLED, INVENTORY_EXPORT_DOWNLOAD_REQUESTED, UUTE_BASELINE_IMPORTED, UUTE_OPERATIONAL_PROFILE_CHANGED, OPERATIONAL_DICTIONARY_CHANGED, ISSUE_CREATED, ISSUE_UPDATED, ISSUE_STATE_CHANGED, ISSUE_COMMENT_ADDED, SHEET_SHADOW_CONFLICT_RESOLVED] }
         - in: query
           name: actor
           schema: { type: string, enum: [ME, UNKNOWN] }
@@ -2349,6 +2376,37 @@ components:
           oneOf:
             - $ref: '#/components/schemas/SheetShadowApplicationValue'
             - type: 'null'
+        resolution:
+          oneOf:
+            - $ref: '#/components/schemas/SheetShadowResolution'
+            - type: 'null'
+    SheetShadowResolutionChoice:
+      type: string
+      enum: [KEEP_APPLICATION, USE_SHEET, USE_CORRECTED]
+    SheetShadowResolutionRequest:
+      type: object
+      required: [choice, expectedVersion, reason]
+      additionalProperties: false
+      properties:
+        choice: { $ref: '#/components/schemas/SheetShadowResolutionChoice' }
+        expectedVersion: { type: integer, minimum: 0 }
+        reason: { type: string, minLength: 1, maxLength: 2000 }
+        correctedValue:
+          description: Required only with USE_CORRECTED. Null explicitly clears an optional field through the domain validator.
+          anyOf:
+            - type: [string, number, boolean, 'null']
+            - type: array
+              items: { type: string }
+    SheetShadowResolution:
+      type: object
+      required: [choice, versionBefore, versionAfter, resolvedBy, resolvedAt, historyEventId]
+      properties:
+        choice: { $ref: '#/components/schemas/SheetShadowResolutionChoice' }
+        versionBefore: { type: integer, minimum: 0 }
+        versionAfter: { type: integer, minimum: 0 }
+        resolvedBy: { type: string, format: uuid }
+        resolvedAt: { type: string, format: date-time }
+        historyEventId: { type: string, format: uuid }
     SheetShadowApplicationValue:
       type: object
       required: [version, editable, value, updatedBy, updatedAt]

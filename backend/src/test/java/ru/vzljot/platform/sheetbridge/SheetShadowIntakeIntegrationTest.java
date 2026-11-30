@@ -40,6 +40,7 @@ import tools.jackson.databind.node.ArrayNode;
 @SpringBootTest(properties = {
     "app.sheet-shadow.enabled=true", "app.sheet-shadow.workbook-id=synthetic-stage-workbook",
     "app.sheet-shadow.event-tab-id=123", "app.sheet-shadow.uute-tab-id=0", "app.sheet-shadow.issue-tab-id=5",
+    "app.sheet-shadow.resolution-enabled=true",
     "app.operations.sampling-enabled=false", "app.bootstrap-admin.enabled=false",
     "spring.flyway.locations=classpath:db/migration,classpath:db/devmigration"
 })
@@ -82,7 +83,7 @@ class SheetShadowIntakeIntegrationTest {
 
     @BeforeEach
     void reset() {
-        jdbc.execute("TRUNCATE sheet_shadow_observation,sheet_shadow_checkpoint");
+        jdbc.execute("TRUNCATE sheet_shadow_resolution,sheet_shadow_observation,sheet_shadow_checkpoint");
     }
 
     @AfterAll
@@ -241,6 +242,97 @@ class SheetShadowIntakeIntegrationTest {
             .andExpect(status().isUnprocessableContent());
         mvc.perform(get(PATH + "/conflicts").with(authentication(actor(RoleCode.VIEWER))))
             .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void appliesExactSheetTextOnceWithExpectedVersionAndAuditedReceipt() throws Exception {
+        var target = jdbc.queryForObject("""
+            SELECT id FROM uute_binding WHERE active AND review_state='REVIEWED' ORDER BY id OFFSET 1 LIMIT 1
+            """, UUID.class);
+        int version = jdbc.queryForObject("SELECT version FROM uute_binding WHERE id=?", Integer.class, target);
+        var incoming = event(target, version + 1, " 007 ");
+        incoming.set(15, json.valueToTree("EDIT_EVENT"));
+        send(2, incoming, event(target, version, "matching")).andExpect(status().isOk());
+        var decision = decision("USE_SHEET", version);
+        mvc.perform(post(PATH + "/conflicts/2/resolution").contentType(MediaType.APPLICATION_JSON)
+                .content(decision.toString()).with(authentication(actor(RoleCode.ADMINISTRATOR))))
+            .andExpect(status().isForbidden());
+        mvc.perform(post(PATH + "/conflicts/2/resolution").contentType(MediaType.APPLICATION_JSON)
+                .content(decision.toString()).with(authentication(actor(RoleCode.VIEWER))).with(csrf()))
+            .andExpect(status().isForbidden());
+        resolve(2, decision("USE_SHEET", version + 1)).andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("SHEET_SHADOW_VERSION_CONFLICT"));
+        resolve(3, decision).andExpect(status().isNotFound());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM sheet_shadow_resolution", Long.class)).isZero();
+
+        var receipt = resolve(2, decision).andExpect(status().isOk())
+            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(jsonPath("$.versionBefore").value(version))
+            .andExpect(jsonPath("$.versionAfter").value(version + 1))
+            .andExpect(jsonPath("$.resolvedBy").value(USER.toString()))
+            .andReturn().getResponse().getContentAsString();
+        assertThat(resolve(2, decision).andExpect(status().isOk()).andReturn()
+            .getResponse().getContentAsString()).isEqualTo(receipt);
+        resolve(2, decision("KEEP_APPLICATION", version + 1)).andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("SHEET_SHADOW_ALREADY_RESOLVED"));
+        var auditId = UUID.fromString(json.readTree(receipt).path("historyEventId").asText());
+        assertThat(jdbc.queryForObject("""
+            SELECT after_values->>'accessNotes' FROM change_event
+            WHERE id=? AND actor_user_id=? AND event_type='SHEET_SHADOW_CONFLICT_RESOLVED'
+                AND metadata->>'sheetEventId'=?
+            """, String.class, auditId, USER, incoming.path(1).asText())).isEqualTo(" 007 ");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM outbox_event WHERE payload->>'changeEventId'=?",
+            Long.class, auditId.toString())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT version FROM uute_binding WHERE id=?", Integer.class, target))
+            .isEqualTo(version + 1);
+        mvc.perform(get(PATH + "/conflicts").with(authentication(actor(RoleCode.ADMINISTRATOR))))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].resolution.historyEventId").value(auditId.toString()));
+        mvc.perform(get("/api/v1/history").param("eventType", "SHEET_SHADOW_CONFLICT_RESOLVED")
+                .param("entityId", target.toString()).with(authentication(actor(RoleCode.ADMINISTRATOR))))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].id").value(auditId.toString()))
+            .andExpect(jsonPath("$.items[0].afterValues.accessNotes").value(" 007 "))
+            .andExpect(jsonPath("$.items[0].details.reason").value("Reviewed against staging evidence"))
+            .andExpect(jsonPath("$.items[0].details.sheetEventId").doesNotExist());
+    }
+
+    @Test
+    void validatesTypedCorrectionAndKeepsApplicationWithoutASecondIssueEdit() throws Exception {
+        var issue = UUID.randomUUID();
+        jdbc.update("""
+            INSERT INTO issue(id,uute_binding_id,state,field_values,detected_at,origin,version,created_at,updated_at)
+            VALUES (?,?,'OPEN','{"description":"existing issue","priority":"NORMAL"}',now(),'IMPORT',3,now(),now())
+            """, issue, binding);
+        var formula = event(issue, 2, "=1+1");
+        formula.set(4, json.valueToTree(5));
+        formula.set(6, json.valueToTree("description"));
+        formula.set(15, json.valueToTree("CELL_FORMULA"));
+        var second = formula.deepCopy();
+        second.set(1, json.valueToTree(UUID.randomUUID()));
+        send(2, formula, second).andExpect(status().isOk());
+        resolve(2, decision("USE_SHEET", 3)).andExpect(status().isUnprocessableContent())
+            .andExpect(jsonPath("$.code").value("SHEET_SHADOW_CORRECTION_REQUIRED"));
+        resolve(2, decision("USE_CORRECTED", 3).put("correctedValue", 17))
+            .andExpect(status().isUnprocessableContent());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM sheet_shadow_resolution", Long.class)).isZero();
+        resolve(2, decision("USE_CORRECTED", 3).put("correctedValue", "reviewed issue description"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.versionAfter").value(4));
+        resolve(3, decision("KEEP_APPLICATION", 4)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.versionBefore").value(4)).andExpect(jsonPath("$.versionAfter").value(4));
+        assertThat(jdbc.queryForObject("SELECT field_values->>'description' FROM issue WHERE id=?", String.class, issue))
+            .isEqualTo("reviewed issue description");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM issue_command WHERE issue_id=?", Long.class, issue))
+            .isEqualTo(1);
+    }
+
+    private tools.jackson.databind.node.ObjectNode decision(String choice, int version) {
+        return json.createObjectNode().put("choice", choice).put("expectedVersion", version)
+            .put("reason", "Reviewed against staging evidence");
+    }
+
+    private org.springframework.test.web.servlet.ResultActions resolve(int logRow, tools.jackson.databind.JsonNode decision)
+            throws Exception {
+        return mvc.perform(post(PATH + "/conflicts/{row}/resolution", logRow).contentType(MediaType.APPLICATION_JSON)
+            .content(decision.toString()).with(authentication(actor(RoleCode.ADMINISTRATOR))).with(csrf()));
     }
 
     private ArrayNode event(UUID id, int version, String value) {

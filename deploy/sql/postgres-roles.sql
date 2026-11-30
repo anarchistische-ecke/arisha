@@ -38,6 +38,8 @@ SELECT 'REVOKE DELETE, TRUNCATE ON public.issue FROM vzljot_runtime'
 WHERE to_regclass('public.issue') IS NOT NULL \gexec
 SELECT 'REVOKE UPDATE, DELETE, TRUNCATE ON public.sheet_shadow_observation FROM vzljot_runtime'
 WHERE to_regclass('public.sheet_shadow_observation') IS NOT NULL \gexec
+SELECT 'REVOKE UPDATE, DELETE, TRUNCATE ON public.sheet_shadow_resolution FROM vzljot_runtime'
+WHERE to_regclass('public.sheet_shadow_resolution') IS NOT NULL \gexec
 SELECT 'REVOKE DELETE, TRUNCATE ON public.sheet_shadow_checkpoint FROM vzljot_runtime'
 WHERE to_regclass('public.sheet_shadow_checkpoint') IS NOT NULL \gexec
 -- Runtime must never rewrite migration history.

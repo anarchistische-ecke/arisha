@@ -37,10 +37,11 @@ def main(container):
         CREATE TABLE public.issue_command (id integer PRIMARY KEY);
         CREATE TABLE public.sheet_shadow_checkpoint (id integer PRIMARY KEY);
         CREATE TABLE public.sheet_shadow_observation (id integer PRIMARY KEY);
+        CREATE TABLE public.sheet_shadow_resolution (id integer PRIMARY KEY);
     ''', 'vzljot_migrator')
     sql((ROOT / 'deploy/sql/postgres-roles.sql').read_text())
     for table in ('uute_baseline_import', 'uute_baseline_import_row', 'uute_operational_command',
-                  'issue_comment','issue_transition','issue_command','sheet_shadow_observation'):
+                  'issue_comment','issue_transition','issue_command','sheet_shadow_observation','sheet_shadow_resolution'):
         sql(f'INSERT INTO public.{table} VALUES (1); SELECT id FROM public.{table}', 'vzljot_runtime')
         for operation in (f'UPDATE public.{table} SET id=id WHERE false',
                           f'DELETE FROM public.{table} WHERE false', f'TRUNCATE public.{table}'):

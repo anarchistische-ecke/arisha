@@ -3,8 +3,9 @@
 The edit trigger records observations in a copied workbook. The staging intake
 keeps the event-log checkpoint and classifies each observation against the
 application's current version. An administrator can review flagged observations
-and the current application field values. Applying field updates, projection,
-audited conflict resolution and reconciliation remain open.
+and the current application field values. A separate staging switch enables
+audited decisions through the application API. Decision controls, Sheet
+projection and reconciliation remain open.
 
 ## Prepare the staging workbook
 
@@ -147,6 +148,28 @@ field value, version and available record update metadata come from one
 database snapshot for each page. Sheet actor details appear only when actor
 email collection is enabled. Matching and duplicate observations are omitted.
 Keep responses in restricted staging storage.
+
+## Record a decision through the staging API
+
+Enable `SHEET_SHADOW_RESOLUTION_ENABLED=true` on the isolated staging app
+alongside the existing staging intake settings. The resolution switch
+defaults to off. Use an administrator session and its CSRF header to post
+to `/api/v1/administration/sheets/shadow/conflicts/{logRow}/resolution`.
+Include the `expectedVersion` from the current application evidence and
+the administrator's `reason`. Supply one `choice`.
+
+- `KEEP_APPLICATION` records the decision and keeps the field as it stands.
+- `USE_SHEET` applies a directly captured, nonblank plain-text edit to an
+  editable text field. A formula, display-only value or typed field requires
+  a corrected value or a decision to keep the application value.
+- `USE_CORRECTED` takes a typed `correctedValue` and uses the normal profile
+  or issue validator. Send explicit JSON `null` to clear an optional field.
+
+A stale application version rejects the decision. Reload the journal and
+review the changed value before trying again. An exact retry by the same
+administrator returns the existing receipt. The journal shows the receipt
+and History shows the decision and its reason. The command does not write
+to Google Sheets.
 
 Run the offline capture checks with
 `node --test tools/sheets/test_capture.mjs`. These checks stub Google

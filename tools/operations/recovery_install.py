@@ -202,12 +202,14 @@ def role_boundary(root):
         AND has_table_privilege('vzljot_runtime','public.change_event','INSERT')
         AND NOT has_table_privilege('vzljot_runtime','public.change_event','UPDATE,DELETE,TRUNCATE')
         AND NOT EXISTS(SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
-            WHERE n.nspname='public' AND c.relname IN ('uute_baseline_import','uute_baseline_import_row','uute_operational_command','issue_comment','issue_transition','issue_command')
+            WHERE n.nspname='public' AND c.relname IN ('uute_baseline_import','uute_baseline_import_row',
+                'uute_operational_command','issue_comment','issue_transition','issue_command',
+                'sheet_shadow_observation','sheet_shadow_resolution')
             AND (NOT has_table_privilege('vzljot_runtime',c.oid,'SELECT')
                 OR NOT has_table_privilege('vzljot_runtime',c.oid,'INSERT')
                 OR has_table_privilege('vzljot_runtime',c.oid,'UPDATE,DELETE,TRUNCATE')))
         AND NOT EXISTS(SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
-            WHERE n.nspname='public' AND c.relname='issue'
+            WHERE n.nspname='public' AND c.relname IN ('issue','sheet_shadow_checkpoint')
             AND (NOT has_table_privilege('vzljot_runtime',c.oid,'SELECT')
                  OR NOT has_table_privilege('vzljot_runtime',c.oid,'INSERT')
                  OR NOT has_table_privilege('vzljot_runtime',c.oid,'UPDATE')

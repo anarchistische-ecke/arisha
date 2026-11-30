@@ -8,6 +8,7 @@ const eventLabels: Record<string, string> = {
   ISSUE_CREATED: 'Неисправность создана', ISSUE_UPDATED: 'Неисправность изменена', ISSUE_STATE_CHANGED: 'Состояние неисправности изменено', ISSUE_COMMENT_ADDED: 'Добавлена запись в журнал неисправности',
   UUTE_OPERATIONAL_PROFILE_CHANGED: 'Операционный профиль УУТЭ изменён', OPERATIONAL_DICTIONARY_CHANGED: 'Операционный справочник изменён',
   UUTE_BASELINE_IMPORTED: 'УУТЭ добавлен из проверенного реестра',
+  SHEET_SHADOW_CONFLICT_RESOLVED: 'Принято решение по конфликту Google Таблиц',
   SOURCE_FIRST_OBSERVED: 'Первое наблюдение прибора', SOURCE_CHANGED: 'Обнаружено изменение прибора',
   SOURCE_NO_LONGER_OBSERVED: 'Прибор больше не наблюдается', SOURCE_REOBSERVED: 'Прибор снова наблюдается',
   SAVED_VIEW_CREATED: 'Представление сохранено', SAVED_VIEW_UPDATED: 'Представление изменено',

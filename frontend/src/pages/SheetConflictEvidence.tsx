@@ -18,8 +18,15 @@ const valueSourceLabels: Record<Conflict['incomingValueSource'], string> = {
   CELL_FORMULA: 'Текст формулы',
 }
 
+const resolutionLabels: Record<components['schemas']['SheetShadowResolutionChoice'], string> = {
+  KEEP_APPLICATION: 'Сохранено значение приложения',
+  USE_SHEET: 'Принято значение таблицы',
+  USE_CORRECTED: 'Принято уточнённое значение',
+}
+
 export function SheetConflictEvidence({ conflict }: { conflict: Conflict }) {
   const app = conflict.currentApplication
+  const resolution = conflict.resolution
   return <details className="sheet-conflict-evidence">
     <summary>
       Строка журнала {conflict.logRow} · {conflict.targetKind === 'UUTE' ? 'УУТЭ' : 'Неисправность'} · {conflict.fieldCode} · {issueLabels[conflict.stateAtIntake]}
@@ -57,6 +64,13 @@ export function SheetConflictEvidence({ conflict }: { conflict: Conflict }) {
         </> : <p>Запись недоступна</p>}
       </div>
     </div>
+    {resolution && <dl className="health-facts">
+      <div><dt>Решение</dt><dd>{resolutionLabels[resolution.choice]}</dd></div>
+      <div><dt>Версии до и после решения</dt><dd>{resolution.versionBefore} → {resolution.versionAfter}</dd></div>
+      <div><dt>Решение принято</dt><dd>{healthTime(resolution.resolvedAt)}</dd></div>
+      <div><dt>ID администратора</dt><dd>{resolution.resolvedBy}</dd></div>
+      <div><dt>ID записи в истории</dt><dd>{resolution.historyEventId}</dd></div>
+    </dl>}
   </details>
 }
 

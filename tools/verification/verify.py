@@ -68,7 +68,8 @@ def main():
     browser_password = secrets.token_urlsafe(30)
     env.update(TEST_POSTGRES_USER='vzljot_verify', TEST_POSTGRES_PASSWORD=password,
                POSTGRES_USER='vzljot_verify', POSTGRES_PASSWORD=password,
-               SPRING_PROFILES_ACTIVE='verification', VZLJOT_READ_ENABLED='false', VZLJOT_SQL_ENABLED='false', VZLJOT_PILOT_ENABLED='false', GOOGLE_SHEETS_ENABLED='false', SHEET_SHADOW_ENABLED='false',
+               SPRING_PROFILES_ACTIVE='verification', VZLJOT_READ_ENABLED='false', VZLJOT_SQL_ENABLED='false', VZLJOT_PILOT_ENABLED='false', GOOGLE_SHEETS_ENABLED='false',
+               SHEET_SHADOW_ENABLED='false', SHEET_SHADOW_RESOLUTION_ENABLED='false',
                BOOTSTRAP_ADMIN_ENABLED='false', E2E_USERNAME='verification_admin', E2E_PASSWORD=browser_password,
                E2E_OUTPUT_DIRECTORY=str(directory / 'browser-results'))
     app = None
