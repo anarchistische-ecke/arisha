@@ -899,6 +899,28 @@ paths:
         '413': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
+  /administration/sheets/shadow/conflicts:
+    get:
+      operationId: listSheetShadowConflicts
+      description: Lists staging observations flagged at intake for the configured workbook and event tab. Current application fields are read when each page is requested. Matching and duplicate observations are omitted.
+      parameters:
+        - name: afterLogRow
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100001, default: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 25, default: 10 }
+      responses:
+        '200':
+          description: Administrator-only conflict observations and current application evidence
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SheetShadowConflictPage' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
   /administration/integration-health:
     get:
       operationId: getIntegrationHealth
@@ -2288,6 +2310,55 @@ components:
         states:
           type: object
           additionalProperties: { type: integer, minimum: 1, maximum: 500 }
+    SheetShadowConflictPage:
+      type: object
+      required: [items, nextAfterLogRow]
+      properties:
+        items:
+          type: array
+          maxItems: 25
+          items: { $ref: '#/components/schemas/SheetShadowConflict' }
+        nextAfterLogRow: { type: [integer, 'null'], minimum: 2, maximum: 100001 }
+    SheetShadowConflict:
+      type: object
+      required: [logRow, eventId, targetKind, stateAtIntake, sourceTabId, sourceRow, sourceColumn, recordId, fieldCode, baseVersion, versionAtIntake, oldValueKnown, oldRawValue, incomingRawValue, incomingValueSource, observedAt, ingestedAt, sheetActorEmail, currentApplication]
+      properties:
+        logRow: { type: integer, minimum: 2 }
+        eventId: { type: string, format: uuid }
+        targetKind: { type: string, enum: [UUTE, ISSUE] }
+        stateAtIntake:
+          type: string
+          enum: [STALE_BASE, BASE_AHEAD, TARGET_MISSING, TARGET_NOT_EDITABLE, UNBOUND, FORMULA]
+        sourceTabId: { type: integer, minimum: 0 }
+        sourceRow: { type: integer, minimum: 2 }
+        sourceColumn: { type: integer, minimum: 1 }
+        recordId: { type: [string, 'null'], format: uuid }
+        fieldCode: { type: string }
+        baseVersion: { type: [integer, 'null'], minimum: 0 }
+        versionAtIntake: { type: [integer, 'null'], minimum: 0 }
+        oldValueKnown: { type: boolean }
+        oldRawValue:
+          type: [string, 'null']
+          description: Prior Sheet cell value as captured by Google. Null when unavailable.
+        incomingRawValue: { type: string }
+        incomingValueSource: { type: string, enum: [EDIT_EVENT, CELL_DISPLAY, CELL_FORMULA] }
+        observedAt: { type: string, format: date-time }
+        ingestedAt: { type: string, format: date-time }
+        sheetActorEmail: { type: [string, 'null'] }
+        currentApplication:
+          oneOf:
+            - $ref: '#/components/schemas/SheetShadowApplicationValue'
+            - type: 'null'
+    SheetShadowApplicationValue:
+      type: object
+      required: [version, editable, value, updatedBy, updatedAt]
+      properties:
+        version: { type: integer, minimum: 0 }
+        editable: { type: boolean }
+        value:
+          description: Typed current value for the named field, or null when unset.
+        updatedBy: { type: [string, 'null'], format: uuid }
+        updatedAt: { type: [string, 'null'], format: date-time }
     InventoryExportRequest:
       type: object
       required: [mode]

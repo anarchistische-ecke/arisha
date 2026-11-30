@@ -28,6 +28,8 @@ class SheetShadowControllerTest {
         });
         assertThatThrownBy(() -> controller.ingest(null, 2, request))
             .isInstanceOfSatisfying(ApiException.class, error -> assertThat(error.status()).isEqualTo(HttpStatus.NOT_FOUND));
+        assertThatThrownBy(() -> controller.conflicts(1, 10))
+            .isInstanceOfSatisfying(ApiException.class, error -> assertThat(error.code()).isEqualTo("SHEET_SHADOW_DISABLED"));
         verifyNoInteractions(request);
     }
 

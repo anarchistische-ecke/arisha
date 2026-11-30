@@ -4,8 +4,10 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.dao.DataAccessException;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.transaction.TransactionException;
@@ -38,6 +40,17 @@ class SheetShadowController {
         try {
             return intake().status();
         } catch (DataAccessException unavailable) {
+            throw unavailable();
+        }
+    }
+
+    @GetMapping("/conflicts")
+    public ResponseEntity<SheetShadowIntake.ConflictPage> conflicts(
+            @RequestParam(defaultValue = "1") int afterLogRow, @RequestParam(defaultValue = "10") int limit) {
+        try {
+            return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(intake().conflicts(afterLogRow, limit));
+        } catch (DataAccessException | TransactionException | JacksonException unavailable) {
             throw unavailable();
         }
     }

@@ -2,8 +2,9 @@
 
 The edit trigger records observations in a copied workbook. The staging intake
 keeps the event-log checkpoint and classifies each observation against the
-application's current version. PostgreSQL field updates, projection, conflict
-resolution and reconciliation remain separate delivery steps.
+application's current version. An administrator can review flagged observations
+and the current application field values. Applying field updates, projection,
+audited conflict resolution and reconciliation remain open.
 
 ## Prepare the staging workbook
 
@@ -124,6 +125,22 @@ An exact replay or duplicate event ID with the same content is safe. A gap
 or changed event fails the entire request and leaves the checkpoint intact.
 Each staging log retains up to 100,000 observations and 64 MiB of normalized
 payload. Keep the workbook intact for reconciliation.
+
+## Review flagged observations
+
+With an authenticated administrator session, request
+`GET /api/v1/administration/sheets/shadow/conflicts`. The endpoint returns up
+to 10 observations by default and accepts `limit` from 1 to 25. Continue
+with `afterLogRow` set to the returned `nextAfterLogRow`. A null continuation
+indicates the end of the current results.
+
+Each entry identifies the source cell, record and field. It shows the event's
+base version, prior Sheet cell value when captured, incoming value and the
+application version recorded at intake when available. The current application
+field value, version and available record update metadata come from one
+database snapshot for each page. Sheet actor details appear only when actor
+email collection is enabled. Matching and duplicate observations are omitted.
+Keep responses in restricted staging storage.
 
 Run the offline capture checks with
 `node --test tools/sheets/test_capture.mjs`. These checks stub Google

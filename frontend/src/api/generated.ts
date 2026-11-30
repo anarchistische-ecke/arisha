@@ -591,6 +591,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/administration/sheets/shadow/conflicts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Lists staging observations flagged at intake for the configured workbook and event tab. Current application fields are read when each page is requested. Matching and duplicate observations are omitted. */
+        get: operations["listSheetShadowConflicts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/administration/integration-health": {
         parameters: {
             query?: never;
@@ -1698,6 +1715,49 @@ export interface components {
             states: {
                 [key: string]: number;
             };
+        };
+        SheetShadowConflictPage: {
+            items: components["schemas"]["SheetShadowConflict"][];
+            nextAfterLogRow: number | null;
+        };
+        SheetShadowConflict: {
+            logRow: number;
+            /** Format: uuid */
+            eventId: string;
+            /** @enum {string} */
+            targetKind: "UUTE" | "ISSUE";
+            /** @enum {string} */
+            stateAtIntake: "STALE_BASE" | "BASE_AHEAD" | "TARGET_MISSING" | "TARGET_NOT_EDITABLE" | "UNBOUND" | "FORMULA";
+            sourceTabId: number;
+            sourceRow: number;
+            sourceColumn: number;
+            /** Format: uuid */
+            recordId: string | null;
+            fieldCode: string;
+            baseVersion: number | null;
+            versionAtIntake: number | null;
+            oldValueKnown: boolean;
+            /** @description Prior Sheet cell value as captured by Google. Null when unavailable. */
+            oldRawValue: string | null;
+            incomingRawValue: string;
+            /** @enum {string} */
+            incomingValueSource: "EDIT_EVENT" | "CELL_DISPLAY" | "CELL_FORMULA";
+            /** Format: date-time */
+            observedAt: string;
+            /** Format: date-time */
+            ingestedAt: string;
+            sheetActorEmail: string | null;
+            currentApplication: components["schemas"]["SheetShadowApplicationValue"] | null;
+        };
+        SheetShadowApplicationValue: {
+            version: number;
+            editable: boolean;
+            /** @description Typed current value for the named field, or null when unset. */
+            value: unknown;
+            /** Format: uuid */
+            updatedBy: string | null;
+            /** Format: date-time */
+            updatedAt: string | null;
         };
         /** @description SELECTED requires 1–500 different deviceIds and no filters/order. FILTERED accepts the registry filters/order and no selected IDs. All filters use the same semantics as the device registry. */
         InventoryExportRequest: {
@@ -3674,6 +3734,34 @@ export interface operations {
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
             413: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    listSheetShadowConflicts: {
+        parameters: {
+            query?: {
+                afterLogRow?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Administrator-only conflict observations and current application evidence */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetShadowConflictPage"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
             422: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
         };

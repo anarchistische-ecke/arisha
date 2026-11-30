@@ -1,11 +1,13 @@
 package ru.vzljot.platform.sheetbridge;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -170,13 +172,73 @@ class SheetShadowIntakeIntegrationTest {
         stale.set(4, json.valueToTree(5));
         stale.set(6, json.valueToTree("description"));
         send(2, stale).andExpect(status().isOk()).andExpect(jsonPath("$.states.STALE_BASE").value(1));
-        jdbc.update("UPDATE issue SET state='CANCELLED',version=4 WHERE id=?", issue);
+        jdbc.update("""
+            UPDATE issue SET state='CANCELLED',version=4,updated_by=?,
+                field_values='{"description":"updated in app","priority":"NORMAL"}' WHERE id=?
+            """, USER, issue);
         var terminal = event(issue, 4, "terminal edit");
         terminal.set(4, json.valueToTree(5));
         terminal.set(6, json.valueToTree("description"));
         send(3, terminal).andExpect(status().isOk()).andExpect(jsonPath("$.states.TARGET_NOT_EDITABLE").value(1));
+        mvc.perform(get(PATH + "/conflicts").with(authentication(actor(RoleCode.ADMINISTRATOR))))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.items[0].stateAtIntake").value("STALE_BASE"))
+            .andExpect(jsonPath("$.items[0].baseVersion").value(2))
+            .andExpect(jsonPath("$.items[0].versionAtIntake").value(3))
+            .andExpect(jsonPath("$.items[0].currentApplication.version").value(4))
+            .andExpect(jsonPath("$.items[0].currentApplication.value").value("updated in app"))
+            .andExpect(jsonPath("$.items[0].currentApplication.updatedBy").value(USER.toString()))
+            .andExpect(jsonPath("$.items[0].currentApplication.editable").value(false))
+            .andExpect(jsonPath("$.items[1].stateAtIntake").value("TARGET_NOT_EDITABLE"));
         assertThat(jdbc.queryForObject("SELECT field_values->>'description' FROM issue WHERE id=?", String.class, issue))
-            .isEqualTo("seed issue");
+            .isEqualTo("updated in app");
+    }
+
+    @Test
+    void pagesConflictsWithExactValuesOnlyWithinTheConfiguredWorkbookAndEventTab() throws Exception {
+        int version = jdbc.queryForObject("SELECT version FROM uute_binding WHERE id=?", Integer.class, binding);
+        var ahead = event(binding, version + 1, " 007 ");
+        ahead.set(13, json.valueToTree(true));
+        var missing = event(UUID.randomUUID(), 0, "missing");
+        send(2, event(binding, version, "matching"), ahead, ahead, missing).andExpect(status().isOk());
+        jdbc.update("""
+            INSERT INTO sheet_shadow_checkpoint(workbook_id,event_tab_id)
+            VALUES ('other-workbook',123),('synthetic-stage-workbook',999)
+            """);
+        jdbc.update("""
+            INSERT INTO sheet_shadow_observation
+            SELECT checkpoint.workbook_id, checkpoint.event_tab_id, 2, observation.event_id,
+                observation.payload_sha256, observation.payload, observation.target_kind, observation.state,
+                observation.current_version, observation.ingested_at, observation.ingested_by
+            FROM sheet_shadow_checkpoint checkpoint CROSS JOIN sheet_shadow_observation observation
+            WHERE (checkpoint.event_tab_id=999 OR checkpoint.workbook_id='other-workbook')
+                AND observation.log_row=3
+            """);
+
+        mvc.perform(get(PATH + "/conflicts").param("limit", "1").with(authentication(actor(RoleCode.ADMINISTRATOR))))
+            .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(jsonPath("$.items.length()").value(1))
+            .andExpect(jsonPath("$.items[0].logRow").value(3))
+            .andExpect(jsonPath("$.items[0].recordId").value(binding.toString()))
+            .andExpect(jsonPath("$.items[0].stateAtIntake").value("BASE_AHEAD"))
+            .andExpect(jsonPath("$.items[0].oldValueKnown").value(true))
+            .andExpect(jsonPath("$.items[0].oldRawValue").value(""))
+            .andExpect(jsonPath("$.items[0].incomingRawValue").value(" 007 "))
+            .andExpect(jsonPath("$.items[0].currentApplication.version").value(version))
+            .andExpect(jsonPath("$.nextAfterLogRow").value(3));
+        mvc.perform(get(PATH + "/conflicts").param("afterLogRow", "3")
+                .with(authentication(actor(RoleCode.ADMINISTRATOR))))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1))
+            .andExpect(jsonPath("$.items[0].logRow").value(5))
+            .andExpect(jsonPath("$.items[0].stateAtIntake").value("TARGET_MISSING"))
+            .andExpect(jsonPath("$.items[0].versionAtIntake").value(nullValue()))
+            .andExpect(jsonPath("$.items[0].oldRawValue").value(nullValue()))
+            .andExpect(jsonPath("$.items[0].currentApplication").value(nullValue()))
+            .andExpect(jsonPath("$.nextAfterLogRow").value(nullValue()));
+        mvc.perform(get(PATH + "/conflicts").param("limit", "26").with(authentication(actor(RoleCode.ADMINISTRATOR))))
+            .andExpect(status().isUnprocessableContent());
+        mvc.perform(get(PATH + "/conflicts").with(authentication(actor(RoleCode.VIEWER))))
+            .andExpect(status().isForbidden());
     }
 
     private ArrayNode event(UUID id, int version, String value) {

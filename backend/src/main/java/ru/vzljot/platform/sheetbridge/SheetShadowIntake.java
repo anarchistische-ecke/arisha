@@ -1,11 +1,14 @@
 package ru.vzljot.platform.sheetbridge;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
@@ -14,6 +17,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import ru.vzljot.platform.common.ApiException;
 import ru.vzljot.platform.common.Sha256;
@@ -74,6 +78,23 @@ class SheetShadowIntake {
 
     public Checkpoint status() {
         return checkpoint(false);
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ, timeout = 15)
+    public ConflictPage conflicts(int afterLogRow, int limit) {
+        if (afterLogRow < 1 || afterLogRow > MAX_LOG_ROW || limit < 1 || limit > 25) {
+            throw invalid();
+        }
+        var rows = SheetShadowConflictRows.list(jdbc, json, workbookId, eventTabId, afterLogRow, limit + 1);
+        var items = rows.stream().limit(limit).map(row -> {
+            var event = row.event();
+            return new Conflict(row.logRow(), event.eventId(), row.kind(), row.state(), event.tabId(),
+                event.sourceRow(), event.sourceColumn(), event.recordId(), event.fieldCode(),
+                event.baseVersion(), row.versionAtIntake(), event.oldValueKnown(), event.oldRawValue(),
+                event.newRawValue(), event.newValueSource(), event.observedAt(), row.ingestedAt(),
+                allowActorEmail ? event.actorEmail() : null, applicationValue(row.kind(), event));
+        }).toList();
+        return new ConflictPage(items, rows.size() > limit ? items.getLast().logRow() : null);
     }
 
     @Transactional(timeout = 30)
@@ -190,6 +211,18 @@ class SheetShadowIntake {
             .orElse(new Current(null, false));
     }
 
+    private ApplicationValue applicationValue(Kind kind, SheetEditEvent event) {
+        if (event.recordId() == null) return null;
+        if (kind == Kind.UUTE) {
+            return profiles.find(event.recordId()).map(profile -> new ApplicationValue(profile.version(),
+                profile.editable(), profile.fields().get(event.fieldCode()), profile.updatedBy(), profile.updatedAt()))
+                .orElse(null);
+        }
+        return issues.find(event.recordId()).map(issue -> new ApplicationValue(issue.version(),
+            !IssuePolicy.terminal(issue.state()), issue.fields().get(event.fieldCode()), issue.updatedBy(), issue.updatedAt()))
+            .orElse(null);
+    }
+
     static ApiException invalid() {
         return new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "SHEET_SHADOW_INVALID",
             "Проверьте настройки стенда и формат событий Google Таблиц.");
@@ -216,6 +249,20 @@ class SheetShadowIntake {
 
     record Checkpoint(int lastLogRow, long retainedBytes) {}
     record IntakeResult(int lastLogRow, int ingestedRows, int replayedRows, Map<State, Integer> states) {}
+    @JsonInclude(JsonInclude.Include.ALWAYS)
+    record ConflictPage(List<Conflict> items, Integer nextAfterLogRow) {}
+    @JsonInclude(JsonInclude.Include.ALWAYS)
+    record Conflict(int logRow, UUID eventId, Kind targetKind, State stateAtIntake,
+        int sourceTabId, int sourceRow, int sourceColumn, UUID recordId, String fieldCode, Integer baseVersion,
+        Integer versionAtIntake, boolean oldValueKnown, String oldRawValue, String incomingRawValue,
+        SheetEditEvent.ValueSource incomingValueSource, Instant observedAt, Instant ingestedAt, String sheetActorEmail,
+        ApplicationValue currentApplication) {
+        @Override public String toString() { return "Conflict[logRow=" + logRow + "]"; }
+    }
+    @JsonInclude(JsonInclude.Include.ALWAYS)
+    record ApplicationValue(int version, boolean editable, JsonNode value, UUID updatedBy, Instant updatedAt) {
+        @Override public String toString() { return "ApplicationValue[version=" + version + "]"; }
+    }
     private record Observation(SheetEditEvent event, Kind kind, String payload, String hash) {}
     private record RecordKey(Kind kind, UUID id) {}
     private record Current(Integer version, boolean editable) {}
