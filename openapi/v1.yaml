@@ -948,6 +948,27 @@ paths:
         '413': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
+  /administration/sheets/shadow/projection/compare:
+    post:
+      operationId: compareSheetShadowProjection
+      description: Compares a bounded managed-cell sample from the configured staging workbook against a consistent application snapshot. Records and external sources are read only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SheetShadowProjectionSample' }
+      responses:
+        '200':
+          description: Stable record binding, version and managed-cell comparison
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SheetShadowProjectionComparison' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '413': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
   /administration/integration-health:
     get:
       operationId: getIntegrationHealth
@@ -2384,6 +2405,80 @@ components:
           type: array
           description: Choices allowed by the staging switch and the current record. The command revalidates these conditions.
           items: { $ref: '#/components/schemas/SheetShadowResolutionChoice' }
+    SheetShadowProjectionSample:
+      type: object
+      required: [workbookId, tabId, fieldCodes, rows]
+      additionalProperties: false
+      properties:
+        workbookId: { type: string, minLength: 10, maxLength: 128 }
+        tabId: { type: integer, minimum: 0 }
+        fieldCodes: { type: array, minItems: 1, maxItems: 24, uniqueItems: true, items: { type: string } }
+        rows:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: object
+            required: [row, recordId, version, cells]
+            additionalProperties: false
+            properties:
+              row: { type: integer, minimum: 2, maximum: 100001 }
+              recordId: { type: [string, 'null'], format: uuid }
+              version: { type: [integer, 'null'], minimum: 0 }
+              cells:
+                type: object
+                additionalProperties: { $ref: '#/components/schemas/SheetShadowObservedCell' }
+    SheetShadowObservedCell:
+      oneOf:
+        - type: 'null'
+        - type: object
+          required: [stringValue]
+          additionalProperties: false
+          properties:
+            stringValue: { type: string, maxLength: 50000 }
+        - type: object
+          required: [numberValue]
+          additionalProperties: false
+          properties:
+            numberValue: { type: number }
+        - type: object
+          required: [boolValue]
+          additionalProperties: false
+          properties:
+            boolValue: { type: boolean }
+        - type: object
+          required: [formulaValue]
+          additionalProperties: false
+          properties:
+            formulaValue: { type: string, maxLength: 50000, pattern: '^=' }
+    SheetShadowProjectionComparison:
+      type: object
+      required: [tabId, targetKind, rows]
+      properties:
+        tabId: { type: integer }
+        targetKind: { type: string, enum: [UUTE, ISSUE] }
+        rows:
+          type: array
+          items:
+            type: object
+            required: [row, recordId, sheetVersion, applicationVersion, state, cells]
+            properties:
+              row: { type: integer }
+              recordId: { type: [string, 'null'], format: uuid }
+              sheetVersion: { type: [integer, 'null'] }
+              applicationVersion: { type: [integer, 'null'] }
+              state:
+                type: string
+                enum: [UNBOUND, DUPLICATE_BINDING, TARGET_MISSING, TARGET_NOT_REVIEWED, VERSION_BEHIND, VERSION_AHEAD, VERSION_MATCH]
+              cells:
+                type: object
+                additionalProperties:
+                  type: object
+                  required: [state, observed, expected]
+                  properties:
+                    state: { type: string, enum: [MATCH, DIFFERENT, FORMULA, UNPROJECTABLE] }
+                    observed: { $ref: '#/components/schemas/SheetShadowObservedCell' }
+                    expected: { type: [string, number, 'null'] }
     SheetShadowResolutionChoice:
       type: string
       enum: [KEEP_APPLICATION, USE_SHEET, USE_CORRECTED]

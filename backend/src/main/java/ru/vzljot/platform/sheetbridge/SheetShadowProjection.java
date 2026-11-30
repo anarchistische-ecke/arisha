@@ -1,0 +1,161 @@
+package ru.vzljot.platform.sheetbridge;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.stereotype.Component;
+import ru.vzljot.platform.issues.IssueService;
+import ru.vzljot.platform.operations.OperationalDictionaryService;
+import ru.vzljot.platform.operations.OperationalProfileService;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+@Component
+class SheetShadowProjection {
+    private static final int MAX_ROWS = 100;
+    private static final int MAX_FIELDS = 24;
+    private final ObjectMapper json;
+    private final OperationalProfileService profiles;
+    private final IssueService issues;
+    private final OperationalDictionaryService dictionaries;
+
+    SheetShadowProjection(ObjectMapper json, OperationalProfileService profiles, IssueService issues,
+            OperationalDictionaryService dictionaries) {
+        this.json = json;
+        this.profiles = profiles;
+        this.issues = issues;
+        this.dictionaries = dictionaries;
+    }
+
+    Comparison compare(SheetShadowIntake.Kind kind, int tabId, JsonNode fields, JsonNode rows) {
+        if (!fields.isArray() || fields.isEmpty() || fields.size() > MAX_FIELDS
+                || !rows.isArray() || rows.isEmpty() || rows.size() > MAX_ROWS) throw SheetShadowIntake.invalid();
+        var codes = new ArrayList<String>();
+        var seen = new HashSet<String>();
+        for (var field : fields) {
+            if (!field.isString() || !kind.allows(field.asText()) || !seen.add(field.asText())) {
+                throw SheetShadowIntake.invalid();
+            }
+            codes.add(field.asText());
+        }
+
+        var inputs = new ArrayList<ObservedRow>();
+        var counts = new HashMap<UUID, Integer>();
+        int previousRow = 1;
+        for (var row : rows) {
+            var input = decode(row, codes);
+            if (input.row() <= previousRow) throw SheetShadowIntake.invalid();
+            previousRow = input.row();
+            inputs.add(input);
+            if (input.id() != null) counts.merge(input.id(), 1, Integer::sum);
+        }
+        var labels = new HashMap<DictionaryCode, String>();
+        for (var item : dictionaries.list().items()) {
+            labels.put(new DictionaryCode(item.dictionary(), item.code()), item.label());
+        }
+        boolean uute = kind == SheetShadowIntake.Kind.UUTE;
+        var result = inputs.stream().map(input -> {
+            if (input.id() == null) return withoutFields(input, RowState.UNBOUND, null);
+            if (counts.get(input.id()) > 1) return withoutFields(input, RowState.DUPLICATE_BINDING, null);
+            var target = target(uute, input.id());
+            if (target == null) return withoutFields(input, RowState.TARGET_MISSING, null);
+            if (!target.eligible()) return withoutFields(input, RowState.TARGET_NOT_REVIEWED, target.version());
+            int versionOrder = Integer.compare(input.version(), target.version());
+            var state = versionOrder < 0 ? RowState.VERSION_BEHIND
+                : versionOrder > 0 ? RowState.VERSION_AHEAD : RowState.VERSION_MATCH;
+            var cells = new LinkedHashMap<String, Cell>();
+            for (var code : codes) {
+                var expected = SheetProjectionCells.expected(json, uute, target.fields(), code,
+                    (dictionary, value) -> labels.get(new DictionaryCode(dictionary, value)));
+                cells.put(code, compareCell(input.cells().get(code), expected));
+            }
+            return new ComparedRow(input.row(), input.id(), input.version(), target.version(), state, cells);
+        }).toList();
+        return new Comparison(tabId, kind, result);
+    }
+
+    private Target target(boolean uute, UUID id) {
+        return uute
+            ? profiles.find(id).map(value -> new Target(value.version(), value.editable(), value.fields())).orElse(null)
+            : issues.find(id).map(value -> new Target(value.version(), true, value.fields())).orElse(null);
+    }
+
+    private ObservedRow decode(JsonNode row, List<String> codes) {
+        var number = row.path("row");
+        var id = row.path("recordId");
+        var version = row.path("version");
+        var values = row.path("cells");
+        if (!row.isObject() || row.size() != 4 || !wholeNumber(number, 2, 100_001)
+                || !values.isObject() || values.size() != codes.size() || id.isNull() != version.isNull()) {
+            throw SheetShadowIntake.invalid();
+        }
+        UUID recordId = null;
+        if (!id.isNull()) {
+            if (!id.isString() || id.asText().length() != 36
+                    || !wholeNumber(version, 0, Integer.MAX_VALUE)) throw SheetShadowIntake.invalid();
+            try {
+                recordId = UUID.fromString(id.asText());
+                if (!recordId.toString().equalsIgnoreCase(id.asText())) throw SheetShadowIntake.invalid();
+            } catch (IllegalArgumentException invalid) {
+                throw SheetShadowIntake.invalid();
+            }
+        }
+        for (var code : codes) {
+            if (!validCell(values.path(code))) throw SheetShadowIntake.invalid();
+        }
+        return new ObservedRow(number.intValue(), recordId, recordId == null ? null : version.intValue(), values);
+    }
+
+    private static boolean validCell(JsonNode cell) {
+        if (cell.isNull()) return true;
+        if (!cell.isObject() || cell.size() != 1) return false;
+        var entry = cell.properties().iterator().next();
+        var value = entry.getValue();
+        return switch (entry.getKey()) {
+            case "formulaValue" -> value.isString() && value.asText().length() <= 50_000
+                && value.asText().startsWith("=");
+            case "stringValue" -> value.isString() && value.asText().length() <= 50_000;
+            case "numberValue" -> value.isNumber() && Double.isFinite(value.doubleValue());
+            case "boolValue" -> value.isBoolean();
+            default -> false;
+        };
+    }
+
+    private static boolean wholeNumber(JsonNode node, int minimum, int maximum) {
+        return node.isIntegralNumber() && node.canConvertToInt() && node.intValue() >= minimum
+            && node.intValue() <= maximum;
+    }
+
+    private static Cell compareCell(JsonNode observed, JsonNode expected) {
+        if (observed.has("formulaValue")) return new Cell(CellState.FORMULA, observed, expected);
+        if (expected == null) return new Cell(CellState.UNPROJECTABLE, observed, null);
+        var actual = observed.isNull() ? observed : observed.properties().iterator().next().getValue();
+        boolean equal = expected.isNull() ? actual.isNull() || actual.isString() && actual.asText().isEmpty()
+            : expected.isNumber() && actual.isNumber() ? expected.decimalValue().compareTo(actual.decimalValue()) == 0
+            : expected.equals(actual);
+        return new Cell(equal ? CellState.MATCH : CellState.DIFFERENT, observed, expected);
+    }
+
+    private static ComparedRow withoutFields(ObservedRow row, RowState state, Integer version) {
+        return new ComparedRow(row.row(), row.id(), row.version(), version, state, Map.of());
+    }
+
+    enum RowState { UNBOUND, DUPLICATE_BINDING, TARGET_MISSING, TARGET_NOT_REVIEWED, VERSION_BEHIND, VERSION_AHEAD, VERSION_MATCH }
+    enum CellState { MATCH, DIFFERENT, FORMULA, UNPROJECTABLE }
+    record Comparison(int tabId, SheetShadowIntake.Kind targetKind, List<ComparedRow> rows) {}
+    @JsonInclude(JsonInclude.Include.ALWAYS)
+    record ComparedRow(int row, UUID recordId, Integer sheetVersion, Integer applicationVersion, RowState state,
+        Map<String, Cell> cells) {}
+    @JsonInclude(JsonInclude.Include.ALWAYS)
+    record Cell(CellState state, JsonNode observed, JsonNode expected) {
+        @Override public String toString() { return "Cell[state=" + state + "]"; }
+    }
+    private record ObservedRow(int row, UUID id, Integer version, JsonNode cells) {}
+    private record Target(int version, boolean eligible, Map<String, JsonNode> fields) {}
+    private record DictionaryCode(String dictionary, String code) {}
+}

@@ -50,6 +50,7 @@ class SheetShadowIntake {
     private final OperationalProfileService profiles;
     private final IssueService issues;
     private final HistoryWriter history;
+    private final SheetShadowProjection projection;
     private final String workbookId;
     private final int eventTabId;
     private final Map<Integer, Kind> sourceTabs;
@@ -57,7 +58,7 @@ class SheetShadowIntake {
     private final boolean resolutionEnabled;
 
     SheetShadowIntake(JdbcTemplate jdbc, ObjectMapper json, Clock clock, OperationalActorGuard actors,
-            OperationalProfileService profiles, IssueService issues, HistoryWriter history,
+            OperationalProfileService profiles, IssueService issues, HistoryWriter history, SheetShadowProjection projection,
             @Value("${app.sheet-shadow.workbook-id:}") String workbookId,
             @Value("${app.sheet-shadow.event-tab-id:-1}") int eventTabId,
             @Value("${app.sheet-shadow.uute-tab-id:-1}") int uuteTabId,
@@ -76,6 +77,7 @@ class SheetShadowIntake {
         this.profiles = profiles;
         this.issues = issues;
         this.history = history;
+        this.projection = projection;
         this.workbookId = workbookId;
         this.eventTabId = eventTabId;
         this.allowActorEmail = allowActorEmail;
@@ -88,6 +90,17 @@ class SheetShadowIntake {
 
     public Checkpoint status() {
         return checkpoint(false);
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ, timeout = 20)
+    public SheetShadowProjection.Comparison compareProjection(JsonNode body) {
+        var tab = body == null ? null : body.path("tabId");
+        if (body == null || !body.isObject() || body.size() != 4 || !tab.isIntegralNumber()
+                || !tab.canConvertToInt() || !body.path("workbookId").isString()
+                || !workbookId.equals(body.path("workbookId").asText())) throw invalid();
+        var kind = sourceTabs.get(tab.intValue());
+        if (kind == null) throw invalid();
+        return projection.compare(kind, tab.intValue(), body.path("fieldCodes"), body.path("rows"));
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ, timeout = 15)

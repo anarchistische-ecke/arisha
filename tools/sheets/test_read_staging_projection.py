@@ -1,0 +1,111 @@
+import copy
+import unittest
+from urllib.parse import parse_qs, urlsplit
+
+from read_staging_events import ExportError
+from read_staging_projection import NOVEMBER, read_projection, tab_mapping
+
+
+WORKBOOK = 'synthetic-stage-workbook'
+RECORD_ID = '70000000-0000-0000-0000-000000000001'
+CONFIG = {
+    'mode': 'STAGING', 'workbookId': WORKBOOK, 'eventTabId': 123,
+    'tabs': [{
+        'id': 0, 'kind': 'UUTE', 'layout': NOVEMBER, 'recordIdColumn': 53, 'versionColumn': 54,
+        'fields': {'20': {'code': 'accessNotes', 'header': 'Access'},
+                   '26': {'code': 'sanitaryNotes', 'header': 'Sanitary'}},
+    }],
+}
+
+
+def row(**cells):
+    values = [{} for _ in range(54)]
+    for column, value in cells.items():
+        values[int(column[1:]) - 1] = {'userEnteredValue': value}
+    return {'values': values}
+
+
+def fixture():
+    return {'spreadsheetId': WORKBOOK, 'sheets': [{
+        'properties': {'title': 'Текущее состояние УУТЭ', 'gridProperties': {'rowCount': 100, 'columnCount': 54}},
+        'data': [
+            {'rowData': [row(c20={'stringValue': 'Access'}, c26={'stringValue': 'Sanitary'},
+                             c53={'stringValue': '_app_uute_id'}, c54={'stringValue': '_app_version'})]},
+            {'startRow': 10, 'rowData': [
+                row(c20={'stringValue': '=literal'}, c26={'formulaValue': '=1+1'},
+                    c33={'stringValue': 'out-of-scope'}, c53={'stringValue': RECORD_ID}, c54={'numberValue': 3.0}),
+                {},
+                row(c20={'stringValue': 'text'}, c53={'formulaValue': '=' + RECORD_ID}, c54={'stringValue': '003'}),
+            ]},
+        ],
+    }]}
+
+
+class StagingProjectionReaderTest(unittest.TestCase):
+    def test_exports_only_literal_managed_data_at_reported_physical_rows(self):
+        def fetch(path):
+            url = urlsplit(path)
+            self.assertEqual(url.path, '/v4/spreadsheets/' + WORKBOOK)
+            self.assertEqual(parse_qs(url.query)['ranges'], [
+                "'Текущее состояние УУТЭ'!A1:BB1", "'Текущее состояние УУТЭ'!A11:BB13"])
+            self.assertIn('userEnteredValue', parse_qs(url.query)['fields'][0])
+            return fixture()
+
+        payload = read_projection(fetch, CONFIG, WORKBOOK, 0, 11, 3)
+        self.assertEqual(payload['rows'], [
+            {'row': 11, 'recordId': RECORD_ID, 'version': 3, 'cells': {
+                'accessNotes': {'stringValue': '=literal'}, 'sanitaryNotes': {'formulaValue': '=1+1'}}},
+            {'row': 13, 'recordId': None, 'version': None, 'cells': {
+                'accessNotes': {'stringValue': 'text'}, 'sanitaryNotes': None}},
+        ])
+
+    def test_refuses_wrong_tab_header_range_or_workbook(self):
+        for change in ('workbook', 'tab', 'header', 'range'):
+            with self.subTest(change=change):
+                source = fixture()
+                sheet = source['sheets'][0]
+                if change == 'workbook':
+                    source['spreadsheetId'] = 'different-workbook'
+                elif change == 'tab':
+                    sheet['properties']['sheetId'] = 5
+                elif change == 'header':
+                    sheet['data'][0]['rowData'][0]['values'][19]['userEnteredValue'] = {'formulaValue': '="Access"'}
+                else:
+                    sheet['data'][1]['startRow'] = 12
+                with self.assertRaises(ExportError):
+                    read_projection(lambda _: source, CONFIG, WORKBOOK, 0, 11, 3)
+
+    def test_blocks_protected_column_and_old_november_offset(self):
+        for column, code in (('24', 'accessNotes'), ('25', 'sanitaryNotes'), ('33', None)):
+            config = copy.deepcopy(CONFIG)
+            config['tabs'][0]['fields'][column] = {'code': code, 'header': 'Incorrect'}
+            with self.assertRaises(ExportError):
+                tab_mapping(config, WORKBOOK, 0)
+
+    def test_issue_tab_preserves_literals_and_refuses_formula_identity(self):
+        config = {'mode': 'STAGING', 'workbookId': WORKBOOK, 'eventTabId': 123, 'tabs': [{
+            'id': 5, 'kind': 'ISSUE', 'recordIdColumn': 2, 'versionColumn': 3,
+            'fields': {'1': {'code': 'description', 'header': 'Description'},
+                       '4': {'code': 'equipmentQuantity', 'header': 'Quantity'}},
+        }]}
+        source = {'spreadsheetId': WORKBOOK, 'sheets': [{
+            'properties': {'sheetId': 5, 'title': 'Issues', 'gridProperties': {'rowCount': 100, 'columnCount': 54}},
+            'data': [
+                {'rowData': [row(c1={'stringValue': 'Description'}, c2={'stringValue': '_app_issue_id'},
+                                 c3={'stringValue': '_app_version'}, c4={'stringValue': 'Quantity'})]},
+                {'startRow': 1, 'rowData': [
+                    row(c1={'stringValue': '  text  '}, c2={'stringValue': RECORD_ID},
+                        c3={'stringValue': '0'}, c4={'numberValue': 2.5}),
+                    row(c1={'stringValue': 'second'}, c2={'formulaValue': '=A2'}, c3={'numberValue': 7}),
+                ]},
+            ],
+        }]}
+        payload = read_projection(lambda _: source, config, WORKBOOK, 5, 2, 2)
+        self.assertEqual(payload['tabId'], 5)
+        self.assertEqual(payload['fieldCodes'], ['description', 'equipmentQuantity'])
+        self.assertEqual(payload['rows'], [
+            {'row': 2, 'recordId': RECORD_ID, 'version': 0, 'cells': {
+                'description': {'stringValue': '  text  '}, 'equipmentQuantity': {'numberValue': 2.5}}},
+            {'row': 3, 'recordId': None, 'version': None, 'cells': {
+                'description': {'stringValue': 'second'}, 'equipmentQuantity': None}},
+        ])

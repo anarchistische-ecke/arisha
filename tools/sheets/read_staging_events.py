@@ -123,6 +123,15 @@ def write_private(path, rows):
         raise
 
 
+def read_token():
+    if sys.stdin.isatty():
+        raise ExportError('Supply a short-lived read-only Google token on standard input')
+    raw = sys.stdin.buffer.read(8193)
+    if len(raw) > 8192 or not re.fullmatch(rb'[A-Za-z0-9._~+/-]{1,8192}={0,2}', raw.strip()):
+        raise ExportError('Invalid Google access token on standard input')
+    return raw.strip().decode('ascii')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--staging-workbook-id', required=True)
@@ -135,13 +144,8 @@ def main():
             or not 0 <= args.event_tab_id <= 2147483647 or not 1 <= args.limit <= 500
             or not 2 <= args.first_log_row <= 100002 - args.limit):
         parser.error('Staging workbook or event range is invalid')
-    if sys.stdin.isatty():
-        parser.error('Supply a short-lived read-only Google token on standard input')
     try:
-        raw_token = sys.stdin.buffer.read(8193)
-        if len(raw_token) > 8192 or not re.fullmatch(rb'[A-Za-z0-9._~+/-]{1,8192}={0,2}', raw_token.strip()):
-            raise ExportError('Invalid Google access token on standard input')
-        token = raw_token.strip().decode('ascii')
+        token = read_token()
         if args.output.exists() or args.output.is_symlink():
             raise ExportError('Staging export output already exists')
         rows = read_page(lambda path, body=None: request(token, path, body),

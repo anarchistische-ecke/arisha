@@ -329,6 +329,53 @@ class SheetShadowIntakeIntegrationTest {
             .isEqualTo(1);
     }
 
+    @Test
+    void comparesAStagingSampleWithoutApplyingDriftOrAcceptingWrongScope() throws Exception {
+        var issue = UUID.randomUUID();
+        jdbc.update("""
+            INSERT INTO issue(id,uute_binding_id,state,field_values,detected_at,origin,version,created_at,updated_at)
+            VALUES (?,?,'CANCELLED','{"description":"=literal","priority":"NORMAL","equipmentName":"Pump","equipmentQuantity":2.50}',
+                now(),'IMPORT',3,now(),now())
+            """, issue, binding);
+        String request = """
+            {"workbookId":"synthetic-stage-workbook","tabId":5,
+             "fieldCodes":["description","priority","equipmentQuantity"],"rows":[
+              {"row":2,"recordId":"%s","version":2,"cells":{
+                "description":{"stringValue":"=literal"},"priority":{"formulaValue":"=1+1"},"equipmentQuantity":{"numberValue":2.5}}},
+              {"row":3,"recordId":null,"version":null,"cells":{"description":null,"priority":null,"equipmentQuantity":null}},
+              {"row":4,"recordId":"%s","version":0,"cells":{"description":null,"priority":null,"equipmentQuantity":null}},
+              {"row":5,"recordId":"%s","version":0,"cells":{"description":null,"priority":null,"equipmentQuantity":null}}
+             ]}
+            """.formatted(issue, binding, binding);
+        var compare = PATH + "/projection/compare";
+        mvc.perform(post(compare).contentType(MediaType.APPLICATION_JSON).content(request).with(csrf())
+                .with(authentication(actor(RoleCode.ADMINISTRATOR))))
+            .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(jsonPath("$.targetKind").value("ISSUE"))
+            .andExpect(jsonPath("$.rows[0].state").value("VERSION_BEHIND"))
+            .andExpect(jsonPath("$.rows[0].cells.description.state").value("MATCH"))
+            .andExpect(jsonPath("$.rows[0].cells.priority.state").value("FORMULA"))
+            .andExpect(jsonPath("$.rows[0].cells.priority.expected").value("NORMAL"))
+            .andExpect(jsonPath("$.rows[0].cells.equipmentQuantity.state").value("MATCH"))
+            .andExpect(jsonPath("$.rows[1].state").value("UNBOUND"))
+            .andExpect(jsonPath("$.rows[2].state").value("DUPLICATE_BINDING"))
+            .andExpect(jsonPath("$.rows[3].state").value("DUPLICATE_BINDING"));
+        for (String bad : java.util.List.of(request.replace("synthetic-stage-workbook", "wrong-workbook"),
+                request.replace("\"tabId\":5", "\"tabId\":123"), request.replace("priority", "assigneeId"))) {
+            mvc.perform(post(compare).contentType(MediaType.APPLICATION_JSON).content(bad).with(csrf())
+                    .with(authentication(actor(RoleCode.ADMINISTRATOR))))
+                .andExpect(status().isUnprocessableContent());
+        }
+        mvc.perform(post(compare).contentType(MediaType.APPLICATION_JSON).content(request)
+                .with(authentication(actor(RoleCode.ADMINISTRATOR))))
+            .andExpect(status().isForbidden());
+        mvc.perform(post(compare).contentType(MediaType.APPLICATION_JSON).content(request).with(csrf())
+                .with(authentication(actor(RoleCode.VIEWER))))
+            .andExpect(status().isForbidden());
+        assertThat(jdbc.queryForObject("SELECT version FROM issue WHERE id=?", Integer.class, issue)).isEqualTo(3);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM sheet_shadow_observation", Long.class)).isZero();
+    }
+
     private tools.jackson.databind.node.ObjectNode decision(String choice, int version) {
         return json.createObjectNode().put("choice", choice).put("expectedVersion", version)
             .put("reason", "Reviewed against staging evidence");

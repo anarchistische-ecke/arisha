@@ -625,6 +625,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/administration/sheets/shadow/projection/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Compares a bounded managed-cell sample from the configured staging workbook against a consistent application snapshot. Records and external sources are read only. */
+        post: operations["compareSheetShadowProjection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/administration/integration-health": {
         parameters: {
             query?: never;
@@ -1768,6 +1785,51 @@ export interface components {
             resolution?: components["schemas"]["SheetShadowResolution"] | null;
             /** @description Choices allowed by the staging switch and the current record. The command revalidates these conditions. */
             availableChoices?: components["schemas"]["SheetShadowResolutionChoice"][];
+        };
+        SheetShadowProjectionSample: {
+            workbookId: string;
+            tabId: number;
+            fieldCodes: string[];
+            rows: {
+                row: number;
+                /** Format: uuid */
+                recordId: string | null;
+                version: number | null;
+                cells: {
+                    [key: string]: components["schemas"]["SheetShadowObservedCell"];
+                };
+            }[];
+        };
+        SheetShadowObservedCell: null | {
+            stringValue: string;
+        } | {
+            numberValue: number;
+        } | {
+            boolValue: boolean;
+        } | {
+            formulaValue: string;
+        };
+        SheetShadowProjectionComparison: {
+            tabId: number;
+            /** @enum {string} */
+            targetKind: "UUTE" | "ISSUE";
+            rows: {
+                row: number;
+                /** Format: uuid */
+                recordId: string | null;
+                sheetVersion: number | null;
+                applicationVersion: number | null;
+                /** @enum {string} */
+                state: "UNBOUND" | "DUPLICATE_BINDING" | "TARGET_MISSING" | "TARGET_NOT_REVIEWED" | "VERSION_BEHIND" | "VERSION_AHEAD" | "VERSION_MATCH";
+                cells: {
+                    [key: string]: {
+                        /** @enum {string} */
+                        state: "MATCH" | "DIFFERENT" | "FORMULA" | "UNPROJECTABLE";
+                        observed: components["schemas"]["SheetShadowObservedCell"];
+                        expected: string | number | null;
+                    };
+                };
+            }[];
         };
         /** @enum {string} */
         SheetShadowResolutionChoice: "KEEP_APPLICATION" | "USE_SHEET" | "USE_CORRECTED";
@@ -3836,6 +3898,36 @@ export interface operations {
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+            413: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    compareSheetShadowProjection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SheetShadowProjectionSample"];
+            };
+        };
+        responses: {
+            /** @description Stable record binding, version and managed-cell comparison */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetShadowProjectionComparison"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
             413: components["responses"]["Problem"];
             422: components["responses"]["Problem"];
             503: components["responses"]["Problem"];

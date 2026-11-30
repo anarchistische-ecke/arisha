@@ -4,8 +4,8 @@ The edit trigger records observations in a copied workbook. The staging intake
 keeps the event-log checkpoint and classifies each observation against the
 application's current version. An administrator can review flagged observations
 and the current application field values. A separate staging switch enables
-audited decisions through the journal and API. Sheet projection and
-reconciliation remain open.
+audited decisions through the journal and API. A read-only sample comparison
+reports differences between managed Sheet cells and application values.
 
 ## Prepare the staging workbook
 
@@ -176,6 +176,35 @@ review the changed value before trying again. An exact retry by the same
 administrator returns the existing receipt. The journal shows the receipt
 and History shows the decision and its reason. The command does not write
 to Google Sheets.
+
+## Compare the staged Sheet projection
+
+Use the reviewed capture configuration, copied workbook ID, numeric tab
+ID and a short-lived Google token with the `spreadsheets.readonly` scope.
+Select a range within the tab's grid.
+
+```sh
+python3 tools/sheets/read_staging_projection.py \
+  --staging-workbook-id STAGING_WORKBOOK_ID --tab-id STAGING_TAB_ID \
+  --capture-config /private/staging-capture-config.json --first-row 2 --limit 100 \
+  --output /private/staging-projection-sample.json < /private/staging-google-access-token
+```
+
+The reader checks the workbook, tab, stable ID and version headings, and
+the configured field columns. It preserves the entered cell type and emits
+only managed fields. Formulas stay distinguishable from literal text.
+[Google Sheets read API](https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets/get)
+
+Submit the sample as JSON to
+`POST /api/v1/administration/sheets/shadow/projection/compare` using the
+staging administrator session and CSRF header. Keep the sample and response
+in restricted storage. Each response compares the submitted rows with one
+PostgreSQL snapshot. It reports missing or unbound records, duplicate
+bindings within the sample, version drift, and the expected literal value
+for each comparable field. Dates are compared against ISO text and lists
+of dates against newline-separated ISO text. The comparison leaves business
+records, the event checkpoint and Google Sheets untouched. Compare every
+approved range before judging workbook coverage.
 
 Run the offline capture checks with
 `node --test tools/sheets/test_capture.mjs`. These checks stub Google

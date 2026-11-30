@@ -57,6 +57,26 @@ class SheetShadowController {
         }
     }
 
+    @PostMapping(path = "/projection/compare", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<SheetShadowProjection.Comparison> compareProjection(HttpServletRequest request) {
+        var intake = intake();
+        try {
+            byte[] body = request.getInputStream().readNBytes(MAX_REQUEST_BYTES + 1);
+            if (body.length > MAX_REQUEST_BYTES) {
+                throw new ApiException(HttpStatus.PAYLOAD_TOO_LARGE, "SHEET_SHADOW_BATCH_TOO_LARGE",
+                    "Уменьшите размер пакета для сверки Google Таблиц.");
+            }
+            var observation = json.reader().with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS,
+                DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY, DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
+                .readTree(body);
+            return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(intake.compareProjection(observation));
+        } catch (IOException | JacksonException invalid) {
+            throw SheetShadowIntake.invalid();
+        } catch (DataAccessException | TransactionException unavailable) {
+            throw unavailable();
+        }
+    }
+
     @PostMapping(path = "/conflicts/{logRow}/resolution", consumes = MediaType.APPLICATION_JSON_VALUE)
     @PreAuthorize("hasAuthority('integrations.manage') and hasAuthority('sheet_conflicts.resolve')")
     public ResponseEntity<SheetShadowIntake.Resolution> resolve(@AuthenticationPrincipal AuthenticatedUser actor,
