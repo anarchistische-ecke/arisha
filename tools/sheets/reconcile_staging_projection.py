@@ -16,6 +16,7 @@ from urllib.parse import urlsplit
 from google_staging_credentials import StagingServiceAccountToken
 from read_staging_events import ExportError, MAX_RESPONSE_BYTES, read_token, request, write_private
 from read_staging_projection import MAX_TAB, read_projection, tab_mapping
+from scheduled_reconciliation_report import publish_scheduled_report
 from staging_projection_summary import summarize
 
 COMPARE_PATH = '/api/v1/administration/sheets/shadow/projection/compare'
@@ -141,6 +142,34 @@ def reconcile(fetch, compare, config, workbook, tab, first, last, page_size):
     }
 
 
+def run_comparison(args):
+    origin = staging_origin(args.staging_origin)
+    config = read_json(args.capture_config, 65536)
+    runner = args.staging_token is not None
+    credentials = read_json(args.staging_token if runner else args.staging_session, 4096, private=True)
+    required_keys = {'bearer'} if runner else {'session', 'csrf'}
+    token_pattern = RUNNER_TOKEN if runner else AUTH_TOKEN
+    if (not isinstance(credentials, dict) or credentials.keys() != required_keys
+            or any(not isinstance(value, str) or not token_pattern.fullmatch(value)
+                   for value in credentials.values())):
+        raise ExportError('The staging credential file has invalid fields or values')
+    if args.google_service_account is not None:
+        provider = StagingServiceAccountToken(read_json(args.google_service_account, 65536, private=True))
+        access_token = provider.get
+    else:
+        token = read_token()
+
+        def access_token():
+            return token
+
+    def fetch(path):
+        return request(access_token(), path)
+
+    return reconcile(fetch, lambda sample: application_compare(origin, credentials, sample),
+                     config, args.staging_workbook_id, args.tab_id,
+                     args.first_row, args.last_row, args.page_size)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--staging-workbook-id', required=True)
@@ -155,40 +184,24 @@ def main():
     parser.add_argument('--first-row', type=int, default=2)
     parser.add_argument('--last-row', required=True, type=int)
     parser.add_argument('--page-size', type=int, default=100)
-    parser.add_argument('--output', required=True, type=Path)
+    output = parser.add_mutually_exclusive_group(required=True)
+    output.add_argument('--output', type=Path)
+    output.add_argument('--scheduled-output-directory', type=Path,
+                        help='owner-only directory for the latest successful unattended report')
     args = parser.parse_args()
     if not 0 <= args.tab_id <= MAX_TAB:
         parser.error('Invalid staging tab ID')
+    if args.scheduled_output_directory is not None and (
+            args.staging_token is None or args.google_service_account is None):
+        parser.error('Scheduled reconciliation requires --staging-token and --google-service-account')
     try:
-        if args.output.exists() or args.output.is_symlink():
-            raise ExportError('Staging reconciliation output already exists')
-        origin = staging_origin(args.staging_origin)
-        config = read_json(args.capture_config, 65536)
-        runner = args.staging_token is not None
-        credentials = read_json(args.staging_token if runner else args.staging_session, 4096, private=True)
-        required_keys = {'bearer'} if runner else {'session', 'csrf'}
-        token_pattern = RUNNER_TOKEN if runner else AUTH_TOKEN
-        if (not isinstance(credentials, dict) or credentials.keys() != required_keys
-                or any(not isinstance(value, str) or not token_pattern.fullmatch(value)
-                       for value in credentials.values())):
-            raise ExportError('The staging credential file has invalid fields or values')
-        if args.google_service_account is not None:
-            provider = StagingServiceAccountToken(read_json(args.google_service_account, 65536, private=True))
-            access_token = provider.get
+        if args.scheduled_output_directory is not None:
+            report = publish_scheduled_report(args.scheduled_output_directory, lambda: run_comparison(args), json_bytes)
         else:
-            token = read_token()
-
-            def access_token():
-                return token
-
-        def fetch(path):
-            return request(access_token(), path)
-
-        report = reconcile(fetch,
-                           lambda sample: application_compare(origin, credentials, sample),
-                           config, args.staging_workbook_id, args.tab_id,
-                           args.first_row, args.last_row, args.page_size)
-        write_private(args.output, report)
+            if args.output.exists() or args.output.is_symlink():
+                raise ExportError('Staging reconciliation output already exists')
+            report = run_comparison(args)
+            write_private(args.output, report)
     except ExportError as error:
         print(error, file=sys.stderr)
         return 1

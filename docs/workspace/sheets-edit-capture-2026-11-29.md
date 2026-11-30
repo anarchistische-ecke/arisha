@@ -379,6 +379,55 @@ The service account flow has been tested with a synthetic key and token
 responses. The staging share, Google-issued credentials and schedule
 still need a live exercise on the approved copy.
 
+## Schedule staging reconciliation
+
+Use a dedicated Linux staging account and an existing local directory
+owned by that account with mode `0700`. Assign one directory to each
+approved workbook, tab and row interval. In scheduled mode, the runner
+requires both dedicated credentials and refuses overlapping invocations
+for that directory before reading Google Sheets. It publishes
+`latest.json` with mode `0600` after the complete comparison. Failures
+before publication leave the previous successful report available. After
+an interruption, the next run clears any unfinished `pending.json`.
+Use a local filesystem that supports directory locks and atomic rename.
+
+Save an owner-only script for the approved job and replace the example
+paths and target values. This example uses a four-minute deadline before the next five-minute
+comparison. Measure the approved interval on staging before enabling it.
+
+```sh
+#!/bin/sh
+set -eu
+umask 077
+exec /usr/bin/timeout --verbose -k 10s 4m /usr/bin/python3 \
+  /opt/arisha/tools/sheets/reconcile_staging_projection.py \
+  --staging-workbook-id STAGING_WORKBOOK_ID --tab-id STAGING_TAB_ID \
+  --capture-config /var/lib/arisha-sheet-stage/capture.json \
+  --staging-origin https://stage.example.test \
+  --staging-token /var/lib/arisha-sheet-stage/app-token.json \
+  --google-service-account /var/lib/arisha-sheet-stage/google-service-account.json \
+  --first-row 2 --last-row LAST_APPROVED_ROW \
+  --scheduled-output-directory /var/lib/arisha-sheet-stage/uute-report \
+  </dev/null
+```
+
+Run the script once as the scheduler account. Verify the report's
+`completedAt`, tab, interval, and discrepancy counts. Then add the
+five-minute comparison from the [integration plan](../04-integrations.md#65-backend-synchronization)
+to that account's crontab and record the result in the local system journal.
+
+```cron
+PATH=/usr/local/bin:/usr/bin:/bin
+MAILTO=""
+*/5 * * * * /bin/bash -o pipefail -c '/var/lib/arisha-sheet-stage/reconcile-uute.sh 2>&1 | /usr/bin/logger -t arisha-sheet-stage-uute'
+```
+
+Confirm that a cron invocation advances `latest.json`, and review
+`journalctl -t arisha-sheet-stage-uute` when a report is overdue. A
+previous successful file can remain available after a failed invocation,
+so use `completedAt` to assess its freshness. Remove the cron entry to
+pause the job. Keep the last report for review.
+
 Run the offline capture checks with
 `node --test tools/sheets/test_capture.mjs`. These checks stub Google
 services and verify RAW output, trigger and tab scope, both УУТЭ positions,

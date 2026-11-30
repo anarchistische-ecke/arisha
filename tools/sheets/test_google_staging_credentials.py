@@ -151,3 +151,30 @@ class GoogleStagingCredentialsTest(unittest.TestCase):
             self.assertNotIn('fixture.google-token', report)
             self.assertNotIn('a' * 43, report)
             self.assertEqual(json.loads(report)['pagesCompared'], 1)
+
+            scheduled = root / 'scheduled'
+            scheduled.mkdir(mode=0o700)
+            unattended = arguments[:-2] + ['--scheduled-output-directory', str(scheduled)]
+            for required in ('--staging-token', '--google-service-account'):
+                index = unattended.index(required)
+                incomplete = unattended[:index] + unattended[index + 2:]
+                if required == '--staging-token':
+                    incomplete += ['--staging-session', str(staging)]
+                with patch('sys.argv', incomplete), redirect_stderr(StringIO()), self.assertRaises(SystemExit) as error:
+                    runner.main()
+                self.assertEqual(error.exception.code, 2)
+
+            latest = scheduled / 'latest.json'
+            with patch('sys.argv', unattended), redirect_stdout(StringIO()), redirect_stderr(StringIO()), patch.object(
+                    google, 'exchange_assertion', return_value={
+                        'access_token': 'fixture.google-token', 'token_type': 'Bearer', 'expires_in': 3600,
+                    },
+            ), patch.object(runner, 'request', return_value=sheet), patch.object(
+                runner, 'application_compare', side_effect=lambda *args: compare_fixture(args[-1]),
+            ) as compare:
+                self.assertEqual(runner.main(), 0)
+                self.assertEqual(json.loads(latest.read_text())['pagesCompared'], 1)
+                previous = latest.read_bytes()
+                compare.side_effect = ExportError('Staging application comparison failed')
+                self.assertEqual(runner.main(), 1)
+                self.assertEqual(latest.read_bytes(), previous)
