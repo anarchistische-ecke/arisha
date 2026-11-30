@@ -101,6 +101,8 @@ def reconcile(fetch, compare, config, workbook, tab, first, last, page_size):
             or not 1 <= page_size <= 100 or (last - first + page_size) // page_size > MAX_PAGES):
         raise ExportError('The approved reconciliation range or page size is invalid')
     kind = tab_mapping(config, workbook, tab)[0]
+    source = next(item for item in config['tabs'] if item['id'] == tab)
+    editable_codes = {field['code'] for field in source['fields'].values()}
     started = datetime.now(timezone.utc)
     samples = []
     identities = {}
@@ -117,6 +119,7 @@ def reconcile(fetch, compare, config, workbook, tab, first, last, page_size):
     occurrences = Counter(identities.values())
     row_counts = Counter()
     cell_counts = Counter()
+    evidence_counts = Counter()
     discrepancies = []
     compared_pages = 0
     for sample in samples:
@@ -129,10 +132,12 @@ def reconcile(fetch, compare, config, workbook, tab, first, last, page_size):
                 unique.append(row)
         if unique:
             query = {**sample, 'rows': unique}
-            rows, cells, issues = summarize(query, compare(query), kind)
+            rows, cells, issues = summarize(query, compare(query), kind, editable_codes)
             row_counts.update(rows)
             cell_counts.update(cells)
             discrepancies.extend(issues)
+            for issue in issues:
+                evidence_counts.update(issue.get('editEvidence', {}).values())
             compared_pages += 1
     return {
         'reportVersion': 1, 'workbookId': workbook, 'tabId': tab, 'targetKind': kind,
@@ -142,6 +147,7 @@ def reconcile(fetch, compare, config, workbook, tab, first, last, page_size):
         'rowsObserved': sum(row_counts.values()),
         'blankRows': last - first + 1 - sum(row_counts.values()),
         'rowStates': dict(sorted(row_counts.items())), 'cellStates': dict(sorted(cell_counts.items())),
+        'editEvidenceStates': dict(sorted(evidence_counts.items())),
         'discrepancies': sorted(discrepancies, key=lambda row: row['row']),
     }
 

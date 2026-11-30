@@ -184,6 +184,19 @@ backend tests with zero skips, 379 operator tests, 43 Sheet-tool tests,
 also passed on Linux. Live quota and latency evidence still requires the
 approved copied workbook.
 
+Staging reconciliation now distinguishes recorded observations from
+unexplained literal text or blank changes on version-matched editable
+fields using the latest distinct observation at the Sheet's base version.
+The private report includes evidence codes and counts. Protected
+fields, formulas and version mismatches retain their existing handling.
+Java 21 gate `20261130T173504Z-bigwork-verify-4367965b3f41` passed 486
+backend tests with zero skips, 379 operator tests, 44 Sheet-tool tests,
+161 frontend tests and 19 Chromium workflows. The PostgreSQL lookup used
+the V24 index in a synthetic 100,000-observation ledger and returned all
+50 expected matches from 100 probes. The copied-workbook missed-trigger
+exercise and an audited path to resolve unexplained differences are still
+open.
+
 The [staff and support guide](18-staff-and-support-guide.md) covers the current
 workflows, account and integration checks, escalation and handover evidence.
 The selected Java report reference builds from its pinned source with Java 21.

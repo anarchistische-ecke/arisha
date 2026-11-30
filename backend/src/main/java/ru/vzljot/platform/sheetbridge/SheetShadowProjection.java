@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
+import ru.vzljot.platform.issues.IssuePolicy;
 import ru.vzljot.platform.issues.IssueRollupService;
 import ru.vzljot.platform.issues.IssueService;
 import ru.vzljot.platform.operations.OperationalDictionaryService;
@@ -30,10 +31,11 @@ class SheetShadowProjection {
     private final IssueRollupService rollups;
     private final SheetUuteDevices devices;
     private final SheetUuteReadingStatus readings;
+    private final SheetProjectionObservations observations;
 
     SheetShadowProjection(ObjectMapper json, OperationalProfileService profiles, IssueService issues,
             OperationalDictionaryService dictionaries, SheetUuteReferences references, IssueRollupService rollups,
-            SheetUuteDevices devices, SheetUuteReadingStatus readings) {
+            SheetUuteDevices devices, SheetUuteReadingStatus readings, SheetProjectionObservations observations) {
         this.json = json;
         this.profiles = profiles;
         this.issues = issues;
@@ -42,9 +44,11 @@ class SheetShadowProjection {
         this.rollups = rollups;
         this.devices = devices;
         this.readings = readings;
+        this.observations = observations;
     }
 
-    Comparison compare(SheetShadowIntake.Kind kind, int tabId, JsonNode fields, JsonNode rows) {
+    Comparison compare(String workbookId, int eventTabId, SheetShadowIntake.Kind kind, int tabId,
+            JsonNode fields, JsonNode rows) {
         if (!fields.isArray() || fields.isEmpty() || fields.size() > MAX_FIELDS
                 || !rows.isArray() || rows.isEmpty() || rows.size() > MAX_ROWS) throw SheetShadowIntake.invalid();
         var codes = new ArrayList<String>();
@@ -127,14 +131,43 @@ class SheetShadowProjection {
             }
             return new ComparedRow(input.row(), input.id(), input.version(), target.version(), state, cells);
         }).toList();
+        markEditEvidence(workbookId, eventTabId, kind, tabId, targets, result);
         return new Comparison(tabId, kind, result);
+    }
+
+    private void markEditEvidence(String workbookId, int eventTabId, SheetShadowIntake.Kind kind, int tabId,
+            Map<UUID, Target> targets, List<ComparedRow> rows) {
+        var probes = new ArrayList<EvidenceProbe>();
+        for (var row : rows) {
+            if (row.state() != RowState.VERSION_MATCH || !targets.get(row.recordId()).editable()) continue;
+            row.cells().forEach((code, cell) -> {
+                if (cell.state() != CellState.DIFFERENT || !kind.allows(code)) return;
+                var text = cell.observed().path("stringValue");
+                if (!cell.observed().isNull() && !text.isString()) return;
+                String raw = cell.observed().isNull() ? "" : text.asText();
+                if (raw.codePoints().noneMatch(value -> value == 0
+                        || value >= Character.MIN_SURROGATE && value <= Character.MAX_SURROGATE)) {
+                    probes.add(new EvidenceProbe(row, code,
+                        new SheetProjectionObservations.Key(row.recordId(), code, row.sheetVersion(), raw)));
+                }
+            });
+        }
+        var recorded = observations.matching(workbookId, eventTabId, tabId, kind.name(),
+            probes.stream().map(EvidenceProbe::key).toList());
+        for (int index = 0; index < probes.size(); index++) {
+            var probe = probes.get(index);
+            var original = probe.row().cells().get(probe.code());
+            var evidence = recorded.contains(index) ? EditEvidence.RECORDED_EVENT : EditEvidence.UNEXPLAINED_EDIT;
+            probe.row().cells().put(probe.code(), new Cell(original.state(), original.observed(), original.expected(), evidence));
+        }
     }
 
     private Target target(boolean uute, UUID id) {
         return uute
-            ? profiles.find(id).map(value -> new Target(value.version(), value.editable(), value.fields(),
+            ? profiles.find(id).map(value -> new Target(value.version(), value.editable(), value.editable(), value.fields(),
                 value.applicationDateComparison())).orElse(null)
-            : issues.find(id).map(value -> new Target(value.version(), true, value.fields(), null)).orElse(null);
+            : issues.find(id).map(value -> new Target(value.version(), true, !IssuePolicy.terminal(value.state()),
+                value.fields(), null)).orElse(null);
     }
 
     private ObservedRow decode(JsonNode row, List<String> codes) {
@@ -199,16 +232,22 @@ class SheetShadowProjection {
 
     enum RowState { UNBOUND, DUPLICATE_BINDING, TARGET_MISSING, TARGET_NOT_REVIEWED, VERSION_BEHIND, VERSION_AHEAD, VERSION_MATCH }
     enum CellState { MATCH, DIFFERENT, FORMULA, UNPROJECTABLE }
+    enum EditEvidence { RECORDED_EVENT, UNEXPLAINED_EDIT }
     record Comparison(int tabId, SheetShadowIntake.Kind targetKind, List<ComparedRow> rows) {}
     @JsonInclude(JsonInclude.Include.ALWAYS)
     record ComparedRow(int row, UUID recordId, Integer sheetVersion, Integer applicationVersion, RowState state,
         Map<String, Cell> cells) {}
     @JsonInclude(JsonInclude.Include.ALWAYS)
-    record Cell(CellState state, JsonNode observed, JsonNode expected) {
+    record Cell(CellState state, JsonNode observed, JsonNode expected,
+        @JsonInclude(JsonInclude.Include.NON_NULL) EditEvidence editEvidence) {
+        Cell(CellState state, JsonNode observed, JsonNode expected) {
+            this(state, observed, expected, null);
+        }
         @Override public String toString() { return "Cell[state=" + state + "]"; }
     }
     private record ObservedRow(int row, UUID id, Integer version, JsonNode cells) {}
-    private record Target(int version, boolean eligible, Map<String, JsonNode> fields,
+    private record Target(int version, boolean eligible, boolean editable, Map<String, JsonNode> fields,
         String applicationDateComparison) {}
+    private record EvidenceProbe(ComparedRow row, String code, SheetProjectionObservations.Key key) {}
     private record DictionaryCode(String dictionary, String code) {}
 }

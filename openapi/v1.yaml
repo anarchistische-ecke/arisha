@@ -2576,6 +2576,10 @@ components:
                     state: { type: string, enum: [MATCH, DIFFERENT, FORMULA, UNPROJECTABLE] }
                     observed: { $ref: '#/components/schemas/SheetShadowObservedCell' }
                     expected: { type: [string, number, 'null'] }
+                    editEvidence:
+                      description: Whether the latest staging observation at this base version matches the literal edit.
+                      type: string
+                      enum: [RECORDED_EVENT, UNEXPLAINED_EDIT]
     SheetShadowResolutionChoice:
       type: string
       enum: [KEEP_APPLICATION, USE_SHEET, USE_CORRECTED]

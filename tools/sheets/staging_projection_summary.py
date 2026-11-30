@@ -7,6 +7,7 @@ from read_staging_events import ExportError
 ROW_STATES = {'UNBOUND', 'DUPLICATE_BINDING', 'TARGET_MISSING', 'TARGET_NOT_REVIEWED',
               'VERSION_BEHIND', 'VERSION_AHEAD', 'VERSION_MATCH'}
 CELL_STATES = {'MATCH', 'DIFFERENT', 'FORMULA', 'UNPROJECTABLE'}
+EDIT_EVIDENCE = {'RECORDED_EVENT', 'UNEXPLAINED_EDIT'}
 INVALID = 'Application comparison did not match the staging sample'
 
 
@@ -22,7 +23,7 @@ def same_cell(original, returned):
     return type(actual) is type(value) and actual == value
 
 
-def summarize(sample, response, target_kind):
+def summarize(sample, response, target_kind, editable_codes=()):
     if (not isinstance(response, dict) or type(response.get('tabId')) is not int
             or response['tabId'] != sample['tabId'] or response.get('targetKind') != target_kind):
         raise ExportError(INVALID)
@@ -55,7 +56,7 @@ def summarize(sample, response, target_kind):
             if cells or (state == 'UNBOUND') != (original['recordId'] is None) or not valid_application_version:
                 raise ExportError(INVALID)
 
-        changed = {}
+        changed, edit_evidence = {}, {}
         for code, cell in cells.items():
             status = cell.get('state') if isinstance(cell, dict) else None
             if (not isinstance(status, str) or status not in CELL_STATES or 'observed' not in cell
@@ -64,7 +65,18 @@ def summarize(sample, response, target_kind):
             cell_counts[status] += 1
             if status != 'MATCH':
                 changed[code] = status
+            if 'editEvidence' in cell:
+                evidence = cell['editEvidence']
+                observed = original['cells'][code]
+                if (not isinstance(evidence, str) or evidence not in EDIT_EVIDENCE
+                        or status != 'DIFFERENT' or state != 'VERSION_MATCH' or code not in editable_codes
+                        or observed is not None and 'stringValue' not in observed):
+                    raise ExportError(INVALID)
+                edit_evidence[code] = evidence
         row_counts[state] += 1
         if state != 'VERSION_MATCH' or changed:
-            issues.append({'row': original['row'], 'rowState': state, 'cells': changed})
+            issue = {'row': original['row'], 'rowState': state, 'cells': changed}
+            if edit_evidence:
+                issue['editEvidence'] = edit_evidence
+            issues.append(issue)
     return row_counts, cell_counts, issues

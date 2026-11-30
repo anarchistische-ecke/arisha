@@ -1872,6 +1872,11 @@ export interface components {
                         state: "MATCH" | "DIFFERENT" | "FORMULA" | "UNPROJECTABLE";
                         observed: components["schemas"]["SheetShadowObservedCell"];
                         expected: string | number | null;
+                        /**
+                         * @description Whether the latest staging observation at this base version matches the literal edit.
+                         * @enum {string}
+                         */
+                        editEvidence?: "RECORDED_EVENT" | "UNEXPLAINED_EDIT";
                     };
                 };
             }[];

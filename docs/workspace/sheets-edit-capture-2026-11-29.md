@@ -396,6 +396,19 @@ interval, counts, and discrepancy codes by row and field. It omits
 application record IDs and cell values. Each compared page uses its own
 application snapshot. The command runs once per invocation.
 
+For an editable literal text or blank difference on a version-matched
+row, the report includes an `editEvidence` code and adds it to the
+`editEvidenceStates` totals. `RECORDED_EVENT` means the staging ledger
+has the same exact text in its latest distinct observation for the stable
+record, field and base version in the configured workbook and event tab.
+`UNEXPLAINED_EDIT` means that observation is absent or differs. Allow the
+next intake run to finish, then compare again before treating the
+difference as a missed trigger event.
+
+Formula cells, numbers, booleans, protected columns and mismatched
+versions retain their ordinary discrepancy codes. Reconciliation reports
+the findings for review and leaves the ledger and business fields intact.
+
 For a staging runner, configure a dedicated reconciliation credential.
 Generate 32 random bytes and encode them as 43 unpadded base64url
 characters. Store the plaintext only in an owner-only runner JSON file

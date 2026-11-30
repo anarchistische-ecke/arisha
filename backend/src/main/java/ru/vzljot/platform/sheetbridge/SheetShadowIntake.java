@@ -107,7 +107,7 @@ class SheetShadowIntake {
                 || !workbookId.equals(body.path("workbookId").asText())) throw invalid();
         var kind = sourceTabs.get(tab.intValue());
         if (kind == null) throw invalid();
-        return projection.compare(kind, tab.intValue(), body.path("fieldCodes"), body.path("rows"));
+        return projection.compare(workbookId, eventTabId, kind, tab.intValue(), body.path("fieldCodes"), body.path("rows"));
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ, timeout = 15)

@@ -390,6 +390,46 @@ class SheetShadowIntakeIntegrationTest {
     }
 
     @Test
+    void identifiesUnexplainedEditableDriftWithoutAttributingProtectedOrStaleCells() throws Exception {
+        int version = jdbc.queryForObject("SELECT version FROM uute_binding WHERE id=?", Integer.class, binding);
+        var exact = event(binding, version, " 007 ");
+        var older = event(binding, version, "synthetic sanitary change");
+        older.set(6, json.valueToTree("sanitaryNotes"));
+        var latest = event(binding, version, "newer retained observation");
+        latest.set(6, json.valueToTree("sanitaryNotes"));
+        send(2, exact, older, latest, older).andExpect(status().isOk());
+        String sample = """
+            {"workbookId":"synthetic-stage-workbook","tabId":0,
+             "fieldCodes":["accessNotes","sanitaryNotes","referenceCanonicalAddress"],"rows":[
+              {"row":2,"recordId":"%s","version":%d,"cells":{
+                "accessNotes":{"stringValue":" 007 "},
+                "sanitaryNotes":{"stringValue":"synthetic sanitary change"},
+                "referenceCanonicalAddress":{"stringValue":"protected drift"}}}
+             ]}
+            """.formatted(binding, version);
+        String route = SheetProjectionController.MACHINE_PATH;
+        String auth = "Bearer " + RUNNER_TOKEN;
+        mvc.perform(post(route).contentType(MediaType.APPLICATION_JSON).content(sample).header("Authorization", auth))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.rows[0].cells.accessNotes.editEvidence").value("RECORDED_EVENT"))
+            .andExpect(jsonPath("$.rows[0].cells.sanitaryNotes.editEvidence").value("UNEXPLAINED_EDIT"))
+            .andExpect(jsonPath("$.rows[0].cells.referenceCanonicalAddress.state").value("DIFFERENT"))
+            .andExpect(jsonPath("$.rows[0].cells.referenceCanonicalAddress.editEvidence").doesNotHaveJsonPath());
+        mvc.perform(post(route).contentType(MediaType.APPLICATION_JSON)
+                .content(sample.replace("\"version\":" + version, "\"version\":" + (version + 1)))
+                .header("Authorization", auth))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.rows[0].state").value("VERSION_AHEAD"))
+            .andExpect(jsonPath("$.rows[0].cells.accessNotes.editEvidence").doesNotHaveJsonPath());
+        mvc.perform(post(route).contentType(MediaType.APPLICATION_JSON)
+                .content(sample.replace("\"stringValue\":\" 007 \"", "\"formulaValue\":\"=1+1\""))
+                .header("Authorization", auth))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.rows[0].cells.accessNotes.state").value("FORMULA"))
+            .andExpect(jsonPath("$.rows[0].cells.accessNotes.editEvidence").doesNotHaveJsonPath());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM sheet_shadow_observation", Long.class)).isEqualTo(4);
+        assertThat(jdbc.queryForObject("SELECT version FROM uute_binding WHERE id=?", Integer.class, binding)).isEqualTo(version);
+    }
+
+    @Test
     void comparesProtectedUuteReferencesWithoutMakingThemEditable() throws Exception {
         int version = jdbc.queryForObject("SELECT version FROM uute_binding WHERE id=?", Integer.class, binding);
         var request = """

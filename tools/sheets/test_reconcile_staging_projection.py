@@ -84,6 +84,30 @@ class ReconcileStagingProjectionTest(unittest.TestCase):
         with self.assertRaisesRegex(ExportError, 'did not match'):
             summarize(sample, response, 'UUTE')
 
+    def test_reports_unexplained_literal_edits_without_including_private_values(self):
+        source = fixture()
+        source['sheets'][0]['data'][1]['rowData'][2] = {}
+
+        def compare(sample):
+            response = compare_fixture(sample)
+            response['rows'][0]['cells']['accessNotes']['editEvidence'] = 'UNEXPLAINED_EDIT'
+            return response
+
+        report = reconcile(lambda _: source, compare, CONFIG, WORKBOOK, 0, 11, 13, 3)
+        self.assertEqual(report['editEvidenceStates'], {'UNEXPLAINED_EDIT': 1})
+        self.assertEqual(report['discrepancies'][0]['editEvidence'], {'accessNotes': 'UNEXPLAINED_EDIT'})
+        self.assertNotIn('=literal', json.dumps(report))
+        self.assertNotIn(RECORD_ID, json.dumps(report))
+
+        sample = {'tabId': 0, 'fieldCodes': ['referenceCanonicalAddress'], 'rows': [
+            {'row': 2, 'recordId': RECORD_ID, 'version': 3,
+             'cells': {'referenceCanonicalAddress': {'stringValue': 'protected drift'}}},
+        ]}
+        invalid = compare_fixture(sample)
+        invalid['rows'][0]['cells']['referenceCanonicalAddress']['editEvidence'] = 'UNEXPLAINED_EDIT'
+        with self.assertRaisesRegex(ExportError, 'did not match'):
+            summarize(sample, invalid, 'UUTE', {'accessNotes'})
+
     def test_session_permissions_and_origin(self):
         self.assertEqual(staging_origin('http://127.0.0.1:8080'), ('http', '127.0.0.1', 8080))
         self.assertEqual(staging_origin('https://stage.example.test'), ('https', 'stage.example.test', None))
