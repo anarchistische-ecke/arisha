@@ -38,6 +38,8 @@ BASELINE_ROLLUP_COLUMNS = {
     32: 'rollupMaterialNeed', 33: 'rollupRequiredEquipment', 34: 'rollupProcurementStatus',
     35: 'rollupWorkDateSummary',
 }
+BASELINE_CALCULATED_COLUMNS = {44: 'calcApplicationDateComparison'}
+DEVICE_PROJECTION_COLUMNS = dict.fromkeys(range(57, 101), 'inventoryDevices')
 KIND_NAMES = {'UUTE': 'Текущее состояние УУТЭ', 'ISSUE': 'Issues'}
 NOVEMBER = 'uute-sheet-google-2026-11-v2'
 BASELINE = 'uute-sheet-baseline-v1'
@@ -87,8 +89,12 @@ def tab_mapping(config, workbook, tab_id):
             columns[column] = (code, header)
         rollup_columns = {uute_column_for_layout(column, layout): code
                           for column, code in BASELINE_ROLLUP_COLUMNS.items()}
+        calculated_columns = {uute_column_for_layout(column, layout): code
+                              for column, code in BASELINE_CALCULATED_COLUMNS.items()}
         for key, allowed in (('projectionReferenceFields', REFERENCE_COLUMNS),
-                             ('projectionRollupFields', rollup_columns)):
+                             ('projectionRollupFields', rollup_columns),
+                             ('projectionCalculatedFields', calculated_columns),
+                             ('projectionDeviceFields', DEVICE_PROJECTION_COLUMNS)):
             for position, field in tab.get(key, {}).items():
                 column = int(position)
                 code, header = field['code'], field['header']

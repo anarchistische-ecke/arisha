@@ -282,6 +282,21 @@ and the latest resolved issue evidence where applicable.
 
 Keep rollup columns protected and outside the editable `fields` object.
 
+For the derived application-date result, configure
+`calcApplicationDateComparison` under `projectionCalculatedFields` at
+`AR` in the original layout or `AS` in the November layout. The expected
+literal is the application's existing code `UNKNOWN`, `SAME_DATE`,
+`INPUT_AFTER_OUTPUT` or `OUTPUT_AFTER_INPUT`.
+
+For the current device comparison, configure `inventoryDevices` under
+`projectionDeviceFields` in one approved protected column after `BD`.
+The reader checks the configured exact header. The expected literal is
+compact JSON text with one object per distinct active device attached to
+the reviewed UUTE's node. Each object contains `id`, `vzljotDeviceId`,
+`type` and `serial`. Devices are ordered by Vzljot ID and application ID.
+A reviewed UUTE with no active attached devices has a blank expected cell.
+Keep the date and device columns out of editable `fields`.
+
 ## Reconcile an approved interval
 
 Use the same capture configuration and a fresh read-only Google token.

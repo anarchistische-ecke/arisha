@@ -8,8 +8,8 @@ import sys
 from urllib.parse import urlencode
 
 from read_staging_events import ExportError, HEADERS, read_token, request, write_private
-from read_staging_projection import (BASELINE_ROLLUP_COLUMNS, KIND_NAMES, MAX_TAB, REFERENCE_COLUMNS,
-                                     tab_mapping, uute_column_for_layout)
+from read_staging_projection import (BASELINE_CALCULATED_COLUMNS, BASELINE_ROLLUP_COLUMNS, KIND_NAMES,
+                                     MAX_TAB, REFERENCE_COLUMNS, tab_mapping, uute_column_for_layout)
 from reconcile_staging_projection import read_json
 from staging_protection_geometry import column_gaps, subtract
 
@@ -18,7 +18,7 @@ FIELDS = ('spreadsheetId,sheets(properties(sheetId,title,sheetType,hidden,gridPr
           'editors(users,groups,domainUsersCanEdit)))')
 EMAIL = re.compile(r'[^\s@,;]+@[^\s@,;]+')
 RANGE_AXES = ('startRowIndex', 'endRowIndex', 'startColumnIndex', 'endColumnIndex')
-BASELINE_CALCULATED = {24, 44}
+BASELINE_FRESHNESS_COLUMN = 24
 
 
 def approved_editors(policy):
@@ -115,7 +115,9 @@ def tab_requirements(config, workbook, source, row_count, column_count):
         protected.update(REFERENCE_COLUMNS)
         protected.update(range(53, 57))
         protected.update(uute_column_for_layout(column, layout)
-                         for column in BASELINE_CALCULATED | BASELINE_ROLLUP_COLUMNS.keys())
+                         for column in {BASELINE_FRESHNESS_COLUMN} | BASELINE_CALCULATED_COLUMNS.keys()
+                         | BASELINE_ROLLUP_COLUMNS.keys())
+        protected.update(int(column) for column in source.get('projectionDeviceFields', {}))
     additional = source.get('additionalProtectedColumns', [])
     if not isinstance(additional, list) or len(additional) > 100 or any(
             type(column) is not int or not 1 <= column <= 100 for column in additional):

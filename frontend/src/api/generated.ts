@@ -1789,7 +1789,7 @@ export interface components {
         SheetShadowProjectionSample: {
             workbookId: string;
             tabId: number;
-            /** @description Managed operational or issue fields and optional protected UUTE reference and issue rollup fields. */
+            /** @description Managed operational or issue fields and optional protected UUTE reference, device, calculated and issue rollup fields. */
             fieldCodes: string[];
             rows: {
                 row: number;

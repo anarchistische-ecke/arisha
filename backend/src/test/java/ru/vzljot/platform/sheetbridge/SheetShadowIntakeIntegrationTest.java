@@ -30,6 +30,8 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 import ru.vzljot.platform.common.Sha256;
 import ru.vzljot.platform.identity.AuthenticatedUser;
@@ -455,6 +457,49 @@ class SheetShadowIntakeIntegrationTest {
         forbidden.set(6, json.valueToTree("rollupFaultSummary"));
         send(2, forbidden).andExpect(status().isUnprocessableContent());
         assertThat(jdbc.queryForObject("SELECT version FROM issue WHERE id=?", Integer.class, issue)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM sheet_shadow_observation", Long.class)).isZero();
+    }
+
+    @Test
+    @Transactional(isolation = Isolation.REPEATABLE_READ)
+    void comparesCurrentAttachedDevicesAndDerivedDateComparisonByStableBinding() throws Exception {
+        int version = jdbc.queryForObject("SELECT version FROM uute_binding WHERE id=?", Integer.class, binding);
+        jdbc.update("""
+            INSERT INTO uute_operational_profile(uute_binding_id,field_values,updated_by,created_at,updated_at)
+            VALUES (?,'{"rsoInputApplicationDate":"2026-11-27","rsoOutputApplicationDate":"2026-11-26"}',?,now(),now())
+            ON CONFLICT(uute_binding_id) DO UPDATE SET field_values=excluded.field_values
+            """, binding, USER);
+        var request = """
+            {"workbookId":"synthetic-stage-workbook","tabId":0,
+             "fieldCodes":["inventoryDevices","calcApplicationDateComparison"],"rows":[
+              {"row":2,"recordId":"%s","version":%d,"cells":{
+                "inventoryDevices":null,"calcApplicationDateComparison":{"formulaValue":"=AO2>AM2"}}}
+             ]}
+            """.formatted(binding, version);
+        var compare = PATH + "/projection/compare";
+        var comparison = mvc.perform(post(compare).contentType(MediaType.APPLICATION_JSON)
+                .content(request).with(csrf()).with(authentication(actor(RoleCode.ADMINISTRATOR))))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.rows[0].state").value("VERSION_MATCH"))
+            .andExpect(jsonPath("$.rows[0].cells.inventoryDevices.state").value("DIFFERENT"))
+            .andExpect(jsonPath("$.rows[0].cells.calcApplicationDateComparison.state").value("FORMULA"))
+            .andExpect(jsonPath("$.rows[0].cells.calcApplicationDateComparison.expected").value("INPUT_AFTER_OUTPUT"))
+            .andReturn().getResponse().getContentAsString();
+        var encoded = json.readTree(comparison).at("/rows/0/cells/inventoryDevices/expected");
+        assertThat(encoded.isString()).isTrue();
+        var attached = json.readTree(encoded.asText());
+        assertThat(attached.size()).isEqualTo(2);
+        assertThat(attached.get(0).path("id").asText()).isEqualTo("50000000-0000-0000-0000-000000000001");
+        assertThat(attached.get(0).path("vzljotDeviceId").intValue()).isEqualTo(1101);
+        assertThat(attached.get(0).path("type").asText()).isEqualTo("Тепловычислитель");
+        assertThat(attached.get(0).path("serial").asText()).isEqualTo("941 00A123");
+        assertThat(attached.get(1).path("vzljotDeviceId").intValue()).isEqualTo(1102);
+        for (var code : java.util.List.of("inventoryDevices", "calcApplicationDateComparison")) {
+            var forbidden = event(binding, version, "untrusted protected value");
+            forbidden.set(6, json.valueToTree(code));
+            send(2, forbidden).andExpect(status().isUnprocessableContent());
+        }
+        assertThat(jdbc.queryForObject("SELECT version FROM uute_binding WHERE id=?", Integer.class, binding))
+            .isEqualTo(version);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM sheet_shadow_observation", Long.class)).isZero();
     }
 

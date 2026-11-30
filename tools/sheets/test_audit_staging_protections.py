@@ -103,6 +103,14 @@ class StagingProtectionAuditTest(unittest.TestCase):
         with self.assertRaisesRegex(ExportError, 'overlap'):
             audit(lambda _: workbook(), config, WORKBOOK, POLICY)
 
+    def test_configured_device_projection_requires_hard_data_row_protection(self):
+        config = copy.deepcopy(CONFIG)
+        tab = config['tabs'][0]
+        tab['projectionDeviceFields'] = {'58': {'code': 'inventoryDevices', 'header': 'Devices'}}
+        self.assertEqual(tab_requirements(config, WORKBOOK, tab, 120, 58)[57], (0, 120))
+        with self.assertRaises(ExportError):
+            tab_requirements(config, WORKBOOK, tab, 120, 56)
+
     def test_refuses_bad_workbook_or_grid_identity(self):
         for mismatch in ('workbook', 'duplicate tab', 'wrong range tab'):
             data = workbook()
