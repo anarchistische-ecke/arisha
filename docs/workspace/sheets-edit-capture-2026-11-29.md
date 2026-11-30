@@ -70,6 +70,35 @@ Enable it only for an authorized identity mapping.
 
 ## Check staging behavior
 
+Run the protection audit on the copied workbook before the ordinary-editor
+exercise. Give the audit a short-lived `spreadsheets.readonly` token for the
+workbook owner or another authorized editor who can inspect protection
+editors. Put the reviewed `users` and `groups` address arrays in an
+owner-only JSON file. This is the allowlist for the protected areas.
+
+```sh
+python3 tools/sheets/audit_staging_protections.py \
+  --staging-workbook-id STAGING_WORKBOOK_ID \
+  --capture-config /private/staging-capture-config.json \
+  --approved-editors /private/staging-protection-editors.json \
+  --output /private/staging-protection-report.json \
+  < /private/staging-google-access-token
+```
+
+The audit reads protection metadata for the copied workbook. It checks
+the current grid of each configured tab for hard protection of managed
+headers, stable identity and version columns, and UUTE reference and
+rollup columns, including `BA:BD`. List other reviewed read-only columns
+as one-based numbers in `additionalProtectedColumns` on the relevant
+configuration entry. The audit also flags hard ranges covering editable
+data rows and requires a hidden, fully protected event tab. A warning-only
+range supplies no hard coverage. If Google withholds the editor list,
+the audit reports it as unverified. The report contains coordinates and
+issue codes and omits editor addresses. Exit status 2 indicates findings
+that require review. Verify allowed group membership separately and use
+an ordinary editor for the edit exercise.
+[Google Sheets protection metadata](https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets/sheets#ProtectedRange)
+
 Use a single-cell edit, a clear and a paste that crosses editable and reference
 columns. Verify separate event IDs, one batch ID for the paste and the same
 stable UUID and base version after moving a complete row. A row with missing
