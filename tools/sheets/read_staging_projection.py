@@ -105,21 +105,24 @@ def raw_cell(row, column):
     raise ExportError('Invalid staging projection cell')
 
 
-def binding(id_cell, version_cell):
+def literal_identity(id_cell):
     record = (id_cell or {}).get('stringValue')
+    return record.lower() if isinstance(record, str) and re.fullmatch(UUID_PATTERN, record) else None
+
+
+def binding(record, version_cell):
     value = version_cell or {}
     version = value.get('numberValue', value.get('stringValue'))
     if type(version) is str and re.fullmatch(r'(?:0|[1-9][0-9]{0,9})', version):
         version = int(version)
     if type(version) is float and version.is_integer():
         version = int(version)
-    if (not isinstance(record, str) or not re.fullmatch(UUID_PATTERN, record)
-            or type(version) is not int or not 0 <= version <= MAX_TAB):
+    if record is None or type(version) is not int or not 0 <= version <= MAX_TAB:
         return None, None
-    return record.lower(), version
+    return record, version
 
 
-def read_projection(fetch, config, workbook, tab_id, start, limit):
+def read_projection(fetch, config, workbook, tab_id, start, limit, *, allow_empty=False, identities=None):
     kind, identity, version, layout, columns = tab_mapping(config, workbook, tab_id)
     title = KIND_NAMES[kind]
     width = max(identity, version, *columns)
@@ -142,7 +145,9 @@ def read_projection(fetch, config, workbook, tab_id, start, limit):
                 raise ExportError('Projection response contains an unexpected grid range')
             spans[offset] = data.get('rowData', [])
         header, = spans.get(0, [])
-        data = spans.get(start - 1, [])
+        if start - 1 not in spans:
+            raise ExportError('Projection response omitted the selected grid range')
+        data = spans[start - 1]
         if not isinstance(data, list) or len(data) > limit:
             raise ExportError('Projection response contains an unexpected row count')
         id_heading = '_app_uute_id' if kind == 'UUTE' else '_app_issue_id'
@@ -164,9 +169,12 @@ def read_projection(fetch, config, workbook, tab_id, start, limit):
             cells = {code: raw_cell(row, column) for column, (code, _) in columns.items()}
             if id_cell is None and version_cell is None and all(value is None for value in cells.values()):
                 continue
-            record, sheet_version = binding(id_cell, version_cell)
+            identity_value = literal_identity(id_cell)
+            if identities is not None and identity_value is not None:
+                identities[number] = identity_value
+            record, sheet_version = binding(identity_value, version_cell)
             rows.append({'row': number, 'recordId': record, 'version': sheet_version, 'cells': cells})
-        if not rows:
+        if not rows and not allow_empty:
             raise ExportError('The selected projection range has no managed rows')
         return {'workbookId': workbook, 'tabId': tab_id,
                 'fieldCodes': [code for code, _ in columns.values()], 'rows': rows}

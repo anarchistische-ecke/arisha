@@ -206,6 +206,34 @@ of dates against newline-separated ISO text. The comparison leaves business
 records, the event checkpoint and Google Sheets untouched. Compare every
 approved range before judging workbook coverage.
 
+## Reconcile an approved interval
+
+Use the same capture configuration and a fresh read-only Google token.
+Store the staging administrator's active session in a private JSON file
+with `session` and `csrf` string properties. Use the values of the
+`VZLJOT_SESSION` and `XSRF-TOKEN` cookies for the staging origin. The
+tool requires an owner-only file and sends the credentials only to the
+staging comparison endpoint. Use trusted HTTPS or HTTP on a numeric
+loopback address for an isolated local rehearsal.
+
+```sh
+python3 tools/sheets/reconcile_staging_projection.py \
+  --staging-workbook-id STAGING_WORKBOOK_ID --tab-id STAGING_TAB_ID \
+  --capture-config /private/staging-capture-config.json \
+  --staging-origin STAGING_ORIGIN --staging-session /private/staging-session.json \
+  --first-row 2 --last-row LAST_APPROVED_ROW --output /private/staging-reconciliation.json \
+  < /private/staging-google-access-token
+```
+
+The interval is inclusive and limited to 5,000 rows and 100 pages. The
+command scans the interval before calling the comparison endpoint and
+flags every occurrence of a duplicate literal binding, including a
+duplicate with a malformed version. A missing grid range or mismatched
+comparison response fails the run. The report includes the covered
+interval, counts, and discrepancy codes by row and field. It omits
+application record IDs and cell values. Each compared page uses its own
+application snapshot. The command runs once per invocation.
+
 Run the offline capture checks with
 `node --test tools/sheets/test_capture.mjs`. These checks stub Google
 services and verify RAW output, trigger and tab scope, both УУТЭ positions,
