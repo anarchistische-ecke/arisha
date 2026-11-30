@@ -2089,6 +2089,8 @@ export interface components {
             vzljotReadEnabled: boolean;
             vzljotWriteEnabled: boolean;
             googleSheetsEnabled: boolean;
+            /** @description Staging observation and administrator conflict review are configured. */
+            sheetShadowEnabled?: boolean;
             capabilities: components["schemas"]["Capability"][];
             installations: components["schemas"]["IntegrationInstallation"][];
         };

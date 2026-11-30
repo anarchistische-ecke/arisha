@@ -477,6 +477,57 @@ test.describe.serial('real backend authentication', () => {
     await monitoring.screenshot({ path: testInfo.outputPath('operational-monitoring-narrow.png') })
   })
 
+  test('reviews retained Sheet conflicts through the administrator workspace', async ({ page, context }, testInfo) => {
+    await login(page, password + '-changed')
+    await expect(page.getByRole('heading', { name: 'Обзор', exact: true })).toBeVisible()
+    const eligible = await page.request.get('/api/v1/uutes?reviewState=REVIEWED&limit=1')
+    expect(eligible.ok()).toBe(true)
+    const binding = (await eligible.json()).items[0].id
+    const profilePath = '/api/v1/uutes/' + binding + '/operational-profile'
+    const beforeProfile = await page.request.get(profilePath)
+    expect(beforeProfile.ok()).toBe(true)
+    const profile = await beforeProfile.json()
+    const csrf = decodeURIComponent((await context.cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')!.value)
+    const payload = Array.from({ length: 11 }, (_, index) => [
+      1, crypto.randomUUID(), crypto.randomUUID(), 'browser-verification-workbook', 0, binding, 'accessNotes',
+      profile.version + 1, new Date().toISOString(), '', index + 2, 20, index === 0 ? '' : 'old',
+      true, index === 0 ? '  =1+1  ' : 'Edit ' + index, 'EDIT_EVENT', 'BOUND',
+    ])
+    const inserted = await page.request.post('/api/v1/administration/sheets/shadow?firstLogRow=2', {
+      headers: { 'X-XSRF-TOKEN': csrf }, data: payload,
+    })
+    expect(inserted.status()).toBe(200)
+    expect((await inserted.json()).states.BASE_AHEAD).toBe(11)
+
+    let requested = 0
+    page.on('request', request => {
+      if (request.url().includes('/sheets/shadow/conflicts')) requested++
+    })
+    await page.getByRole('button', { name: 'Администрирование', exact: true }).click()
+    const review = page.getByRole('region', { name: 'Конфликты Google Таблиц' })
+    const open = review.getByRole('button', { name: 'Открыть журнал' })
+    await expect(open).toBeVisible()
+    expect(requested).toBe(0)
+    await open.click()
+    const first = review.getByText(/Строка журнала 2 · УУТЭ · accessNotes/)
+    await first.focus()
+    await page.keyboard.press('Enter')
+    await expect(review.getByRole('heading', { name: 'В приложении сейчас' })).toBeVisible()
+    await expect(review.getByText('Пустая строка', { exact: true })).toBeVisible()
+    expect(await review.locator('details[open] pre').first().textContent()).toBe('  =1+1  ')
+    await review.scrollIntoViewIfNeeded()
+    await testInfo.attach('sheet-conflict-review', { body: await review.screenshot(), contentType: 'image/png' })
+
+    await review.getByRole('button', { name: 'Следующая' }).click()
+    await expect(review.getByText(/Строка журнала 12 · УУТЭ/)).toBeVisible()
+    await expect(review.getByRole('button', { name: 'Следующая' })).toBeDisabled()
+    await review.getByRole('button', { name: 'Предыдущая' }).click()
+    await expect(first).toBeVisible()
+    await review.getByRole('button', { name: 'Закрыть журнал' }).click()
+    await expect(first).toHaveCount(0)
+    expect(await (await page.request.get(profilePath)).json()).toEqual(profile)
+  })
+
   test('connects scoped job events and closes workspace access after another tab logs out', async ({ page, context }) => {
     await login(page, password + '-changed')
     await expect(page.getByRole('heading', { name: 'Обзор', exact: true })).toBeVisible()

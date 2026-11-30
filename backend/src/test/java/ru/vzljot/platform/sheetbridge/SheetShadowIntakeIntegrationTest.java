@@ -196,6 +196,8 @@ class SheetShadowIntakeIntegrationTest {
 
     @Test
     void pagesConflictsWithExactValuesOnlyWithinTheConfiguredWorkbookAndEventTab() throws Exception {
+        mvc.perform(get("/api/v1/administration/integration-health").with(authentication(actor(RoleCode.ADMINISTRATOR))))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.sheetShadowEnabled").value(true));
         int version = jdbc.queryForObject("SELECT version FROM uute_binding WHERE id=?", Integer.class, binding);
         var ahead = event(binding, version + 1, " 007 ");
         ahead.set(13, json.valueToTree(true));

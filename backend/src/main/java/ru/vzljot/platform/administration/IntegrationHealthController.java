@@ -3,6 +3,7 @@ package ru.vzljot.platform.administration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -15,10 +16,13 @@ import ru.vzljot.platform.integration.IntegrationProperties;
 class IntegrationHealthController {
     private final JdbcTemplate jdbc;
     private final IntegrationProperties properties;
+    private final boolean sheetShadowEnabled;
 
-    IntegrationHealthController(JdbcTemplate jdbc, IntegrationProperties properties) {
+    IntegrationHealthController(JdbcTemplate jdbc, IntegrationProperties properties,
+            @Value("${app.sheet-shadow.enabled:false}") boolean sheetShadowEnabled) {
         this.jdbc = jdbc;
         this.properties = properties;
+        this.sheetShadowEnabled = sheetShadowEnabled;
     }
 
     @GetMapping
@@ -45,11 +49,12 @@ class IntegrationHealthController {
                 properties.vzljotReadEnabled(),
                 properties.vzljotWriteEnabled(),
                 properties.googleSheetsEnabled(),
+                sheetShadowEnabled,
                 capabilities, installations);
     }
 
     record IntegrationHealthResponse(boolean vzljotReadEnabled, boolean vzljotWriteEnabled,
-                                     boolean googleSheetsEnabled, List<Capability> capabilities,
+                                     boolean googleSheetsEnabled, boolean sheetShadowEnabled, List<Capability> capabilities,
                                      List<Installation> installations) {}
     record Capability(String integration, String capability, String state, String evidence, Instant checkedAt) {}
     record Installation(UUID id, String code, boolean synthetic, String productVersion, String schemaFingerprint,

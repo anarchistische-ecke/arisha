@@ -60,6 +60,7 @@ class IntegrationHealthIntegrationTest {
                 .andExpect(status().isForbidden());
         mvc.perform(get("/api/v1/administration/integration-health").with(user("admin").authorities(new SimpleGrantedAuthority("integrations.manage"))))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.installations[0].synthetic").value(true))
+                .andExpect(jsonPath("$.sheetShadowEnabled").value(false))
                 .andExpect(jsonPath("$.installations[0].schemaFingerprint").value("1".repeat(64)))
                 .andExpect(jsonPath("$.installations[0].lastSuccessfulConnectionAt").doesNotExist())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("sensitive-internal-host")));

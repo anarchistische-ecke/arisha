@@ -128,7 +128,13 @@ payload. Keep the workbook intact for reconciliation.
 
 ## Review flagged observations
 
-With an authenticated administrator session, request
+In the staging application, sign in as an administrator and go to
+**Администрирование → Конфликты Google Таблиц → Открыть журнал**. Expand an
+observation to compare the prior cell, incoming edit and current application
+value. Use the page controls to navigate and **Обновить журнал** to refresh.
+The section appears only when Sheet staging is configured.
+
+The same information is available at
 `GET /api/v1/administration/sheets/shadow/conflicts`. The endpoint returns up
 to 10 observations by default and accepts `limit` from 1 to 25. Continue
 with `afterLogRow` set to the returned `nextAfterLogRow`. A null continuation

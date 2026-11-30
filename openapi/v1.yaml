@@ -2713,6 +2713,9 @@ components:
         vzljotReadEnabled: { type: boolean }
         vzljotWriteEnabled: { type: boolean }
         googleSheetsEnabled: { type: boolean }
+        sheetShadowEnabled:
+          type: boolean
+          description: Staging observation and administrator conflict review are configured.
         capabilities:
           type: array
           items:

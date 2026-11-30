@@ -68,7 +68,7 @@ def main():
     browser_password = secrets.token_urlsafe(30)
     env.update(TEST_POSTGRES_USER='vzljot_verify', TEST_POSTGRES_PASSWORD=password,
                POSTGRES_USER='vzljot_verify', POSTGRES_PASSWORD=password,
-               SPRING_PROFILES_ACTIVE='verification', VZLJOT_READ_ENABLED='false', VZLJOT_SQL_ENABLED='false', VZLJOT_PILOT_ENABLED='false', GOOGLE_SHEETS_ENABLED='false',
+               SPRING_PROFILES_ACTIVE='verification', VZLJOT_READ_ENABLED='false', VZLJOT_SQL_ENABLED='false', VZLJOT_PILOT_ENABLED='false', GOOGLE_SHEETS_ENABLED='false', SHEET_SHADOW_ENABLED='false',
                BOOTSTRAP_ADMIN_ENABLED='false', E2E_USERNAME='verification_admin', E2E_PASSWORD=browser_password,
                E2E_OUTPUT_DIRECTORY=str(directory / 'browser-results'))
     app = None
@@ -136,6 +136,8 @@ def main():
         app_log = (directory / 'application.log').open('w')
         app = subprocess.Popen(['java', '-jar', str(jars[0]), '--server.address=127.0.0.1', f'--server.port={app_port}',
                                 '--app.exports.worker-enabled=false', '--spring.flyway.locations=classpath:db/migration,classpath:db/devmigration',
+                                '--app.sheet-shadow.enabled=true', '--app.sheet-shadow.workbook-id=browser-verification-workbook',
+                                '--app.sheet-shadow.event-tab-id=123', '--app.sheet-shadow.uute-tab-id=0',
                                 '--spring.web.resources.static-locations=' + (frontend / 'dist').as_uri() + '/'],
                                cwd=ROOT, env=env, stdout=app_log, stderr=subprocess.STDOUT, start_new_session=True)
         deadline = time.monotonic() + 60
