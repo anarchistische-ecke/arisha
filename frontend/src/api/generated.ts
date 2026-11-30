@@ -642,6 +642,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/administration/sheets/shadow/projection/decisions/{historyEventId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Read one audited staging decision and its event-log checkpoint for an approved workbook and tab. */
+        get: operations["getSheetShadowProjectionDecision"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/administration/sheets/shadow/projection/compare": {
         parameters: {
             query?: never;
@@ -1870,6 +1887,27 @@ export interface components {
             boolValue: boolean;
         } | {
             formulaValue: string;
+        };
+        SheetShadowProjectionDecision: {
+            /** Format: uuid */
+            historyEventId: string;
+            workbookId: string;
+            eventTabId: number;
+            tabId: number;
+            /** @enum {string} */
+            targetKind: "UUTE" | "ISSUE";
+            /** Format: uuid */
+            recordId: string;
+            fieldCode: string;
+            sheetVersion: number;
+            applicationVersion: number;
+            observedRaw: string;
+            /** Format: date-time */
+            resolvedAt: string;
+            lastLogRow: number;
+            /** Format: uuid */
+            lastEventId: string | null;
+            superseded: boolean;
         };
         SheetShadowProjectionComparison: {
             tabId: number;
@@ -4011,6 +4049,36 @@ export interface operations {
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
             413: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getSheetShadowProjectionDecision: {
+        parameters: {
+            query: {
+                workbookId: string;
+                tabId: number;
+            };
+            header?: never;
+            path: {
+                historyEventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Audited decision evidence and current staging log checkpoint */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetShadowProjectionDecision"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
             422: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
         };

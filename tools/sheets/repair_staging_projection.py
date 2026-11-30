@@ -102,7 +102,7 @@ def protected_event_grid(fetch, config, workbook, policy):
     return event_rows
 
 
-def event_fingerprint(fetch, workbook, event_tab, rows):
+def event_state(fetch, workbook, event_tab, rows):
     grid = {'sheetId': event_tab, 'startRowIndex': 0, 'endRowIndex': rows,
             'startColumnIndex': 1, 'endColumnIndex': 2}
     payload = {'dataFilters': [{'gridRange': grid}], 'majorDimension': 'ROWS',
@@ -121,7 +121,11 @@ def event_fingerprint(fetch, workbook, event_tab, rows):
             raise ValueError
     except (KeyError, TypeError, ValueError, AttributeError, IndexError):
         raise ExportError('The staging event log could not be verified') from None
-    return sha256(json_bytes(values)).digest()
+    return len(values), values[-1][0] if len(values) > 1 else None, sha256(json_bytes(values)).digest()
+
+
+def event_fingerprint(fetch, workbook, event_tab, rows):
+    return event_state(fetch, workbook, event_tab, rows)[2]
 
 
 def put_batch(token, workbook, batch):

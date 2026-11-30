@@ -2,6 +2,7 @@ package ru.vzljot.platform.sheetbridge;
 
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
+import java.util.UUID;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.CacheControl;
@@ -54,6 +55,18 @@ class SheetShadowController {
             return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(intake().conflicts(afterLogRow, limit));
         } catch (DataAccessException | TransactionException | JacksonException unavailable) {
+            throw unavailable();
+        }
+    }
+
+    @GetMapping("/projection/decisions/{historyEventId}")
+    @PreAuthorize("hasAuthority('integrations.manage') and hasAuthority('sheet_conflicts.resolve')")
+    public ResponseEntity<SheetProjectionDecision.Receipt> projectionDecision(@PathVariable UUID historyEventId,
+            @RequestParam String workbookId, @RequestParam int tabId) {
+        try {
+            return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(intake().projectionDecision(workbookId, tabId, historyEventId));
+        } catch (DataAccessException | TransactionException unavailable) {
             throw unavailable();
         }
     }

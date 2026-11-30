@@ -962,6 +962,34 @@ paths:
         '413': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
+  /administration/sheets/shadow/projection/decisions/{historyEventId}:
+    get:
+      operationId: getSheetShadowProjectionDecision
+      description: Read one audited staging decision and its event-log checkpoint for an approved workbook and tab.
+      parameters:
+        - name: historyEventId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: workbookId
+          in: query
+          required: true
+          schema: { type: string }
+        - name: tabId
+          in: query
+          required: true
+          schema: { type: integer, minimum: 0 }
+      responses:
+        '200':
+          description: Audited decision evidence and current staging log checkpoint
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SheetShadowProjectionDecision' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
   /administration/sheets/shadow/projection/compare:
     post:
       operationId: compareSheetShadowProjection
@@ -2570,6 +2598,24 @@ components:
           additionalProperties: false
           properties:
             formulaValue: { type: string, maxLength: 50000, pattern: '^=' }
+    SheetShadowProjectionDecision:
+      type: object
+      required: [historyEventId, workbookId, eventTabId, tabId, targetKind, recordId, fieldCode, sheetVersion, applicationVersion, observedRaw, resolvedAt, lastLogRow, lastEventId, superseded]
+      properties:
+        historyEventId: { type: string, format: uuid }
+        workbookId: { type: string }
+        eventTabId: { type: integer, minimum: 0 }
+        tabId: { type: integer, minimum: 0 }
+        targetKind: { type: string, enum: [UUTE, ISSUE] }
+        recordId: { type: string, format: uuid }
+        fieldCode: { type: string }
+        sheetVersion: { type: integer, minimum: 0 }
+        applicationVersion: { type: integer, minimum: 0 }
+        observedRaw: { type: string }
+        resolvedAt: { type: string, format: date-time }
+        lastLogRow: { type: integer, minimum: 1, maximum: 100001 }
+        lastEventId: { type: [string, 'null'], format: uuid }
+        superseded: { type: boolean }
     SheetShadowProjectionComparison:
       type: object
       required: [tabId, targetKind, rows]

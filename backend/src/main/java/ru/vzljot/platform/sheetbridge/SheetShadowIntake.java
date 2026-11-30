@@ -51,6 +51,7 @@ class SheetShadowIntake {
     private final IssueService issues;
     private final HistoryWriter history;
     private final SheetShadowProjection projection;
+    private final SheetProjectionDecision projectionDecisions;
     private final String workbookId;
     private final int eventTabId;
     private final Map<Integer, Kind> sourceTabs;
@@ -59,6 +60,7 @@ class SheetShadowIntake {
 
     SheetShadowIntake(JdbcTemplate jdbc, ObjectMapper json, Clock clock, OperationalActorGuard actors,
             OperationalProfileService profiles, IssueService issues, HistoryWriter history, SheetShadowProjection projection,
+            SheetProjectionDecision projectionDecisions,
             @Value("${app.sheet-shadow.workbook-id:}") String workbookId,
             @Value("${app.sheet-shadow.event-tab-id:-1}") int eventTabId,
             @Value("${app.sheet-shadow.uute-tab-id:-1}") int uuteTabId,
@@ -78,6 +80,7 @@ class SheetShadowIntake {
         this.issues = issues;
         this.history = history;
         this.projection = projection;
+        this.projectionDecisions = projectionDecisions;
         this.workbookId = workbookId;
         this.eventTabId = eventTabId;
         this.allowActorEmail = allowActorEmail;
@@ -90,6 +93,20 @@ class SheetShadowIntake {
 
     public Checkpoint status() {
         return checkpoint(false);
+    }
+
+    @PreAuthorize("hasAuthority('integrations.manage') and hasAuthority('sheet_conflicts.resolve')")
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ, timeout = 15)
+    public SheetProjectionDecision.Receipt projectionDecision(String workbook, int tab, UUID historyId) {
+        requireResolutionEnabled();
+        if (!workbookId.equals(workbook) || !sourceTabs.containsKey(tab)) throw invalid();
+        var receipt = projectionDecisions.find(workbookId, eventTabId, tab, historyId);
+        if (receipt == null || !sourceTabs.get(tab).name().equals(receipt.targetKind())
+                || receipt.recordId() == null || !sourceTabs.get(tab).allows(receipt.fieldCode())) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "SHEET_SHADOW_DECISION_NOT_FOUND",
+                "Решение для проекции Google Таблиц не найдено.");
+        }
+        return receipt;
     }
 
     @PreAuthorize("hasAuthority('sheets.intake')")

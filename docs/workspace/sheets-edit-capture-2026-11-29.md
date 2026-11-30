@@ -547,6 +547,50 @@ copy verification, including a trigger-cycle check, passes.
 [Google Sheets field masks](https://developers.google.com/workspace/sheets/api/guides/field-masks) ·
 [Apps Script installable trigger behavior](https://developers.google.com/apps-script/guides/triggers/installable)
 
+## Project one reviewed decision back to the staging copy
+
+Take the History event ID from an audited trigger conflict or a reviewed
+unexplained edit. Use an administrator staging session and an exclusive
+editing window for the copied workbook. Coordinate edits to the target
+application record during the same window.
+
+```bash
+scope=(
+  --staging-workbook-id STAGING_WORKBOOK_ID --tab-id STAGING_TAB_ID
+  --history-event-id HISTORY_EVENT_ID
+  --capture-config /private/staging-capture-config.json
+  --staging-origin https://stage.example.test
+  --staging-session /private/staging-session.json
+  --first-row 2 --last-row LAST_APPROVED_ROW
+  --plan-file /private/staging-decision-projection.json
+)
+python3 tools/sheets/project_staging_decision.py plan "${scope[@]}" \
+  < /private/staging-google-read-token
+```
+
+Scan the approved interval so the stable binding can be located and
+duplicate IDs detected. Review the private plan, including the exact
+value and version changes. Before applying, make sure intake has reached
+the current copied event log. Apply verifies its row count and tail event
+ID against the application checkpoint. A newer retained edit to the
+field supersedes the receipt. Any other configured editable difference
+on the target row requires review before advancing its version.
+
+```bash
+python3 tools/sheets/project_staging_decision.py apply "${scope[@]}" \
+  --approve-sha256 APPROVED_SHA256 \
+  --approved-editors /private/staging-approved-editors.json \
+  --exclusive-copy < /private/staging-google-copy-edit-token
+```
+
+The command repeats the protections and freshness checks and sends the
+resolved field and changed row version in one atomic batch. It then
+verifies the row, the current application comparison and the event-ID
+sequence. The readback can confirm a batch whose acknowledgement was
+lost. An already-projected decision yields an empty plan. Keep this as
+an explicit staging operation until the copied-workbook trigger, lag and
+concurrency exercises pass.
+
 ## Schedule staging reconciliation
 
 Use a dedicated Linux staging account and an existing local directory

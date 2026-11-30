@@ -293,6 +293,10 @@ class SheetShadowIntakeIntegrationTest {
         resolve(2, decision("KEEP_APPLICATION", version + 1)).andExpect(status().isConflict())
             .andExpect(jsonPath("$.code").value("SHEET_SHADOW_ALREADY_RESOLVED"));
         var auditId = UUID.fromString(json.readTree(receipt).path("historyEventId").asText());
+        projectionDecision(auditId.toString(), RoleCode.ADMINISTRATOR).andExpect(status().isOk())
+            .andExpect(jsonPath("$.observedRaw").value(" 007 "))
+            .andExpect(jsonPath("$.lastLogRow").value(3))
+            .andExpect(jsonPath("$.superseded").value(true));
         assertThat(jdbc.queryForObject("""
             SELECT after_values->>'accessNotes' FROM change_event
             WHERE id=? AND actor_user_id=? AND event_type='SHEET_SHADOW_CONFLICT_RESOLVED'
@@ -670,6 +674,21 @@ class SheetShadowIntakeIntegrationTest {
             SELECT metadata->>'evidenceSource' FROM change_event
             WHERE id=(SELECT history_event_id FROM sheet_shadow_detected_resolution)
             """, String.class)).isEqualTo("RECONCILIATION_REVIEW");
+        String id = json.readTree(result).path("historyEventId").asText();
+        projectionDecision(id, RoleCode.ADMINISTRATOR).andExpect(status().isOk())
+            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(jsonPath("$.recordId").value(binding.toString()))
+            .andExpect(jsonPath("$.sheetVersion").value(version))
+            .andExpect(jsonPath("$.applicationVersion").value(version + 1))
+            .andExpect(jsonPath("$.lastLogRow").value(1))
+            .andExpect(jsonPath("$.lastEventId").value(nullValue()))
+            .andExpect(jsonPath("$.superseded").value(false));
+        projectionDecision(id, RoleCode.VIEWER).andExpect(status().isForbidden());
+        var later = event(binding, version + 1, "Newer staging edit");
+        send(2, later).andExpect(status().isOk());
+        projectionDecision(id, RoleCode.ADMINISTRATOR).andExpect(status().isOk())
+            .andExpect(jsonPath("$.lastEventId").value(later.path(1).asText()))
+            .andExpect(jsonPath("$.superseded").value(true));
     }
 
     @Test
@@ -705,6 +724,12 @@ class SheetShadowIntakeIntegrationTest {
             tools.jackson.databind.JsonNode finding, RoleCode role) throws Exception {
         return mvc.perform(post(PATH + "/detected-resolution").contentType(MediaType.APPLICATION_JSON)
             .content(finding.toString()).with(authentication(actor(role))).with(csrf()));
+    }
+
+    private org.springframework.test.web.servlet.ResultActions projectionDecision(String id, RoleCode role)
+            throws Exception {
+        return mvc.perform(get(PATH + "/projection/decisions/{id}", id)
+            .param("workbookId", "synthetic-stage-workbook").param("tabId", "0").with(authentication(actor(role))));
     }
 
     private tools.jackson.databind.node.ObjectNode decision(String choice, int version) {

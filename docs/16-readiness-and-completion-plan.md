@@ -233,6 +233,17 @@ tests and 20 Chromium workflows. All 48 Sheet-tool tests also passed
 on Linux. An approved live workbook copy, a trigger-cycle exercise
 and two-way projection of operational fields still require evidence.
 
+An audited staging decision can now be projected back to its stable
+Sheet row. The command checks the receipt, configured editable cells,
+application version and event-log checkpoint before writing the
+reviewed field and changed row version together. The packaged application
+and TLS fixture verified readback after a lost write acknowledgement.
+Java 21 gate `20261130T183437Z-bigwork-verify-a1022e8d3938` passed 488
+backend tests with zero skips, 379 operator tests, 53 Sheet-tool tests,
+161 frontend tests and 20 Chromium workflows. The same Sheet-tool tests
+passed on Linux. An approved copied-workbook exercise and an unattended
+two-way pilot remain open.
+
 The [staff and support guide](18-staff-and-support-guide.md) covers the current
 workflows, account and integration checks, escalation and handover evidence.
 The selected Java report reference builds from its pinned source with Java 21.
