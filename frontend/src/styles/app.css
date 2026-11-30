@@ -148,6 +148,10 @@ select { min-height: 38px; padding: 8px 30px 8px 10px; color: var(--ink); border
 .sheet-conflict-review { margin: 18px 0; font-size: 13px; }
 .sheet-conflict-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .sheet-conflict-heading h2 { margin: 0; }
+.sheet-detected-review { margin-top: 18px; padding-top: 14px; border-top: 1px solid #dbe5da; }
+.sheet-detected-review > h3 { margin: 0; }
+.sheet-detected-review > label { display: grid; gap: 4px; width: fit-content; max-width: 100%; margin: 12px 0; }
+.sheet-detected-review > label > :is(input, select) { min-width: 0; max-width: 100%; }
 .sheet-conflict-evidence { margin-top: 12px; padding: 0 12px; border: 1px solid var(--line); }
 .sheet-conflict-evidence summary { padding: 12px 0; cursor: pointer; overflow-wrap: anywhere; }
 .sheet-conflict-values { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; padding: 8px 0 12px; }

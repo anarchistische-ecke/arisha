@@ -107,7 +107,8 @@ class SheetShadowIntake {
                 || !workbookId.equals(body.path("workbookId").asText())) throw invalid();
         var kind = sourceTabs.get(tab.intValue());
         if (kind == null) throw invalid();
-        return projection.compare(workbookId, eventTabId, kind, tab.intValue(), body.path("fieldCodes"), body.path("rows"));
+        return projection.compare(workbookId, eventTabId, kind, tab.intValue(), body.path("fieldCodes"),
+            body.path("rows"), resolutionEnabled);
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ, timeout = 15)
@@ -214,7 +215,7 @@ class SheetShadowIntake {
             .put("version", decision.expectedVersion());
         sample.putObject("cells").set(finding.field(), finding.observed());
         var comparison = projection.compare(workbookId, eventTabId, kind, finding.tab(),
-            json.createArrayNode().add(finding.field()), json.createArrayNode().add(sample));
+            json.createArrayNode().add(finding.field()), json.createArrayNode().add(sample), false);
         var evidence = comparison.rows().getFirst().cells().get(finding.field());
         if (evidence == null || evidence.editEvidence() != SheetShadowProjection.EditEvidence.UNEXPLAINED_EDIT) {
             throw new ApiException(HttpStatus.CONFLICT, "SHEET_SHADOW_FINDING_CHANGED",
@@ -343,7 +344,7 @@ class SheetShadowIntake {
             && safeLiteral(kind, event.fieldCode(), event.newRawValue());
     }
 
-    private static boolean safeLiteral(Kind kind, String field, String raw) {
+    static boolean safeLiteral(Kind kind, String field, String raw) {
         var text = kind == Kind.UUTE ? OperationalProfileFields.TEXT : IssueFields.TEXT;
         return text.containsKey(field) && !raw.isBlank() && !raw.stripLeading().startsWith("=")
             && raw.length() <= text.get(field);

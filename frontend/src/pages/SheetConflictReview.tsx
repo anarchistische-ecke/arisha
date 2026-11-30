@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from '../api/client'
 import type { components } from '../api/generated'
 import { SheetConflictCard } from './SheetConflictCard'
+import { SheetDetectedReview } from './SheetDetectedReview'
 
 type ConflictPage = components['schemas']['SheetShadowConflictPage']
 type Result = { key: string; page: ConflictPage } | { key: string; error: string }
@@ -17,7 +18,10 @@ export function SheetConflictReview({ canResolve = false }: { canResolve?: boole
       </button>
     </div>
     <div id="sheet-conflict-journal" hidden={!open}>
-      {open && <ConflictJournal canResolve={canResolve} />}
+      {open && <>
+        <ConflictJournal canResolve={canResolve} />
+        {canResolve && <SheetDetectedReview />}
+      </>}
     </div>
   </section>
 }

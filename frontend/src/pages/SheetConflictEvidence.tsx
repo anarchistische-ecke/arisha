@@ -78,6 +78,6 @@ export function SheetConflictEvidence({ conflict, currentUnavailable, children }
   </details>
 }
 
-function ExactValue({ value }: { value: string }) {
+export function ExactValue({ value }: { value: string }) {
   return value === '' ? <p>Пустая строка</p> : <pre className="sheet-conflict-value">{value}</pre>
 }

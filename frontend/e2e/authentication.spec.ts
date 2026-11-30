@@ -567,6 +567,75 @@ test.describe.serial('real backend authentication', () => {
     await expect(first).toHaveCount(0)
   })
 
+  test('reviews a missed Sheet trigger and recovers a lost decision response', async ({ page, context }, testInfo) => {
+    await login(page, password + '-changed')
+    await expect(page.getByRole('heading', { name: 'Обзор', exact: true })).toBeVisible()
+    const bindings = await page.request.get('/api/v1/uutes?reviewState=REVIEWED&limit=2')
+    expect(bindings.status()).toBe(200)
+    const binding = (await bindings.json()).items[1].id
+    const profilePath = '/api/v1/uutes/' + binding + '/operational-profile'
+    const before = await (await page.request.get(profilePath)).json()
+    const csrf = decodeURIComponent((await context.cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')!.value)
+    const literal = '  <b>staged literal</b>  '
+    const sample = (version: number) => ({
+      workbookId: 'browser-verification-workbook', tabId: 0, fieldCodes: ['accessNotes'],
+      rows: [{ row: 12, recordId: binding, version, cells: { accessNotes: { stringValue: literal } } }],
+    })
+    await page.getByRole('button', { name: 'Администрирование', exact: true }).click()
+    const journal = page.getByRole('region', { name: 'Конфликты Google Таблиц' })
+    await journal.getByRole('button', { name: 'Открыть журнал' }).click()
+    const review = journal.getByRole('region', { name: 'Правки без события' })
+    const picker = review.getByLabel('Файл выборки Google Таблиц')
+    const upload = (text: string) => picker.setInputFiles({
+      name: 'staging-sample.json', mimeType: 'application/json', buffer: Buffer.from(text),
+    })
+    await upload('{')
+    await expect(review.getByRole('alert')).toContainText('Неверный файл')
+    await upload(JSON.stringify(sample(before.version)))
+    await expect(review.getByRole('combobox', { name: 'Расхождение' })).toBeVisible()
+    expect(await review.locator('pre').first().textContent()).toBe(literal)
+    await expect(review.locator('pre b')).toHaveCount(0)
+
+    const prepare = async () => {
+      await review.getByRole('combobox', { name: 'Решение', exact: true }).selectOption('USE_SHEET')
+      await review.getByLabel('Причина решения').fill('Verified the staged literal after intake.')
+      const save = review.getByRole('button', { name: 'Сохранить решение', exact: true })
+      await expect(save).toBeDisabled()
+      await review.getByRole('checkbox', { name: 'Я сверил значения перед сохранением' }).check()
+      return save
+    }
+    const staleSave = await prepare()
+    const concurrent = await page.request.patch(profilePath, {
+      headers: { 'X-XSRF-TOKEN': csrf, 'Idempotency-Key': 'missed-trigger-' + crypto.randomUUID() },
+      data: { expectedVersion: before.version, changes: { accessNotes: 'Concurrent change' }, reason: 'Browser fixture' },
+    })
+    expect(concurrent.status()).toBe(200)
+    await staleSave.click()
+    await expect(review.getByRole('alert')).toContainText('Загрузите свежую выборку')
+    await expect(staleSave).toBeDisabled()
+
+    await upload(JSON.stringify(sample(before.version + 1)))
+    await expect(review.getByText('Concurrent change', { exact: true })).toBeVisible()
+    await review.screenshot({ path: testInfo.outputPath('sheet-detected-review.png') })
+    const save = await prepare()
+    const sent: string[] = []
+    await page.route('**/api/v1/administration/sheets/shadow/detected-resolution', async route => {
+      sent.push(route.request().postData()!)
+      if (sent.length > 1) return route.continue()
+      const committed = await route.fetch()
+      expect(committed.status()).toBe(200)
+      await route.abort()
+    })
+    await save.click()
+    await review.getByRole('button', { name: 'Повторить сохранение решения' }).click()
+    await expect(review.getByRole('status')).toContainText('Решение сохранено')
+    expect(sent).toHaveLength(2)
+    expect(sent[0]).toBe(sent[1])
+    const after = await (await page.request.get(profilePath)).json()
+    expect(after.version).toBe(before.version + 2)
+    expect(after.fields.accessNotes).toBe(literal)
+  })
+
   test('connects scoped job events and closes workspace access after another tab logs out', async ({ page, context }) => {
     await login(page, password + '-changed')
     await expect(page.getByRole('heading', { name: 'Обзор', exact: true })).toBeVisible()

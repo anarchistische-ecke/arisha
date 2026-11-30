@@ -2602,6 +2602,10 @@ components:
                       description: Whether the latest staging observation at this base version matches the literal edit.
                       type: string
                       enum: [RECORDED_EVENT, UNEXPLAINED_EDIT]
+                    resolutionChoices:
+                      description: Choices available for an unexplained staging edit when resolution is enabled.
+                      type: array
+                      items: { $ref: '#/components/schemas/SheetShadowResolutionChoice' }
     SheetShadowResolutionChoice:
       type: string
       enum: [KEEP_APPLICATION, USE_SHEET, USE_CORRECTED]

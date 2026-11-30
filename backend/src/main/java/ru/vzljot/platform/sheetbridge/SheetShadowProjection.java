@@ -48,7 +48,7 @@ class SheetShadowProjection {
     }
 
     Comparison compare(String workbookId, int eventTabId, SheetShadowIntake.Kind kind, int tabId,
-            JsonNode fields, JsonNode rows) {
+            JsonNode fields, JsonNode rows, boolean resolutionEnabled) {
         if (!fields.isArray() || fields.isEmpty() || fields.size() > MAX_FIELDS
                 || !rows.isArray() || rows.isEmpty() || rows.size() > MAX_ROWS) throw SheetShadowIntake.invalid();
         var codes = new ArrayList<String>();
@@ -131,12 +131,12 @@ class SheetShadowProjection {
             }
             return new ComparedRow(input.row(), input.id(), input.version(), target.version(), state, cells);
         }).toList();
-        markEditEvidence(workbookId, eventTabId, kind, tabId, targets, result);
+        markEditEvidence(workbookId, eventTabId, kind, tabId, targets, result, resolutionEnabled);
         return new Comparison(tabId, kind, result);
     }
 
     private void markEditEvidence(String workbookId, int eventTabId, SheetShadowIntake.Kind kind, int tabId,
-            Map<UUID, Target> targets, List<ComparedRow> rows) {
+            Map<UUID, Target> targets, List<ComparedRow> rows, boolean resolutionEnabled) {
         var probes = new ArrayList<EvidenceProbe>();
         for (var row : rows) {
             if (row.state() != RowState.VERSION_MATCH || !targets.get(row.recordId()).editable()) continue;
@@ -158,7 +158,15 @@ class SheetShadowProjection {
             var probe = probes.get(index);
             var original = probe.row().cells().get(probe.code());
             var evidence = recorded.contains(index) ? EditEvidence.RECORDED_EVENT : EditEvidence.UNEXPLAINED_EDIT;
-            probe.row().cells().put(probe.code(), new Cell(original.state(), original.observed(), original.expected(), evidence));
+            List<SheetShadowIntake.Choice> choices = null;
+            if (resolutionEnabled && evidence == EditEvidence.UNEXPLAINED_EDIT) {
+                choices = SheetShadowIntake.safeLiteral(kind, probe.code(), probe.key().raw())
+                    ? List.of(SheetShadowIntake.Choice.KEEP_APPLICATION, SheetShadowIntake.Choice.USE_SHEET,
+                        SheetShadowIntake.Choice.USE_CORRECTED)
+                    : List.of(SheetShadowIntake.Choice.KEEP_APPLICATION, SheetShadowIntake.Choice.USE_CORRECTED);
+            }
+            probe.row().cells().put(probe.code(), new Cell(original.state(), original.observed(), original.expected(),
+                evidence, choices));
         }
     }
 
@@ -239,9 +247,10 @@ class SheetShadowProjection {
         Map<String, Cell> cells) {}
     @JsonInclude(JsonInclude.Include.ALWAYS)
     record Cell(CellState state, JsonNode observed, JsonNode expected,
-        @JsonInclude(JsonInclude.Include.NON_NULL) EditEvidence editEvidence) {
+        @JsonInclude(JsonInclude.Include.NON_NULL) EditEvidence editEvidence,
+        @JsonInclude(JsonInclude.Include.NON_NULL) List<SheetShadowIntake.Choice> resolutionChoices) {
         Cell(CellState state, JsonNode observed, JsonNode expected) {
-            this(state, observed, expected, null);
+            this(state, observed, expected, null, null);
         }
         @Override public String toString() { return "Cell[state=" + state + "]"; }
     }

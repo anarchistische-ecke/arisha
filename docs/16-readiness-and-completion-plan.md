@@ -210,6 +210,16 @@ tests with zero skips, 379 operator tests, 44 Sheet-tool tests, 161
 frontend tests and 19 Chromium workflows. Live workbook review, a staff
 UI for these findings and application-to-Sheet repair still need evidence.
 
+The staging administrator journal now accepts a projection JSON sample
+and displays unexplained differences, the two values and the server's
+available choices. Chromium verified malformed-file handling, literal
+rendering, refusal after a concurrent edit and exact retry after a lost
+response. Java 21 gate `20261130T181231Z-bigwork-verify-bcd1cbe64b6b`
+passed 488 backend tests with zero skips, 379 operator tests, 44
+Sheet-tool tests, 161 frontend tests and 20 Chromium workflows.
+The approved copied-workbook exercise and application-to-Sheet repair
+remain open.
+
 The [staff and support guide](18-staff-and-support-guide.md) covers the current
 workflows, account and integration checks, escalation and handover evidence.
 The selected Java report reference builds from its pinned source with Java 21.

@@ -412,7 +412,9 @@ class SheetShadowIntakeIntegrationTest {
         mvc.perform(post(route).contentType(MediaType.APPLICATION_JSON).content(sample).header("Authorization", auth))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.rows[0].cells.accessNotes.editEvidence").value("RECORDED_EVENT"))
+            .andExpect(jsonPath("$.rows[0].cells.accessNotes.resolutionChoices").doesNotHaveJsonPath())
             .andExpect(jsonPath("$.rows[0].cells.sanitaryNotes.editEvidence").value("UNEXPLAINED_EDIT"))
+            .andExpect(jsonPath("$.rows[0].cells.sanitaryNotes.resolutionChoices[1]").value("USE_SHEET"))
             .andExpect(jsonPath("$.rows[0].cells.referenceCanonicalAddress.state").value("DIFFERENT"))
             .andExpect(jsonPath("$.rows[0].cells.referenceCanonicalAddress.editEvidence").doesNotHaveJsonPath());
         mvc.perform(post(route).contentType(MediaType.APPLICATION_JSON)

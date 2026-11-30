@@ -418,6 +418,18 @@ in private staging storage. The administrator attests to this workbook
 evidence. The application rechecks the version and ledger against the
 submitted sample.
 
+In the staging application, open **Администрирование → Конфликты Google
+Таблиц → Открыть журнал → Правки без события**. Choose the JSON file saved
+by the projection reader. The browser sends the sample to the staging
+application for comparison and lists the unexplained editable differences.
+Select a row and field, compare the two displayed values, choose an
+available decision, enter the reason and confirm the comparison.
+
+If the record or ledger has changed, export a fresh sample from the
+copied workbook and compare it again. If the connection drops during
+submission, **Повторить сохранение решения** sends the exact previous
+request and displays the receipt when the server confirms it.
+
 With the staging resolution switch enabled, send the finding to
 `POST /api/v1/administration/sheets/shadow/detected-resolution` using the
 administrator session and its normal CSRF token. Use the tab and physical

@@ -1894,6 +1894,8 @@ export interface components {
                          * @enum {string}
                          */
                         editEvidence?: "RECORDED_EVENT" | "UNEXPLAINED_EDIT";
+                        /** @description Choices available for an unexplained staging edit when resolution is enabled. */
+                        resolutionChoices?: components["schemas"]["SheetShadowResolutionChoice"][];
                     };
                 };
             }[];
