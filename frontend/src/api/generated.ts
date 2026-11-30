@@ -1766,6 +1766,8 @@ export interface components {
             sheetActorEmail: string | null;
             currentApplication: components["schemas"]["SheetShadowApplicationValue"] | null;
             resolution?: components["schemas"]["SheetShadowResolution"] | null;
+            /** @description Choices allowed by the staging switch and the current record. The command revalidates these conditions. */
+            availableChoices?: components["schemas"]["SheetShadowResolutionChoice"][];
         };
         /** @enum {string} */
         SheetShadowResolutionChoice: "KEEP_APPLICATION" | "USE_SHEET" | "USE_CORRECTED";

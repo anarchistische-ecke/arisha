@@ -4,8 +4,8 @@ The edit trigger records observations in a copied workbook. The staging intake
 keeps the event-log checkpoint and classifies each observation against the
 application's current version. An administrator can review flagged observations
 and the current application field values. A separate staging switch enables
-audited decisions through the application API. Decision controls, Sheet
-projection and reconciliation remain open.
+audited decisions through the journal and API. Sheet projection and
+reconciliation remain open.
 
 ## Prepare the staging workbook
 
@@ -149,11 +149,17 @@ database snapshot for each page. Sheet actor details appear only when actor
 email collection is enabled. Matching and duplicate observations are omitted.
 Keep responses in restricted staging storage.
 
-## Record a decision through the staging API
+## Record a staging decision
 
 Enable `SHEET_SHADOW_RESOLUTION_ENABLED=true` on the isolated staging app
 alongside the existing staging intake settings. The resolution switch
-defaults to off. Use an administrator session and its CSRF header to post
+defaults to off. In the journal, expand an observation and choose
+**Принять решение**. Select an offered decision, enter the reason, compare
+the values, and confirm before saving. If the application has changed,
+choose **Обновить сведения о конфликте**. The form retains the draft and
+requires confirmation again after the updated value is visible.
+
+For API access, use an administrator session and its CSRF header to post
 to `/api/v1/administration/sheets/shadow/conflicts/{logRow}/resolution`.
 Include the `expectedVersion` from the current application evidence and
 the administrator's `reason`. Supply one `choice`.

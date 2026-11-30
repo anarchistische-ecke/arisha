@@ -154,6 +154,15 @@ select { min-height: 38px; padding: 8px 30px 8px 10px; color: var(--ink); border
 .sheet-conflict-values > div { min-width: 0; padding: 12px; background: #f7faf6; overflow-wrap: anywhere; }
 .sheet-conflict-values h3 { margin: 0; font-size: 13px; }
 .sheet-conflict-value { margin: 8px 0; max-height: 16rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sheet-conflict-evidence > button { margin-bottom: 12px; }
+.sheet-conflict-decision { margin: 8px 0 14px; }
+.sheet-conflict-decision fieldset { min-width: 0; display: grid; gap: 12px; max-width: 580px; padding: 14px; border: 1px solid var(--line); }
+.sheet-conflict-decision legend { padding: 0 4px; font-weight: 650; }
+.sheet-conflict-decision label { display: grid; gap: 4px; }
+.sheet-conflict-decision textarea, .sheet-conflict-decision select { width: 100%; }
+.sheet-conflict-decision .sheet-decision-check { display: flex; align-items: center; gap: 8px; }
+.sheet-conflict-decision input[type=checkbox] { width: auto; margin: 0; }
+.sheet-conflict-decision button { justify-self: start; }
 .installation-evidence { padding: 10px 0 20px; border-bottom: 1px solid var(--line); }
 .installation-evidence h3 { font-size: 14px; }
 .capability-evidence { padding: 16px 0; font-size: 12px; }

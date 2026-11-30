@@ -139,6 +139,7 @@ def main():
                                 '--app.exports.worker-enabled=false', '--spring.flyway.locations=classpath:db/migration,classpath:db/devmigration',
                                 '--app.sheet-shadow.enabled=true', '--app.sheet-shadow.workbook-id=browser-verification-workbook',
                                 '--app.sheet-shadow.event-tab-id=123', '--app.sheet-shadow.uute-tab-id=0',
+                                '--app.sheet-shadow.resolution-enabled=true',
                                 '--spring.web.resources.static-locations=' + (frontend / 'dist').as_uri() + '/'],
                                cwd=ROOT, env=env, stdout=app_log, stderr=subprocess.STDOUT, start_new_session=True)
         deadline = time.monotonic() + 60

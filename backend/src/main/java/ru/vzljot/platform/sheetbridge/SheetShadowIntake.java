@@ -98,13 +98,24 @@ class SheetShadowIntake {
         var rows = SheetShadowConflictRows.list(jdbc, json, workbookId, eventTabId, afterLogRow, limit + 1);
         var items = rows.stream().limit(limit).map(row -> {
             var event = row.event();
+            var current = applicationValue(row.kind(), event);
             return new Conflict(row.logRow(), event.eventId(), row.kind(), row.state(), event.tabId(),
                 event.sourceRow(), event.sourceColumn(), event.recordId(), event.fieldCode(),
                 event.baseVersion(), row.versionAtIntake(), event.oldValueKnown(), event.oldRawValue(),
                 event.newRawValue(), event.newValueSource(), event.observedAt(), row.ingestedAt(),
-                allowActorEmail ? event.actorEmail() : null, applicationValue(row.kind(), event), row.resolution());
+                allowActorEmail ? event.actorEmail() : null, current, row.resolution(), availableChoices(row, current));
         }).toList();
         return new ConflictPage(items, rows.size() > limit ? items.getLast().logRow() : null);
+    }
+
+    private List<Choice> availableChoices(SheetShadowConflictRows.Row row, ApplicationValue current) {
+        var event = row.event();
+        if (!resolutionEnabled || row.resolution() != null || current == null
+                || sourceTabs.get(event.tabId()) != row.kind() || !row.kind().allows(event.fieldCode())) return List.of();
+        if (!current.editable()) return List.of(Choice.KEEP_APPLICATION);
+        return canUseSheet(row.kind(), event)
+            ? List.of(Choice.KEEP_APPLICATION, Choice.USE_SHEET, Choice.USE_CORRECTED)
+            : List.of(Choice.KEEP_APPLICATION, Choice.USE_CORRECTED);
     }
 
     @PreAuthorize("hasAuthority('integrations.manage') and hasAuthority('sheet_conflicts.resolve')")
@@ -192,10 +203,7 @@ class SheetShadowIntake {
         if (!before.editable()) throw notResolvable();
         var value = request.correctedValue();
         if (request.choice() == Choice.USE_SHEET) {
-            boolean text = kind == Kind.UUTE ? OperationalProfileFields.TEXT.containsKey(event.fieldCode())
-                : IssueFields.TEXT.containsKey(event.fieldCode());
-            if (!text || event.newValueSource() != SheetEditEvent.ValueSource.EDIT_EVENT
-                    || event.newRawValue().isBlank() || event.newRawValue().stripLeading().startsWith("=")) {
+            if (!canUseSheet(kind, event)) {
                 throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "SHEET_SHADOW_CORRECTION_REQUIRED",
                     "Для этого события введите проверенное значение или сохраните значение приложения.");
             }
@@ -214,6 +222,13 @@ class SheetShadowIntake {
             new IssueModels.Edit(before.version(), changes, false, null, request.reason()));
         return new ApplicationValue(updated.version(), !IssuePolicy.terminal(updated.state()),
             updated.fields().get(event.fieldCode()), updated.updatedBy(), updated.updatedAt());
+    }
+
+    private static boolean canUseSheet(Kind kind, SheetEditEvent event) {
+        var text = kind == Kind.UUTE ? OperationalProfileFields.TEXT : IssueFields.TEXT;
+        return text.containsKey(event.fieldCode()) && event.newValueSource() == SheetEditEvent.ValueSource.EDIT_EVENT
+            && !event.newRawValue().isBlank() && !event.newRawValue().stripLeading().startsWith("=")
+            && event.newRawValue().length() <= text.get(event.fieldCode());
     }
 
     private Map<String, Object> fieldValue(String fieldCode, ApplicationValue snapshot) {
@@ -385,7 +400,7 @@ class SheetShadowIntake {
         int sourceTabId, int sourceRow, int sourceColumn, UUID recordId, String fieldCode, Integer baseVersion,
         Integer versionAtIntake, boolean oldValueKnown, String oldRawValue, String incomingRawValue,
         SheetEditEvent.ValueSource incomingValueSource, Instant observedAt, Instant ingestedAt, String sheetActorEmail,
-        ApplicationValue currentApplication, Resolution resolution) {
+        ApplicationValue currentApplication, Resolution resolution, List<Choice> availableChoices) {
         @Override public String toString() { return "Conflict[logRow=" + logRow + "]"; }
     }
     @JsonInclude(JsonInclude.Include.ALWAYS)

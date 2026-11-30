@@ -477,12 +477,13 @@ test.describe.serial('real backend authentication', () => {
     await monitoring.screenshot({ path: testInfo.outputPath('operational-monitoring-narrow.png') })
   })
 
-  test('reviews retained Sheet conflicts through the administrator workspace', async ({ page, context }, testInfo) => {
+  test('reviews and resolves retained Sheet conflicts through the administrator workspace', async ({ page, context }, testInfo) => {
     await login(page, password + '-changed')
     await expect(page.getByRole('heading', { name: 'Обзор', exact: true })).toBeVisible()
-    const eligible = await page.request.get('/api/v1/uutes?reviewState=REVIEWED&limit=1')
+    const eligible = await page.request.get('/api/v1/uutes?reviewState=REVIEWED&limit=2')
     expect(eligible.ok()).toBe(true)
-    const binding = (await eligible.json()).items[0].id
+    // Keep profile and history changes separate from the profile editor test.
+    const binding = (await eligible.json()).items[1].id
     const profilePath = '/api/v1/uutes/' + binding + '/operational-profile'
     const beforeProfile = await page.request.get(profilePath)
     expect(beforeProfile.ok()).toBe(true)
@@ -498,12 +499,6 @@ test.describe.serial('real backend authentication', () => {
     })
     expect(inserted.status()).toBe(200)
     expect((await inserted.json()).states.BASE_AHEAD).toBe(11)
-    const refused = await page.request.post('/api/v1/administration/sheets/shadow/conflicts/2/resolution', {
-      headers: { 'X-XSRF-TOKEN': csrf },
-      data: { choice: 'KEEP_APPLICATION', expectedVersion: profile.version, reason: 'Verification gate keeps resolution off' },
-    })
-    expect(refused.status()).toBe(404)
-    expect((await refused.json()).code).toBe('SHEET_SHADOW_RESOLUTION_DISABLED')
 
     let requested = 0
     page.on('request', request => {
@@ -529,9 +524,47 @@ test.describe.serial('real backend authentication', () => {
     await expect(review.getByRole('button', { name: 'Следующая' })).toBeDisabled()
     await review.getByRole('button', { name: 'Предыдущая' }).click()
     await expect(first).toBeVisible()
+    expect(await (await page.request.get(profilePath)).json()).toEqual(profile)
+
+    await first.click()
+    const conflict = first.locator('..')
+    await conflict.getByRole('button', { name: 'Принять решение' }).click()
+    const choice = conflict.getByRole('combobox', { name: 'Решение', exact: true })
+    await expect(choice.getByRole('option', { name: 'Принять значение таблицы' })).toHaveCount(0)
+    await choice.selectOption('USE_CORRECTED')
+    await conflict.getByLabel('Домофон и доступ').fill('  Reviewed access notes  ')
+    const reason = conflict.getByLabel('Причина решения')
+    await reason.fill('Compared with the staging evidence')
+    const confirmed = conflict.getByRole('checkbox', { name: 'Я сверил значения перед сохранением' })
+    const save = conflict.getByRole('button', { name: 'Сохранить решение' })
+    await expect(save).toBeDisabled()
+    await confirmed.check()
+
+    const concurrent = await page.request.patch(profilePath, {
+      headers: { 'X-XSRF-TOKEN': csrf, 'Idempotency-Key': 'browser-sheet-concurrent-' + crypto.randomUUID() },
+      data: { expectedVersion: profile.version, changes: { accessNotes: 'Concurrent access notes' }, reason: 'Synthetic concurrent update' },
+    })
+    expect(concurrent.status()).toBe(200)
+    await save.click()
+    await expect(conflict.getByRole('alert')).toContainText('Данные изменились')
+    await expect(reason).toHaveValue('Compared with the staging evidence')
+    await conflict.getByRole('button', { name: 'Обновить сведения о конфликте' }).click()
+    await expect(conflict.getByText('Concurrent access notes')).toBeVisible()
+    await expect(conflict.getByLabel('Домофон и доступ')).toHaveValue('  Reviewed access notes  ')
+    await expect(confirmed).not.toBeChecked()
+    await expect(save).toBeDisabled()
+    await confirmed.check()
+    await save.click()
+    await expect(conflict.getByText('Принято уточнённое значение')).toBeVisible()
+    await expect(conflict.getByText('Reviewed access notes', { exact: true })).toBeVisible()
+    await expect(conflict.getByRole('button', { name: 'Принять решение' })).toHaveCount(0)
+    const finalProfile = await (await page.request.get(profilePath)).json()
+    expect(finalProfile.version).toBe(profile.version + 2)
+    expect(finalProfile.fields.accessNotes).toBe('  Reviewed access notes  ')
+    await conflict.screenshot({ path: testInfo.outputPath('sheet-conflict-decision.png') })
+
     await review.getByRole('button', { name: 'Закрыть журнал' }).click()
     await expect(first).toHaveCount(0)
-    expect(await (await page.request.get(profilePath)).json()).toEqual(profile)
   })
 
   test('connects scoped job events and closes workspace access after another tab logs out', async ({ page, context }) => {

@@ -227,6 +227,7 @@ class SheetShadowIntakeIntegrationTest {
             .andExpect(jsonPath("$.items[0].oldValueKnown").value(true))
             .andExpect(jsonPath("$.items[0].oldRawValue").value(""))
             .andExpect(jsonPath("$.items[0].incomingRawValue").value(" 007 "))
+            .andExpect(jsonPath("$.items[0].availableChoices").value(org.hamcrest.Matchers.contains("KEEP_APPLICATION","USE_CORRECTED")))
             .andExpect(jsonPath("$.items[0].currentApplication.version").value(version))
             .andExpect(jsonPath("$.nextAfterLogRow").value(3));
         mvc.perform(get(PATH + "/conflicts").param("afterLogRow", "3")
@@ -253,6 +254,9 @@ class SheetShadowIntakeIntegrationTest {
         var incoming = event(target, version + 1, " 007 ");
         incoming.set(15, json.valueToTree("EDIT_EVENT"));
         send(2, incoming, event(target, version, "matching")).andExpect(status().isOk());
+        mvc.perform(get(PATH + "/conflicts").with(authentication(actor(RoleCode.ADMINISTRATOR))))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].availableChoices")
+                .value(org.hamcrest.Matchers.contains("KEEP_APPLICATION", "USE_SHEET", "USE_CORRECTED")));
         var decision = decision("USE_SHEET", version);
         mvc.perform(post(PATH + "/conflicts/2/resolution").contentType(MediaType.APPLICATION_JSON)
                 .content(decision.toString()).with(authentication(actor(RoleCode.ADMINISTRATOR))))
@@ -286,7 +290,8 @@ class SheetShadowIntakeIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT version FROM uute_binding WHERE id=?", Integer.class, target))
             .isEqualTo(version + 1);
         mvc.perform(get(PATH + "/conflicts").with(authentication(actor(RoleCode.ADMINISTRATOR))))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].resolution.historyEventId").value(auditId.toString()));
+            .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].resolution.historyEventId").value(auditId.toString()))
+            .andExpect(jsonPath("$.items[0].availableChoices").isEmpty());
         mvc.perform(get("/api/v1/history").param("eventType", "SHEET_SHADOW_CONFLICT_RESOLVED")
                 .param("entityId", target.toString()).with(authentication(actor(RoleCode.ADMINISTRATOR))))
             .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].id").value(auditId.toString()))

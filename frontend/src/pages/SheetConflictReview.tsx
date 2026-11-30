@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api/client'
 import type { components } from '../api/generated'
-import { SheetConflictEvidence } from './SheetConflictEvidence'
+import { SheetConflictCard } from './SheetConflictCard'
 
 type ConflictPage = components['schemas']['SheetShadowConflictPage']
 type Result = { key: string; page: ConflictPage } | { key: string; error: string }
 
-export function SheetConflictReview() {
+export function SheetConflictReview({ canResolve = false }: { canResolve?: boolean }) {
   const [open, setOpen] = useState(false)
   return <section className="panel health-panel sheet-conflict-review" aria-labelledby="sheet-conflict-heading">
     <div className="sheet-conflict-heading">
@@ -17,12 +17,12 @@ export function SheetConflictReview() {
       </button>
     </div>
     <div id="sheet-conflict-journal" hidden={!open}>
-      {open && <ConflictJournal />}
+      {open && <ConflictJournal canResolve={canResolve} />}
     </div>
   </section>
 }
 
-function ConflictJournal() {
+function ConflictJournal({ canResolve }: { canResolve: boolean }) {
   const [cursors, setCursors] = useState([1])
   const [revision, setRevision] = useState(0)
   const [result, setResult] = useState<Result | null>(null)
@@ -56,7 +56,7 @@ function ConflictJournal() {
     {!current && <p role="status">Загружаем журнал конфликтов…</p>}
     {current && 'error' in current && <p className="alert error" role="alert">{current.error}</p>}
     {page?.items.length === 0 && <p role="status">Конфликты не обнаружены.</p>}
-    {page?.items.map(conflict => <SheetConflictEvidence key={conflict.logRow} conflict={conflict} />)}
+    {page?.items.map(conflict => <SheetConflictCard key={conflict.eventId} conflict={conflict} canResolve={canResolve} />)}
     <nav className="reading-pagination" aria-label="Страницы журнала конфликтов">
       <button className="secondary" disabled={cursors.length === 1}
         onClick={() => setCursors(values => values.slice(0, -1))}>Предыдущая</button>

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { components } from '../api/generated'
 import { healthTime } from './integrationHealthModel'
 
@@ -24,7 +25,9 @@ const resolutionLabels: Record<components['schemas']['SheetShadowResolutionChoic
   USE_CORRECTED: 'Принято уточнённое значение',
 }
 
-export function SheetConflictEvidence({ conflict }: { conflict: Conflict }) {
+export function SheetConflictEvidence({ conflict, currentUnavailable, children }: {
+  conflict: Conflict; currentUnavailable?: boolean; children?: ReactNode
+}) {
   const app = conflict.currentApplication
   const resolution = conflict.resolution
   return <details className="sheet-conflict-evidence">
@@ -53,7 +56,7 @@ export function SheetConflictEvidence({ conflict }: { conflict: Conflict }) {
         <ExactValue value={conflict.incomingRawValue} />
       </div>
       <div>
-        <h3>В приложении сейчас</h3>
+        <h3>{currentUnavailable ? 'Последние сведения из приложения' : 'В приложении сейчас'}</h3>
         <p>Версия при получении события <strong>{conflict.versionAtIntake ?? 'Нет данных'}</strong></p>
         {app ? <>
           <p>Текущая версия <strong>{app.version}</strong> · {app.editable ? 'Запись доступна для изменений' : 'Запись закрыта для изменений'}</p>
@@ -61,7 +64,7 @@ export function SheetConflictEvidence({ conflict }: { conflict: Conflict }) {
             : <ExactValue value={typeof app.value === 'string' ? app.value : JSON.stringify(app.value)} />}
           {app.updatedAt && <p>Запись обновлена {healthTime(app.updatedAt)}</p>}
           {app.updatedBy && <p>ID автора последнего изменения записи <code>{app.updatedBy}</code></p>}
-        </> : <p>Запись недоступна</p>}
+        </> : <p>{currentUnavailable ? 'Сведения требуют обновления' : 'Запись недоступна'}</p>}
       </div>
     </div>
     {resolution && <dl className="health-facts">
@@ -71,6 +74,7 @@ export function SheetConflictEvidence({ conflict }: { conflict: Conflict }) {
       <div><dt>ID администратора</dt><dd>{resolution.resolvedBy}</dd></div>
       <div><dt>ID записи в истории</dt><dd>{resolution.historyEventId}</dd></div>
     </dl>}
+    {children}
   </details>
 }
 

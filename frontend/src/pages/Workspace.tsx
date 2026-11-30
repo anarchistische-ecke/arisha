@@ -174,7 +174,8 @@ function AdminPage({ session, view }: { session: Session; view: HealthView }) {
     {session.permissions.includes('users.manage') && <UserAdministration session={session} />}
     {session.permissions.includes('dictionaries.manage') && <OperationalDictionaries />}
     {session.permissions.includes('integrations.manage') && <OperationalDashboard />}
-    {session.permissions.includes('integrations.manage') && health?.sheetShadowEnabled && <SheetConflictReview />}
+    {session.permissions.includes('integrations.manage') && health?.sheetShadowEnabled &&
+      <SheetConflictReview canResolve={session.permissions.includes('sheet_conflicts.resolve')} />}
     {problem && <div className="alert error" role="alert">{problem.detail}</div>}
     {session.permissions.includes('integrations.manage') && <section className="panel admin-panel"><div className="panel-heading"><div><p className="eyebrow dark">БЕЗОПАСНОСТЬ</p><h2>Интеграции</h2></div></div>
       {view.failed && <p className="alert error" role="alert">Состояние обновлений неизвестно. Последние сведения могут быть устаревшими.</p>}

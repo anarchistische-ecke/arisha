@@ -2380,6 +2380,10 @@ components:
           oneOf:
             - $ref: '#/components/schemas/SheetShadowResolution'
             - type: 'null'
+        availableChoices:
+          type: array
+          description: Choices allowed by the staging switch and the current record. The command revalidates these conditions.
+          items: { $ref: '#/components/schemas/SheetShadowResolutionChoice' }
     SheetShadowResolutionChoice:
       type: string
       enum: [KEEP_APPLICATION, USE_SHEET, USE_CORRECTED]
