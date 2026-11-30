@@ -96,14 +96,10 @@ def request_staging_application(origin, method, path, headers, body, operation):
         raise ExportError(f'Staging application {operation} response is malformed') from None
 
 
-def reconcile(fetch, compare, config, workbook, tab, first, last, page_size):
+def scan_projection(fetch, config, workbook, tab, first, last, page_size):
     if (not 2 <= first <= last <= 100001 or last - first + 1 > MAX_ROWS
             or not 1 <= page_size <= 100 or (last - first + page_size) // page_size > MAX_PAGES):
         raise ExportError('The approved reconciliation range or page size is invalid')
-    kind = tab_mapping(config, workbook, tab)[0]
-    source = next(item for item in config['tabs'] if item['id'] == tab)
-    editable_codes = {field['code'] for field in source['fields'].values()}
-    started = datetime.now(timezone.utc)
     samples = []
     identities = {}
     total_bytes = 0
@@ -115,7 +111,15 @@ def reconcile(fetch, compare, config, workbook, tab, first, last, page_size):
         if size > MAX_BATCH_BYTES or total_bytes > MAX_SCAN_BYTES:
             raise ExportError('The staging range exceeds the reconciliation byte limit')
         samples.append(sample)
+    return samples, identities
 
+
+def reconcile(fetch, compare, config, workbook, tab, first, last, page_size):
+    kind = tab_mapping(config, workbook, tab)[0]
+    source = next(item for item in config['tabs'] if item['id'] == tab)
+    editable_codes = {field['code'] for field in source['fields'].values()}
+    started = datetime.now(timezone.utc)
+    samples, identities = scan_projection(fetch, config, workbook, tab, first, last, page_size)
     occurrences = Counter(identities.values())
     row_counts = Counter()
     cell_counts = Counter()

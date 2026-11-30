@@ -220,6 +220,19 @@ Sheet-tool tests, 161 frontend tests and 20 Chromium workflows.
 The approved copied-workbook exercise and application-to-Sheet repair
 remain open.
 
+The staging repair command now builds an approved, digest-bound plan for
+protected UUTE issue rollups, calculated status and device output. On
+apply it checks workbook protections and recomputes the plan from fresh
+Sheet values and application versions. It verifies cell readback and the
+event-ID sequence after one Google batch attempt. A packaged
+application and trusted TLS fixture verified both modes and recovered
+from a lost write acknowledgement. Java 21 gate
+`20261130T182338Z-bigwork-verify-9a46e0a6dc48` passed 488 backend tests
+with zero skips, 379 operator tests, 48 Sheet-tool tests, 161 frontend
+tests and 20 Chromium workflows. All 48 Sheet-tool tests also passed
+on Linux. An approved live workbook copy, a trigger-cycle exercise
+and two-way projection of operational fields still require evidence.
+
 The [staff and support guide](18-staff-and-support-guide.md) covers the current
 workflows, account and integration checks, escalation and handover evidence.
 The selected Java report reference builds from its pinned source with Java 21.

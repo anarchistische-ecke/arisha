@@ -498,6 +498,55 @@ The service account flow has been tested with a synthetic key and token
 responses. The staging share, Google-issued credentials and schedule
 still need a live exercise on the approved copy.
 
+## Repair protected application outputs on the staging copy
+
+Use the explicit repair command on an approved copy during an exclusive
+editing window. Google applies a batch atomically, but its cell update
+does not lock out collaborators between the verification read and write.
+Keep other people and automations from editing the copy during this
+operation. [Google Sheets batch update](https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets/batchUpdate)
+
+The plan covers configured issue rollups, calculated status fields and
+device output on unique version-matched UUTE rows. It preserves formulas,
+editable fields, legacy references and the stable ID and version columns.
+Scan the approved interval that covers the reviewed bindings. The command
+checks for duplicate IDs across pages. Review up to 100 proposed cells at a
+time, including their coordinates and exact before and after values.
+
+```bash
+scope=(
+  --staging-workbook-id STAGING_WORKBOOK_ID --tab-id STAGING_TAB_ID
+  --capture-config /private/staging-capture-config.json
+  --staging-origin https://stage.example.test
+  --staging-token /private/staging-runner-token.json
+  --first-row 2 --last-row LAST_APPROVED_ROW
+  --plan-file /private/staging-repair-plan.json
+)
+python3 tools/sheets/repair_staging_projection.py plan "${scope[@]}" \
+  < /private/staging-google-read-token
+```
+
+Review the private plan and save the printed SHA-256 digest for approval.
+For the apply, use the existing workbook protection editor allowlist and
+a short-lived Google token authorized to edit the copied workbook.
+
+```bash
+python3 tools/sheets/repair_staging_projection.py apply "${scope[@]}" \
+  --approve-sha256 APPROVED_SHA256 \
+  --approved-editors /private/staging-approved-editors.json \
+  --exclusive-copy < /private/staging-google-copy-edit-token
+```
+
+The application comparison and protected-range audit must still agree
+with the plan. The command sends one batch limited to
+`userEnteredValue`, then reads back the binding, version and written values
+and checks the event-ID sequence. A lost write acknowledgement is handled
+by readback. If the outcome remains uncertain, inspect and replan from the
+copied workbook before another apply. Keep the repair manual until live
+copy verification, including a trigger-cycle check, passes.
+[Google Sheets field masks](https://developers.google.com/workspace/sheets/api/guides/field-masks) ·
+[Apps Script installable trigger behavior](https://developers.google.com/apps-script/guides/triggers/installable)
+
 ## Schedule staging reconciliation
 
 Use a dedicated Linux staging account and an existing local directory
