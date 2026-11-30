@@ -358,10 +358,26 @@ replacing the runner credential file.
 Use `--staging-token /private/staging-runner-token.json` in place of
 `--staging-session`. The tool sends the bearer credential to
 `POST /api/v1/sheet-reconciliation/compare` on the specified origin.
-The Google access token still comes from standard input. The runner
-credential only authorizes read-only comparison for the configured
-staging workbook and source tabs. Administrator operations continue to
-use the browser session.
+The runner credential only authorizes read-only comparison for the
+configured staging workbook and source tabs. Administrator operations
+continue to use the browser session.
+
+For an unattended staging run, share the approved workbook copy with a
+dedicated Google service account as a Viewer. Keep its Google-issued
+service-account JSON in an owner-only file with mode `0600`. Use
+`--google-service-account /private/staging-google-service-account.json`
+and omit the standard input redirection. OpenSSL must be available on
+the runner. The runner exchanges a five-minute signed assertion for a
+Google access token scoped to `spreadsheets.readonly`, caches the token
+in memory and renews it before expiration. The Google credentials and
+the application's staging bearer credential belong in separate files.
+Manual runs may continue reading a short-lived token from standard input.
+[Google service account exchange](https://developers.google.com/identity/protocols/oauth2/service-account) ·
+[Sheets API scopes](https://developers.google.com/workspace/sheets/api/scopes)
+
+The service account flow has been tested with a synthetic key and token
+responses. The staging share, Google-issued credentials and schedule
+still need a live exercise on the approved copy.
 
 Run the offline capture checks with
 `node --test tools/sheets/test_capture.mjs`. These checks stub Google

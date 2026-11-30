@@ -143,6 +143,16 @@ synthetic Sheet data without an administrator cookie and rejected an
 incorrect credential. The runner still requires a read-only Google token
 and an approved staging schedule.
 
+The staging reconciliation runner can mint and renew a read-only Google
+token from an owner-only service-account file. Java 21 gate
+`20261130T164029Z-bigwork-verify-f37343bdf470` passed 484 backend tests
+with zero skips, 379 operator tests, 31 Sheet-tool tests, 161 frontend tests
+and 19 Chromium workflows. The same Sheet-tool tests passed on Linux.
+They verified the actual RSA signature, exact scope and audience, renewal,
+redirect refusal and CLI behavior with synthetic credentials. A live run
+still requires the approved staging workbook share, a Google service
+account and a staging schedule.
+
 The [staff and support guide](18-staff-and-support-guide.md) covers the current
 workflows, account and integration checks, escalation and handover evidence.
 The selected Java report reference builds from its pinned source with Java 21.

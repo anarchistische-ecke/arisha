@@ -13,6 +13,7 @@ import stat
 import sys
 from urllib.parse import urlsplit
 
+from google_staging_credentials import StagingServiceAccountToken
 from read_staging_events import ExportError, MAX_RESPONSE_BYTES, read_token, request, write_private
 from read_staging_projection import MAX_TAB, read_projection, tab_mapping
 from staging_projection_summary import summarize
@@ -38,10 +39,10 @@ def read_json(path, maximum, *, private=False):
     with os.fdopen(os.open(path, flags), 'rb') as stream:
         details = os.fstat(stream.fileno())
         if not stat.S_ISREG(details.st_mode) or private and (details.st_mode & 0o077 or details.st_uid != os.getuid()):
-            raise ExportError('Configuration or staging session file permissions are invalid')
+            raise ExportError('Configuration or credential file permissions are invalid')
         raw = stream.read(maximum + 1)
     if len(raw) > maximum:
-        raise ExportError('Configuration or staging session file is too large')
+        raise ExportError('Configuration or credential file is too large')
     return json.loads(raw)
 
 
@@ -149,6 +150,8 @@ def main():
     auth = parser.add_mutually_exclusive_group(required=True)
     auth.add_argument('--staging-session', type=Path)
     auth.add_argument('--staging-token', type=Path)
+    parser.add_argument('--google-service-account', type=Path,
+                        help='owner-only Google service-account JSON for read-only Sheets access')
     parser.add_argument('--first-row', type=int, default=2)
     parser.add_argument('--last-row', required=True, type=int)
     parser.add_argument('--page-size', type=int, default=100)
@@ -169,8 +172,19 @@ def main():
                 or any(not isinstance(value, str) or not token_pattern.fullmatch(value)
                        for value in credentials.values())):
             raise ExportError('The staging credential file has invalid fields or values')
-        token = read_token()
-        report = reconcile(lambda path: request(token, path),
+        if args.google_service_account is not None:
+            provider = StagingServiceAccountToken(read_json(args.google_service_account, 65536, private=True))
+            access_token = provider.get
+        else:
+            token = read_token()
+
+            def access_token():
+                return token
+
+        def fetch(path):
+            return request(access_token(), path)
+
+        report = reconcile(fetch,
                            lambda sample: application_compare(origin, credentials, sample),
                            config, args.staging_workbook_id, args.tab_id,
                            args.first_row, args.last_row, args.page_size)
