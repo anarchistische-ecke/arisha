@@ -2,7 +2,6 @@
 """Read a bounded page from the hidden staging Sheet event log."""
 
 import argparse
-from http.client import HTTPException, HTTPSConnection
 import json
 import os
 from pathlib import Path
@@ -10,6 +9,7 @@ import re
 import sys
 from urllib.parse import urlencode
 
+from google_staging_transport import ExportError, request_google_json
 
 HEADERS = [
     'schemaVersion', 'eventId', 'batchId', 'workbookId', 'tabId', 'recordId',
@@ -18,35 +18,21 @@ HEADERS = [
 ]
 FIELDS = 'spreadsheetId,sheets(properties(sheetId,title,hidden,gridProperties(rowCount,columnCount)))'
 MAX_RESPONSE_BYTES = 6 * 1024 * 1024
-
-
-class ExportError(ValueError):
-    pass
+WORKBOOK_PATH = r'/v4/spreadsheets/[A-Za-z0-9_-]{10,128}'
 
 
 def request(token, path, payload=None):
-    connection = HTTPSConnection('sheets.googleapis.com', timeout=15)
     headers = {'Authorization': 'Bearer ' + token}
-    data = None
-    if payload is not None:
+    if payload is None and re.fullmatch(WORKBOOK_PATH + r'(?:\?[^\r\n]*)?', path):
+        method, data = 'GET', None
+    elif payload is not None and re.fullmatch(WORKBOOK_PATH + '/values:batchGetByDataFilter', path):
+        method = 'POST'
         data = json.dumps(payload).encode('utf-8')
         headers['Content-Type'] = 'application/json'
-    try:
-        connection.request('GET' if data is None else 'POST', path, data, headers)
-        with connection.getresponse() as response:
-            if response.status != 200:
-                raise ExportError(f'Staging Sheets API returned HTTP {response.status}')
-            raw = response.read(MAX_RESPONSE_BYTES + 1)
-    except (OSError, HTTPException):
-        raise ExportError('Staging Sheets API request failed') from None
-    finally:
-        connection.close()
-    if len(raw) > MAX_RESPONSE_BYTES:
-        raise ExportError('Staging Sheets API response is too large')
-    try:
-        return json.loads(raw)
-    except (ValueError, RecursionError):
-        raise ExportError('Staging Sheets API response is malformed') from None
+    else:
+        raise ExportError('Not a staging Sheets read endpoint')
+    return request_google_json('sheets.googleapis.com', method, path, data, headers,
+                               MAX_RESPONSE_BYTES, 'Staging Sheets API')
 
 
 def grid_range(sheet_id, start, end):

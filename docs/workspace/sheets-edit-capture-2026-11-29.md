@@ -198,6 +198,15 @@ Verify the observed edit-to-ledger delay, checkpoint position and journal
 output after cron runs. Measure page size against the time budget and
 allowed rate of staging edits. A late or growing backlog requires review.
 
+The Sheets read and Google token exchange retry temporary failures with
+exponential backoff and jitter. Each request allows up to three attempts.
+New attempts must start within 20 seconds, with shortened socket timeouts
+as the window closes. For a valid `Retry-After` up to five seconds,
+the next attempt waits at least that long. A longer hint ends the request.
+Authentication, certificate validation and response-format failures are
+reported immediately. If the application submission response is lost, the
+next poll reads the ledger checkpoint again. [Sheets API retry guidance](https://developers.google.com/workspace/sheets/api/limits)
+
 ## Review flagged observations
 
 In the staging application, sign in as an administrator and go to

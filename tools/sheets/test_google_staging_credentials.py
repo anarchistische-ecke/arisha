@@ -10,6 +10,7 @@ from unittest.mock import patch
 from urllib.parse import parse_qs
 
 import google_staging_credentials as google
+import google_staging_transport as google_transport
 from read_staging_events import ExportError
 import reconcile_staging_projection as runner
 from test_read_staging_projection import CONFIG, WORKBOOK, fixture
@@ -86,7 +87,7 @@ class GoogleStagingCredentialsTest(unittest.TestCase):
             self.assertEqual(exchange.call_count, 4)
 
     def test_posts_form_to_fixed_google_endpoint_and_refuses_redirect(self):
-        with patch.object(google, 'HTTPSConnection') as transport:
+        with patch.object(google_transport, 'HTTPSConnection') as transport:
             connection = transport.return_value
             response = connection.getresponse.return_value.__enter__.return_value
             response.status = 200

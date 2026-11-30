@@ -1,6 +1,4 @@
 """Mint and renew read-only Sheets access for a staging service account."""
-from http.client import HTTPException, HTTPSConnection
-import json
 import re
 import subprocess
 import tempfile
@@ -8,7 +6,7 @@ import time
 from urllib.parse import urlencode
 
 from google_staging_assertion import READ_SCOPE, TOKEN_URL, assertion
-from read_staging_events import ExportError
+from google_staging_transport import ExportError, request_google_json
 
 GOOGLE_HOST = 'oauth2.googleapis.com'
 GOOGLE_PATH = '/token'
@@ -38,24 +36,10 @@ def sign_rs256(key, message):
 
 
 def exchange_assertion(signed):
-    connection = HTTPSConnection(GOOGLE_HOST, timeout=15)
     body = urlencode({'grant_type': 'urn:ietf:params:oauth:grant-type:jwt-bearer', 'assertion': signed})
-    try:
-        connection.request('POST', GOOGLE_PATH, body, {'Content-Type': 'application/x-www-form-urlencoded'})
-        with connection.getresponse() as response:
-            if response.status != 200:
-                raise ExportError(f'Google staging token exchange returned HTTP {response.status}')
-            raw = response.read(MAX_TOKEN_RESPONSE + 1)
-    except (OSError, HTTPException):
-        raise ExportError('Google staging token exchange failed') from None
-    finally:
-        connection.close()
-    if len(raw) > MAX_TOKEN_RESPONSE:
-        raise ExportError('Google staging token response is too large')
-    try:
-        return json.loads(raw)
-    except (ValueError, RecursionError):
-        raise ExportError('Google staging token response is malformed') from None
+    return request_google_json(GOOGLE_HOST, 'POST', GOOGLE_PATH, body,
+                               {'Content-Type': 'application/x-www-form-urlencoded'},
+                               MAX_TOKEN_RESPONSE, 'Google staging token exchange')
 
 
 class StagingServiceAccountToken:

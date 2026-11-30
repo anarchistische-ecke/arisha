@@ -174,6 +174,16 @@ with zero skips, 379 operator tests, 38 Sheet-tool tests, 161 frontend
 tests and 19 Chromium workflows. Real copied-workbook scheduling,
 edit-to-ledger delay and backlog behavior remain to be verified.
 
+Staging Sheets reads and Google token exchanges now retry temporary
+connection failures, throttling and transient HTTP errors with bounded
+exponential backoff. A trusted loopback TLS exercise observed both token
+exchange and Sheets read recoveries with the expected retry delays.
+Java 21 gate `20261130T172237Z-bigwork-verify-2fb348e94e2e` passed 485
+backend tests with zero skips, 379 operator tests, 43 Sheet-tool tests,
+161 frontend tests and 19 Chromium workflows. All 43 Sheet-tool tests
+also passed on Linux. Live quota and latency evidence still requires the
+approved copied workbook.
+
 The [staff and support guide](18-staff-and-support-guide.md) covers the current
 workflows, account and integration checks, escalation and handover evidence.
 The selected Java report reference builds from its pinned source with Java 21.
