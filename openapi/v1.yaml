@@ -2416,7 +2416,7 @@ components:
           description: Managed operational or issue fields and optional protected UUTE reference, device, calculated and issue rollup fields.
           type: array
           minItems: 1
-          maxItems: 43
+          maxItems: 44
           uniqueItems: true
           items: { type: string }
         rows:

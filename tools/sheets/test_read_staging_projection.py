@@ -159,9 +159,13 @@ class StagingProjectionReaderTest(unittest.TestCase):
     def test_calculated_date_and_devices_use_protected_layout_coordinates(self):
         config = copy.deepcopy(CONFIG)
         tab = config['tabs'][0]
-        tab['projectionCalculatedFields'] = {'45': {'code': 'calcApplicationDateComparison', 'header': 'Dates'}}
+        tab['projectionCalculatedFields'] = {
+            '25': {'code': 'calcReadingFreshness', 'header': 'Readings'},
+            '45': {'code': 'calcApplicationDateComparison', 'header': 'Dates'},
+        }
         tab['projectionDeviceFields'] = {'57': {'code': 'inventoryDevices', 'header': 'Devices'}}
         expected = tab_mapping(config, WORKBOOK, 0)[-1]
+        self.assertEqual(expected[25], ('calcReadingFreshness', 'Readings'))
         self.assertEqual(expected[45], ('calcApplicationDateComparison', 'Dates'))
         self.assertEqual(expected[57], ('inventoryDevices', 'Devices'))
         tab['projectionDeviceFields']['55'] = tab['projectionDeviceFields'].pop('57')

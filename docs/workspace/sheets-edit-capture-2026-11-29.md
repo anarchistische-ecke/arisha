@@ -288,6 +288,26 @@ For the derived application-date result, configure
 literal is the application's existing code `UNKNOWN`, `SAME_DATE`,
 `INPUT_AFTER_OUTPUT` or `OUTPUT_AFTER_INPUT`.
 
+For reading freshness, configure `calcReadingFreshness` under
+`projectionCalculatedFields` at `X` in the original layout or `Y` in
+the November layout. The comparison uses only the published pilot snapshot
+matching the configured window. The staging rule requires numeric t1 and t2
+timestamps within two hours for every active attached device before it can
+report `RECENT_PILOT_TIMESTAMPS`. Numeric zero counts. This rule measures
+timestamps and leaves reading quality for separate verification.
+
+| Expected code | Meaning |
+| --- | --- |
+| `NO_ACTIVE_DEVICES` | No active device is attached to the UUTE's node. |
+| `PILOT_DISABLED` | The reading pilot is disabled. |
+| `OUTSIDE_PILOT` or `PARTIAL_PILOT_COVERAGE` | The pilot covers none or only some of the active devices. |
+| `NO_PUBLISHED_PILOT` | The current published window for the configured pilot is unavailable. |
+| `PILOT_TIME_UNVERIFIED` | A timestamp falls outside the verified publication bounds. |
+| `HISTORICAL_PILOT_WINDOW` | The published period ends at or before the two-hour cutoff. |
+| `NO_NUMERIC_PILOT_READINGS` | At least one required device channel has no numeric reading in the published window. |
+| `STALE_PILOT_TIMESTAMPS` | At least one latest numeric reading is older than two hours. |
+| `RECENT_PILOT_TIMESTAMPS` | All covered device channels meet the staging timestamp rule. |
+
 For the current device comparison, configure `inventoryDevices` under
 `projectionDeviceFields` in one approved protected column after `BD`.
 The reader checks the configured exact header. The expected literal is

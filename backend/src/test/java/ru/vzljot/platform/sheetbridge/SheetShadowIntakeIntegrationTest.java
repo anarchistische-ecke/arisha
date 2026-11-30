@@ -11,7 +11,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.sql.Timestamp;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
@@ -24,6 +28,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -35,6 +40,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 import ru.vzljot.platform.common.Sha256;
 import ru.vzljot.platform.identity.AuthenticatedUser;
+import ru.vzljot.platform.pilot.PilotProperties;
+import ru.vzljot.platform.pilot.PilotSnapshotStore;
 import ru.vzljot.platform.identity.RoleCode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
@@ -471,9 +478,10 @@ class SheetShadowIntakeIntegrationTest {
             """, binding, USER);
         var request = """
             {"workbookId":"synthetic-stage-workbook","tabId":0,
-             "fieldCodes":["inventoryDevices","calcApplicationDateComparison"],"rows":[
+             "fieldCodes":["inventoryDevices","calcApplicationDateComparison","calcReadingFreshness"],"rows":[
               {"row":2,"recordId":"%s","version":%d,"cells":{
-                "inventoryDevices":null,"calcApplicationDateComparison":{"formulaValue":"=AO2>AM2"}}}
+                "inventoryDevices":null,"calcApplicationDateComparison":{"formulaValue":"=AO2>AM2"},
+                "calcReadingFreshness":{"stringValue":"PILOT_DISABLED"}}}
              ]}
             """.formatted(binding, version);
         var compare = PATH + "/projection/compare";
@@ -483,6 +491,7 @@ class SheetShadowIntakeIntegrationTest {
             .andExpect(jsonPath("$.rows[0].cells.inventoryDevices.state").value("DIFFERENT"))
             .andExpect(jsonPath("$.rows[0].cells.calcApplicationDateComparison.state").value("FORMULA"))
             .andExpect(jsonPath("$.rows[0].cells.calcApplicationDateComparison.expected").value("INPUT_AFTER_OUTPUT"))
+            .andExpect(jsonPath("$.rows[0].cells.calcReadingFreshness.state").value("MATCH"))
             .andReturn().getResponse().getContentAsString();
         var encoded = json.readTree(comparison).at("/rows/0/cells/inventoryDevices/expected");
         assertThat(encoded.isString()).isTrue();
@@ -493,7 +502,7 @@ class SheetShadowIntakeIntegrationTest {
         assertThat(attached.get(0).path("type").asText()).isEqualTo("Тепловычислитель");
         assertThat(attached.get(0).path("serial").asText()).isEqualTo("941 00A123");
         assertThat(attached.get(1).path("vzljotDeviceId").intValue()).isEqualTo(1102);
-        for (var code : java.util.List.of("inventoryDevices", "calcApplicationDateComparison")) {
+        for (var code : List.of("inventoryDevices", "calcApplicationDateComparison", "calcReadingFreshness")) {
             var forbidden = event(binding, version, "untrusted protected value");
             forbidden.set(6, json.valueToTree(code));
             send(2, forbidden).andExpect(status().isUnprocessableContent());
@@ -501,6 +510,62 @@ class SheetShadowIntakeIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT version FROM uute_binding WHERE id=?", Integer.class, binding))
             .isEqualTo(version);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM sheet_shadow_observation", Long.class)).isZero();
+    }
+
+    @Test
+    @Transactional(isolation = Isolation.REPEATABLE_READ)
+    void readsOnlyCurrentPublicationAndUsesNumericSourceTimestampsForFreshness() {
+        var installation = PilotSnapshotStore.INSTALLATION;
+        var node = PilotSnapshotStore.id("node", 7701);
+        var device = PilotSnapshotStore.id("device", 7702);
+        var reviewed = UUID.randomUUID();
+        jdbc.update("""
+            INSERT INTO vzljot_installation(id,installation_code,created_at,updated_at)
+            VALUES (?,'SHEET-FRESHNESS-TEST',now(),now())
+            """, installation);
+        jdbc.update("""
+            INSERT INTO vz_node_ref(id,installation_id,external_node_id,name,source_hash,observed_at,last_seen_at)
+            VALUES (?,?,7701,'Fixture node',repeat('1',64),now(),now())
+            """, node, installation);
+        jdbc.update("""
+            INSERT INTO vz_device_ref(id,installation_id,external_device_id,name,normalized_name,source_hash,
+                observed_at,last_seen_at)
+            VALUES (?,?,7702,'Fixture device','FIXTURE DEVICE',repeat('2',64),now(),now())
+            """, device, installation);
+        jdbc.update("""
+            INSERT INTO vz_node_equip_ref(id,installation_id,external_node_equip_id,node_id,device_id,source_hash,
+                observed_at,last_seen_at)
+            VALUES (?,?,7703,?,?,repeat('3',64),now(),now())
+            """, UUID.randomUUID(), installation, node, device);
+        jdbc.update("""
+            INSERT INTO uute_binding(id,node_id,review_state,mapping_source,created_at,updated_at)
+            VALUES (?,?,'REVIEWED','GENERATED_FIXTURE',now(),now())
+            """, reviewed, node);
+        jdbc.update("""
+            INSERT INTO pilot_snapshot(version,installation_id,schema_fingerprint,period_start,period_end,captured_at)
+            VALUES ('published',?,repeat('4',64),'2026-11-30T08:00:00Z','2026-11-30T11:00:00Z','2026-11-30T09:30:00Z'),
+                   ('unpublished',?,repeat('4',64),'2026-11-30T08:00:00Z','2026-11-30T11:00:00Z','2026-11-30T09:45:00Z')
+            """, installation, installation);
+        jdbc.update("""
+            INSERT INTO pilot_refresh_status(id,last_attempt_at,last_success_at,current_snapshot_version)
+            VALUES (1,now(),now(),'published')
+            ON CONFLICT(id) DO UPDATE SET current_snapshot_version=excluded.current_snapshot_version
+            """);
+        jdbc.update("""
+            INSERT INTO pilot_reading(snapshot_version,device_id,source_key,source_time,t1,t2)
+            VALUES ('published',?,1,'2026-11-30T09:00:00Z',0,NULL),
+                   ('unpublished',?,2,'2026-11-30T09:00:00Z',0,0)
+            """, device, device);
+        var pilot = new PilotProperties(true, List.of(7702), Instant.parse("2026-11-30T08:00:00Z"),
+            Instant.parse("2026-11-30T11:00:00Z"));
+        var clock = Clock.fixed(Instant.parse("2026-11-30T10:00:00Z"), ZoneOffset.UTC);
+        var status = new SheetUuteReadingStatus(new NamedParameterJdbcTemplate(jdbc), json, pilot, clock);
+        assertThat(status.snapshot(Set.of(reviewed)).get(reviewed).asText()).isEqualTo("NO_NUMERIC_PILOT_READINGS");
+        jdbc.update("UPDATE pilot_reading SET t2=0 WHERE snapshot_version='published' AND device_id=?", device);
+        assertThat(status.snapshot(Set.of(reviewed)).get(reviewed).asText()).isEqualTo("RECENT_PILOT_TIMESTAMPS");
+        jdbc.update("UPDATE pilot_refresh_status SET current_snapshot_version=NULL,last_success_at=? WHERE id=1",
+            Timestamp.from(clock.instant()));
+        assertThat(status.snapshot(Set.of(reviewed)).get(reviewed).asText()).isEqualTo("NO_PUBLISHED_PILOT");
     }
 
     private tools.jackson.databind.node.ObjectNode decision(String choice, int version) {

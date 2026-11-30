@@ -18,7 +18,6 @@ FIELDS = ('spreadsheetId,sheets(properties(sheetId,title,sheetType,hidden,gridPr
           'editors(users,groups,domainUsersCanEdit)))')
 EMAIL = re.compile(r'[^\s@,;]+@[^\s@,;]+')
 RANGE_AXES = ('startRowIndex', 'endRowIndex', 'startColumnIndex', 'endColumnIndex')
-BASELINE_FRESHNESS_COLUMN = 24
 
 
 def approved_editors(policy):
@@ -115,8 +114,7 @@ def tab_requirements(config, workbook, source, row_count, column_count):
         protected.update(REFERENCE_COLUMNS)
         protected.update(range(53, 57))
         protected.update(uute_column_for_layout(column, layout)
-                         for column in {BASELINE_FRESHNESS_COLUMN} | BASELINE_CALCULATED_COLUMNS.keys()
-                         | BASELINE_ROLLUP_COLUMNS.keys())
+                         for column in BASELINE_CALCULATED_COLUMNS.keys() | BASELINE_ROLLUP_COLUMNS.keys())
         protected.update(int(column) for column in source.get('projectionDeviceFields', {}))
     additional = source.get('additionalProtectedColumns', [])
     if not isinstance(additional, list) or len(additional) > 100 or any(

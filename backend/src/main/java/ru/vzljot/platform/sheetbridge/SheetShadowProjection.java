@@ -20,7 +20,7 @@ import tools.jackson.databind.ObjectMapper;
 @Component
 class SheetShadowProjection {
     private static final int MAX_ROWS = 100;
-    private static final int MAX_FIELDS = 43;
+    private static final int MAX_FIELDS = 44;
     private static final String APPLICATION_DATE_COMPARISON = "calcApplicationDateComparison";
     private final ObjectMapper json;
     private final OperationalProfileService profiles;
@@ -29,10 +29,11 @@ class SheetShadowProjection {
     private final SheetUuteReferences references;
     private final IssueRollupService rollups;
     private final SheetUuteDevices devices;
+    private final SheetUuteReadingStatus readings;
 
     SheetShadowProjection(ObjectMapper json, OperationalProfileService profiles, IssueService issues,
             OperationalDictionaryService dictionaries, SheetUuteReferences references, IssueRollupService rollups,
-            SheetUuteDevices devices) {
+            SheetUuteDevices devices, SheetUuteReadingStatus readings) {
         this.json = json;
         this.profiles = profiles;
         this.issues = issues;
@@ -40,6 +41,7 @@ class SheetShadowProjection {
         this.references = references;
         this.rollups = rollups;
         this.devices = devices;
+        this.readings = readings;
     }
 
     Comparison compare(SheetShadowIntake.Kind kind, int tabId, JsonNode fields, JsonNode rows) {
@@ -52,6 +54,7 @@ class SheetShadowProjection {
             String code = field.asText();
             boolean protectedField = uute && (SheetUuteReferences.FIELDS.contains(code)
                 || SheetIssueRollupCells.FIELDS.contains(code) || SheetUuteDevices.FIELD.equals(code)
+                || SheetUuteReadingStatus.FIELD.equals(code)
                 || APPLICATION_DATE_COMPARISON.equals(code));
             if (!field.isString() || (!kind.allows(code) && !protectedField) || !seen.add(code)) {
                 throw SheetShadowIntake.invalid();
@@ -86,6 +89,8 @@ class SheetShadowProjection {
             : Map.<UUID, Map<String, JsonNode>>of();
         var deviceValues = uute && codes.contains(SheetUuteDevices.FIELD)
             ? devices.snapshot(eligible) : Map.<UUID, JsonNode>of();
+        var readingValues = uute && codes.contains(SheetUuteReadingStatus.FIELD)
+            ? readings.snapshot(eligible) : Map.<UUID, JsonNode>of();
         var rollupValues = new HashMap<UUID, IssueRollupService.Rollup>();
         if (uute && !eligible.isEmpty() && codes.stream().anyMatch(SheetIssueRollupCells.FIELDS::contains)) {
             for (var rollup : rollups.get("UUTE", List.copyOf(eligible)).items()) {
@@ -110,6 +115,8 @@ class SheetShadowProjection {
                     expected = SheetIssueRollupCells.expected(json, rollupValues.get(input.id()), code);
                 } else if (SheetUuteDevices.FIELD.equals(code)) {
                     expected = deviceValues.get(input.id());
+                } else if (SheetUuteReadingStatus.FIELD.equals(code)) {
+                    expected = readingValues.get(input.id());
                 } else if (APPLICATION_DATE_COMPARISON.equals(code)) {
                     expected = json.getNodeFactory().stringNode(target.applicationDateComparison());
                 } else {

@@ -38,7 +38,7 @@ BASELINE_ROLLUP_COLUMNS = {
     32: 'rollupMaterialNeed', 33: 'rollupRequiredEquipment', 34: 'rollupProcurementStatus',
     35: 'rollupWorkDateSummary',
 }
-BASELINE_CALCULATED_COLUMNS = {44: 'calcApplicationDateComparison'}
+BASELINE_CALCULATED_COLUMNS = {24: 'calcReadingFreshness', 44: 'calcApplicationDateComparison'}
 DEVICE_PROJECTION_COLUMNS = dict.fromkeys(range(57, 101), 'inventoryDevices')
 KIND_NAMES = {'UUTE': 'Текущее состояние УУТЭ', 'ISSUE': 'Issues'}
 NOVEMBER = 'uute-sheet-google-2026-11-v2'

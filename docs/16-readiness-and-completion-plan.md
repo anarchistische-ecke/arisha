@@ -119,8 +119,18 @@ backend tests with zero skips, 379 operator tests, 27 Sheet-tool tests,
 161 frontend tests and 19 Chromium workflows. PostgreSQL coverage
 verified two distinct attached devices, an exact calculator serial,
 the derived date result and refusal of both fields by edit intake.
-Current reading freshness, scheduled reconciliation, the copied-workbook
-exercise and workbook writes remain open.
+
+The protected reading-freshness comparison now checks numeric timestamps
+under the current published pilot window. It distinguishes historical
+windows, missing readings and devices outside the pilot. Java 21 gate
+`20261130T094603Z-bigwork-verify-3a0036b1d25a` passed 483 backend tests
+with zero skips, 379 operator tests, 27 Sheet-tool tests, 161 frontend
+tests and 19 Chromium workflows. PostgreSQL verification proved that a
+newer unpublished snapshot cannot supply a missing channel and that zero
+is a numeric reading. The classifier rejected a future timestamp and
+identified a freshly captured historical window. Wider reading coverage,
+scheduled reconciliation, the copied-workbook exercise and workbook
+writes remain open.
 
 The [staff and support guide](18-staff-and-support-guide.md) covers the current
 workflows, account and integration checks, escalation and handover evidence.
@@ -444,7 +454,7 @@ inferred, and wider channel/time/report semantics still need review.
 | 3 — Read-only foundation | Registries with a frozen №/ЖЭС/РСО/address/UUTE identity block and saved collapsible reference groups, cell keyboard navigation and preserved focus/scroll/filter/selection when returning from details or readings, saved views, selection/sorting, exact ЖЭС/РСО/type and inclusive next-verification filters with known/unknown dates and matching XLSX, grouped global search with address/device/UUTE detail navigation, pilot charts/table, durable CSV/XLSX reading exports with shared filtered/paginated jobs tray and session-guarded SSE refetch hints, bounded current-snapshot device XLSX download including exact selected-device bulk export, and observed device/attachment history on each pilot refresh; opt-in two-minute automatic refresh for the same allowlisted pilot | Reviewed wider-inventory five-minute failure detection and automatic refresh; supported device families; reference-workbook compatibility and reviewed wider inventory exports; complete workspaces, notifications for additional modules and wider integration metrics. |
 | 4 — Accept Phase 1 | Narrow pilot numerical/browser/restart/failure checks passed; isolated two-times-source-size device, address and node inventory/detail load passed the two-second p95 target with 25 authenticated accounts | Reviewed scoped source reconciliation and representative business distributions; all Phase 1 exit criteria and owner acceptance. Current Linux synthetic UUTE/31-day/concurrent-export performance passes; source semantics and acceptance remain separate. |
 | 5 — Operational workflows | V20 is live with versioned manual operational profiles, controlled dictionaries, structured issues, comments/work logs, assignment, exact transitions, draft/conflict recovery, unified History, global search and read-only register/card summaries. Complete gate, representative warm load, populated upgrade/fallback, live deployment and archived V20 recovery pass. Transactional outbox remains disabled until a real consumer exists | Reviewed historical OPS/issue normalization, staff acceptance, real outbox consumers and alert delivery. |
-| 6 — Google Sheets coexistence | Original field map, reviewed baseline import and source retention. The staged journal supports audited decisions. Read-only reconciliation compares managed fields, protected references, device identities, issue rollups and the application-date calculation. The metadata audit checks workbook protections. | Run the audit and exercise ordinary-editor access, capture, intake, review, decisions and reconciliation in a copied Google workbook. Verify current reading freshness, scheduling, no-loop recovery and a scoped two-way pilot. |
+| 6 — Google Sheets coexistence | Original field map, reviewed baseline import and source retention. The staged journal supports audited decisions. Read-only reconciliation includes protected fields and evidence from the published reading pilot. The metadata audit checks workbook protections. | Run the audit and exercise ordinary-editor access, capture, intake, review, decisions and reconciliation in a copied Google workbook. Verify wider reading coverage, scheduling, no-loop recovery and a scoped two-way pilot. |
 | 7 — Guarded device changes | Source writes remain disabled | Preview, concurrency/idempotency, reauthentication, verification/recovery and safe reassignment tested against a restored source database. |
 | 8 — Reporting and handover | Export job infrastructure and offline report-comparison tools | TGK01 profiles/schedules/bulk utilities, two reporting cycles of parity, monitoring/manuals/support ownership and departmental UAT. |
 
