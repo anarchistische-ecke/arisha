@@ -134,6 +134,31 @@ Production crontab includes these entries alongside the backup job:
 3 5 * * * umask 077; cd /home/appserver/vzljot-operations && /usr/bin/python3 tools/operations/monitor.py --check-backup-hash > artifacts/operations/monitor-hash.log 2>&1 # vzljot-operations-monitor-hash
 ```
 
+## Remote host alerts
+
+The host sender reads the Linux monitor log independently of the app and
+PostgreSQL. It stays idle until an operator configures a receiver and schedules
+it. Use a mode-0600 JSON file owned by the Linux service account with
+`url` for the approved HTTPS endpoint, `token` for its dedicated bearer
+credential and `codes` for the approved monitor transitions, such as
+`APP_DOWN`, `POSTGRES_DOWN`, `PROXY_DOWN` and `BACKUP_STALE`.
+
+Run the sender once with `--initialize` as the service account to create its
+checkpoint and include selected incidents already open. After that, run
+`python3 tools/operations/host_alert_delivery.py --config /private/host-alert.json`
+from the installation directory once per minute. Keep output in a private
+operator log. Exit status 75 means another monitor or sender held the lock.
+The sender retries unacknowledged transitions on later runs with the same
+idempotency key. The receiver must deduplicate and confirm durable receipt
+with HTTP 2xx. Confirm that the assigned recipient receives both incident
+and recovery notices before relying on escalation.
+
+The sender detects replacement or truncation of the source log at its
+checkpoint. Investigate before resetting the cursor. Preserve the log and
+checkpoint together when moving an active sender. Keep the job disabled in
+restore drills. If the entire host is unreachable, an external check is
+required to detect the outage. [Public monitoring scope](../docs/17-public-service-status.md)
+
 ## Restore drills
 
 Run the current encrypted Linux recovery point through the isolated database,
