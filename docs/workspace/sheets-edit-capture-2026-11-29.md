@@ -191,8 +191,9 @@ python3 tools/sheets/read_staging_projection.py \
 ```
 
 The reader checks the workbook, tab, stable ID and version headings, and
-the configured field columns. It preserves the entered cell type and emits
-only managed fields. Formulas stay distinguishable from literal text.
+the configured field columns. It preserves the entered cell type for
+configured managed and protected reference fields. Formulas stay
+distinguishable from literal text.
 [Google Sheets read API](https://developers.google.com/workspace/sheets/api/reference/rest/v4/spreadsheets/get)
 
 Submit the sample as JSON to
@@ -205,6 +206,34 @@ for each comparable field. Dates are compared against ISO text and lists
 of dates against newline-separated ISO text. The comparison leaves business
 records, the event checkpoint and Google Sheets untouched. Compare every
 approved range before judging workbook coverage.
+
+For a UUTE reference comparison, add a `projectionReferenceFields` object
+to the UUTE tab in the capture configuration. Use the same column-to-field
+shape as `fields` and supply each copied workbook heading exactly. Use an
+empty header for column A when its heading is blank. Leave these columns
+out of the editable `fields` object.
+
+| Column | Comparison code |
+| --- | --- |
+| A | `referenceLegacyOrdinal` |
+| B | `referenceContractNumber` |
+| C | `referenceSettlementCenter` |
+| D | `referenceZhes` |
+| E | `referenceRso` |
+| F | `referenceCanonicalAddress` |
+| G | `referenceGupTekAddress` |
+| H | `referenceTwoKAddress` |
+| I | `referenceTwoKHeatCenterType` |
+| K | `referenceEircErpAddress` |
+| L | `referenceCalculatorNumber` |
+| R | `referenceSiCode` |
+| S | `referenceCalculatorType` |
+
+These coordinates are the same in both UUTE layouts. Column F uses the
+active canonical address. An unavailable canonical address is reported as
+unprojectable. Columns L and S compare the retained source aliases.
+Reconciliation can report drift in these fields. The edit intake continues
+to accept only editable field codes.
 
 ## Reconcile an approved interval
 

@@ -8,6 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 import ru.vzljot.platform.issues.IssueService;
 import ru.vzljot.platform.operations.OperationalDictionaryService;
@@ -18,18 +19,20 @@ import tools.jackson.databind.ObjectMapper;
 @Component
 class SheetShadowProjection {
     private static final int MAX_ROWS = 100;
-    private static final int MAX_FIELDS = 24;
+    private static final int MAX_FIELDS = 34;
     private final ObjectMapper json;
     private final OperationalProfileService profiles;
     private final IssueService issues;
     private final OperationalDictionaryService dictionaries;
+    private final SheetUuteReferences references;
 
     SheetShadowProjection(ObjectMapper json, OperationalProfileService profiles, IssueService issues,
-            OperationalDictionaryService dictionaries) {
+            OperationalDictionaryService dictionaries, SheetUuteReferences references) {
         this.json = json;
         this.profiles = profiles;
         this.issues = issues;
         this.dictionaries = dictionaries;
+        this.references = references;
     }
 
     Comparison compare(SheetShadowIntake.Kind kind, int tabId, JsonNode fields, JsonNode rows) {
@@ -37,11 +40,14 @@ class SheetShadowProjection {
                 || !rows.isArray() || rows.isEmpty() || rows.size() > MAX_ROWS) throw SheetShadowIntake.invalid();
         var codes = new ArrayList<String>();
         var seen = new HashSet<String>();
+        boolean uute = kind == SheetShadowIntake.Kind.UUTE;
         for (var field : fields) {
-            if (!field.isString() || !kind.allows(field.asText()) || !seen.add(field.asText())) {
+            String code = field.asText();
+            boolean reference = uute && SheetUuteReferences.FIELDS.contains(code);
+            if (!field.isString() || (!kind.allows(code) && !reference) || !seen.add(code)) {
                 throw SheetShadowIntake.invalid();
             }
-            codes.add(field.asText());
+            codes.add(code);
         }
 
         var inputs = new ArrayList<ObservedRow>();
@@ -58,7 +64,10 @@ class SheetShadowProjection {
         for (var item : dictionaries.list().items()) {
             labels.put(new DictionaryCode(item.dictionary(), item.code()), item.label());
         }
-        boolean uute = kind == SheetShadowIntake.Kind.UUTE;
+        var referenceValues = uute && codes.stream().anyMatch(SheetUuteReferences.FIELDS::contains)
+            ? references.snapshot(counts.entrySet().stream().filter(entry -> entry.getValue() == 1)
+                .map(Map.Entry::getKey).collect(Collectors.toSet()))
+            : Map.<UUID, Map<String, JsonNode>>of();
         var result = inputs.stream().map(input -> {
             if (input.id() == null) return withoutFields(input, RowState.UNBOUND, null);
             if (counts.get(input.id()) > 1) return withoutFields(input, RowState.DUPLICATE_BINDING, null);
@@ -70,8 +79,10 @@ class SheetShadowProjection {
                 : versionOrder > 0 ? RowState.VERSION_AHEAD : RowState.VERSION_MATCH;
             var cells = new LinkedHashMap<String, Cell>();
             for (var code : codes) {
-                var expected = SheetProjectionCells.expected(json, uute, target.fields(), code,
-                    (dictionary, value) -> labels.get(new DictionaryCode(dictionary, value)));
+                var expected = SheetUuteReferences.FIELDS.contains(code)
+                    ? referenceValues.getOrDefault(input.id(), Map.of()).get(code)
+                    : SheetProjectionCells.expected(json, uute, target.fields(), code,
+                        (dictionary, value) -> labels.get(new DictionaryCode(dictionary, value)));
                 cells.put(code, compareCell(input.cells().get(code), expected));
             }
             return new ComparedRow(input.row(), input.id(), input.version(), target.version(), state, cells);

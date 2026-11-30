@@ -26,6 +26,13 @@ ISSUE_CODES = {
     'plannedWorkDate', 'actualWorkDate', 'materialRequirement', 'equipmentName',
     'equipmentQuantity', 'procurementCode',
 }
+REFERENCE_COLUMNS = {
+    1: 'referenceLegacyOrdinal', 2: 'referenceContractNumber', 3: 'referenceSettlementCenter',
+    4: 'referenceZhes', 5: 'referenceRso', 6: 'referenceCanonicalAddress',
+    7: 'referenceGupTekAddress', 8: 'referenceTwoKAddress', 9: 'referenceTwoKHeatCenterType',
+    11: 'referenceEircErpAddress', 12: 'referenceCalculatorNumber',
+    18: 'referenceSiCode', 19: 'referenceCalculatorType',
+}
 KIND_NAMES = {'UUTE': 'Текущее состояние УУТЭ', 'ISSUE': 'Issues'}
 NOVEMBER = 'uute-sheet-google-2026-11-v2'
 BASELINE = 'uute-sheet-baseline-v1'
@@ -68,6 +75,15 @@ def tab_mapping(config, workbook, tab_id):
                     raise ExportError('Projection configuration contains an unmanaged UUTE field')
             elif code not in ISSUE_CODES:
                 raise ExportError('Projection configuration contains an unmanaged Issue field')
+            columns[column] = (code, header)
+        for position, field in tab.get('projectionReferenceFields', {}).items():
+            column = int(position)
+            code, header = field['code'], field['header']
+            if (kind != 'UUTE' or str(column) != position or column in columns
+                    or not isinstance(code, str) or REFERENCE_COLUMNS.get(column) != code
+                    or not isinstance(header, str) or (header != '' and not header.strip())
+                    or (not header and column != 1)):
+                raise ExportError('Projection configuration contains an unsupported reference column')
             columns[column] = (code, header)
         if not columns or len({code for code, _ in columns.values()}) != len(columns):
             raise ExportError('Projection field mappings must be distinct')
@@ -158,6 +174,8 @@ def read_projection(fetch, config, workbook, tab_id, start, limit, *, allow_empt
             if kind == 'UUTE' and layout == NOVEMBER and column == 17:
                 number = (value or {}).get('numberValue')
                 valid = type(number) in (int, float) and 0 <= number <= MAX_TAB and number == int(number)
+            elif expected == '':
+                valid = value is None or value == {'stringValue': ''}
             else:
                 valid = value == {'stringValue': expected}
             if not valid:

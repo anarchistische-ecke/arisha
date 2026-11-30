@@ -109,3 +109,30 @@ class StagingProjectionReaderTest(unittest.TestCase):
             {'row': 3, 'recordId': None, 'version': None, 'cells': {
                 'description': {'stringValue': 'second'}, 'equipmentQuantity': None}},
         ])
+
+    def test_includes_only_explicit_reference_fields_and_accepts_the_blank_ordinal_header(self):
+        config = copy.deepcopy(CONFIG)
+        config['tabs'][0]['projectionReferenceFields'] = {
+            '1': {'code': 'referenceLegacyOrdinal', 'header': ''},
+            '6': {'code': 'referenceCanonicalAddress', 'header': 'Address'},
+        }
+        source = fixture()
+        data = source['sheets'][0]['data']
+        data[0]['rowData'][0]['values'][5] = {'userEnteredValue': {'stringValue': 'Address'}}
+        data[1]['rowData'][0]['values'][0] = {'userEnteredValue': {'stringValue': '017'}}
+        data[1]['rowData'][0]['values'][5] = {'userEnteredValue': {'stringValue': 'source address'}}
+        payload = read_projection(lambda _: source, config, WORKBOOK, 0, 11, 3)
+        self.assertEqual(payload['fieldCodes'],
+                         ['referenceLegacyOrdinal', 'referenceCanonicalAddress', 'accessNotes', 'sanitaryNotes'])
+        self.assertEqual(payload['rows'][0]['cells']['referenceLegacyOrdinal'], {'stringValue': '017'})
+        self.assertEqual(payload['rows'][0]['cells']['referenceCanonicalAddress'], {'stringValue': 'source address'})
+        self.assertNotIn('referenceCanonicalAddress', config['tabs'][0]['fields'])
+
+    def test_refuses_reference_mappings_for_spacers_or_other_reference_positions(self):
+        for column in ('7', '10', '24', '53'):
+            config = copy.deepcopy(CONFIG)
+            config['tabs'][0]['projectionReferenceFields'] = {
+                column: {'code': 'referenceCanonicalAddress', 'header': 'Address'},
+            }
+            with self.subTest(column=column), self.assertRaises(ExportError):
+                tab_mapping(config, WORKBOOK, 0)

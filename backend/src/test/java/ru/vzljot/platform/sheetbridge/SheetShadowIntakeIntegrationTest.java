@@ -376,6 +376,42 @@ class SheetShadowIntakeIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM sheet_shadow_observation", Long.class)).isZero();
     }
 
+    @Test
+    void comparesProtectedUuteReferencesWithoutMakingThemEditable() throws Exception {
+        int version = jdbc.queryForObject("SELECT version FROM uute_binding WHERE id=?", Integer.class, binding);
+        var request = """
+            {"workbookId":"synthetic-stage-workbook","tabId":0,
+             "fieldCodes":["referenceLegacyOrdinal","referenceCanonicalAddress","referenceCalculatorNumber",
+                "referenceTwoKAddress","accessNotes"],"rows":[
+              {"row":2,"recordId":"%s","version":%d,"cells":{
+                "referenceLegacyOrdinal":{"stringValue":"17"},
+                "referenceCanonicalAddress":{"stringValue":"Маршала Казакова д. 18"},
+                "referenceCalculatorNumber":{"stringValue":"941 00A123"},
+                "referenceTwoKAddress":null,"accessNotes":null}}
+             ]}
+            """.formatted(binding, version);
+        String path = PATH + "/projection/compare";
+        mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(request).with(csrf())
+                .with(authentication(actor(RoleCode.ADMINISTRATOR))))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.rows[0].state").value("VERSION_MATCH"))
+            .andExpect(jsonPath("$.rows[0].cells.referenceLegacyOrdinal.state").value("MATCH"))
+            .andExpect(jsonPath("$.rows[0].cells.referenceCanonicalAddress.state").value("DIFFERENT"))
+            .andExpect(jsonPath("$.rows[0].cells.referenceCanonicalAddress.expected")
+                .value("Санкт-Петербург / ул. Маршала Казакова, 18"))
+            .andExpect(jsonPath("$.rows[0].cells.referenceCalculatorNumber.state").value("MATCH"))
+            .andExpect(jsonPath("$.rows[0].cells.referenceTwoKAddress.state").value("MATCH"));
+        mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON)
+                .content(request.replace("\"tabId\":0", "\"tabId\":5")).with(csrf())
+                .with(authentication(actor(RoleCode.ADMINISTRATOR))))
+            .andExpect(status().isUnprocessableContent());
+        var forbidden = event(binding, version, "changed address");
+        forbidden.set(6, json.valueToTree("referenceCanonicalAddress"));
+        send(2, forbidden).andExpect(status().isUnprocessableContent());
+        assertThat(jdbc.queryForObject("SELECT version FROM uute_binding WHERE id=?", Integer.class, binding))
+            .isEqualTo(version);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM sheet_shadow_observation", Long.class)).isZero();
+    }
+
     private tools.jackson.databind.node.ObjectNode decision(String choice, int version) {
         return json.createObjectNode().put("choice", choice).put("expectedVersion", version)
             .put("reason", "Reviewed against staging evidence");
