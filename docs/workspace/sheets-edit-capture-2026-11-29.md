@@ -156,6 +156,48 @@ or changed event fails the entire request and leaves the checkpoint intact.
 Each staging log retains up to 100,000 observations and 64 MiB of normalized
 payload. Keep the workbook intact for reconciliation.
 
+## Poll the staging event log each minute
+
+Give the staging runner the approved read-only Google service-account JSON.
+Generate a separate application intake credential from 32 random bytes
+encoded as 43 unpadded base64url characters. Store it as the `bearer`
+property in an owner-only JSON file and configure the lowercase SHA-256
+digest of that exact text as `SHEET_SHADOW_INTAKE_TOKEN_SHA256` on the
+staging instance. Intake and reconciliation use separate application
+credentials. The application also requires the configured workbook and
+event tab on both intake requests.
+
+```sh
+python3 tools/sheets/poll_staging_intake.py \
+  --staging-workbook-id STAGING_WORKBOOK_ID --event-tab-id EVENT_TAB_ID \
+  --staging-origin https://stage.example.test \
+  --intake-token /var/lib/arisha-sheet-stage/intake-token.json \
+  --google-service-account /var/lib/arisha-sheet-stage/google-service-account.json \
+  --limit 100
+```
+
+The command reads the current PostgreSQL checkpoint and fetches one page
+through the Google Sheets read API. It resubmits the last retained row
+to verify its hash before appending new events. A changed or missing
+anchor requires operator review. A run that loses the submission
+response can restart from the application checkpoint. The runner
+records machine attribution in the observation ledger and prints only
+the checkpoint and counts. Profile and issue changes still use the
+existing staging conflict workflow.
+
+Run the command as the staging scheduler account on the approved copy.
+Install it in that account's crontab with a one-minute interval and a
+deadline shorter than one minute. For a single job script with the above
+command, the entry can use a private lock file and the local journal.
+
+```cron
+* * * * * /bin/bash -o pipefail -c '/usr/bin/flock -n /var/lib/arisha-sheet-stage/intake.lock /usr/bin/timeout --verbose -k 5s 50s /var/lib/arisha-sheet-stage/poll-events.sh 2>&1 | /usr/bin/logger -t arisha-sheet-stage-intake'
+```
+
+Verify the observed edit-to-ledger delay, checkpoint position and journal
+output after cron runs. Measure page size against the time budget and
+allowed rate of staging edits. A late or growing backlog requires review.
+
 ## Review flagged observations
 
 In the staging application, sign in as an administrator and go to

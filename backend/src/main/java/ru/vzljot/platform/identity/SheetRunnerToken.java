@@ -6,17 +6,17 @@ import java.util.HexFormat;
 import java.util.regex.Pattern;
 import ru.vzljot.platform.common.Sha256;
 
-final class SheetReconciliationToken {
+final class SheetRunnerToken {
     private static final Pattern DIGEST = Pattern.compile("[a-f0-9]{64}");
     private static final Pattern AUTHORIZATION = Pattern.compile("Bearer ([A-Za-z0-9_-]{43})", Pattern.CASE_INSENSITIVE);
     private final byte[] expected;
 
-    SheetReconciliationToken(String configuredDigest) {
+    SheetRunnerToken(String configuredDigest) {
         if (configuredDigest.isEmpty()) {
             expected = null;
         } else {
             if (!DIGEST.matcher(configuredDigest).matches()) {
-                throw new IllegalArgumentException("Invalid Sheet reconciliation token digest");
+                throw new IllegalArgumentException("Invalid Sheet runner token digest");
             }
             expected = HexFormat.of().parseHex(configuredDigest);
         }

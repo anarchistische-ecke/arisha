@@ -877,15 +877,7 @@ paths:
         required: true
         content:
           application/json:
-            schema:
-              type: array
-              minItems: 1
-              maxItems: 500
-              items:
-                type: array
-                minItems: 17
-                maxItems: 17
-                items: { type: [string, integer, boolean, 'null'] }
+            schema: { $ref: '#/components/schemas/SheetShadowEventPage' }
       responses:
         '200':
           description: Checkpoint and classification counts
@@ -966,6 +958,60 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
+        '413': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /sheet-intake:
+    parameters:
+      - name: workbookId
+        in: query
+        required: true
+        schema: { type: string, pattern: '^[A-Za-z0-9_-]{10,128}$' }
+      - name: eventTabId
+        in: query
+        required: true
+        schema: { type: integer, minimum: 0, maximum: 2147483647 }
+    get:
+      operationId: getSheetShadowCheckpointAsRunner
+      description: Read the ledger checkpoint for the configured staging workbook and event tab.
+      security:
+        - sheetIntakeBearer: []
+      responses:
+        '200':
+          description: Verified staging intake target and checkpoint
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SheetShadowRunnerCheckpoint' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+    post:
+      operationId: ingestSheetShadowEventsAsRunner
+      description: Append consecutive staging event observations through the dedicated intake credential.
+      security:
+        - sheetIntakeBearer: []
+      parameters:
+        - name: firstLogRow
+          in: query
+          required: true
+          schema: { type: integer, minimum: 2, maximum: 100001 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SheetShadowEventPage' }
+      responses:
+        '200':
+          description: Checkpoint and classification counts
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SheetShadowIntakeResult' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
         '413': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
@@ -1750,6 +1796,9 @@ paths:
         '503': { $ref: '#/components/responses/Problem' }
 components:
   securitySchemes:
+    sheetIntakeBearer:
+      type: http
+      scheme: bearer
     sheetReconciliationBearer:
       type: http
       scheme: bearer
@@ -2374,6 +2423,22 @@ components:
       properties:
         lastLogRow: { type: integer, minimum: 1 }
         retainedBytes: { type: integer, minimum: 0 }
+    SheetShadowRunnerCheckpoint:
+      type: object
+      required: [workbookId, eventTabId, lastLogRow]
+      properties:
+        workbookId: { type: string }
+        eventTabId: { type: integer, minimum: 0, maximum: 2147483647 }
+        lastLogRow: { type: integer, minimum: 1, maximum: 100001 }
+    SheetShadowEventPage:
+      type: array
+      minItems: 1
+      maxItems: 500
+      items:
+        type: array
+        minItems: 17
+        maxItems: 17
+        items: { type: [string, integer, boolean, 'null'] }
     SheetShadowIntakeResult:
       type: object
       required: [lastLogRow, ingestedRows, replayedRows, states]

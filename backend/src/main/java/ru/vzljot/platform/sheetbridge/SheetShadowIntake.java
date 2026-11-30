@@ -92,6 +92,12 @@ class SheetShadowIntake {
         return checkpoint(false);
     }
 
+    @PreAuthorize("hasAuthority('sheets.intake')")
+    public RunnerCheckpoint runnerStatus(String expectedWorkbook, int expectedEventTab) {
+        requireRunnerTarget(expectedWorkbook, expectedEventTab);
+        return new RunnerCheckpoint(workbookId, eventTabId, checkpoint(false).lastLogRow());
+    }
+
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ, timeout = 20)
     @PreAuthorize("hasAnyAuthority('integrations.manage', 'sheets.reconcile')")
     public SheetShadowProjection.Comparison compareProjection(JsonNode body) {
@@ -258,6 +264,21 @@ class SheetShadowIntake {
     @Transactional(timeout = 30)
     public IntakeResult ingest(AuthenticatedUser actor, int firstLogRow, JsonNode rows) {
         actors.lock(actor, "integrations.manage");
+        return ingestRows(actor.userId(), firstLogRow, rows);
+    }
+
+    @Transactional(timeout = 30)
+    @PreAuthorize("hasAuthority('sheets.intake')")
+    public IntakeResult ingestRunner(String expectedWorkbook, int expectedEventTab, int firstLogRow, JsonNode rows) {
+        requireRunnerTarget(expectedWorkbook, expectedEventTab);
+        return ingestRows(null, firstLogRow, rows);
+    }
+
+    private void requireRunnerTarget(String expectedWorkbook, int expectedEventTab) {
+        if (!workbookId.equals(expectedWorkbook) || eventTabId != expectedEventTab) throw invalid();
+    }
+
+    private IntakeResult ingestRows(UUID administrator, int firstLogRow, JsonNode rows) {
         if (rows == null || !rows.isArray() || rows.isEmpty() || rows.size() > MAX_BATCH_ROWS
                 || firstLogRow < 2 || firstLogRow > MAX_LOG_ROW + 1 - rows.size()) {
             throw invalid();
@@ -305,11 +326,11 @@ class SheetShadowIntake {
             }
             jdbc.update("""
                 INSERT INTO sheet_shadow_observation(workbook_id,event_tab_id,log_row,event_id,
-                    payload_sha256,payload,target_kind,state,current_version,ingested_at,ingested_by)
-                VALUES (?,?,?,?,?,?::jsonb,?,?,?,?,?)
+                    payload_sha256,payload,target_kind,state,current_version,ingested_at,ingested_by,ingest_source)
+                VALUES (?,?,?,?,?,?::jsonb,?,?,?,?,?,?)
                 """, workbookId, eventTabId, logRow, observation.event().eventId(), observation.hash(),
                 observation.payload(), observation.kind().name(), verdict.state().name(), verdict.version(),
-                ingestedAt, actor.userId());
+                ingestedAt, administrator, administrator == null ? "STAGING_RUNNER" : "ADMINISTRATOR");
             states.merge(verdict.state(), 1, Integer::sum);
             last = logRow;
         }
@@ -406,6 +427,7 @@ class SheetShadowIntake {
     }
 
     record Checkpoint(int lastLogRow, long retainedBytes) {}
+    record RunnerCheckpoint(String workbookId, int eventTabId, int lastLogRow) {}
     record IntakeResult(int lastLogRow, int ingestedRows, int replayedRows, Map<State, Integer> states) {}
     @JsonInclude(JsonInclude.Include.ALWAYS)
     record ConflictPage(List<Conflict> items, Integer nextAfterLogRow) {}

@@ -62,8 +62,6 @@ def staging_origin(value):
 
 
 def application_compare(origin, credentials, sample):
-    scheme, host, port = origin
-    transport = HTTPSConnection if scheme == 'https' else HTTPConnection
     headers = {'Content-Type': 'application/json'}
     if 'bearer' in credentials:
         path = RUNNER_COMPARE_PATH
@@ -73,23 +71,29 @@ def application_compare(origin, credentials, sample):
         csrf = credentials['csrf']
         session = credentials['session']
         headers.update({'X-XSRF-TOKEN': csrf, 'Cookie': f'VZLJOT_SESSION={session}; XSRF-TOKEN={csrf}'})
+    return request_staging_application(origin, 'POST', path, headers, json_bytes(sample), 'comparison')
+
+
+def request_staging_application(origin, method, path, headers, body, operation):
+    scheme, host, port = origin
+    transport = HTTPSConnection if scheme == 'https' else HTTPConnection
     connection = transport(host, port, timeout=30)
     try:
-        connection.request('POST', path, json_bytes(sample), headers)
+        connection.request(method, path, body, headers)
         with connection.getresponse() as response:
             if response.status != 200:
-                raise ExportError(f'Staging application comparison returned HTTP {response.status}')
+                raise ExportError(f'Staging application {operation} returned HTTP {response.status}')
             raw = response.read(MAX_RESPONSE_BYTES + 1)
     except (OSError, HTTPException):
-        raise ExportError('Staging application comparison failed') from None
+        raise ExportError(f'Staging application {operation} failed') from None
     finally:
         connection.close()
     if len(raw) > MAX_RESPONSE_BYTES:
-        raise ExportError('Staging application comparison response is too large')
+        raise ExportError(f'Staging application {operation} response is too large')
     try:
         return json.loads(raw)
     except (ValueError, RecursionError):
-        raise ExportError('Staging application comparison response is malformed') from None
+        raise ExportError(f'Staging application {operation} response is malformed') from None
 
 
 def reconcile(fetch, compare, config, workbook, tab, first, last, page_size):

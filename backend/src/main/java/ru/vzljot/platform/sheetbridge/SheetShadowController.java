@@ -21,6 +21,7 @@ import ru.vzljot.platform.common.ApiException;
 import ru.vzljot.platform.identity.AuthenticatedUser;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 @RestController
@@ -84,13 +85,7 @@ class SheetShadowController {
             @RequestParam int firstLogRow, HttpServletRequest request) {
         var intake = intake();
         try {
-            byte[] body = request.getInputStream().readNBytes(MAX_REQUEST_BYTES + 1);
-            if (body.length > MAX_REQUEST_BYTES) {
-                throw new ApiException(HttpStatus.PAYLOAD_TOO_LARGE, "SHEET_SHADOW_BATCH_TOO_LARGE",
-                    "Уменьшите размер пакета событий Google Таблиц.");
-            }
-            var rows = json.reader().with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).readTree(body);
-            return intake.ingest(actor, firstLogRow, rows);
+            return intake.ingest(actor, firstLogRow, readRows(request, json));
         } catch (IOException | JacksonException invalid) {
             throw SheetShadowIntake.invalid();
         } catch (DataAccessException | TransactionException unavailable) {
@@ -99,7 +94,20 @@ class SheetShadowController {
     }
 
     private SheetShadowIntake intake() {
-        var service = configuredIntake.getIfAvailable();
+        return requireIntake(configuredIntake);
+    }
+
+    static JsonNode readRows(HttpServletRequest request, ObjectMapper json) throws IOException {
+        byte[] body = request.getInputStream().readNBytes(MAX_REQUEST_BYTES + 1);
+        if (body.length > MAX_REQUEST_BYTES) {
+            throw new ApiException(HttpStatus.PAYLOAD_TOO_LARGE, "SHEET_SHADOW_BATCH_TOO_LARGE",
+                "Уменьшите размер пакета событий Google Таблиц.");
+        }
+        return json.reader().with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).readTree(body);
+    }
+
+    static SheetShadowIntake requireIntake(ObjectProvider<SheetShadowIntake> provider) {
+        var service = provider.getIfAvailable();
         if (service == null) {
             throw new ApiException(HttpStatus.NOT_FOUND, "SHEET_SHADOW_DISABLED",
                 "Стенд Google Таблиц отключён.");
@@ -107,7 +115,7 @@ class SheetShadowController {
         return service;
     }
 
-    private static ApiException unavailable() {
+    static ApiException unavailable() {
         return new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "SHEET_SHADOW_UNAVAILABLE",
             "Журнал стенда Google Таблиц временно недоступен.");
     }

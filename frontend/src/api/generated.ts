@@ -642,6 +642,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sheet-intake": {
+        parameters: {
+            query: {
+                workbookId: string;
+                eventTabId: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Read the ledger checkpoint for the configured staging workbook and event tab. */
+        get: operations["getSheetShadowCheckpointAsRunner"];
+        put?: never;
+        /** @description Append consecutive staging event observations through the dedicated intake credential. */
+        post: operations["ingestSheetShadowEventsAsRunner"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sheet-reconciliation/compare": {
         parameters: {
             query?: never;
@@ -1759,6 +1780,12 @@ export interface components {
             lastLogRow: number;
             retainedBytes: number;
         };
+        SheetShadowRunnerCheckpoint: {
+            workbookId: string;
+            eventTabId: number;
+            lastLogRow: number;
+        };
+        SheetShadowEventPage: (string | number | boolean | null)[][];
         SheetShadowIntakeResult: {
             lastLogRow: number;
             ingestedRows: number;
@@ -3838,7 +3865,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": (string | number | boolean | null)[][];
+                "application/json": components["schemas"]["SheetShadowEventPage"];
             };
         };
         responses: {
@@ -3946,6 +3973,69 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+            413: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getSheetShadowCheckpointAsRunner: {
+        parameters: {
+            query: {
+                workbookId: string;
+                eventTabId: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Verified staging intake target and checkpoint */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetShadowRunnerCheckpoint"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    ingestSheetShadowEventsAsRunner: {
+        parameters: {
+            query: {
+                workbookId: string;
+                eventTabId: number;
+                firstLogRow: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SheetShadowEventPage"];
+            };
+        };
+        responses: {
+            /** @description Checkpoint and classification counts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SheetShadowIntakeResult"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
             413: components["responses"]["Problem"];
             422: components["responses"]["Problem"];
             503: components["responses"]["Problem"];

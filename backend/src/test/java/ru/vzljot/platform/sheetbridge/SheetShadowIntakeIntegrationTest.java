@@ -61,6 +61,7 @@ class SheetShadowIntakeIntegrationTest {
     private static final UUID USER = UUID.randomUUID();
     private static final UUID SESSION = UUID.randomUUID();
     private static final String RUNNER_TOKEN = "a".repeat(43);
+    private static final String INTAKE_TOKEN = "b".repeat(43);
     @Autowired JdbcTemplate jdbc;
     @Autowired ObjectMapper json;
     @Autowired WebApplicationContext context;
@@ -75,6 +76,7 @@ class SheetShadowIntakeIntegrationTest {
         registry.add("spring.flyway.schemas", () -> SCHEMA);
         registry.add("spring.flyway.default-schema", () -> SCHEMA);
         registry.add("app.sheet-shadow.reconciliation-token-sha256", () -> Sha256.hex(RUNNER_TOKEN));
+        registry.add("app.sheet-shadow.intake-token-sha256", () -> Sha256.hex(INTAKE_TOKEN));
     }
 
     @BeforeAll
@@ -609,6 +611,61 @@ class SheetShadowIntakeIntegrationTest {
     private tools.jackson.databind.node.ObjectNode decision(String choice, int version) {
         return json.createObjectNode().put("choice", choice).put("expectedVersion", version)
             .put("reason", "Reviewed against staging evidence");
+    }
+
+    @Test
+    void intakeRunnerAppendsObservationsWithItsOwnIdentityAndCheckpoint() throws Exception {
+        String path = SheetIntakeRunnerController.PATH;
+        String auth = "Bearer " + INTAKE_TOKEN;
+        String workbook = "synthetic-stage-workbook";
+        mvc.perform(get(path).param("workbookId", workbook).param("eventTabId", "123")
+                .header("Authorization", auth))
+            .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(jsonPath("$.lastLogRow").value(1)).andExpect(jsonPath("$.workbookId").value(workbook))
+            .andExpect(jsonPath("$.eventTabId").value(123));
+        int version = jdbc.queryForObject("SELECT version FROM uute_binding WHERE id=?", Integer.class, binding);
+        var first = event(binding, version, "Synthetic first change");
+        send(2, first).andExpect(status().isOk());
+        var next = event(binding, version, "Synthetic next change");
+        var rows = json.createArrayNode().add(first).add(next);
+        for (var bad : List.of("Bearer " + RUNNER_TOKEN, "Bearer " + "c".repeat(43))) {
+            mvc.perform(post(path).param("workbookId", workbook).param("eventTabId", "123")
+                    .param("firstLogRow", "2").contentType(MediaType.APPLICATION_JSON).content(rows.toString())
+                    .header("Authorization", bad))
+                .andExpect(status().isUnauthorized());
+        }
+        mvc.perform(get(path).param("workbookId", workbook).param("eventTabId", "123")
+                .cookie(new jakarta.servlet.http.Cookie("VZLJOT_SESSION", SESSION.toString())))
+            .andExpect(status().isUnauthorized());
+        mvc.perform(get(path).param("workbookId", workbook).param("eventTabId", "123")
+                .header("Authorization", auth, auth)).andExpect(status().isUnauthorized());
+        mvc.perform(post(path).param("workbookId", workbook).param("eventTabId", "888")
+                .param("firstLogRow", "2").contentType(MediaType.APPLICATION_JSON).content(rows.toString())
+                .header("Authorization", auth)).andExpect(status().isUnprocessableContent());
+        mvc.perform(get(path).param("workbookId", "other-workbook").param("eventTabId", "123")
+                .header("Authorization", auth)).andExpect(status().isUnprocessableContent());
+        mvc.perform(post(path).param("workbookId", workbook).param("eventTabId", "123")
+                .param("firstLogRow", "2").contentType(MediaType.APPLICATION_JSON).content(rows.toString())
+                .header("Authorization", auth))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.lastLogRow").value(3))
+            .andExpect(jsonPath("$.ingestedRows").value(1)).andExpect(jsonPath("$.replayedRows").value(1));
+        next.set(14, json.valueToTree("Altered"));
+        mvc.perform(post(path).param("workbookId", workbook).param("eventTabId", "123")
+                .param("firstLogRow", "3").contentType(MediaType.APPLICATION_JSON)
+                .content(json.createArrayNode().add(next).toString()).header("Authorization", auth))
+            .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("SHEET_SHADOW_LOG_CHANGED"));
+        mvc.perform(post(SheetProjectionController.MACHINE_PATH).contentType(MediaType.APPLICATION_JSON)
+                .content("{}").header("Authorization", auth)).andExpect(status().isUnauthorized());
+        mvc.perform(get(PATH + "/conflicts").header("Authorization", auth)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/inventory/devices").header("Authorization", auth)).andExpect(status().isUnauthorized());
+        assertThat(jdbc.queryForObject("SELECT ingested_by FROM sheet_shadow_observation WHERE log_row=2", UUID.class))
+            .isEqualTo(USER);
+        assertThat(jdbc.queryForList("SELECT ingest_source FROM sheet_shadow_observation ORDER BY log_row", String.class))
+            .containsExactly("ADMINISTRATOR", "STAGING_RUNNER");
+        assertThat(jdbc.queryForObject("SELECT ingested_by FROM sheet_shadow_observation WHERE log_row=3", UUID.class))
+            .isNull();
+        assertThat(jdbc.queryForObject("SELECT version FROM uute_binding WHERE id=?", Integer.class, binding))
+            .isEqualTo(version);
     }
 
     private org.springframework.test.web.servlet.ResultActions resolve(int logRow, tools.jackson.databind.JsonNode decision)

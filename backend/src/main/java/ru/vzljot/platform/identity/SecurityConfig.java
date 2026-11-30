@@ -33,8 +33,11 @@ import org.springframework.security.web.authentication.AnonymousAuthenticationFi
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 import ru.vzljot.platform.common.ApiProblem;
+import ru.vzljot.platform.sheetbridge.SheetIntakeRunnerController;
 import ru.vzljot.platform.sheetbridge.SheetProjectionController;
 import tools.jackson.databind.ObjectMapper;
 
@@ -43,23 +46,38 @@ import tools.jackson.databind.ObjectMapper;
 class SecurityConfig {
     @Bean
     @Order(1)
-    SecurityFilterChain sheetReconciliationChain(HttpSecurity http, ObjectMapper mapper,
+    SecurityFilterChain sheetRunnerChain(HttpSecurity http, ObjectMapper mapper,
             @Value("${app.sheet-shadow.enabled:false}") boolean shadowEnabled,
-            @Value("${app.sheet-shadow.reconciliation-token-sha256:}") String configuredDigest) throws Exception {
-        var token = new SheetReconciliationToken(shadowEnabled ? configuredDigest : "");
-        var route = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, SheetProjectionController.MACHINE_PATH);
-        return http.securityMatcher(route)
+            @Value("${app.sheet-shadow.reconciliation-token-sha256:}") String comparisonDigest,
+            @Value("${app.sheet-shadow.intake-token-sha256:}") String intakeDigest) throws Exception {
+        if (shadowEnabled && !intakeDigest.isEmpty() && intakeDigest.equals(comparisonDigest)) {
+            throw new IllegalArgumentException("Sheet runner credentials must be distinct");
+        }
+        var comparisonToken = new SheetRunnerToken(shadowEnabled ? comparisonDigest : "");
+        var intakeToken = new SheetRunnerToken(shadowEnabled ? intakeDigest : "");
+        var matchers = PathPatternRequestMatcher.withDefaults();
+        var comparison = matchers.matcher(HttpMethod.POST, SheetProjectionController.MACHINE_PATH);
+        var intakeRead = matchers.matcher(HttpMethod.GET, SheetIntakeRunnerController.PATH);
+        var intakeWrite = matchers.matcher(HttpMethod.POST, SheetIntakeRunnerController.PATH);
+        return http.securityMatcher(new OrRequestMatcher(comparison, intakeRead, intakeWrite))
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .requestCache(cache -> cache.disable())
                 .formLogin(form -> form.disable())
                 .httpBasic(basic -> basic.disable())
-                .addFilterBefore(new SheetReconciliationAuthenticationFilter(token), AnonymousAuthenticationFilter.class)
-                .authorizeHttpRequests(rules -> rules.anyRequest().hasAuthority("sheets.reconcile"))
+                .addFilterBefore(new SheetRunnerAuthenticationFilter(comparison, comparisonToken, intakeToken),
+                    AnonymousAuthenticationFilter.class)
+                .authorizeHttpRequests(rules -> rules.requestMatchers(comparison).hasAuthority("sheets.reconcile")
+                    .anyRequest().hasAuthority("sheets.intake"))
                 .exceptionHandling(errors -> errors.authenticationEntryPoint((request, response, exception) -> {
                     response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
-                    writeProblem(response, mapper, HttpStatus.UNAUTHORIZED,
-                        "SHEET_RECONCILIATION_AUTHENTICATION_REQUIRED", "Требуется ключ сверки Google Таблиц.");
+                    if (comparison.matches(request)) {
+                        writeProblem(response, mapper, HttpStatus.UNAUTHORIZED,
+                            "SHEET_RECONCILIATION_AUTHENTICATION_REQUIRED", "Требуется ключ сверки Google Таблиц.");
+                    } else {
+                        writeProblem(response, mapper, HttpStatus.UNAUTHORIZED,
+                            "SHEET_INTAKE_AUTHENTICATION_REQUIRED", "Требуется ключ загрузки событий Google Таблиц.");
+                    }
                 }))
                 .build();
     }
@@ -157,20 +175,30 @@ class SecurityConfig {
                 status.getReasonPhrase(), status.value(), detail, code, List.of(), correlationId, null));
     }
 
-    private static final class SheetReconciliationAuthenticationFilter extends OncePerRequestFilter {
-        private final SheetReconciliationToken token;
+    private static final class SheetRunnerAuthenticationFilter extends OncePerRequestFilter {
+        private final RequestMatcher comparison;
+        private final SheetRunnerToken comparisonToken;
+        private final SheetRunnerToken intakeToken;
 
-        private SheetReconciliationAuthenticationFilter(SheetReconciliationToken token) {
-            this.token = token;
+        private SheetRunnerAuthenticationFilter(RequestMatcher comparison, SheetRunnerToken comparisonToken,
+                SheetRunnerToken intakeToken) {
+            this.comparison = comparison;
+            this.comparisonToken = comparisonToken;
+            this.intakeToken = intakeToken;
         }
 
         @Override
         protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
                 throws ServletException, IOException {
+            boolean compare = comparison.matches(request);
+            var token = compare ? comparisonToken : intakeToken;
             if (token.matches(request.getHeaders(HttpHeaders.AUTHORIZATION))) {
+                // The stateless route grants domain lookups only inside this request.
+                var authorities = List.of(new SimpleGrantedAuthority(compare ? "sheets.reconcile" : "sheets.intake"),
+                    new SimpleGrantedAuthority("inventory.read"));
                 var context = SecurityContextHolder.createEmptyContext();
-                context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated("sheet-reconciliation", null,
-                    List.of(new SimpleGrantedAuthority("sheets.reconcile"), new SimpleGrantedAuthority("inventory.read"))));
+                context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(
+                    compare ? "sheet-reconciliation" : "sheet-intake", null, authorities));
                 SecurityContextHolder.setContext(context);
             }
             chain.doFilter(request, response);

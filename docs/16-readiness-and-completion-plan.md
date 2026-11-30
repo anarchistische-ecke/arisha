@@ -163,6 +163,17 @@ with zero skips, 379 operator tests, 34 Sheet-tool tests, 161 frontend
 tests and 19 Chromium workflows. The scheduler still needs activation
 and freshness verification against the approved staging workbook copy.
 
+The staging event poller supports a one-minute job, with a dedicated
+application credential and PostgreSQL as the checkpoint. V23 preserves
+historical administrator attribution and records machine submissions
+separately. The packaged application accepted synthetic events over
+HTTP, replayed the checkpoint anchor, rejected a changed anchor and
+retained the original observations. Java 21 gate
+`20261130T170952Z-bigwork-verify-a326a757469f` passed 485 backend tests
+with zero skips, 379 operator tests, 38 Sheet-tool tests, 161 frontend
+tests and 19 Chromium workflows. Real copied-workbook scheduling,
+edit-to-ledger delay and backlog behavior remain to be verified.
+
 The [staff and support guide](18-staff-and-support-guide.md) covers the current
 workflows, account and integration checks, escalation and handover evidence.
 The selected Java report reference builds from its pinned source with Java 21.
