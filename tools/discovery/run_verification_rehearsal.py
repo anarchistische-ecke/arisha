@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise guarded date updates on a disposable clone of the retained discovery volume."""
 import argparse
+from datetime import timedelta
 import hashlib
 import json
 import os
@@ -8,6 +9,8 @@ from pathlib import Path
 import subprocess
 import time
 import uuid
+
+from compare_verification_client import compare_observations, normalize
 
 SOURCE_NAME = 'vzljot-discovery-20260922'
 SOURCE_DATABASE = 'VzljotDiscovery'
@@ -143,27 +146,36 @@ def rehearse(output):
         metadata = provision(clone, output)
         if not metadata.get('equipEditSha256'):
             raise ValueError('Expected the vendor EquipEdit trigger')
-        rollback = read_json(sql(clone, CLONE_DATABASE, probe, mode=0), 'rollback', output)
-        commit = read_json(sql(clone, CLONE_DATABASE, probe, mode=1), 'commit', output)
-        validate(rollback, commit)
         observation = OBSERVATION.read_text()
         slot = 'DECLARE @DeviceId int = NULL;'
         if observation.count(slot) != 1:
             raise ValueError('Expected one device placeholder in the DBA observation')
-        fixture_input = (
+
+        def observe(device_declaration):
+            # Capture values in memory so the evidence directory contains only classifications.
+            observed = require(sql(clone, CLONE_DATABASE, observation.replace(slot, device_declaration)),
+                               'Read-only DBA observation did not return a single fixture row')
+            return normalize(json.loads(observed.replace('\n', '').strip()))
+
+        before = observe(
             "DECLARE @DeviceId int = (SELECT TOP (1) Id FROM dbo.Equip "
             "WHERE TimeNextChecking IS NOT NULL AND YEAR(TimeNextChecking) BETWEEN 1900 AND 2090 ORDER BY Id);"
         )
-        # Exercise the DBA template on the disposable copy. The raw row stays in memory.
-        require(sql(clone, CLONE_DATABASE, observation.replace(slot, fixture_input)),
-                'Read-only DBA observation did not return a single fixture row')
+        rollback = read_json(sql(clone, CLONE_DATABASE, probe, mode=0), 'rollback', output)
+        commit = read_json(sql(clone, CLONE_DATABASE, probe, mode=1), 'commit', output)
+        validate(rollback, commit)
+        after = observe(f"DECLARE @DeviceId int = {before['equipmentId']};")
+        comparison = compare_observations(before, after, before['nextVerification'].date() + timedelta(days=1))
+        if (not comparison['markerChanged'] or not comparison['markerIsEdit'] or not comparison['nextAtMidnight']
+                or comparison['lastVerificationRule'] not in ('MOVED_PREVIOUS_NEXT', 'MATCHES_BOTH')):
+            raise ValueError('Read-only pair disagrees with the disposable verification update')
         inspect_source()
         return {'kind': 'VZLJOT_VERIFICATION_DISPOSABLE_RESTORE', 'productionWriteApproved': False,
                 'originalBackupSha256': BACKUP_SHA256, 'originalDiscoveryStopped': True,
                 'network': 'none', 'sqlServerImage': IMAGE, 'metadata': metadata,
                 'probeSha256': hashlib.sha256(probe.encode()).hexdigest(),
                 'observationSha256': hashlib.sha256(observation.encode()).hexdigest(),
-                'rollback': rollback, 'commit': commit}
+                'rollback': rollback, 'commit': commit, 'readOnlyObservationComparison': comparison}
     finally:
         if created:
             docker('rm', '-f', copier, clone)

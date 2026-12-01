@@ -1,0 +1,10 @@
+{
+  "kind": "VZLJOT_INSTALLED_CLIENT_EDIT_V1",
+  "clientBuild": "Replace with installed build identity",
+  "editMode": "BULK",
+  "expectedNextDate": "2027-06-01",
+  "beforeSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "afterSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "sourceSchemaSha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "approvedCaseSha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+}

@@ -38,15 +38,30 @@ provenance are recorded separately.
 ## Installed-client evidence
 
 Use the [read-only observation query](../../tools/discovery/dba/verification_edit_observation.sql)
-for one DBA-approved equipment ID. Capture the row immediately before
-and after one controlled edit through the supported desktop client or
-vendor API. Retain both observations privately with the installed build,
-edit mode, operator and timestamps. Capture the three edit metadata
-fields and the event marker alongside the two dates. Compare whether the
-client increments the version, writes a UTC edit time and records the
-operator, and check how it handles the previous next date.
+for one DBA-approved equipment ID. Save the single JSON object returned by
+the query immediately before and after one controlled edit through the
+supported desktop client or vendor API. Retain both originals privately.
+The controlled case record should identify the approved equipment, installed
+build, edit mode, operator, expected next date and the observation window.
 
-Approval of the exact adapter contract still requires those observations,
-review of the installed schema and grants, and a rehearsal under the
-approved runtime identity. Arisha's source-write capability remains
-disabled.
+Copy the [example manifest](verification-client-edit.example.json) and replace
+the build, edit mode and next date with the controlled case details. Replace
+all four digests with SHA-256 hashes of the original observation files, the
+reviewed source schema evidence and the approved case record. Keep the
+manifest beside the private originals.
+
+```sh
+python3 tools/discovery/compare_verification_client.py \
+  /restricted/case/manifest.json /restricted/case/before.json /restricted/case/after.json \
+  --output /restricted/case/comparison.json
+```
+
+The checker verifies exact capture hashes, matching equipment and source
+identity, unchanged SQL settings, observation order and the expected date
+change. The private comparison reports changes to the integer row version,
+edit timestamp, edit user, latest marker and last-date behavior. Compare
+the findings with the approved case and the restored SQL Server behavior.
+
+Production approval requires review of the original observations, the
+installed schema and grants, and a rehearsal under the approved runtime
+identity. Arisha's source-write capability remains disabled.
