@@ -714,6 +714,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/report-schedules/preview-periods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Calculate the next three monthly TGK01 run times and previous complete local calendar months. Requires reports.schedule. */
+        post: operations["previewReportSchedulePeriods"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/bulk-verification-preview": {
         parameters: {
             query?: never;
@@ -1898,6 +1915,27 @@ export interface components {
             pendingCount: number;
             /** @enum {string} */
             destination: "DISABLED" | "SIMULATED" | "WEBHOOK";
+        };
+        ReportSchedulePreviewRequest: {
+            dayOfMonth: number;
+            /** @example 09:00 */
+            runTime: string;
+            /** @example Europe/Moscow */
+            timeZone: string;
+        };
+        ReportSchedulePreview: {
+            timeZone: string;
+            occurrences: {
+                /**
+                 * Format: date-time
+                 * @description Run time with the selected zone's UTC offset.
+                 */
+                runAt: string;
+                /** Format: date */
+                periodStart: string;
+                /** Format: date */
+                periodEndExclusive: string;
+            }[];
         };
         BulkVerificationJob: {
             /** Format: uuid */
@@ -4337,6 +4375,33 @@ export interface operations {
             413: components["responses"]["Problem"];
             422: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
+        };
+    };
+    previewReportSchedulePeriods: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportSchedulePreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Three upcoming run times and reporting periods */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSchedulePreview"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
         };
     };
     previewBulkVerificationUpload: {

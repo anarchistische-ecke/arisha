@@ -1087,6 +1087,24 @@ paths:
         '413': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
+  /report-schedules/preview-periods:
+    post:
+      operationId: previewReportSchedulePeriods
+      description: Calculate the next three monthly TGK01 run times and previous complete local calendar months. Requires reports.schedule.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReportSchedulePreviewRequest' }
+      responses:
+        '200':
+          description: Three upcoming run times and reporting periods
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReportSchedulePreview' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
   /bulk-verification-preview:
     post:
       operationId: previewBulkVerificationUpload
@@ -2602,6 +2620,29 @@ components:
           items: { $ref: '#/components/schemas/OperationalAlert' }
         pendingCount: { type: integer, minimum: 0 }
         destination: { type: string, enum: [DISABLED, SIMULATED, WEBHOOK] }
+    ReportSchedulePreviewRequest:
+      type: object
+      required: [dayOfMonth, runTime, timeZone]
+      properties:
+        dayOfMonth: { type: integer, minimum: 1, maximum: 31 }
+        runTime: { type: string, pattern: '^(?:[01][0-9]|2[0-3]):[0-5][0-9]$', example: '09:00' }
+        timeZone: { type: string, minLength: 1, maxLength: 100, example: Europe/Moscow }
+    ReportSchedulePreview:
+      type: object
+      required: [timeZone, occurrences]
+      properties:
+        timeZone: { type: string }
+        occurrences:
+          type: array
+          minItems: 3
+          maxItems: 3
+          items:
+            type: object
+            required: [runAt, periodStart, periodEndExclusive]
+            properties:
+              runAt: { type: string, format: date-time, description: Run time with the selected zone's UTC offset. }
+              periodStart: { type: string, format: date }
+              periodEndExclusive: { type: string, format: date }
     BulkVerificationJob:
       type: object
       required: [id, sourceSha256, previewSha256, format, totalRows, createdAt, retainUntil]

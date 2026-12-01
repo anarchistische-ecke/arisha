@@ -209,6 +209,16 @@ or any fingerprint change.
 Creating a run snapshots the chosen profile version and returns a job/run ID.
 Changing a profile never modifies an existing run.
 
+The schedule preview is available with `reports.schedule`. Send
+`dayOfMonth` from 1 to 31, `runTime` in 24-hour HH:mm, and an IANA
+`timeZone`. The API returns the next three monthly run times strictly
+after the current time, including the local UTC offset. Short months
+use their last day. If the local time falls in a daylight-saving gap,
+the run moves forward by the gap. If it occurs twice, the earlier
+instant is used. Each reporting period starts on the first day of the
+previous local month and ends before the first day of the nominal run
+month. The preview does not create a schedule or start a report.
+
 Registry ordering: `GET /uutes` sorts by address, and `GET /devices` by name.
 Both accept `direction=asc|desc`, defaulting to ascending, with UUID tie-breakers
 in the same direction. New cursors are bound to registry and direction; reusing
@@ -491,6 +501,11 @@ invented exact time.
 ### 7.9 Reports
 
 Wireframe: [Reports module](10-frontend-wireframes.md#10-reports-module).
+
+Report Managers and Administrators use **Отчёты → Предпросмотр
+расписания TGK01** to calculate three local run times and their report
+months. The form starts with the Moscow time zone. TGK01 report execution
+still requires validated reporting compatibility.
 
 - Select profile, period, saved filter or individual devices.
 - Validate unsupported device/scheme combinations before starting.

@@ -14,6 +14,7 @@ import { OperationalDictionaries } from './OperationalDictionaries'
 import { IssuesPage, type IssueScope } from './IssuesPage'
 import { SheetConflictReview } from './SheetConflictReview'
 import { BulkVerificationPreview } from './BulkVerificationPreview'
+import { ReportSchedulePreview } from './ReportSchedulePreview'
 import { workspaceNavigateEvent } from './useIssueDraftGuard'
 
 type PageKey = 'overview' | 'uutes' | 'devices' | 'issues' | 'reports' | 'history' | 'admin' | 'integrations'
@@ -100,7 +101,7 @@ export function Workspace({ session, onSignedOut }: { session: Session; onSigned
         {page === 'devices' && <DeviceRegistry onOpenIssues={id => openIssues({ deviceId: id })} key={searchTarget ? `${searchTarget.id}:${searchTarget.revision}` : 'registry'} session={session} initialDetailId={searchTarget?.kind === 'DEVICE' ? searchTarget.id : undefined} />}
         {page === 'history' && <HistoryPage />}
         {page === 'issues' && <IssuesPage key={searchTarget ? `${searchTarget.id}:${searchTarget.revision}` : issueScope ? `scope:${issueScope.revision}` : 'issues'} initialScope={issueScope ?? undefined} initialDetailId={searchTarget?.kind === 'ISSUE' ? searchTarget.id : undefined} session={session} onUute={id => navigate('uutes', { kind: 'UUTE', id })} onDevice={id => navigate('devices', { kind: 'DEVICE', id })} />}
-        {page === 'reports' && <ReportsPage canPreview={session.permissions.includes('verification.bulk')} />}
+        {page === 'reports' && <ReportsPage permissions={session.permissions} />}
         {page === 'admin' && <AdminPage session={session} view={integrationStatus} />}
       </main>
     </div>
@@ -150,11 +151,12 @@ function Metric({ title, value, detail, accent }: { title: string; value: string
   return <article className={`metric ${accent}`}><div className="metric-top"><span>{title}</span><i /></div><strong>{value}</strong><p>{detail}</p></article>
 }
 
-function ReportsPage({ canPreview }: { canPreview: boolean }) {
+function ReportsPage({ permissions }: { permissions: Session['permissions'] }) {
   return <>
     <div className="page-heading"><div><p className="breadcrumbs">Главная / Отчёты</p><h1>Отчёты</h1>
       <p>Для запуска TGK01 требуется подтверждение совместимости отчётов.</p></div></div>
-    {canPreview && <BulkVerificationPreview />}
+    {permissions.includes('reports.schedule') && <ReportSchedulePreview />}
+    {permissions.includes('verification.bulk') && <BulkVerificationPreview />}
   </>
 }
 

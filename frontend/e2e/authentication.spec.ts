@@ -637,6 +637,52 @@ test.describe.serial('real backend authentication', () => {
     expect(after.fields.accessNotes).toBe(literal)
   })
 
+  test('previews the next three TGK01 runs and completed local reporting months', async ({ page, context }) => {
+    await login(page, password + '-changed')
+    await expect(page.getByRole('heading', { name: 'Обзор', exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Отчёты', exact: true }).click()
+    const panel = page.getByRole('region', { name: 'Предпросмотр расписания TGK01' })
+    await panel.getByLabel('День месяца').fill('31')
+    await panel.getByLabel('Время запуска').fill('07:15')
+    await panel.getByLabel('Часовой пояс').fill('Asia/Kathmandu')
+    const response = page.waitForResponse(result => result.url().endsWith('/report-schedules/preview-periods'))
+    await panel.getByRole('button', { name: 'Рассчитать даты запуска' }).click()
+    const received = await response
+    expect(received.status()).toBe(200)
+    expect(received.headers()['cache-control']).toBe('no-store')
+    const preview = await received.json()
+    expect(preview.timeZone).toBe('Asia/Kathmandu')
+    expect(preview.occurrences).toHaveLength(3)
+    await expect(panel.getByRole('row')).toHaveCount(4)
+    await expect(panel.getByRole('cell', { name: /07:15/ })).toHaveCount(3)
+
+    let previousRun = Date.now() - 5000
+    for (const run of preview.occurrences) {
+      expect(Date.parse(run.runAt)).toBeGreaterThan(previousRun)
+      previousRun = Date.parse(run.runAt)
+      expect(run.runAt).toMatch(/T07:15:00\+05:45$/)
+      expect(run.periodEndExclusive).toBe(run.runAt.slice(0, 7) + '-01')
+      const monthEnd = new Date(run.periodEndExclusive + 'T00:00:00Z')
+      const lastRunDay = new Date(Date.UTC(monthEnd.getUTCFullYear(), monthEnd.getUTCMonth() + 1, 0))
+      expect(run.runAt.slice(0, 10)).toBe(lastRunDay.toISOString().slice(0, 10))
+      monthEnd.setUTCMonth(monthEnd.getUTCMonth() - 1)
+      expect(run.periodStart).toBe(monthEnd.toISOString().slice(0, 10))
+    }
+
+    const payload = { dayOfMonth: 1.5, runTime: '09:00', timeZone: 'Europe/Moscow' }
+    const path = '/api/v1/report-schedules/preview-periods'
+    expect((await page.request.post(path, { data: payload })).status()).toBe(403)
+    const csrf = (await context.cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')!.value
+    const invalid = await page.request.post(path, { data: payload, headers: { 'X-XSRF-TOKEN': decodeURIComponent(csrf) } })
+    expect(invalid.status()).toBe(422)
+    expect((await invalid.json()).code).toBe('INVALID_REPORT_SCHEDULE_DAY')
+
+    await panel.getByLabel('Часовой пояс').fill('Mars/Olympus')
+    await expect(panel.getByRole('table')).toHaveCount(0)
+    await panel.getByRole('button', { name: 'Рассчитать даты запуска' }).click()
+    await expect(panel.getByRole('alert')).toContainText('Укажите часовой пояс из базы IANA')
+  })
+
   test('previews a bulk verification upload and downloads row problems', async ({ page }, testInfo) => {
     await login(page, password + '-changed')
     await expect(page.getByRole('heading', { name: 'Обзор', exact: true })).toBeVisible()
@@ -772,6 +818,14 @@ test.describe.serial('real backend authentication', () => {
       await staffPage.getByRole('button', { name: 'Отчёты', exact: true }).click()
       await expect(staffPage.getByRole('heading', { name: 'Отчёты', exact: true })).toBeVisible()
       await expect(staffPage.getByLabel('Файл поверок')).toHaveCount(0)
+      await expect(staffPage.getByRole('region', { name: 'Предпросмотр расписания TGK01' })).toHaveCount(0)
+      const staffCsrf = (await staffContext.cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')!.value
+      const deniedSchedule = await staffPage.request.post('/api/v1/report-schedules/preview-periods', {
+        headers: { 'X-XSRF-TOKEN': decodeURIComponent(staffCsrf) },
+        data: { dayOfMonth: 1, runTime: '09:00', timeZone: 'Europe/Moscow' },
+      })
+      expect(deniedSchedule.status()).toBe(403)
+      expect((await deniedSchedule.json()).code).toBe('ACCESS_DENIED')
       expect((await staffPage.request.get('/api/v1/administration/users')).status()).toBe(403)
       expect((await staffPage.request.get('/api/v1/administration/users/' + user.id + '/audit')).status()).toBe(403)
       await accounts.getByRole('button', { name: 'Обновить пользователей', exact: true }).click()
