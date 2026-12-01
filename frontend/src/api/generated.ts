@@ -1132,6 +1132,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/administration/verification-command-reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listPendingVerificationCommandReviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/administration/verification-command-reviews/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Record a decision when the approved source adapter can verify the exact attempt through read-only evidence. */
+        post: operations["resolveVerificationCommandReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/bulk-verification-jobs/{id}/source": {
         parameters: {
             query?: never;
@@ -2417,6 +2452,33 @@ export interface components {
                 periodEndExclusive: string;
             }[];
         };
+        PendingVerificationCommandReview: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            confirmationId: string;
+            row: number;
+            /** Format: uuid */
+            deviceId: string;
+            /** @enum {string} */
+            outcome: "SOURCE_UNCERTAIN" | "LEASE_EXPIRED";
+            /** Format: date-time */
+            reviewRequiredAt: string;
+        };
+        VerificationCommandReviewReceipt: {
+            /** Format: uuid */
+            commandId: string;
+            /** Format: uuid */
+            reviewerId: string;
+            reason: string;
+            /** @enum {string} */
+            disposition: "APPLIED" | "NOT_APPLIED";
+            evidenceSha256: string;
+            /** Format: date-time */
+            reviewedAt: string;
+            /** Format: uuid */
+            changeEventId: string | null;
+        };
         BulkVerificationCommand: {
             /** Format: uuid */
             id: string;
@@ -2426,7 +2488,7 @@ export interface components {
             /** @enum {string} */
             state: "PENDING" | "EXECUTING" | "SUCCEEDED" | "FAILED" | "NEEDS_REVIEW";
             /** @enum {string|null} */
-            outcome: "APPLIED" | "SOURCE_STALE" | "WRITE_CONTRACT_CHANGED" | "AUTHORIZATION_REVOKED" | "SOURCE_UNCERTAIN" | "LEASE_EXPIRED" | null;
+            outcome: "APPLIED" | "SOURCE_STALE" | "WRITE_CONTRACT_CHANGED" | "AUTHORIZATION_REVOKED" | "SOURCE_UNCERTAIN" | "LEASE_EXPIRED" | "REVIEW_APPLIED" | "REVIEW_NOT_APPLIED" | null;
             /** Format: date-time */
             queuedAt: string;
             /** Format: date-time */
@@ -5695,6 +5757,69 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+        };
+    };
+    listPendingVerificationCommandReviews: {
+        parameters: {
+            query?: {
+                /** @description Command ID from the last row of the preceding page. */
+                afterId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Oldest unresolved verification attempts, limited to 100 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingVerificationCommandReview"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    resolveVerificationCommandReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    disposition: "APPLIED" | "NOT_APPLIED";
+                    reason: string;
+                    /** @description Required to record a new review. */
+                    reauthenticationProof?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Immutable review receipt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VerificationCommandReviewReceipt"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
         };
     };
     downloadBulkVerificationJobSource: {

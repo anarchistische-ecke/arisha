@@ -46,7 +46,7 @@ class VerificationCommands {
             INSERT INTO bulk_verification_command (id,confirmation_id,row_number,device_id,installation_id,
                 external_device_id,source_sha256,before_last,before_next,after_last,after_next,queued_at)
             VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
-            ON CONFLICT (device_id) WHERE state IN ('PENDING','EXECUTING','NEEDS_REVIEW') DO NOTHING
+            ON CONFLICT (device_id) WHERE state IN ('PENDING','EXECUTING','NEEDS_REVIEW') AND reviewed_at IS NULL DO NOTHING
             """, values)) {
             if (inserted == 0) throw new ApiException(HttpStatus.CONFLICT, "VERIFICATION_DEVICE_HAS_ACTIVE_COMMAND",
                 "Для одного из приборов уже выполняется изменение или требуется ручная проверка.");
@@ -55,8 +55,14 @@ class VerificationCommands {
 
     List<Status> list(UUID confirmation) {
         return jdbc.query("""
-            SELECT id,row_number,device_id,state,outcome,queued_at,started_at,finished_at,change_event_id
-            FROM bulk_verification_command WHERE confirmation_id=? ORDER BY row_number
+            SELECT c.id,c.row_number,c.device_id,
+                CASE r.disposition WHEN 'APPLIED' THEN 'SUCCEEDED' WHEN 'NOT_APPLIED' THEN 'FAILED' ELSE c.state END state,
+                CASE r.disposition WHEN 'APPLIED' THEN 'REVIEW_APPLIED'
+                    WHEN 'NOT_APPLIED' THEN 'REVIEW_NOT_APPLIED' ELSE c.outcome END outcome,
+                c.queued_at,c.started_at,coalesce(r.reviewed_at,c.finished_at) finished_at,
+                coalesce(r.change_event_id,c.change_event_id) change_event_id
+            FROM bulk_verification_command c LEFT JOIN bulk_verification_command_review r ON r.command_id=c.id
+            WHERE c.confirmation_id=? ORDER BY c.row_number
             """, (rs, row) -> new Status(rs.getObject("id", UUID.class), rs.getInt("row_number"),
                 rs.getObject("device_id", UUID.class), rs.getString("state"), rs.getString("outcome"),
                 instant(rs, "queued_at"), instant(rs, "started_at"), instant(rs, "finished_at"),
@@ -112,22 +118,28 @@ class VerificationCommands {
         if (lease.isEmpty()) return;
         var now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         if (!now.isBefore(lease.get())) outcome = Outcome.LEASE_EXPIRED;
-        var event = outcome == Outcome.APPLIED ? audit(claim, now, evidence) : null;
+        var event = outcome == Outcome.APPLIED ? audit(claim, now, evidence, null) : null;
         jdbc.update("""
             UPDATE bulk_verification_command SET state=?,outcome=?,finished_at=?,evidence_sha256=?,change_event_id=? WHERE id=?
             """, outcome.state, outcome.name(), Timestamp.from(now), event == null ? null : evidence, event, claim.id());
     }
 
-    private UUID audit(Claim claim, Instant now, String evidence) {
+    UUID audit(Claim claim, Instant now, String evidence, UUID reviewer) {
         var step = claim.step();
+        var metadata = new java.util.LinkedHashMap<String, Object>();
+        metadata.put("commandId", claim.id());
+        metadata.put("confirmationId", claim.confirmation());
+        metadata.put("sourceEvidenceSha256", evidence);
+        metadata.put("reason", claim.reason());
+        if (reviewer != null) metadata.put("reviewerId", reviewer);
+
         return history.record(new HistoryWriter.Change("DEVICE", step.deviceId(), "DEVICE_VERIFICATION_CHANGED",
             "APPLICATION", claim.owner(), now, "EXACT", null, now, new Dates(step.beforeLast(), step.beforeNext()),
             new Dates(step.afterLast(), step.afterNext()),
-            Map.of("commandId", claim.id(), "confirmationId", claim.confirmation(), "sourceEvidenceSha256", evidence,
-                "reason", claim.reason()), Map.of("commandId", claim.id())));
+            metadata, Map.of("commandId", claim.id())));
     }
 
-    private static Claim mapClaim(ResultSet rs, int row) throws SQLException {
+    static Claim mapClaim(ResultSet rs, int row) throws SQLException {
         var step = new VerificationExecutionPlans.Step(rs.getInt("row_number"), rs.getObject("device_id", UUID.class),
             rs.getObject("installation_id", UUID.class), rs.getInt("external_device_id"), rs.getString("source_sha256"),
             rs.getObject("before_last", LocalDate.class), rs.getObject("before_next", LocalDate.class),
@@ -137,7 +149,7 @@ class VerificationCommands {
             rs.getString("write_contract_sha256"), instant(rs, "lease_until"), step);
     }
 
-    private static Instant instant(ResultSet rs, String name) throws SQLException {
+    static Instant instant(ResultSet rs, String name) throws SQLException {
         var timestamp = rs.getTimestamp(name);
         return timestamp == null ? null : timestamp.toInstant();
     }

@@ -20,6 +20,18 @@ interface VerificationWriteGateway {
     record Attempt(UUID commandId, UUID attemptId, String contractSha256, Instant deadline,
                    VerificationExecutionPlans.Step step) {}
 
+    /**
+     * Reads retained source evidence for the exact attempt. Matching dates alone cannot establish
+     * who wrote them, and unchanged dates alone cannot rule out a write. This method must not write.
+     * The adapter must bound every read by the supplied deadline.
+     */
+    default Optional<ReviewEvidence> inspect(Attempt attempt) {
+        return Optional.empty();
+    }
+
+    enum Disposition { APPLIED, NOT_APPLIED }
+    record ReviewEvidence(Disposition disposition, String evidenceSha256) {}
+
     enum Outcome { APPLIED, STALE, UNCERTAIN }
     record Result(Outcome outcome, String evidenceSha256) {}
 }

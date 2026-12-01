@@ -359,6 +359,18 @@ event. A stale source, revoked permission or changed contract records a failure.
 An uncertain outcome or expired attempt goes to manual review and holds the
 device slot. PostgreSQL prevents an automatic retry of that attempt.
 
+Administrators with `integrations.manage` can list the oldest 100 unresolved
+commands at `GET /administration/verification-command-reviews`. Use the final
+command ID as `afterId` to request the next page. To close a command,
+send its disposition and reason to `POST /administration/verification-command-reviews/{id}`
+with CSRF protection and a one-use proof for `verification.bulk.review:{id}`.
+The approved adapter must verify the exact attempt through read-only evidence.
+Inconclusive evidence leaves the command open. A confirmed applied attempt
+records one audit event, while a confirmed unapplied attempt records a failed
+result. Either verified result releases the device slot and creates one
+immutable receipt. The original attempt remains available for audit. Repeating
+the same decision by the same administrator returns the receipt.
+
 The capability defaults to disabled via `app.verification.confirmation-enabled`
 and the current runtime has no approved write adapter. New confirmations
 return `503`.

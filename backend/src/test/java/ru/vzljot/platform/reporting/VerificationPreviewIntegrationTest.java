@@ -23,6 +23,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BiFunction;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
@@ -41,12 +42,15 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.web.context.WebApplicationContext;
 import ru.vzljot.platform.common.Sha256;
 import ru.vzljot.platform.identity.AuthenticatedUser;
 import ru.vzljot.platform.identity.RoleCode;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest(properties = {"app.exports.worker-enabled=false", "app.bootstrap-admin.enabled=false",
@@ -372,6 +376,10 @@ class VerificationPreviewIntegrationTest {
             """, Integer.class, eventId.toString())).isEqualTo(1);
         assertThatThrownBy(() -> jdbc.update("UPDATE bulk_verification_command SET state='PENDING' WHERE external_device_id=1104"))
             .isInstanceOf(DataAccessException.class);
+        assertCommandReviews(mvc, owner, commandsPath, json.readTree(statuses.getContentAsByteArray()));
+        mvc.perform(confirm.get().header("Idempotency-Key", "competing-confirm")
+                .content(json.writeValueAsString(competingPayload)))
+            .andExpect(status().isCreated());
         fixture.installation.set(null);
         mvc.perform(confirm.get().header("Idempotency-Key", "confirm").content(wrongProof))
             .andExpect(status().isCreated()).andExpect(content().bytes(accepted.getContentAsByteArray()));
@@ -386,6 +394,68 @@ class VerificationPreviewIntegrationTest {
             LocalDate.class)).isEqualTo(LocalDate.of(2026, 2, 3));
     }
 
+    private void assertCommandReviews(MockMvc mvc,
+            RequestPostProcessor owner,
+            String commandsPath, JsonNode statuses) throws Exception {
+        var principal = createActor("verification-review-admin", RoleCode.ADMINISTRATOR);
+        var administrator = authentication(principal);
+        var actor = (AuthenticatedUser) principal.getPrincipal();
+        String password = "review test fixture password";
+        jdbc.update("UPDATE app_user SET password_hash=? WHERE id=?", passwords.encode(password), actor.userId());
+
+        var root = "/api/v1/administration/verification-command-reviews";
+        var applied = statuses.get(2).path("id").asText();
+        var notApplied = statuses.get(3).path("id").asText();
+        mvc.perform(get(root).with(owner)).andExpect(status().isForbidden());
+        mvc.perform(get(root).with(administrator)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
+        var reauth = mvc.perform(post("/api/v1/session/reauthenticate").with(administrator).with(csrf())
+                .contentType("application/json").content(json.writeValueAsString(Map.of(
+                    "password", password, "action", "verification.bulk.review:" + applied))))
+            .andExpect(status().isOk()).andReturn().getResponse();
+        var proof = json.readTree(reauth.getContentAsByteArray()).path("proof").asText();
+        var reason = "Compared retained Vzljot evidence";
+        BiFunction<String, String, MockHttpServletRequestBuilder> request = (id, body) ->
+            post(root + "/" + id).with(administrator).with(csrf()).contentType("application/json").content(body);
+        String wrong = json.writeValueAsString(Map.of("disposition", "NOT_APPLIED", "reason", reason, "reauthenticationProof", proof));
+        mvc.perform(request.apply(applied, wrong)).andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("VERIFICATION_REVIEW_EVIDENCE_INCONCLUSIVE"));
+        mvc.perform(request.apply(notApplied, wrong)).andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.code").value("REAUTHENTICATION_REQUIRED"));
+        assertThat(jdbc.queryForObject("SELECT consumed_at IS NULL FROM reauthentication_proof WHERE proof_hash=?",
+            Boolean.class, Sha256.hex(proof))).isTrue();
+
+        String accepted = json.writeValueAsString(Map.of("disposition", "APPLIED", "reason", reason, "reauthenticationProof", proof));
+        var receipt = mvc.perform(request.apply(applied, accepted)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.changeEventId").isString()).andReturn().getResponse();
+        var eventId = UUID.fromString(json.readTree(receipt.getContentAsByteArray()).path("changeEventId").asText());
+        String replay = json.writeValueAsString(Map.of("disposition", "APPLIED", "reason", reason));
+        mvc.perform(request.apply(applied, replay)).andExpect(status().isOk()).andExpect(content().bytes(receipt.getContentAsByteArray()));
+        mvc.perform(request.apply(applied, wrong)).andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("VERIFICATION_COMMAND_ALREADY_REVIEWED"));
+        var secondReauth = mvc.perform(post("/api/v1/session/reauthenticate").with(administrator).with(csrf())
+                .contentType("application/json").content(json.writeValueAsString(Map.of(
+                    "password", password, "action", "verification.bulk.review:" + notApplied))))
+            .andExpect(status().isOk()).andReturn().getResponse();
+        var secondProof = json.readTree(secondReauth.getContentAsByteArray()).path("proof").asText();
+        mvc.perform(request.apply(notApplied, json.writeValueAsString(Map.of(
+                "disposition", "NOT_APPLIED", "reason", reason, "reauthenticationProof", secondProof))))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.changeEventId").isEmpty());
+
+        mvc.perform(get(root).with(administrator)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get(commandsPath).with(owner)).andExpect(status().isOk())
+            .andExpect(jsonPath("$[2].state").value("SUCCEEDED")).andExpect(jsonPath("$[2].outcome").value("REVIEW_APPLIED"))
+            .andExpect(jsonPath("$[3].state").value("FAILED")).andExpect(jsonPath("$[3].outcome").value("REVIEW_NOT_APPLIED"));
+        assertThat(jdbc.queryForObject("SELECT metadata->>'reviewerId' FROM change_event WHERE id=?",
+            String.class, eventId)).isEqualTo(actor.userId().toString());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM change_event WHERE event_type='DEVICE_VERIFICATION_CHANGED'",
+            Integer.class)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("""
+            SELECT count(*) FROM bulk_verification_command
+            WHERE state='NEEDS_REVIEW' AND reviewed_at IS NOT NULL
+            """, Integer.class)).isEqualTo(2);
+        assertThat(fixture.attempts).containsOnlyKeys(1101, 1102, 1103);
+    }
+
     @TestConfiguration(proxyBeanMethods = false)
     static class ConfirmationFixture {
         final AtomicReference<UUID> installation = new AtomicReference<>();
@@ -398,6 +468,15 @@ class VerificationPreviewIntegrationTest {
                 public Optional<String> approvedContract(Set<UUID> requested) {
                     return Optional.ofNullable(installation.get())
                         .filter(approved -> requested.equals(Set.of(approved))).map(approved -> "a".repeat(64));
+                }
+
+                @Override
+                public Optional<ReviewEvidence> inspect(Attempt attempt) {
+                    return switch (attempt.step().externalDeviceId()) {
+                        case 1103 -> Optional.of(new ReviewEvidence(Disposition.APPLIED, "c".repeat(64)));
+                        case 1104 -> Optional.of(new ReviewEvidence(Disposition.NOT_APPLIED, "d".repeat(64)));
+                        default -> Optional.empty();
+                    };
                 }
 
                 @Override
@@ -416,9 +495,12 @@ class VerificationPreviewIntegrationTest {
     }
 
     private UsernamePasswordAuthenticationToken createActor(String username) {
+        return createActor(username, RoleCode.REPORT_MANAGER);
+    }
+
+    private UsernamePasswordAuthenticationToken createActor(String username, RoleCode role) {
         var userId = UUID.randomUUID();
         var session = UUID.randomUUID();
-        var role = RoleCode.REPORT_MANAGER;
         jdbc.update("""
             INSERT INTO app_user(id,username,display_name,password_hash,force_password_change,password_changed_at,created_at,updated_at)
             VALUES (?,?,?,'unused',false,now(),now(),now())

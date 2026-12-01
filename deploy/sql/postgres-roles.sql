@@ -69,6 +69,11 @@ WHERE to_regclass('public.bulk_verification_command') IS NOT NULL \gexec
 SELECT 'GRANT UPDATE (state, attempt_id, started_at, lease_until, finished_at, outcome, evidence_sha256, change_event_id)
 ON public.bulk_verification_command TO vzljot_runtime'
 WHERE to_regclass('public.bulk_verification_command') IS NOT NULL \gexec
+SELECT 'GRANT UPDATE (reviewed_at) ON public.bulk_verification_command TO vzljot_runtime'
+WHERE EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public'
+  AND table_name='bulk_verification_command' AND column_name='reviewed_at') \gexec
+SELECT 'REVOKE UPDATE, DELETE, TRUNCATE ON public.bulk_verification_command_review FROM vzljot_runtime'
+WHERE to_regclass('public.bulk_verification_command_review') IS NOT NULL \gexec
 -- Runtime must never rewrite migration history.
 SELECT 'REVOKE ALL ON public.flyway_schema_history FROM vzljot_runtime'
 WHERE to_regclass('public.flyway_schema_history') IS NOT NULL \gexec

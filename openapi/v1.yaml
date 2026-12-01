@@ -1652,6 +1652,57 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
+  /administration/verification-command-reviews:
+    get:
+      operationId: listPendingVerificationCommandReviews
+      parameters:
+        - name: afterId
+          in: query
+          description: Command ID from the last row of the preceding page.
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Oldest unresolved verification attempts, limited to 100
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 100
+                items: { $ref: '#/components/schemas/PendingVerificationCommandReview' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /administration/verification-command-reviews/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      operationId: resolveVerificationCommandReview
+      description: Record a decision when the approved source adapter can verify the exact attempt through read-only evidence.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [disposition, reason]
+              properties:
+                disposition: { type: string, enum: [APPLIED, NOT_APPLIED] }
+                reason: { type: string, minLength: 1, maxLength: 500 }
+                reauthenticationProof: { type: string, maxLength: 200, writeOnly: true, description: Required to record a new review. }
+      responses:
+        '200':
+          description: Immutable review receipt
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VerificationCommandReviewReceipt' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
   /bulk-verification-jobs/{id}/source:
     parameters:
       - $ref: '#/components/parameters/VerificationJobId'
@@ -3244,6 +3295,27 @@ components:
               runAt: { type: string, format: date-time, description: Run time with the selected zone's UTC offset. }
               periodStart: { type: string, format: date }
               periodEndExclusive: { type: string, format: date }
+    PendingVerificationCommandReview:
+      type: object
+      required: [id, confirmationId, row, deviceId, outcome, reviewRequiredAt]
+      properties:
+        id: { type: string, format: uuid }
+        confirmationId: { type: string, format: uuid }
+        row: { type: integer, minimum: 1 }
+        deviceId: { type: string, format: uuid }
+        outcome: { type: string, enum: [SOURCE_UNCERTAIN, LEASE_EXPIRED] }
+        reviewRequiredAt: { type: string, format: date-time }
+    VerificationCommandReviewReceipt:
+      type: object
+      required: [commandId, reviewerId, reason, disposition, evidenceSha256, reviewedAt, changeEventId]
+      properties:
+        commandId: { type: string, format: uuid }
+        reviewerId: { type: string, format: uuid }
+        reason: { type: string }
+        disposition: { type: string, enum: [APPLIED, NOT_APPLIED] }
+        evidenceSha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+        reviewedAt: { type: string, format: date-time }
+        changeEventId: { type: [string, 'null'], format: uuid }
     BulkVerificationCommand:
       type: object
       required: [id, row, deviceId, state, outcome, queuedAt, startedAt, finishedAt, changeEventId]
@@ -3254,7 +3326,7 @@ components:
         state: { type: string, enum: [PENDING, EXECUTING, SUCCEEDED, FAILED, NEEDS_REVIEW] }
         outcome:
           type: [string, 'null']
-          enum: [APPLIED, SOURCE_STALE, WRITE_CONTRACT_CHANGED, AUTHORIZATION_REVOKED, SOURCE_UNCERTAIN, LEASE_EXPIRED, null]
+          enum: [APPLIED, SOURCE_STALE, WRITE_CONTRACT_CHANGED, AUTHORIZATION_REVOKED, SOURCE_UNCERTAIN, LEASE_EXPIRED, REVIEW_APPLIED, REVIEW_NOT_APPLIED, null]
         queuedAt: { type: string, format: date-time }
         startedAt: { type: [string, 'null'], format: date-time }
         finishedAt: { type: [string, 'null'], format: date-time }

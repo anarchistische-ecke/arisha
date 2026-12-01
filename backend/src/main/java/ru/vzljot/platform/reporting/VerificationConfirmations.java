@@ -38,12 +38,13 @@ class VerificationConfirmations {
     private final VerificationExecutionPlans plans;
     private final ObjectProvider<VerificationWriteGateway> gateways;
     private final VerificationCommands commands;
+    private final VerificationProofs proofs;
     private final boolean enabled;
     private final Clock clock;
     private final TransactionTemplate snapshots;
 
     VerificationConfirmations(JdbcTemplate jdbc, ObjectMapper json, OperationalActorGuard actors,
-            VerificationExecutionPlans plans, ObjectProvider<VerificationWriteGateway> gateways, VerificationCommands commands,
+            VerificationExecutionPlans plans, ObjectProvider<VerificationWriteGateway> gateways, VerificationCommands commands, VerificationProofs proofs,
             @Value("${app.verification.confirmation-enabled:false}") boolean enabled, Clock clock,
             PlatformTransactionManager manager) {
         this.jdbc = jdbc;
@@ -52,6 +53,7 @@ class VerificationConfirmations {
         this.plans = plans;
         this.gateways = gateways;
         this.commands = commands;
+        this.proofs = proofs;
         this.enabled = enabled;
         this.clock = clock;
         snapshots = new TransactionTemplate(manager);
@@ -112,7 +114,7 @@ class VerificationConfirmations {
         if (!now.isBefore(plan.expiresAt())) {
             throw new ApiException(HttpStatus.GONE, "VERIFICATION_PLAN_EXPIRED", "Срок действия плана истёк.");
         }
-        var approvedAt = consumeProof(actor, plan.id(), input.reauthenticationProof(), now);
+        var approvedAt = proofs.consume(actor, PROOF_ACTION + plan.id(), input.reauthenticationProof(), now);
         var receipt = new Receipt(UUID.randomUUID(), previewId, input.planId(), approvedAt, now);
         jdbc.update("""
             INSERT INTO bulk_verification_confirmation
@@ -122,17 +124,6 @@ class VerificationConfirmations {
             Timestamp.from(approvedAt), Timestamp.from(now));
         commands.enqueue(receipt.id(), now, plan.steps());
         return receipt;
-    }
-
-    private Instant consumeProof(AuthenticatedUser actor, UUID planId, String proof, Instant now) {
-        if (proof == null || proof.isBlank() || proof.length() > 200) throw proofRequired();
-        return jdbc.query("""
-            UPDATE reauthentication_proof SET consumed_at=? WHERE proof_hash=? AND session_id=? AND action=?
-            AND consumed_at IS NULL AND created_at<=? AND expires_at>?
-            RETURNING created_at
-            """, (rs, row) -> rs.getTimestamp(1).toInstant(), Timestamp.from(now), Sha256.hex(proof),
-            actor.sessionId(), PROOF_ACTION + planId, Timestamp.from(now), Timestamp.from(now)).stream()
-            .findFirst().orElseThrow(VerificationConfirmations::proofRequired);
     }
 
     public Receipt get(AuthenticatedUser actor, UUID previewId, UUID id) {
@@ -157,11 +148,6 @@ class VerificationConfirmations {
     private static ApiException disabled() {
         return new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "VERIFICATION_WRITE_DISABLED",
             "Применение дат поверки в Взлёт отключено.");
-    }
-
-    private static ApiException proofRequired() {
-        return new ApiException(HttpStatus.FORBIDDEN, "REAUTHENTICATION_REQUIRED",
-            "Подтвердите пароль для этого плана.");
     }
 
     record Request(UUID planId, String planSha256, String reason, String reauthenticationProof) {}
