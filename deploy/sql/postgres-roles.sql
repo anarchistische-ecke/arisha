@@ -58,6 +58,8 @@ SELECT 'GRANT UPDATE (expired_at) ON public.report_run_artifact TO vzljot_runtim
 WHERE to_regclass('public.report_run_artifact') IS NOT NULL \gexec
 SELECT 'REVOKE UPDATE, DELETE, TRUNCATE ON public.report_run_manifest FROM vzljot_runtime'
 WHERE to_regclass('public.report_run_manifest') IS NOT NULL \gexec
+SELECT 'REVOKE DELETE, TRUNCATE ON public.report_schedule FROM vzljot_runtime'
+WHERE to_regclass('public.report_schedule') IS NOT NULL \gexec
 -- Runtime must never rewrite migration history.
 SELECT 'REVOKE ALL ON public.flyway_schema_history FROM vzljot_runtime'
 WHERE to_regclass('public.flyway_schema_history') IS NOT NULL \gexec

@@ -1266,6 +1266,132 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
         '410': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
+  /report-schedules:
+    get:
+      operationId: listReportSchedules
+      description: List the owner's TGK01 comparison schedules. Requires reports.schedule.
+      responses:
+        '200':
+          description: Schedule catalog
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [comparisonEnabled, schedules]
+                properties:
+                  comparisonEnabled: { type: boolean }
+                  schedules:
+                    type: array
+                    items: { $ref: '#/components/schemas/ReportSchedule' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+    post:
+      operationId: createReportSchedule
+      description: Save a disabled TGK01 comparison schedule.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReportScheduleInput' }
+      responses:
+        '201':
+          description: Created schedule
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReportSchedule' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /report-schedules/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ReportScheduleId'
+    get:
+      operationId: getReportSchedule
+      responses:
+        '200':
+          description: Owner's schedule
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReportSchedule' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+    put:
+      operationId: updateReportSchedule
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version, schedule]
+              properties:
+                version: { type: integer, minimum: 1 }
+                schedule: { $ref: '#/components/schemas/ReportScheduleInput' }
+      responses:
+        '200':
+          description: Updated schedule
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReportSchedule' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /report-schedules/{id}/enable:
+    parameters:
+      - $ref: '#/components/parameters/ReportScheduleId'
+    post:
+      operationId: enableReportSchedule
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version]
+              properties:
+                version: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: Updated schedule
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReportSchedule' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /report-schedules/{id}/disable:
+    parameters:
+      - $ref: '#/components/parameters/ReportScheduleId'
+    post:
+      operationId: disableReportSchedule
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version]
+              properties:
+                version: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: Updated schedule
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReportSchedule' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
   /report-schedules/preview-periods:
     post:
       operationId: previewReportSchedulePeriods
@@ -2180,6 +2306,11 @@ components:
       type: http
       scheme: bearer
   parameters:
+    ReportScheduleId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
     ReportRunId:
       name: id
       in: path
@@ -2813,6 +2944,8 @@ components:
           type: string
           format: uuid
           description: Immutable profile version, available for manifests created from V29 onward.
+        scheduleId: { type: string, format: uuid }
+        scheduledFor: { type: string, format: date-time }
         inputsSha256: { type: string }
         mode: { type: string, enum: [COMPARISON] }
         referenceCommit: { type: string }
@@ -2859,6 +2992,8 @@ components:
         id: { type: string, format: uuid }
         profileId: { type: string, format: uuid }
         state: { type: string, enum: [QUEUED, RUNNING, SUCCEEDED, PARTIAL, FAILED, CANCELLED] }
+        scheduleId: { type: string, format: uuid }
+        scheduledFor: { type: string, format: date-time }
         inputsSha256: { type: string, pattern: '^[0-9a-f]{64}$' }
         totalItems: { type: integer, minimum: 1, maximum: 200 }
         errorCode: { type: string }
@@ -2910,6 +3045,49 @@ components:
                   supportedByReference: { type: boolean }
                   columnCount: { type: integer, minimum: 1 }
                   endDateExcludedHour: { type: integer, minimum: 0, maximum: 23 }
+    ReportScheduleInput:
+      type: object
+      required: [profileId, name, rule]
+      properties:
+        profileId: { type: string, format: uuid }
+        name: { type: string, maxLength: 120 }
+        rule: { $ref: '#/components/schemas/ReportSchedulePreviewRequest' }
+        deviceIds:
+          type: array
+          maxItems: 200
+          items: { type: integer, minimum: 1 }
+        settings:
+          type: object
+          maxProperties: 25
+          additionalProperties: { type: string, maxLength: 4096 }
+    ReportSchedule:
+      type: object
+      required: [id, profileId, name, dayOfMonth, runTime, timeZone, deviceIds, settings, enabled, version]
+      properties:
+        id: { type: string, format: uuid }
+        profileId: { type: string, format: uuid }
+        name: { type: string }
+        dayOfMonth: { type: integer, minimum: 1, maximum: 31 }
+        runTime: { type: string }
+        timeZone: { type: string }
+        deviceIds:
+          type: array
+          items: { type: integer }
+        settings:
+          type: object
+          additionalProperties: { type: string }
+        enabled: { type: boolean }
+        version: { type: integer, minimum: 1 }
+        next:
+          type: object
+          required: [runAt, periodStart, periodEndExclusive]
+          properties:
+            runAt: { type: string, format: date-time }
+            periodStart: { type: string, format: date }
+            periodEndExclusive: { type: string, format: date }
+        retryAt: { type: string, format: date-time }
+        lastRunAt: { type: string, format: date-time }
+        errorCode: { type: string }
     ReportSchedulePreviewRequest:
       type: object
       required: [dayOfMonth, runTime, timeZone]

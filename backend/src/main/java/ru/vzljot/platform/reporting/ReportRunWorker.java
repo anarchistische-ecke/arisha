@@ -80,7 +80,7 @@ class ReportRunWorker {
                     used += rendered.sizeBytes() == null ? 0 : rendered.sizeBytes();
                     items.add(rendered);
                 }
-                manifest = json.writeValueAsBytes(new ReportRunManifest(claim.id(), claim.profileId(), claim.inputsHash(), "COMPARISON",
+                manifest = json.writeValueAsBytes(new ReportRunManifest(claim.id(), claim.profileId(), claim.scheduleId(), claim.scheduledFor(), claim.inputsHash(), "COMPARISON",
                     inputs.referenceCommit(), inputs.start().toString(), inputs.endInclusive().toString(), inputs.settings(), items));
                 zip.putNextEntry(entry("manifest.json"));
                 zip.write(manifest);

@@ -637,7 +637,7 @@ test.describe.serial('real backend authentication', () => {
     expect(after.fields.accessNotes).toBe(literal)
   })
 
-  test('previews the next three TGK01 runs and completed local reporting months', async ({ page, context }) => {
+  test('previews TGK01 reporting months and saves a schedule without automatic dispatch', async ({ page, context }) => {
     await login(page, password + '-changed')
     await expect(page.getByRole('heading', { name: 'Обзор', exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Отчёты', exact: true }).click()
@@ -696,6 +696,25 @@ test.describe.serial('real backend authentication', () => {
     await expect(panel.getByRole('table')).toHaveCount(0)
     await panel.getByRole('button', { name: 'Рассчитать даты запуска' }).click()
     await expect(panel.getByRole('alert')).toContainText('Укажите часовой пояс из базы IANA')
+
+    await panel.getByLabel('Часовой пояс').fill('Asia/Kathmandu')
+    await panel.getByLabel('Название расписания').fill('Месячная проверка TGK01')
+    await panel.getByLabel('Приборы по ID').fill('1102')
+    const save = panel.getByRole('button', { name: 'Сохранить расписание' })
+    await expect(save).toBeDisabled()
+    await panel.getByRole('button', { name: 'Рассчитать даты запуска' }).click()
+    await save.click()
+    const schedules = panel.getByRole('table', { name: 'Мои расписания TGK01' })
+    const row = schedules.getByRole('row', { name: /Месячная проверка TGK01/ })
+    await expect(row).toContainText('Выключено')
+    await expect(row.getByRole('button', { name: 'Включить', exact: true })).toBeDisabled()
+    await row.getByRole('button', { name: 'Изменить' }).click()
+    await expect(panel.getByLabel('День месяца')).toHaveValue('31')
+    await expect(panel.getByLabel('Приборы по ID')).toHaveValue('1102')
+    await panel.getByLabel('Название расписания').fill('Обновлённое расписание TGK01')
+    await panel.getByRole('button', { name: 'Рассчитать даты запуска' }).click()
+    await save.click()
+    await expect(schedules.getByRole('row', { name: /Обновлённое расписание TGK01/ })).toBeVisible()
   })
 
   test('submits a TGK01 comparison, follows its status and downloads individual results', async ({ page }) => {
@@ -924,6 +943,7 @@ test.describe.serial('real backend authentication', () => {
       await expect(staffPage.getByRole('region', { name: 'Сравнительные отчёты TGK01' })).toHaveCount(0)
       expect((await staffPage.request.get('/api/v1/report-profiles')).status()).toBe(403)
       await expect(staffPage.getByRole('region', { name: 'Предпросмотр расписания TGK01' })).toHaveCount(0)
+      expect((await staffPage.request.get('/api/v1/report-schedules')).status()).toBe(403)
       const staffCsrf = (await staffContext.cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')!.value
       const deniedSchedule = await staffPage.request.post('/api/v1/report-schedules/preview-periods', {
         headers: { 'X-XSRF-TOKEN': decodeURIComponent(staffCsrf) },

@@ -876,6 +876,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/report-schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description List the owner's TGK01 comparison schedules. Requires reports.schedule. */
+        get: operations["listReportSchedules"];
+        put?: never;
+        /** @description Save a disabled TGK01 comparison schedule. */
+        post: operations["createReportSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/report-schedules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ReportScheduleId"];
+            };
+            cookie?: never;
+        };
+        get: operations["getReportSchedule"];
+        put: operations["updateReportSchedule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/report-schedules/{id}/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ReportScheduleId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["enableReportSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/report-schedules/{id}/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ReportScheduleId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["disableReportSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/report-schedules/preview-periods": {
         parameters: {
             query?: never;
@@ -2086,6 +2158,10 @@ export interface components {
              * @description Immutable profile version, available for manifests created from V29 onward.
              */
             profileId?: string;
+            /** Format: uuid */
+            scheduleId?: string;
+            /** Format: date-time */
+            scheduledFor?: string;
             inputsSha256: string;
             /** @enum {string} */
             mode: "COMPARISON";
@@ -2131,6 +2207,10 @@ export interface components {
             profileId: string;
             /** @enum {string} */
             state: "QUEUED" | "RUNNING" | "SUCCEEDED" | "PARTIAL" | "FAILED" | "CANCELLED";
+            /** Format: uuid */
+            scheduleId?: string;
+            /** Format: date-time */
+            scheduledFor?: string;
             inputsSha256: string;
             totalItems: number;
             errorCode?: string;
@@ -2180,6 +2260,45 @@ export interface components {
                     endDateExcludedHour?: number;
                 }[];
             };
+        };
+        ReportScheduleInput: {
+            /** Format: uuid */
+            profileId: string;
+            name: string;
+            rule: components["schemas"]["ReportSchedulePreviewRequest"];
+            deviceIds?: number[];
+            settings?: {
+                [key: string]: string;
+            };
+        };
+        ReportSchedule: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            profileId: string;
+            name: string;
+            dayOfMonth: number;
+            runTime: string;
+            timeZone: string;
+            deviceIds: number[];
+            settings: {
+                [key: string]: string;
+            };
+            enabled: boolean;
+            version: number;
+            next?: {
+                /** Format: date-time */
+                runAt: string;
+                /** Format: date */
+                periodStart: string;
+                /** Format: date */
+                periodEndExclusive: string;
+            };
+            /** Format: date-time */
+            retryAt?: string;
+            /** Format: date-time */
+            lastRunAt?: string;
+            errorCode?: string;
         };
         ReportSchedulePreviewRequest: {
             dayOfMonth: number;
@@ -3210,6 +3329,7 @@ export interface components {
         };
     };
     parameters: {
+        ReportScheduleId: string;
         ReportRunId: string;
         VerificationJobId: string;
         /** @description Inclusive next-verification local-date lower bound, years 0001–9999. Unknown dates are excluded. Cannot combine with MISSING. */
@@ -4904,6 +5024,186 @@ export interface operations {
             404: components["responses"]["Problem"];
             410: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
+        };
+    };
+    listReportSchedules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Schedule catalog */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        comparisonEnabled: boolean;
+                        schedules: components["schemas"]["ReportSchedule"][];
+                    };
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    createReportSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportScheduleInput"];
+            };
+        };
+        responses: {
+            /** @description Created schedule */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSchedule"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+        };
+    };
+    getReportSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ReportScheduleId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Owner's schedule */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSchedule"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    updateReportSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ReportScheduleId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: number;
+                    schedule: components["schemas"]["ReportScheduleInput"];
+                };
+            };
+        };
+        responses: {
+            /** @description Updated schedule */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSchedule"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+        };
+    };
+    enableReportSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ReportScheduleId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Updated schedule */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSchedule"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    disableReportSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ReportScheduleId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Updated schedule */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSchedule"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
         };
     };
     previewReportSchedulePeriods: {

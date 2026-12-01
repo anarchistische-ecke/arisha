@@ -11,6 +11,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -21,11 +22,17 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -45,6 +52,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import ru.vzljot.platform.common.ApiException;
 import ru.vzljot.platform.common.Sha256;
 import ru.vzljot.platform.identity.AuthenticatedUser;
 import ru.vzljot.platform.identity.RoleCode;
@@ -52,7 +60,7 @@ import ru.vzljot.platform.integration.VzljotSqlConnection;
 import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest(properties = {"app.exports.worker-enabled=false", "app.bootstrap-admin.enabled=false",
-    "app.tgk01.comparison-enabled=true", "app.tgk01.poll-delay-ms=3600000"})
+    "app.tgk01.comparison-enabled=true", "app.tgk01.poll-delay-ms=3600000", "app.tgk01.dispatch-delay-ms=3600000"})
 @EnabledIfEnvironmentVariable(named = "TEST_POSTGRES_URL", matches = ".+")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class ReportRunIntegrationTest {
@@ -63,6 +71,8 @@ class ReportRunIntegrationTest {
     @Autowired ObjectMapper json;
     @Autowired WebApplicationContext context;
     @Autowired ReportRunWorker worker;
+    @Autowired ReportScheduleDispatcher dispatcher;
+    @Autowired Clock clock;
     @Autowired ArtifactStorage storage;
     @Autowired ReportRunRepository repository;
     @MockitoBean VzljotSqlConnection source;
@@ -195,6 +205,94 @@ class ReportRunIntegrationTest {
         assertThat(repository.cancel(cancelled.id(), owner)).isTrue();
         assertThat(repository.heartbeat(cancelledClaim)).isFalse();
         assertThat(repository.find(cancelled.id(), owner).orElseThrow().state()).isEqualTo("CANCELLED");
+    }
+
+    @Test
+    void savesDispatchedSchedulesOnceAndPinsTheOccurrenceAndPeriod() throws Exception {
+        fixture();
+        var owner = authentication(actor("schedule-owner"));
+        var other = authentication(actor("schedule-other"));
+        var profile = jdbc.queryForObject("SELECT id FROM report_profile WHERE code='TGK01'", UUID.class);
+        var rule = Map.of("timeZone", "Europe/Moscow", "runTime", "09:00", "dayOfMonth", 1);
+        var input = Map.of("profileId", profile, "name", "Monthly comparison", "rule", rule,
+            "settings", Map.of("report.contract", "ORIGINAL"));
+        String base = "/api/v1/report-schedules";
+        var mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        var created = mvc.perform(post(base).with(owner).with(csrf()).contentType("application/json")
+                .content(json.writeValueAsBytes(input)))
+            .andExpect(status().isCreated()).andExpect(jsonPath("$.enabled").value(false))
+            .andExpect(jsonPath("$.version").value(1)).andReturn().getResponse();
+        var id = UUID.fromString(json.readTree(created.getContentAsByteArray()).path("id").asText());
+        String path = base + "/" + id;
+        mvc.perform(get(base).with(other)).andExpect(jsonPath("$.schedules.length()").value(0));
+        mvc.perform(post(path + "/enable").with(other).with(csrf()).contentType("application/json").content("{\"version\":1}"))
+            .andExpect(status().isNotFound());
+        mvc.perform(post(path + "/enable").with(owner).with(csrf()).contentType("application/json").content("{\"version\":1}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.enabled").value(true)).andExpect(jsonPath("$.next.runAt").exists());
+        mvc.perform(put(path).with(owner).with(csrf()).contentType("application/json")
+                .content(json.writeValueAsBytes(Map.of("version", 1, "schedule", input))))
+            .andExpect(status().isConflict());
+        var changed = new HashMap<>(input);
+        changed.put("settings", Map.of("report.contract", "REVISED"));
+        mvc.perform(put(path).with(owner).with(csrf()).contentType("application/json")
+                .content(json.writeValueAsBytes(Map.of("version", 2, "schedule", changed))))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(3));
+
+        var zone = ZoneId.of("Europe/Moscow");
+        var forthcoming = Tgk01MonthlySchedule.preview(clock.instant(), 1, LocalTime.of(9, 0), zone).getFirst();
+        var nominal = forthcoming.periodEndExclusive().minusMonths(1);
+        var occurrence = nominal.atTime(9, 0).atZone(zone).toInstant();
+        jdbc.update("UPDATE report_schedule SET next_run_at=?,next_period_start=?,next_period_end_exclusive=? WHERE id=?",
+            Timestamp.from(occurrence), nominal.minusMonths(1), nominal, id);
+        try (var executors = Executors.newFixedThreadPool(2)) {
+            var first = executors.submit(dispatcher::dispatch);
+            var second = executors.submit(dispatcher::dispatch);
+            first.get(10, TimeUnit.SECONDS);
+            second.get(10, TimeUnit.SECONDS);
+        }
+        dispatcher.dispatch();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM report_run WHERE schedule_id=?", Long.class, id)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT next_run_at FROM report_schedule WHERE id=?", Timestamp.class, id).toInstant())
+            .isEqualTo(forthcoming.runAt());
+        assertThat(jdbc.queryForObject("SELECT scheduled_for FROM report_run WHERE schedule_id=?", Timestamp.class, id).toInstant())
+            .isEqualTo(occurrence);
+        var frozen = json.readTree(jdbc.queryForObject("SELECT inputs_json FROM report_run WHERE schedule_id=?", String.class, id));
+        assertThat(frozen.path("settings").path("report.contract").asText()).isEqualTo("REVISED");
+        assertThat(frozen.path("start").asText()).isEqualTo(nominal.minusMonths(1).toString());
+        assertThat(frozen.path("endInclusive").asText()).isEqualTo(nominal.minusDays(1).toString());
+
+        worker.runOnce();
+        var runId = jdbc.queryForObject("SELECT id FROM report_run WHERE schedule_id=?", UUID.class, id);
+        mvc.perform(get(PATH + "/" + runId + "/manifest").with(owner)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.scheduleId").value(id.toString()));
+        mvc.perform(post(path + "/disable").with(owner).with(csrf()).contentType("application/json").content("{\"version\":3}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.enabled").value(false)).andExpect(jsonPath("$.next").doesNotExist());
+    }
+
+    @Test
+    void retainsDueOccurrenceAcrossSourceRetryAndDisablesAfterRoleRevocation() {
+        var actor = (AuthenticatedUser) actor("schedule-revocation").getPrincipal();
+        var profile = jdbc.queryForObject("SELECT id FROM report_profile WHERE code='TGK01'", UUID.class);
+        var id = UUID.randomUUID();
+        jdbc.update("""
+            INSERT INTO report_schedule(id,owner_id,profile_id,name,day_of_month,run_time,time_zone,selection_json,settings_json,
+                enabled,version,next_run_at,next_period_start,next_period_end_exclusive,created_at,updated_at)
+            VALUES (?,?,?,'Retry fixture',1,time '09:00','Europe/Moscow','[]','{}',
+                true,1,now()-interval '1 day',date '2026-10-01',date '2026-11-01',now(),now())
+            """, id, actor.userId(), profile);
+        when(source.read(any())).thenThrow(new ApiException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE,
+            "VZLJOT_READ_BUSY", "Fixture"));
+        dispatcher.dispatch();
+        assertThat(jdbc.queryForObject("SELECT error_code FROM report_schedule WHERE id=?", String.class, id))
+            .isEqualTo("VZLJOT_READ_BUSY");
+        assertThat(jdbc.queryForObject("SELECT retry_at IS NOT NULL FROM report_schedule WHERE id=?", Boolean.class, id)).isTrue();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM report_run WHERE schedule_id=?", Long.class, id)).isZero();
+        jdbc.update("DELETE FROM user_role WHERE user_id=?", actor.userId());
+        jdbc.update("UPDATE report_schedule SET retry_at=now()-interval '1 second' WHERE id=?", id);
+        dispatcher.dispatch();
+        assertThat(jdbc.queryForObject("SELECT enabled FROM report_schedule WHERE id=?", Boolean.class, id)).isFalse();
+        assertThat(jdbc.queryForObject("SELECT error_code FROM report_schedule WHERE id=?", String.class, id))
+            .isEqualTo("REPORT_PERMISSION_REVOKED");
     }
 
     private AtomicInteger fixture() throws Exception {

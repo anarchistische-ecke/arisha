@@ -15,7 +15,7 @@ import ru.vzljot.platform.reporting.ExportModels.Artifact;
 @Repository
 class ReportRunRepository {
     private static final String VIEW = """
-        r.id, r.profile_id, r.state, r.inputs_sha256, r.total_items, r.error_code, r.queued_at, r.started_at, r.finished_at,
+        r.id, r.profile_id, r.state, r.inputs_sha256, r.total_items, r.error_code, r.queued_at, r.started_at, r.finished_at, r.schedule_id, r.scheduled_for,
         a.id AS artifact_id, a.size_bytes, a.sha256, a.retain_until, a.expired_at
         """;
     private final JdbcTemplate jdbc;
@@ -31,11 +31,24 @@ class ReportRunRepository {
     }
 
     View create(UUID owner, UUID profile, String key, String requestHash, String inputs, String inputsHash, int count) {
+        return insert(owner, profile, key, requestHash, inputs, inputsHash, count, null, null);
+    }
+
+    void createScheduled(UUID owner, UUID profile, UUID schedule, Instant occurrence, String requestHash,
+            ReportRunInputs.Prepared inputs) {
+        String key = "@schedule:" + schedule + ":" + occurrence.getEpochSecond();
+        insert(owner, profile, key, requestHash, inputs.content(), inputs.sha256(), inputs.count(), schedule, occurrence);
+    }
+
+    private View insert(UUID owner, UUID profile, String key, String requestHash, String inputs, String inputsHash, int count,
+                        UUID schedule, Instant occurrence) {
         UUID id = UUID.randomUUID();
         jdbc.update("""
-            INSERT INTO report_run(id,profile_id,requested_by,request_key,request_sha256,inputs_json,inputs_sha256,total_items,state,queued_at)
-            VALUES(?,?,?,?,?,?,?,?,'QUEUED',clock_timestamp())
-            """, id, profile, owner, key, requestHash, inputs, inputsHash, count);
+            INSERT INTO report_run(id,profile_id,requested_by,request_key,request_sha256,inputs_json,inputs_sha256,total_items,
+                state,queued_at,schedule_id,scheduled_for)
+            VALUES(?,?,?,?,?,?,?,?,'QUEUED',clock_timestamp(),?,?)
+            """, id, profile, owner, key, requestHash, inputs, inputsHash, count, schedule,
+            occurrence == null ? null : java.sql.Timestamp.from(occurrence));
         return find(id, owner).orElseThrow();
     }
 
@@ -72,10 +85,10 @@ class ReportRunRepository {
             UPDATE report_run r SET state='RUNNING',started_at=clock_timestamp(),
                 claim_token=?,lease_until=clock_timestamp()+interval '2 minutes'
             FROM next WHERE r.id=next.id
-            RETURNING r.id,r.requested_by,r.profile_id,r.claim_token,r.inputs_json,r.inputs_sha256,r.total_items
+            RETURNING r.id,r.requested_by,r.profile_id,r.claim_token,r.inputs_json,r.inputs_sha256,r.total_items,r.schedule_id,r.scheduled_for
             """, (rs, row) -> new Claim(rs.getObject("id", UUID.class), rs.getObject("requested_by", UUID.class),
                 rs.getObject("profile_id", UUID.class), rs.getObject("claim_token", UUID.class), rs.getString("inputs_json"), rs.getString("inputs_sha256"),
-                rs.getInt("total_items")), UUID.randomUUID()).stream().findFirst();
+                rs.getInt("total_items"), rs.getObject("schedule_id", UUID.class), time(rs, "scheduled_for")), UUID.randomUUID()).stream().findFirst();
     }
 
     void recover() {
@@ -93,10 +106,21 @@ class ReportRunRepository {
     }
 
     boolean requesterCanRun(UUID owner) {
-        return jdbc.queryForList("""
+        return hasPermissions(owner, "reports.run");
+    }
+
+    boolean hasPermissions(UUID owner, String... permissions) {
+        var allowed = jdbc.queryForList("""
             SELECT role_code FROM user_role r JOIN app_user u ON u.id=r.user_id
             WHERE u.id=? AND u.enabled AND NOT u.force_password_change
-            """, String.class, owner).stream().map(RoleCode::valueOf).anyMatch(role -> role.permissions().contains("reports.run"));
+            """, String.class, owner).stream().map(RoleCode::valueOf).flatMap(role -> role.permissions().stream())
+            .collect(java.util.stream.Collectors.toSet());
+        return allowed.containsAll(List.of(permissions));
+    }
+
+    void lockOwner(UUID owner) {
+        lockAccounts();
+        jdbc.queryForList("SELECT id FROM app_user WHERE id=? FOR UPDATE", UUID.class, owner);
     }
 
     void lockAccounts() {
@@ -156,7 +180,8 @@ class ReportRunRepository {
             time(rs, "retain_until"), time(rs, "expired_at"));
         return new View(rs.getObject("id", UUID.class), rs.getObject("profile_id", UUID.class), rs.getString("state"),
             rs.getString("inputs_sha256"), rs.getInt("total_items"), rs.getString("error_code"),
-            time(rs, "queued_at"), time(rs, "started_at"), time(rs, "finished_at"), bundle);
+            time(rs, "queued_at"), time(rs, "started_at"), time(rs, "finished_at"),
+            rs.getObject("schedule_id", UUID.class), time(rs, "scheduled_for"), bundle);
     }
 
     private static Artifact artifact(ResultSet rs, int row) throws SQLException {
@@ -172,9 +197,10 @@ class ReportRunRepository {
 
     record Bundle(UUID id, long sizeBytes, String sha256, Instant retainUntil, Instant expiredAt) {}
     record View(UUID id, UUID profileId, String state, String inputsSha256, int totalItems, String errorCode,
-                Instant queuedAt, Instant startedAt, Instant finishedAt, Bundle artifact) {}
+                Instant queuedAt, Instant startedAt, Instant finishedAt, UUID scheduleId, Instant scheduledFor, Bundle artifact) {}
     record Stored(View view, String requestSha256) {}
-    record Claim(UUID id, UUID owner, UUID profileId, UUID token, String inputs, String inputsHash, int count) {}
+    record Claim(UUID id, UUID owner, UUID profileId, UUID token, String inputs, String inputsHash, int count,
+                 UUID scheduleId, Instant scheduledFor) {}
     record Publication(Artifact artifact, byte[] manifest) {}
     record ManifestBytes(byte[] content, String sha256) {}
 }

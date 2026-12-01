@@ -203,6 +203,7 @@ or any fingerprint change.
 - `GET /report-runs/{id}/download`
 - `GET /artifacts/{id}/download`
 - `GET /report-schedules`
+- `GET /report-schedules/{id}`
 - `POST /report-schedules`
 - `PUT /report-schedules/{id}`
 - `POST /report-schedules/{id}/enable`
@@ -234,7 +235,7 @@ manifest with the run inputs, item outcomes and checksums. It preserves
 successful files when other items fail. Item paths use helper IDs to
 keep identical reference filenames distinct. The original filenames are
 in the manifest. The manifest and successful item TXT files also have
-individual download routes. Scheduled dispatch remains planned.
+individual download routes. Scheduled runs also record the schedule ID and original due time.
 
 The schedule preview is available with `reports.schedule`. Send
 `dayOfMonth` from 1 to 31, `runTime` in 24-hour HH:mm, and an IANA
@@ -245,6 +246,15 @@ the run moves forward by the gap. If it occurs twice, the earlier
 instant is used. Each reporting period starts on the first day of the
 previous local month and ends before the first day of the nominal run
 month. The preview does not create a schedule or start a report.
+
+Saving creates an owner-scoped disabled schedule with the selected
+profile version, rule, equipment IDs and output settings. Updates and
+enable or disable requests carry the displayed schedule version. Enabling
+requires both scheduling and run permissions and a deployment with
+`TGK01_COMPARISON_ENABLED=true`. Each due occurrence queues once and
+records its original due time, even if a transient source problem
+delays dispatch. Disabling stops future occurrences. Existing runs can
+still be cancelled individually.
 
 Registry ordering: `GET /uutes` sorts by address, and `GET /devices` by name.
 Both accept `direction=asc|desc`, defaulting to ascending, with UUID tie-breakers
@@ -541,8 +551,10 @@ downloads remain available when comparison submission is disabled.
 
 Report Managers and Administrators use **Отчёты → Предпросмотр
 расписания TGK01** to calculate three local run times and their report
-months. The form starts with the Moscow time zone. TGK01 report execution
-still requires validated reporting compatibility.
+months. The form starts with the Moscow time zone. Preview the dates
+before saving. **Мои расписания TGK01** shows saved schedules, next
+occurrences, and edit and enable or disable actions. Automatic execution
+uses the comparison queue.
 
 - Select profile, period, saved filter or individual devices.
 - Validate unsupported device/scheme combinations before starting.

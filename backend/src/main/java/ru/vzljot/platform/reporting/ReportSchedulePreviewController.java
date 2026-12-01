@@ -36,6 +36,14 @@ class ReportSchedulePreviewController {
     @PostMapping("/api/v1/report-schedules/preview-periods")
     @PreAuthorize("hasAuthority('reports.schedule')")
     public ResponseEntity<Preview> preview(@Valid @RequestBody Input input) {
+        Rule rule = validate(input);
+        var occurrences = Tgk01MonthlySchedule.preview(clock.instant(), rule.day(), rule.time(), rule.zone()).stream()
+            .map(run -> new Occurrence(DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(run.runAt().atZone(rule.zone())),
+                run.periodStart(), run.periodEndExclusive())).toList();
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new Preview(rule.zone().getId(), occurrences));
+    }
+
+    static Rule validate(Input input) {
         if (!ZONES.contains(input.timeZone())) {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "INVALID_REPORT_SCHEDULE_TIME_ZONE",
                 "Укажите часовой пояс из базы IANA, например Europe/Moscow.");
@@ -44,12 +52,13 @@ class ReportSchedulePreviewController {
             throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "INVALID_REPORT_SCHEDULE_DAY",
                 "День месяца должен быть целым числом от 1 до 31.");
         }
-        ZoneId zone = ZoneId.of(input.timeZone());
-        var occurrences = Tgk01MonthlySchedule.preview(clock.instant(), input.dayOfMonth().intValueExact(),
-            LocalTime.parse(input.runTime()), zone).stream()
-            .map(run -> new Occurrence(DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(run.runAt().atZone(zone)),
-                run.periodStart(), run.periodEndExclusive())).toList();
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new Preview(zone.getId(), occurrences));
+        return new Rule(input.dayOfMonth().intValueExact(), LocalTime.parse(input.runTime()), ZoneId.of(input.timeZone()));
+    }
+
+    record Rule(int day, LocalTime time, ZoneId zone) {
+        Tgk01MonthlySchedule.Occurrence next(java.time.Instant after) {
+            return Tgk01MonthlySchedule.preview(after, day, time, zone).getFirst();
+        }
     }
 
     record Input(@NotNull @Min(1) @Max(31) BigDecimal dayOfMonth,

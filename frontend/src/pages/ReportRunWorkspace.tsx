@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type SubmitEvent } from 'react'
 import { api, downloadReportArchive, downloadReportItem, downloadReportManifest } from '../api/client'
 import type { components } from '../api/generated'
 import { ReportRunTable } from './ReportRunTable'
+import { ReportFormatFields } from './ReportFormatFields'
+import { reportDeviceIds, reportFormatSettings } from './reportForm'
 
 type Run = components['schemas']['ReportRun']
 type Profile = components['schemas']['ReportProfile']
@@ -57,7 +59,9 @@ export function ReportRunWorkspace({ profile, canDownload }: { profile?: Profile
         setRuns(recent)
         setCheckedAt(Date.now())
         setLoadError('')
-        if (recent.some(active)) timer = setTimeout(() => void refresh(), 3000)
+        if (recent.some(active) || status.comparisonEnabled) {
+          timer = setTimeout(() => void refresh(), recent.some(active) ? 3000 : 15000)
+        }
       } catch (error) {
         if (!controller.signal.aborted) setLoadError(detail(error, 'Не удалось обновить список сравнений.'))
       }
@@ -96,17 +100,12 @@ export function ReportRunWorkspace({ profile, canDownload }: { profile?: Profile
       setProblem('Дата окончания должна быть не раньше даты начала.')
       return
     }
-    const rawIds = String(form.get('deviceIds')).trim()
-    const tokens = rawIds ? rawIds.split(/[\s,;]+/) : []
-    const deviceIds = tokens.map(Number)
-    if (tokens.length > 200 || tokens.some((token, i) => !/^\d+$/.test(token) || deviceIds[i] < 1 || deviceIds[i] > 2147483647)) {
+    const deviceIds = reportDeviceIds(form.get('deviceIds'))
+    if (!deviceIds) {
       setProblem('Укажите до 200 числовых идентификаторов приборов.')
       return
     }
-    const settings = Object.fromEntries(profile.definition.configurationKeys.flatMap(key => {
-      const value = String(form.get(key) ?? '')
-      return value ? [[key, value]] : []
-    }))
+    const settings = reportFormatSettings(form, profile.definition.configurationKeys)
     const payload: RunRequest = { profileId: profile.id, start, endInclusive, deviceIds, settings }
     const body = JSON.stringify(payload)
     if (requestKey.current?.body !== body) requestKey.current = { body, key: crypto.randomUUID() }
@@ -147,14 +146,7 @@ export function ReportRunWorkspace({ profile, canDownload }: { profile?: Profile
         <label>Конец периода включительно<input name="endInclusive" type="date" required /></label>
         <label>Приборы по ID<input name="deviceIds" type="text" maxLength={2400} placeholder="Все приборы TGK01" /></label>
       </div>
-      <details>
-        <summary>Необязательные настройки формата</summary>
-        <div className="report-run-inputs">
-          {profile.definition.configurationKeys.map(key => <label key={key}>
-            {key}<input name={key} type="text" maxLength={4096} spellCheck={false} />
-          </label>)}
-        </div>
-      </details>
+      <ReportFormatFields keys={profile.definition.configurationKeys} />
       <button type="submit" className="secondary" disabled={pending !== null}>Запустить сравнение</button>
     </form>}
     {available && !profile && <p>Для запуска нужен профиль TGK01.</p>}

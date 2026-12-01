@@ -160,17 +160,18 @@ function ReportsPage({ permissions }: { permissions: Session['permissions'] }) {
   return <>
     <div className="page-heading"><div><p className="breadcrumbs">Главная / Отчёты</p><h1>Отчёты</h1>
       <p>Для запуска TGK01 требуется подтверждение совместимости отчётов.</p></div></div>
-    {canSeeProfiles && <ReportCatalog canRun={canRun} canDownload={permissions.includes('reports.download')} />}
-    {permissions.includes('reports.schedule') && <ReportSchedulePreview />}
+    {canSeeProfiles && <ReportCatalog canRun={canRun} canSchedule={permissions.includes('reports.schedule')} canDownload={permissions.includes('reports.download')} />}
     {permissions.includes('verification.bulk') && <BulkVerificationPreview />}
   </>
 }
 
-function ReportCatalog({ canRun, canDownload }: { canRun: boolean; canDownload: boolean }) {
+function ReportCatalog({ canRun, canSchedule, canDownload }: { canRun: boolean; canSchedule: boolean; canDownload: boolean }) {
   const catalog = useReportProfiles()
+  const profile = catalog.profiles?.find(item => item.code === 'TGK01')
   return <>
-    {canRun && <ReportRunWorkspace profile={catalog.profiles?.find(profile => profile.code === 'TGK01')} canDownload={canDownload} />}
+    {canRun && <ReportRunWorkspace profile={profile} canDownload={canDownload} />}
     <ReportProfiles catalog={catalog} />
+    {canSchedule && <ReportSchedulePreview profile={profile} />}
   </>
 }
 
