@@ -547,6 +547,14 @@ Wireframe: [Reassignment preview and command](10-frontend-wireframes.md#63-reass
 7. Success displays verified Vzljot state and history link.
 8. Conflict displays the new current state and requires a fresh preview.
 
+The device inspector currently supports the read-only steps. The
+`POST /devices/{id}/reassignment-preview` endpoint requires
+`device.reassign` and CSRF. Submit the reviewed destination UUTE ID,
+effective time and reason. It returns retained and superseded attachments,
+the proposed destination, and blocking schemes in the PostgreSQL snapshot.
+The snapshot omits scheme-parameter references, so changes that have no known
+blocker still require source review. The preview has confirmation disabled.
+
 There is no optimistic UI update for Vzljot-owned state.
 
 ### 7.6 Readings

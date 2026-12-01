@@ -1,8 +1,11 @@
 package ru.vzljot.platform.inventory;
 
 import static org.assertj.core.api.Assertions.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import java.util.UUID;
@@ -11,6 +14,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -80,6 +84,52 @@ class AttachmentFilterIntegrationTest {
         mvc.perform(get("/api/v1/devices").param("attachmentState", "MULTIPLE").param("attached", "true"))
                 .andExpect(status().isUnprocessableEntity());
     }
+    @Test void reassignmentPreviewKeepsKnownDependenciesAndRequiresSourceEvidence() throws Exception {
+        var mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        String device = "50000000-0000-0000-0000-000000000002";
+        String route = "/api/v1/devices/" + device + "/reassignment-preview";
+        String body = """
+            {"destinationId":"70000000-0000-0000-0000-000000000001",
+              "effectiveAt":"2026-12-01T12:00:00Z","reason":"Reviewed destination"}
+            """;
+        var manager = user("manager").authorities(new SimpleGrantedAuthority("device.reassign"));
+        mvc.perform(post(route).with(csrf()).contentType("application/json").content(body))
+            .andExpect(status().isForbidden());
+        mvc.perform(post(route).with(manager).contentType("application/json").content(body))
+            .andExpect(status().isForbidden());
+        mvc.perform(post(route).with(manager).with(csrf()).contentType("application/json").content(body))
+            .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(jsonPath("$.state").value("SOURCE_REVIEW_REQUIRED"))
+            .andExpect(jsonPath("$.currentAttachments.length()").value(2))
+            .andExpect(jsonPath("$.retainedAttachment.externalLinkId").value(902))
+            .andExpect(jsonPath("$.removedAttachments[0].externalLinkId").value(904))
+            .andExpect(jsonPath("$.addsDestination").value(false))
+            .andExpect(jsonPath("$.parameterEvidence").value("NOT_IN_SNAPSHOT"))
+            .andExpect(jsonPath("$.confirmationAvailable").value(false));
+
+        jdbc.update("UPDATE vz_measure_scheme_ref SET external_node_equip_id=904 WHERE external_measure_scheme_id=802");
+        mvc.perform(post(route).with(manager).with(csrf()).contentType("application/json").content(body))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.state").value("BLOCKED_BY_SCHEME"))
+            .andExpect(jsonPath("$.blockingSchemes[0].externalSchemeId").value(802));
+        jdbc.update("UPDATE vz_measure_scheme_ref SET external_node_equip_id=902 WHERE external_measure_scheme_id=802");
+        mvc.perform(post(route).with(manager).with(csrf()).contentType("application/json").content(body))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.state").value("SNAPSHOT_INCONSISTENT"))
+            .andExpect(jsonPath("$.blockingSchemes[0].externalSchemeId").value(802));
+
+        mvc.perform(post(route).with(manager).with(csrf()).contentType("application/json")
+                .content(body.replace("000000000001", "000000000003")))
+            .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("REASSIGNMENT_DESTINATION_UNAVAILABLE"));
+        mvc.perform(post("/api/v1/devices/50000000-0000-0000-0000-000000000001/reassignment-preview")
+                .with(manager).with(csrf()).contentType("application/json").content(body))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.state").value("NO_CHANGE"));
+        mvc.perform(post("/api/v1/devices/50000000-0000-0000-0000-000000000004/reassignment-preview")
+                .with(manager).with(csrf()).contentType("application/json").content(body))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.addsDestination").value(true))
+            .andExpect(jsonPath("$.removedAttachments.length()").value(0));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM vz_node_equip_ref WHERE device_id=? AND active",
+            Integer.class, UUID.fromString(device))).isEqualTo(2);
+    }
+
     private java.util.List<UUID> collectDeviceIds(String direction) {
         var ids = new java.util.ArrayList<UUID>();
         String cursor = null;

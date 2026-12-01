@@ -1,4 +1,4 @@
-import { Fragment, FormEvent, useRef, useState } from 'react'
+import { Fragment, FormEvent, lazy, Suspense, useRef, useState } from 'react'
 import { api, type InventoryExportJob, type InventoryExportRequest, downloadDeviceList, downloadSelectedDeviceList, type Device, type DevicePage, type Uute, type UutePage, type Session, type SavedViewSettings } from '../api/client'
 import { DeviceHistory } from './DeviceHistory'
 import { ReadingsPage } from './ReadingsPage'
@@ -18,6 +18,8 @@ import { UuteOperationalProfile } from './UuteOperationalProfile'
 import { IssueRollupBadge, IssueRollupStatus, RelatedIssues } from './IssueRollup'
 import { useIssueRollups } from './useIssueRollups'
 import { UuteHistory } from './UuteHistory'
+
+const DeviceReassignmentPreview = lazy(() => import('./DeviceReassignmentPreview'))
 
 export function UuteRegistry({ initialDetailId, session, onOpenIssues }: { initialDetailId?: string; session?: Session; onOpenIssues?: (id: string) => void } = {}) {
   const interacted = useRef(!!initialDetailId)
@@ -221,7 +223,7 @@ export function DeviceRegistry({ session, initialDetailId, onOpenIssues }: { ses
         <IssueRollupStatus view={issueRollups} />
         <InventoryNavigation {...page} hasNext={!!data?.nextCursor} next={() => { detail.close(); page.next() }} previous={() => { detail.close(); page.previous() }} />
       </section>
-      {selected && !readingDevice && <DeviceInspector value={selected} onOpenIssues={onOpenIssues ? () => onOpenIssues(selected.id) : undefined} onClose={closeDetail} onReadings={() => { detail.close(); setReadingDevice(selected) }} />}
+      {selected && !readingDevice && <DeviceInspector canReassign={session.permissions.includes('device.reassign')} value={selected} onOpenIssues={onOpenIssues ? () => onOpenIssues(selected.id) : undefined} onClose={closeDetail} onReadings={() => { detail.close(); setReadingDevice(selected) }} />}
     </div>
     </>
   )
@@ -250,7 +252,10 @@ function UuteInspector({ value, onClose, canEdit, onProfileSaved, onOpenIssues }
   </div></InventoryInspector>
 }
 
-function DeviceInspector({ value, onClose, onReadings, onOpenIssues }: { value: Device; onClose: () => void; onReadings: () => void; onOpenIssues?: () => void }) {
+function DeviceInspector({ value, onClose, onReadings, onOpenIssues, canReassign }: {
+  value: Device; onClose: () => void; onReadings: () => void; onOpenIssues?: () => void; canReassign: boolean
+}) {
+  const [reassignmentOpen, setReassignmentOpen] = useState(false)
   return <InventoryInspector label="Карточка прибора" onClose={onClose}><div className="inspector-header"><div><p className="eyebrow dark">КАРТОЧКА ПРИБОРА</p><h2>{value.name}</h2><small>Equip {value.vzljotDeviceId}</small></div><button data-inspector-close className="close-button" onClick={onClose} aria-label="Закрыть">×</button></div><div className="inspector-body">
     <RelatedIssues entityType="DEVICE" id={value.id} onOpen={onOpenIssues} />
     <DeviceHistory key={value.id} deviceId={value.id} />
@@ -258,6 +263,12 @@ function DeviceInspector({ value, onClose, onReadings, onOpenIssues }: { value: 
     {value.currentAttachments.length > 1 && <div className="multi-warning"><strong>Несколько текущих привязок</strong><p>Обнаружены лишние привязки: у прибора должно быть одно текущее размещение. Требуется выбрать правильное размещение и проверить безопасное удаление прежних связей. Автоматическое исправление не выполняется.</p></div>}
     <section><h3>Паспортные данные</h3><dl><div><dt>Серийный номер</dt><dd>{value.serial ?? '—'}</dd></div><div><dt>Тип</dt><dd>{value.type ?? '—'} {value.vzljotTypeId ? `· ${value.vzljotTypeId}` : ''}</dd></div><div><dt>Модификация</dt><dd>{value.modification ?? '—'}</dd></div><div><dt>Следующая поверка</dt><dd>{formatDate(value.nextVerificationDate)}</dd></div></dl></section>
     <section><h3>Текущие привязки · {value.currentAttachments.length}</h3>{value.currentAttachments.length === 0 && <p className="muted">Прибор не привязан.</p>}{value.currentAttachments.map((location) => <div className="location-card" key={location.nodeEquipId}><strong>{location.addressPath ? trimCity(location.addressPath) : 'Адрес не указан'}</strong><span>{location.nodeName} · Node {location.vzljotNodeId}</span><small>NodeEquip {location.vzljotNodeEquipId}</small></div>)}</section>
+    {canReassign && value.active && <details onToggle={event => setReassignmentOpen(event.currentTarget.open)}>
+      <summary>Предпросмотр переназначения</summary>
+      {reassignmentOpen && <Suspense fallback={<p>Загружаем предпросмотр…</p>}>
+        <DeviceReassignmentPreview key={value.id} deviceId={value.id} />
+      </Suspense>}
+    </details>}
   </div></InventoryInspector>
 }
 

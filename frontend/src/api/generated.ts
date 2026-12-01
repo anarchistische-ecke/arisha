@@ -1623,6 +1623,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/devices/{id}/reassignment-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Plan replacement of the device attachments using current inventory snapshot evidence. */
+        post: operations["previewDeviceReassignment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/devices/{id}/history": {
         parameters: {
             query?: never;
@@ -3495,6 +3514,57 @@ export interface components {
             primaryAddress?: string | null;
             /** Format: date-time */
             sourceUpdatedAt?: string | null;
+        };
+        ReassignmentLink: {
+            /** Format: uuid */
+            id: string;
+            externalLinkId: number;
+            /** Format: uuid */
+            nodeId: string;
+            externalNodeId: number;
+            nodeName: string;
+            addressPath: string | null;
+        };
+        DeviceReassignmentPreview: {
+            /** Format: uuid */
+            deviceId: string;
+            externalDeviceId: number;
+            /** Format: date-time */
+            deviceObservedAt: string;
+            destination: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                nodeId: string;
+                externalNodeId: number;
+                nodeName: string;
+                addressPath: string | null;
+            };
+            /** Format: date-time */
+            effectiveAt: string;
+            reason: string;
+            currentAttachments: components["schemas"]["ReassignmentLink"][];
+            retainedAttachment: components["schemas"]["ReassignmentLink"] | null;
+            addsDestination: boolean;
+            removedAttachments: components["schemas"]["ReassignmentLink"][];
+            blockingSchemes: {
+                /** Format: uuid */
+                linkId: string;
+                /** Format: uuid */
+                linkNodeId: string;
+                /** Format: uuid */
+                schemeId: string;
+                externalSchemeId: number;
+                /** Format: uuid */
+                schemeNodeId: string;
+                name: string;
+            }[];
+            /** @enum {string} */
+            state: "NO_CHANGE" | "SNAPSHOT_INCONSISTENT" | "BLOCKED_BY_SCHEME" | "SOURCE_REVIEW_REQUIRED";
+            /** @enum {string} */
+            parameterEvidence: "NOT_IN_SNAPSHOT";
+            /** @enum {boolean} */
+            confirmationAvailable: false;
         };
         DeviceLocation: {
             /** Format: uuid */
@@ -6730,6 +6800,44 @@ export interface operations {
             };
             401: components["responses"]["Problem"];
             403: components["responses"]["PasswordChangeRequired"];
+            422: components["responses"]["Problem"];
+        };
+    };
+    previewDeviceReassignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    destinationId: string;
+                    /** Format: date-time */
+                    effectiveAt: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Read-only attachment preview with source evidence limits */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceReassignmentPreview"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
             422: components["responses"]["Problem"];
         };
     };
