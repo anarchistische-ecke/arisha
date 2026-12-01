@@ -16,6 +16,8 @@ import { SheetConflictReview } from './SheetConflictReview'
 import { BulkVerificationPreview } from './BulkVerificationPreview'
 import { ReportSchedulePreview } from './ReportSchedulePreview'
 import { ReportProfiles } from './ReportProfiles'
+import { useReportProfiles } from './useReportProfiles'
+import { ReportRunWorkspace } from './ReportRunWorkspace'
 import { workspaceNavigateEvent } from './useIssueDraftGuard'
 
 type PageKey = 'overview' | 'uutes' | 'devices' | 'issues' | 'reports' | 'history' | 'admin' | 'integrations'
@@ -153,12 +155,22 @@ function Metric({ title, value, detail, accent }: { title: string; value: string
 }
 
 function ReportsPage({ permissions }: { permissions: Session['permissions'] }) {
+  const canRun = permissions.includes('reports.run')
+  const canSeeProfiles = canRun || permissions.includes('reports.schedule')
   return <>
     <div className="page-heading"><div><p className="breadcrumbs">Главная / Отчёты</p><h1>Отчёты</h1>
       <p>Для запуска TGK01 требуется подтверждение совместимости отчётов.</p></div></div>
-    {(permissions.includes('reports.run') || permissions.includes('reports.schedule')) && <ReportProfiles />}
+    {canSeeProfiles && <ReportCatalog canRun={canRun} canDownload={permissions.includes('reports.download')} />}
     {permissions.includes('reports.schedule') && <ReportSchedulePreview />}
     {permissions.includes('verification.bulk') && <BulkVerificationPreview />}
+  </>
+}
+
+function ReportCatalog({ canRun, canDownload }: { canRun: boolean; canDownload: boolean }) {
+  const catalog = useReportProfiles()
+  return <>
+    {canRun && <ReportRunWorkspace profile={catalog.profiles?.find(profile => profile.code === 'TGK01')} canDownload={canDownload} />}
+    <ReportProfiles catalog={catalog} />
   </>
 }
 

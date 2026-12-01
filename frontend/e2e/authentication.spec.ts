@@ -698,6 +698,93 @@ test.describe.serial('real backend authentication', () => {
     await expect(panel.getByRole('alert')).toContainText('Укажите часовой пояс из базы IANA')
   })
 
+  test('submits a TGK01 comparison, follows its status and downloads individual results', async ({ page }) => {
+    await login(page, password + '-changed')
+    await expect(page.getByRole('heading', { name: 'Обзор', exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Отчёты', exact: true }).click()
+    const workspace = page.getByRole('region', { name: 'Сравнительные отчёты TGK01' })
+    await expect(workspace.getByText('На этом сервере запуск сравнений отключён.')).toBeVisible()
+    await expect(workspace.getByRole('button', { name: 'Запустить сравнение' })).toHaveCount(0)
+
+    const runId = '9d94a26f-83e9-4ca7-b6d6-3be5a7638824'
+    const cancelId = '1e73a60c-b5d4-4139-87d1-f37fb52f4d05'
+    const profile = (await (await page.request.get('/api/v1/report-profiles')).json())[0]
+    const queued = { id: runId, profileId: profile.id, state: 'QUEUED', totalItems: 2, queuedAt: '2026-11-30T10:00:00Z',
+      inputsSha256: 'a'.repeat(64) }
+    const artifact = { id: '7874ee96-3454-4ac7-8389-8a08674d7233', sizeBytes: 70, sha256: 'b'.repeat(64),
+      retainUntil: new Date(Date.now() + 86400000).toISOString() }
+    const partial = { ...queued, state: 'PARTIAL', artifact }
+    const manifest = { runId, profileId: profile.id, inputsSha256: queued.inputsSha256, mode: 'COMPARISON',
+      referenceCommit: profile.referenceCommit, start: '2026-10-01', endInclusive: '2026-10-31', settings: {},
+      items: [
+        { selectionId: 12, externalDeviceId: 1102, referenceFilename: 'Device.txt', archivePath: 'items/12.txt', rowCount: 1 },
+        { selectionId: 13, externalDeviceId: 1103, referenceFilename: 'Unsupported.txt', errorCode: 'REPORT_ITEM_UNSUPPORTED_OR_INVALID' },
+      ] }
+    let cancelled = false
+    let submitted = false
+    let poll = 0
+    let previousKey: string | undefined
+    await page.route('**/api/v1/report-runs/availability', route => route.fulfill({ json: { comparisonEnabled: true } }))
+    await page.route('**/api/v1/report-runs', async route => {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({ json: [
+          ...(submitted ? [++poll > 1 ? partial : queued] : []),
+          { ...queued, id: cancelId, state: cancelled ? 'CANCELLED' : 'QUEUED' },
+        ] })
+        return
+      }
+      const key = route.request().headers()['idempotency-key']
+      const payload = route.request().postDataJSON()
+      expect(payload).toEqual({ profileId: profile.id, start: '2026-10-01', endInclusive: '2026-10-31',
+        deviceIds: [1102, 1103], settings: { 'report.contract': 'Run fixture' } })
+      expect(key).toBeTruthy()
+      if (!previousKey) {
+        previousKey = key
+        await route.fulfill({ status: 503, json: { detail: 'Источник временно недоступен.' } })
+        return
+      }
+      expect(key).toBe(previousKey)
+      submitted = true
+      await route.fulfill({ status: 202, json: queued })
+    })
+    await page.route(`**/api/v1/report-runs/${cancelId}/cancel`, async route => {
+      cancelled = true
+      await route.fulfill({ json: { ...queued, id: cancelId, state: 'CANCELLED' } })
+    })
+    await page.route(`**/api/v1/report-runs/${runId}/manifest`, route => route.fulfill({ json: manifest }))
+    await page.route(`**/api/v1/report-runs/${runId}/items/12/download`, route =>
+      route.fulfill({ contentType: 'text/plain', body: 'synthetic report\r\n' }))
+    await page.route(`**/api/v1/report-runs/${runId}/download`, route =>
+      route.fulfill({ contentType: 'application/zip', body: 'synthetic archive' }))
+
+    await page.getByRole('button', { name: 'Обзор', exact: true }).click()
+    await page.getByRole('button', { name: 'Отчёты', exact: true }).click()
+    await workspace.getByRole('button', { name: 'Отменить', exact: true }).click()
+    await expect(workspace.getByRole('cell', { name: 'Отменено' })).toBeVisible()
+    await workspace.getByLabel('Начало периода').fill('2026-10-01')
+    await workspace.getByLabel('Конец периода включительно').fill('2026-10-31')
+    await workspace.getByLabel('Приборы по ID').fill('1102, 1103')
+    await workspace.getByText('Необязательные настройки формата').click()
+    await workspace.getByLabel('report.contract', { exact: true }).fill('Run fixture')
+    const submit = workspace.getByRole('button', { name: 'Запустить сравнение' })
+    await submit.click()
+    await expect(workspace.getByRole('alert')).toContainText('Источник временно недоступен.')
+    await submit.click()
+    await expect(workspace.getByRole('cell', { name: 'Готово частично' })).toBeVisible()
+    await workspace.getByRole('button', { name: 'Итоги', exact: true }).click()
+    const result = workspace.getByRole('region', { name: 'Итоги сравнения TGK01' })
+    await expect(result.getByText('Неподдерживаемый прибор или схема')).toBeVisible()
+    const textDownload = page.waitForEvent('download')
+    await result.getByRole('button', { name: /Скачать TXT прибора 1102/ }).click()
+    expect((await textDownload).suggestedFilename()).toBe('tgk01-12.txt')
+    const manifestDownload = page.waitForEvent('download')
+    await result.getByRole('button', { name: 'Скачать манифест' }).click()
+    expect((await manifestDownload).suggestedFilename()).toBe(`tgk01-${runId}-manifest.json`)
+    const zipDownload = page.waitForEvent('download')
+    await workspace.getByRole('button', { name: 'Скачать ZIP' }).click()
+    expect((await zipDownload).suggestedFilename()).toBe(`tgk01-${runId}.zip`)
+  })
+
   test('previews a bulk verification upload and downloads row problems', async ({ page }, testInfo) => {
     await login(page, password + '-changed')
     await expect(page.getByRole('heading', { name: 'Обзор', exact: true })).toBeVisible()
@@ -834,6 +921,7 @@ test.describe.serial('real backend authentication', () => {
       await expect(staffPage.getByRole('heading', { name: 'Отчёты', exact: true })).toBeVisible()
       await expect(staffPage.getByLabel('Файл поверок')).toHaveCount(0)
       await expect(staffPage.getByRole('region', { name: 'Профили отчётов' })).toHaveCount(0)
+      await expect(staffPage.getByRole('region', { name: 'Сравнительные отчёты TGK01' })).toHaveCount(0)
       expect((await staffPage.request.get('/api/v1/report-profiles')).status()).toBe(403)
       await expect(staffPage.getByRole('region', { name: 'Предпросмотр расписания TGK01' })).toHaveCount(0)
       const staffCsrf = (await staffContext.cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')!.value

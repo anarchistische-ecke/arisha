@@ -63,6 +63,18 @@ export async function downloadVerificationSource(id: string, format: 'CSV' | 'XL
     `verification-${id}.${format.toLowerCase()}`)
 }
 
+export function downloadReportArchive(id: string) {
+  return downloadExportFile(`/api/v1/report-runs/${encodeURIComponent(id)}/download`, `tgk01-${id}.zip`)
+}
+
+export function downloadReportManifest(id: string) {
+  return downloadExportFile(`/api/v1/report-runs/${encodeURIComponent(id)}/manifest`, `tgk01-${id}-manifest.json`)
+}
+
+export function downloadReportItem(id: string, selectionId: number) {
+  return downloadExportFile(`/api/v1/report-runs/${encodeURIComponent(id)}/items/${selectionId}/download`, `tgk01-${selectionId}.txt`)
+}
+
 async function downloadExportFile(path: string, filename: string): Promise<void> {
   const response = await fetch(path, { credentials: 'same-origin' })
   if (!response.ok) {

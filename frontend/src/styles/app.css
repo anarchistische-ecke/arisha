@@ -221,6 +221,18 @@ select { min-height: 38px; padding: 8px 30px 8px 10px; color: var(--ink); border
 .compact-label select { text-transform: none; letter-spacing: normal; font-size: 10px; }
 .registry-count { align-self: center; color: #828c86; font-size: 9px; white-space: nowrap; }
 .table-scroll { max-width: 100%; overflow: auto; }
+.report-run-workspace form { display: grid; gap: 12px; max-width: 850px; }
+.report-run-workspace form > button { justify-self: start; }
+.report-run-workspace form > p { margin: 0; }
+.report-run-inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 10px 16px; }
+.report-run-inputs label { min-width: 0; overflow-wrap: anywhere; }
+.report-run-workspace details .report-run-inputs { margin-top: 10px; }
+.report-runs-scroll { overflow-x: auto; margin-top: 16px; }
+.report-run-table { width: 100%; min-width: 500px; border-collapse: collapse; }
+.report-run-table caption { text-align: left; font-weight: 600; padding-bottom: 8px; }
+.report-run-table th, .report-run-table td { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); }
+.report-run-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.report-run-results { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 12px; }
 .report-schedule-preview form { grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 12px 16px; align-items: end; max-width: 780px; }
 .report-schedule-preview form label { min-width: 0; }
 .report-schedule-dates, .report-profile-combinations { width: 100%; max-width: 780px; margin-top: 16px; }

@@ -99,10 +99,14 @@ public class ArtifactStorage {
                 now.plus(Duration.ofDays(properties.retentionDays())), null);
     }
 
-    public InputStream verifiedStream(Artifact artifact) {
+    void ensureRetained(Artifact artifact) {
         if (artifact.expiredAt() != null || !artifact.retainUntil().isAfter(clock.instant())) {
             throw new ApiException(HttpStatus.GONE, "ARTIFACT_EXPIRED", "Срок хранения файла истёк.");
         }
+    }
+
+    public InputStream verifiedStream(Artifact artifact) {
+        ensureRetained(artifact);
         FileChannel channel = null;
         try {
             var path = path(artifact.relativePath());

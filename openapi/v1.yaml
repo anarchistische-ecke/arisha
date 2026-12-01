@@ -1161,6 +1161,21 @@ paths:
         '409': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
+  /report-runs/availability:
+    get:
+      operationId: getReportRunAvailability
+      responses:
+        '200':
+          description: Comparison submission status
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [comparisonEnabled]
+                properties:
+                  comparisonEnabled: { type: boolean }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
   /report-runs/{id}:
     parameters:
       - $ref: '#/components/parameters/ReportRunId'
@@ -1190,6 +1205,48 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
+  /report-runs/{id}/manifest:
+    parameters:
+      - $ref: '#/components/parameters/ReportRunId'
+    get:
+      operationId: getReportRunManifest
+      description: Verified original JSON manifest. Requires reports.run and reports.download.
+      responses:
+        '200':
+          description: Manifest with outcomes and checksums
+          headers:
+            X-Artifact-SHA256: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReportRunManifest' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '410': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /report-runs/{id}/items/{selectionId}/download:
+    parameters:
+      - $ref: '#/components/parameters/ReportRunId'
+      - name: selectionId
+        in: path
+        required: true
+        schema: { type: integer }
+    get:
+      operationId: downloadReportRunItem
+      description: Download a verified successful item. Requires reports.run and reports.download.
+      responses:
+        '200':
+          description: Original TXT contents
+          headers:
+            X-Artifact-SHA256: { schema: { type: string } }
+          content:
+            text/plain:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '410': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
   /report-runs/{id}/download:
     parameters:
       - $ref: '#/components/parameters/ReportRunId'
@@ -2747,6 +2804,37 @@ components:
           items: { $ref: '#/components/schemas/OperationalAlert' }
         pendingCount: { type: integer, minimum: 0 }
         destination: { type: string, enum: [DISABLED, SIMULATED, WEBHOOK] }
+    ReportRunManifest:
+      type: object
+      required: [runId, inputsSha256, mode, referenceCommit, start, endInclusive, settings, items]
+      properties:
+        runId: { type: string, format: uuid }
+        profileId:
+          type: string
+          format: uuid
+          description: Immutable profile version, available for manifests created from V29 onward.
+        inputsSha256: { type: string }
+        mode: { type: string, enum: [COMPARISON] }
+        referenceCommit: { type: string }
+        start: { type: string, format: date }
+        endInclusive: { type: string, format: date }
+        settings:
+          type: object
+          additionalProperties: { type: string }
+        items:
+          type: array
+          items:
+            type: object
+            required: [selectionId, externalDeviceId, referenceFilename]
+            properties:
+              selectionId: { type: integer }
+              externalDeviceId: { type: integer }
+              referenceFilename: { type: string }
+              archivePath: { type: string }
+              rowCount: { type: integer, format: int64 }
+              sizeBytes: { type: integer, format: int64 }
+              sha256: { type: string }
+              errorCode: { type: string }
     ReportRunRequest:
       type: object
       required: [profileId, start, endInclusive]

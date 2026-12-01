@@ -1,33 +1,13 @@
-import { useEffect, useState } from 'react'
-import { api } from '../api/client'
-import type { components } from '../api/generated'
+import type { useReportProfiles } from './useReportProfiles'
 
-type Profile = components['schemas']['ReportProfile']
-
-export function ReportProfiles() {
-  const [profiles, setProfiles] = useState<Profile[] | null>(null)
-  const [failed, setFailed] = useState(false)
-  const [revision, setRevision] = useState(0)
-
-  useEffect(() => {
-    const controller = new AbortController()
-    api<Profile[]>('/report-profiles', {
-      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]),
-    })
-      .then(items => { if (!controller.signal.aborted) setProfiles(items) })
-      .catch(() => { if (!controller.signal.aborted) setFailed(true) })
-    return () => controller.abort()
-  }, [revision])
-
+export function ReportProfiles({ catalog }: { catalog: ReturnType<typeof useReportProfiles> }) {
+  const { profiles, failed, reload } = catalog
   return <section className="panel health-panel report-profiles" aria-labelledby="report-profiles-heading">
     <h2 id="report-profiles-heading">Профили отчётов</h2>
     {!profiles && !failed && <p role="status">Загружаем профили…</p>}
     {failed && <div role="alert">
       <p>Не удалось загрузить профили отчётов.</p>
-      <button type="button" className="secondary" onClick={() => {
-        setFailed(false)
-        setRevision(value => value + 1)
-      }}>Повторить загрузку</button>
+      <button type="button" className="secondary" onClick={reload}>Повторить загрузку</button>
     </div>}
     {profiles?.length === 0 && <p>Профили отчётов ещё не добавлены.</p>}
     {profiles?.map(profile => <article key={profile.id}>

@@ -197,6 +197,9 @@ or any fingerprint change.
 - `GET /report-runs`
 - `GET /report-runs/{id}`
 - `POST /report-runs/{id}/cancel`
+- `GET /report-runs/availability`
+- `GET /report-runs/{id}/manifest`
+- `GET /report-runs/{id}/items/{selectionId}/download`
 - `GET /report-runs/{id}/download`
 - `GET /artifacts/{id}/download`
 - `GET /report-schedules`
@@ -230,8 +233,8 @@ Downloading also requires `reports.download`. The ZIP contains a
 manifest with the run inputs, item outcomes and checksums. It preserves
 successful files when other items fail. Item paths use helper IDs to
 keep identical reference filenames distinct. The original filenames are
-in the manifest. The dedicated item endpoint and scheduled dispatch
-remain planned.
+in the manifest. The manifest and successful item TXT files also have
+individual download routes. Scheduled dispatch remains planned.
 
 The schedule preview is available with `reports.schedule`. Send
 `dayOfMonth` from 1 to 31, `runTime` in 24-hour HH:mm, and an IANA
@@ -528,6 +531,13 @@ Wireframe: [Reports module](10-frontend-wireframes.md#10-reports-module).
 
 **Профили отчётов** shows the current TGK01 profile version, format and
 reference device/scheme matrix.
+
+**Сравнительные отчёты TGK01** in **Отчёты** lets authorized staff enter
+the period, optionally supply external equipment IDs and format settings,
+submit a comparison, and follow their recent runs. Use **Итоги** to
+review item outcomes. Successful items can be downloaded as TXT, and the
+manifest and ZIP are available separately. The run list and result
+downloads remain available when comparison submission is disabled.
 
 Report Managers and Administrators use **Отчёты → Предпросмотр
 расписания TGK01** to calculate three local run times and their report

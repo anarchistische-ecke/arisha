@@ -766,6 +766,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/report-runs/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getReportRunAvailability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/report-runs/{id}": {
         parameters: {
             query?: never;
@@ -796,6 +812,45 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["cancelReportRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/report-runs/{id}/manifest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ReportRunId"];
+            };
+            cookie?: never;
+        };
+        /** @description Verified original JSON manifest. Requires reports.run and reports.download. */
+        get: operations["getReportRunManifest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/report-runs/{id}/items/{selectionId}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ReportRunId"];
+                selectionId: number;
+            };
+            cookie?: never;
+        };
+        /** @description Download a verified successful item. Requires reports.run and reports.download. */
+        get: operations["downloadReportRunItem"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2022,6 +2077,38 @@ export interface components {
             pendingCount: number;
             /** @enum {string} */
             destination: "DISABLED" | "SIMULATED" | "WEBHOOK";
+        };
+        ReportRunManifest: {
+            /** Format: uuid */
+            runId: string;
+            /**
+             * Format: uuid
+             * @description Immutable profile version, available for manifests created from V29 onward.
+             */
+            profileId?: string;
+            inputsSha256: string;
+            /** @enum {string} */
+            mode: "COMPARISON";
+            referenceCommit: string;
+            /** Format: date */
+            start: string;
+            /** Format: date */
+            endInclusive: string;
+            settings: {
+                [key: string]: string;
+            };
+            items: {
+                selectionId: number;
+                externalDeviceId: number;
+                referenceFilename: string;
+                archivePath?: string;
+                /** Format: int64 */
+                rowCount?: number;
+                /** Format: int64 */
+                sizeBytes?: number;
+                sha256?: string;
+                errorCode?: string;
+            }[];
         };
         ReportRunRequest: {
             /** Format: uuid */
@@ -4659,6 +4746,30 @@ export interface operations {
             503: components["responses"]["Problem"];
         };
     };
+    getReportRunAvailability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Comparison submission status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        comparisonEnabled: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
     getReportRun: {
         parameters: {
             query?: never;
@@ -4708,6 +4819,63 @@ export interface operations {
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+        };
+    };
+    getReportRunManifest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ReportRunId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Manifest with outcomes and checksums */
+            200: {
+                headers: {
+                    "X-Artifact-SHA256"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportRunManifest"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            410: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    downloadReportRunItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ReportRunId"];
+                selectionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Original TXT contents */
+            200: {
+                headers: {
+                    "X-Artifact-SHA256"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            410: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
         };
     };
     downloadReportRun: {

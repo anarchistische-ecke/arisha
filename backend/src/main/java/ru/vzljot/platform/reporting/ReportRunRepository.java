@@ -8,6 +8,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import ru.vzljot.platform.common.Sha256;
 import ru.vzljot.platform.identity.RoleCode;
 import ru.vzljot.platform.reporting.ExportModels.Artifact;
 
@@ -71,9 +72,9 @@ class ReportRunRepository {
             UPDATE report_run r SET state='RUNNING',started_at=clock_timestamp(),
                 claim_token=?,lease_until=clock_timestamp()+interval '2 minutes'
             FROM next WHERE r.id=next.id
-            RETURNING r.id,r.requested_by,r.claim_token,r.inputs_json,r.inputs_sha256,r.total_items
+            RETURNING r.id,r.requested_by,r.profile_id,r.claim_token,r.inputs_json,r.inputs_sha256,r.total_items
             """, (rs, row) -> new Claim(rs.getObject("id", UUID.class), rs.getObject("requested_by", UUID.class),
-                rs.getObject("claim_token", UUID.class), rs.getString("inputs_json"), rs.getString("inputs_sha256"),
+                rs.getObject("profile_id", UUID.class), rs.getObject("claim_token", UUID.class), rs.getString("inputs_json"), rs.getString("inputs_sha256"),
                 rs.getInt("total_items")), UUID.randomUUID()).stream().findFirst();
     }
 
@@ -102,17 +103,20 @@ class ReportRunRepository {
         jdbc.queryForObject("SELECT pg_advisory_xact_lock_shared(761330182)", Object.class);
     }
 
-    boolean complete(Claim claim, String state, String error, Artifact artifact) {
+    boolean complete(Claim claim, String state, String error, Publication publication) {
         if (jdbc.update("""
             UPDATE report_run SET state=?,error_code=?,finished_at=clock_timestamp(),claim_token=NULL,lease_until=NULL
             WHERE id=? AND claim_token=? AND state='RUNNING' AND lease_until>clock_timestamp()
             """, state, error, claim.id(), claim.token()) != 1) return false;
-        if (artifact != null) {
+        if (publication != null) {
+            var artifact = publication.artifact();
             jdbc.update("""
                 INSERT INTO report_run_artifact(id,run_id,relative_path,filename,size_bytes,sha256,created_at,retain_until)
                 VALUES(?,?,?,?,?,?,?,?)
                 """, artifact.id(), claim.id(), artifact.relativePath(), artifact.filename(), artifact.sizeBytes(), artifact.sha256(),
                 java.sql.Timestamp.from(artifact.createdAt()), java.sql.Timestamp.from(artifact.retainUntil()));
+            jdbc.update("INSERT INTO report_run_manifest(run_id,content,sha256) VALUES(?,?,?)",
+                claim.id(), publication.manifest(), Sha256.hex(publication.manifest()));
         }
         return true;
     }
@@ -121,6 +125,11 @@ class ReportRunRepository {
         return jdbc.query("""
             SELECT a.* FROM report_run_artifact a JOIN report_run r ON r.id=a.run_id WHERE r.id=? AND r.requested_by=?
             """, ReportRunRepository::artifact, id, owner).stream().findFirst();
+    }
+
+    Optional<ManifestBytes> manifest(UUID id) {
+        return jdbc.query("SELECT content,sha256 FROM report_run_manifest WHERE run_id=?",
+            (rs, row) -> new ManifestBytes(rs.getBytes("content"), rs.getString("sha256")), id).stream().findFirst();
     }
 
     List<Artifact> expired() {
@@ -165,5 +174,7 @@ class ReportRunRepository {
     record View(UUID id, UUID profileId, String state, String inputsSha256, int totalItems, String errorCode,
                 Instant queuedAt, Instant startedAt, Instant finishedAt, Bundle artifact) {}
     record Stored(View view, String requestSha256) {}
-    record Claim(UUID id, UUID owner, UUID token, String inputs, String inputsHash, int count) {}
+    record Claim(UUID id, UUID owner, UUID profileId, UUID token, String inputs, String inputsHash, int count) {}
+    record Publication(Artifact artifact, byte[] manifest) {}
+    record ManifestBytes(byte[] content, String sha256) {}
 }

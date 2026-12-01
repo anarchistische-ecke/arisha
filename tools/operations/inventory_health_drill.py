@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise the health query through V28 in an isolated synthetic PostgreSQL instance."""
+"""Exercise the health query through V29 in an isolated synthetic PostgreSQL instance."""
 import argparse
 from datetime import datetime, timezone
 import hashlib
@@ -40,10 +40,11 @@ def exercise(directory, realtime=False):
     # V26 adds bulk verification preview jobs and retained uploads.
     # V27 adds the independent TGK01 report profile catalog.
     # V28 adds the independent TGK01 report run queue and artifacts.
+    # V29 indexes retained TGK01 run manifests separately from the ZIP files.
     # None changes publication/control/runtime tables used
     # by the monitor or collector. Refuse revisions beyond the reviewed set.
-    if ([int(path.name.split('__')[0][1:]) for path in files] != list(range(1, 29))
-            or files[-1].name != 'V28__tgk01_report_runs.sql'):
+    if ([int(path.name.split('__')[0][1:]) for path in files] != list(range(1, 30))
+            or files[-1].name != 'V29__tgk01_report_manifests.sql'):
         raise RuntimeError('INVENTORY_HEALTH_DRILL_SCHEMA_REVIEW_REQUIRED')
     created = False
     env = {key: value for key, value in os.environ.items() if not key.startswith(('POSTGRES_', 'PG'))}

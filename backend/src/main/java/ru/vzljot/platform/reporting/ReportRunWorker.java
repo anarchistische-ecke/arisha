@@ -10,8 +10,6 @@ import java.security.DigestOutputStream;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.HexFormat;
-import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -72,7 +70,8 @@ class ReportRunWorker {
                 return;
             }
             temporary = storage.temporary(claim.id(), claim.token());
-            var items = new ArrayList<Item>();
+            var items = new ArrayList<ReportRunManifest.Item>();
+            byte[] manifest;
             long used = 0;
             try (var zip = new ZipOutputStream(Files.newOutputStream(temporary))) {
                 for (var selection : inputs.equipment()) {
@@ -81,7 +80,7 @@ class ReportRunWorker {
                     used += rendered.sizeBytes() == null ? 0 : rendered.sizeBytes();
                     items.add(rendered);
                 }
-                byte[] manifest = json.writeValueAsBytes(new Manifest(claim.id(), claim.inputsHash(), "COMPARISON",
+                manifest = json.writeValueAsBytes(new ReportRunManifest(claim.id(), claim.profileId(), claim.inputsHash(), "COMPARISON",
                     inputs.referenceCommit(), inputs.start().toString(), inputs.endInclusive().toString(), inputs.settings(), items));
                 zip.putNextEntry(entry("manifest.json"));
                 zip.write(manifest);
@@ -98,7 +97,7 @@ class ReportRunWorker {
                     jobs.complete(claim, "FAILED", "REPORT_PERMISSION_REVOKED", null);
                     return false;
                 }
-                return jobs.complete(claim, state, error, artifact);
+                return jobs.complete(claim, state, error, new ReportRunRepository.Publication(artifact, manifest));
             }));
             if (!accepted) storage.delete(artifact);
         } catch (Exception failure) {
@@ -113,7 +112,7 @@ class ReportRunWorker {
         }
     }
 
-    private Item append(UUID run, ReportRunService.Inputs inputs, ReportRunService.Selection selection,
+    private ReportRunManifest.Item append(UUID run, ReportRunService.Inputs inputs, ReportRunService.Selection selection,
                         ZipOutputStream zip, long remaining) throws Exception {
         var equipment = selection.equipment();
         String name = Tgk01TextWriter.referenceFilename(equipment.name());
@@ -133,10 +132,10 @@ class ReportRunWorker {
                 });
             } catch (ApiException | IllegalArgumentException rejected) {
                 String error = rejected instanceof ApiException api ? api.code() : "REPORT_ITEM_UNSUPPORTED_OR_INVALID";
-                return new Item(selection.id(), equipment.externalId(), name, null, null, null, null, error);
+                return new ReportRunManifest.Item(selection.id(), equipment.externalId(), name, null, null, null, null, error);
             } catch (UncheckedIOException failure) {
                 if (failure.getCause() instanceof SizeLimit) {
-                    return new Item(selection.id(), equipment.externalId(), name, null, null, null, null, "REPORT_FILE_LIMIT");
+                    return new ReportRunManifest.Item(selection.id(), equipment.externalId(), name, null, null, null, null, "REPORT_FILE_LIMIT");
                 }
                 throw failure;
             }
@@ -145,7 +144,7 @@ class ReportRunWorker {
             zip.putNextEntry(entry(archivePath));
             Files.copy(path, zip);
             zip.closeEntry();
-            return new Item(selection.id(), equipment.externalId(), rendered.referenceFilename(), archivePath,
+            return new ReportRunManifest.Item(selection.id(), equipment.externalId(), rendered.referenceFilename(), archivePath,
                 rendered.rowCount(), size, HexFormat.of().formatHex(digest.digest()), null);
         } finally {
             Files.deleteIfExists(path);
@@ -166,11 +165,6 @@ class ReportRunWorker {
         }
         storage.cleanupTgk01(jobs::referenced);
     }
-
-    record Manifest(UUID runId, String inputsSha256, String mode, String referenceCommit, String start,
-                    String endInclusive, Map<String, String> settings, List<Item> items) {}
-    record Item(int selectionId, int externalDeviceId, String referenceFilename, String archivePath,
-                Long rowCount, Long sizeBytes, String sha256, String errorCode) {}
 
     private static final class LimitedOutput extends FilterOutputStream {
         private long remaining;

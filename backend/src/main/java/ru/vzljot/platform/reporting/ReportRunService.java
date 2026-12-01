@@ -1,5 +1,6 @@
 package ru.vzljot.platform.reporting;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -9,6 +10,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.zip.ZipInputStream;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -20,6 +22,7 @@ import ru.vzljot.platform.common.Sha256;
 import ru.vzljot.platform.identity.AuthenticatedUser;
 import ru.vzljot.platform.integration.VzljotSqlConnection;
 import ru.vzljot.platform.operations.OperationalActorGuard;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
 @Service
@@ -33,10 +36,11 @@ class ReportRunService {
     private final TransactionTemplate tx;
     private final VzljotSqlConnection source;
     private final OperationalActorGuard actors;
+    private final ArtifactStorage storage;
     private final boolean enabled;
 
     ReportRunService(ReportRunRepository jobs, JdbcTemplate jdbc, ObjectMapper json, TransactionTemplate tx,
-            VzljotSqlConnection source, OperationalActorGuard actors,
+            VzljotSqlConnection source, OperationalActorGuard actors, ArtifactStorage storage,
             @Value("${app.tgk01.comparison-enabled:false}") boolean enabled) {
         this.jobs = jobs;
         this.jdbc = jdbc;
@@ -44,6 +48,7 @@ class ReportRunService {
         this.tx = tx;
         this.source = source;
         this.actors = actors;
+        this.storage = storage;
         this.enabled = enabled;
     }
 
@@ -102,6 +107,69 @@ class ReportRunService {
     @PreAuthorize("hasAuthority('reports.run') and hasAuthority('reports.download')")
     public ExportModels.Artifact artifact(AuthenticatedUser actor, UUID id) {
         return jobs.artifact(id, actor.userId()).orElseThrow(ReportRunService::notFound);
+    }
+
+    public Availability availability() {
+        return new Availability(enabled);
+    }
+
+    @PreAuthorize("hasAuthority('reports.run') and hasAuthority('reports.download')")
+    public ReportRunRepository.ManifestBytes manifest(AuthenticatedUser actor, UUID id) {
+        return verifiedManifest(artifact(actor, id));
+    }
+
+    @PreAuthorize("hasAuthority('reports.run') and hasAuthority('reports.download')")
+    public ReportRunRepository.ManifestBytes item(AuthenticatedUser actor, UUID id, int selectionId) {
+        var artifact = artifact(actor, id);
+        ReportRunManifest manifest;
+        try {
+            manifest = json.readValue(verifiedManifest(artifact).content(), ReportRunManifest.class);
+        } catch (JacksonException invalid) {
+            throw invalidArtifact();
+        }
+        if (!id.equals(manifest.runId())) throw invalidArtifact();
+        var item = manifest.items().stream().filter(entry -> entry.selectionId() == selectionId && entry.archivePath() != null)
+            .findFirst().orElseThrow(ReportRunService::notFound);
+        var canonicalPath = "items/" + selectionId + ".txt";
+        if (!canonicalPath.equals(item.archivePath()) || item.sizeBytes() == null || item.sha256() == null) {
+            throw invalidArtifact();
+        }
+        var content = archiveEntry(artifact, canonicalPath, 16 * 1024 * 1024);
+        if (content.length != item.sizeBytes() || !Sha256.hex(content).equals(item.sha256())) throw invalidArtifact();
+        return new ReportRunRepository.ManifestBytes(content, item.sha256());
+    }
+
+    private ReportRunRepository.ManifestBytes verifiedManifest(ExportModels.Artifact artifact) {
+        storage.ensureRetained(artifact);
+        var retained = jobs.manifest(artifact.jobId());
+        if (retained.isPresent()) {
+            var manifest = retained.get();
+            if (!Sha256.hex(manifest.content()).equals(manifest.sha256())) throw invalidArtifact();
+            return manifest;
+        }
+        // V28 comparison archives predate the separate manifest table.
+        var content = archiveEntry(artifact, "manifest.json", 1024 * 1024);
+        return new ReportRunRepository.ManifestBytes(content, Sha256.hex(content));
+    }
+
+    private byte[] archiveEntry(ExportModels.Artifact artifact, String path, int maximum) {
+        try (var archive = new ZipInputStream(storage.verifiedStream(artifact))) {
+            for (var entry = archive.getNextEntry(); entry != null; entry = archive.getNextEntry()) {
+                if (path.equals(entry.getName()) && !entry.isDirectory()) {
+                    byte[] content = archive.readNBytes(maximum + 1);
+                    if (content.length <= maximum) return content;
+                    break;
+                }
+            }
+        } catch (IOException failure) {
+            throw invalidArtifact();
+        }
+        throw invalidArtifact();
+    }
+
+    private static ApiException invalidArtifact() {
+        return new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "ARTIFACT_UNAVAILABLE",
+            "Файл не прошёл проверку целостности.");
     }
 
     private List<Selection> capture(List<Integer> devices) {
@@ -190,6 +258,7 @@ class ReportRunService {
         return new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "REPORT_INPUT_INVALID", message);
     }
 
+    record Availability(boolean comparisonEnabled) {}
     record Request(UUID profileId, LocalDate start, LocalDate endInclusive, List<Integer> deviceIds, Map<String, String> settings) {}
     record Selection(int id, Tgk01ReportRenderer.Equipment equipment) {}
     record Inputs(String referenceCommit, LocalDate start, LocalDate endInclusive, Map<String, String> settings, List<Selection> equipment) {}

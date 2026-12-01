@@ -43,6 +43,11 @@ class ReportRunController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.recent(actor));
     }
 
+    @GetMapping("/availability")
+    ResponseEntity<ReportRunService.Availability> availability() {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.availability());
+    }
+
     @GetMapping("/{id}")
     ResponseEntity<ReportRunRepository.View> get(@AuthenticationPrincipal AuthenticatedUser actor, @PathVariable UUID id) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.get(actor, id));
@@ -51,6 +56,22 @@ class ReportRunController {
     @PostMapping("/{id}/cancel")
     ResponseEntity<ReportRunRepository.View> cancel(@AuthenticationPrincipal AuthenticatedUser actor, @PathVariable UUID id) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.cancel(actor, id));
+    }
+
+    @GetMapping("/{id}/manifest")
+    ResponseEntity<byte[]> manifest(@AuthenticationPrincipal AuthenticatedUser actor, @PathVariable UUID id) {
+        var manifest = service.manifest(actor, id);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.APPLICATION_JSON)
+            .header("X-Artifact-SHA256", manifest.sha256()).body(manifest.content());
+    }
+
+    @GetMapping("/{id}/items/{selectionId}/download")
+    ResponseEntity<byte[]> item(@AuthenticationPrincipal AuthenticatedUser actor, @PathVariable UUID id,
+            @PathVariable int selectionId) {
+        var item = service.item(actor, id, selectionId);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.parseMediaType("text/plain;charset=UTF-8"))
+            .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename("tgk01-" + selectionId + ".txt").build().toString())
+            .header("X-Artifact-SHA256", item.sha256()).body(item.content());
     }
 
     @GetMapping("/{id}/download")

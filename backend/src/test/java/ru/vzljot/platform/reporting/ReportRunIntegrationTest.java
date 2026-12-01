@@ -27,7 +27,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
+import java.util.zip.ZipOutputStream;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
@@ -61,6 +63,7 @@ class ReportRunIntegrationTest {
     @Autowired ObjectMapper json;
     @Autowired WebApplicationContext context;
     @Autowired ReportRunWorker worker;
+    @Autowired ArtifactStorage storage;
     @Autowired ReportRunRepository repository;
     @MockitoBean VzljotSqlConnection source;
 
@@ -91,6 +94,8 @@ class ReportRunIntegrationTest {
             "settings", Map.of("report.contract", "FIXTURE"));
         var payload = json.writeValueAsString(input);
         var mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        mvc.perform(get(PATH + "/availability").with(owner)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.comparisonEnabled").value(true));
         var result = mvc.perform(post(PATH).with(owner).with(csrf()).header("Idempotency-Key", "same-input")
                 .contentType("application/json").content(payload))
             .andExpect(status().isAccepted()).andExpect(jsonPath("$.state").value("QUEUED"))
@@ -130,6 +135,48 @@ class ReportRunIntegrationTest {
             .isEqualTo(manifest.path("items").get(1).path("referenceFilename"));
         assertThat(manifest.path("items").get(2).path("errorCode").asText()).isEqualTo("REPORT_ITEM_UNSUPPORTED_OR_INVALID");
         assertThat(reads.get()).isEqualTo(1);
+
+        var manifestResponse = mvc.perform(get(link + "/manifest").with(owner)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.profileId").value(profile.toString())).andReturn().getResponse();
+        assertThat(manifestResponse.getContentAsByteArray()).isEqualTo(files.get("manifest.json"));
+        assertThat(manifestResponse.getHeader("X-Artifact-SHA256")).isEqualTo(Sha256.hex(files.get("manifest.json")));
+        var item = mvc.perform(get(link + "/items/11/download").with(owner)).andExpect(status().isOk()).andReturn().getResponse();
+        assertThat(item.getContentAsByteArray()).isEqualTo(files.get("items/11.txt"));
+        assertThat(item.getHeader("X-Artifact-SHA256")).isEqualTo(Sha256.hex(files.get("items/11.txt")));
+        mvc.perform(get(link + "/items/13/download").with(owner)).andExpect(status().isNotFound());
+        mvc.perform(get(link + "/items/11/download").with(other)).andExpect(status().isNotFound());
+        mvc.perform(get(link + "/manifest").with(other)).andExpect(status().isNotFound());
+        assertThatThrownBy(() -> jdbc.update("UPDATE report_run_manifest SET content=content WHERE run_id=?", id))
+            .isInstanceOf(DataAccessException.class);
+    }
+
+    @Test
+    void readsManifestFromLegacyArchiveWithoutAManifestRow() throws Exception {
+        var identity = actor("report-run-legacy");
+        var owner = ((AuthenticatedUser) identity.getPrincipal()).userId();
+        var profile = jdbc.queryForObject("SELECT id FROM report_profile WHERE code='TGK01'", UUID.class);
+        var run = repository.create(owner, profile, "legacy", "a".repeat(64), "{}", Sha256.hex("{}"), 1);
+        var claim = repository.claim().orElseThrow();
+        byte[] original = json.writeValueAsBytes(Map.of("runId", run.id(), "items", java.util.List.of()));
+        var temporary = storage.temporary(run.id(), claim.token());
+        try (var zip = new ZipOutputStream(Files.newOutputStream(temporary))) {
+            zip.putNextEntry(new ZipEntry("manifest.json"));
+            zip.write(original);
+            zip.closeEntry();
+        }
+        var artifact = storage.publishTgk01(run.id(), temporary);
+        assertThat(repository.complete(claim, "SUCCEEDED", null, null)).isTrue();
+        jdbc.update("""
+            INSERT INTO report_run_artifact(id,run_id,relative_path,filename,size_bytes,sha256,created_at,retain_until)
+            VALUES (?,?,?,?,?,?,?,?)
+            """, artifact.id(), run.id(), artifact.relativePath(), artifact.filename(), artifact.sizeBytes(), artifact.sha256(),
+            java.sql.Timestamp.from(artifact.createdAt()), java.sql.Timestamp.from(artifact.retainUntil()));
+        assertThat(repository.manifest(run.id())).isEmpty();
+        var mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        var response = mvc.perform(get(PATH + "/" + run.id() + "/manifest").with(authentication(identity)))
+            .andExpect(status().isOk()).andReturn().getResponse();
+        assertThat(response.getContentAsByteArray()).isEqualTo(original);
+        assertThat(response.getHeader("X-Artifact-SHA256")).isEqualTo(Sha256.hex(original));
     }
 
     @Test

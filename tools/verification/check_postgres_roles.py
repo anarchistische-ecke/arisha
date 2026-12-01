@@ -46,7 +46,7 @@ def main(container):
     ''', 'vzljot_migrator')
     migrations = ROOT / 'backend/src/main/resources/db/migration'
     for name in ('V26__bulk_verification_preview_jobs.sql', 'V27__tgk01_report_profile_versions.sql',
-                 'V28__tgk01_report_runs.sql'):
+                 'V28__tgk01_report_runs.sql', 'V29__tgk01_report_manifests.sql'):
         sql((migrations / name).read_text(), 'vzljot_migrator')
     sql((ROOT / 'deploy/sql/postgres-roles.sql').read_text())
     for table in ('uute_baseline_import', 'uute_baseline_import_row', 'uute_operational_command',
@@ -125,6 +125,9 @@ def main(container):
         'UPDATE public.report_run_artifact SET sha256=sha256 WHERE false',
         'DELETE FROM public.report_run_artifact WHERE false',
         'TRUNCATE public.report_run_artifact',
+        'UPDATE public.report_run_manifest SET sha256=sha256 WHERE false',
+        'DELETE FROM public.report_run_manifest WHERE false',
+        'TRUNCATE public.report_run_manifest',
     ):
         sql(statement, 'vzljot_runtime', expected=False)
     sql('UPDATE public.report_run SET state=state WHERE false', 'vzljot_runtime')
