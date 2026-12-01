@@ -21,7 +21,8 @@ _EXPECTED = {
     "ADD_ROLLBACK": ("ROLLED_BACK", (1, 2, 0)),
     "ADD_COMMIT": ("COMMITTED", (1, 2, 1)),
     "REUSE_COMMIT": ("COMMITTED", (0, 2, 1)),
-    "DEPENDENCY_BLOCKED": ("DEPENDENCY_BLOCKED", (0, 0, 0)),
+    "SCHEME_DEPENDENCY_BLOCKED": ("DEPENDENCY_BLOCKED", (0, 0, 0)),
+    "PARAMETER_DEPENDENCY_BLOCKED": ("DEPENDENCY_BLOCKED", (0, 0, 0)),
     "STALE_BLOCKED": ("STALE_BLOCKED", (0, 0, 0)),
 }
 
@@ -61,7 +62,12 @@ def validate(mode, report):
         if value != expected:
             raise ValueError("count evidence does not match expected outcome")
 
+    expected_dependencies = {
+        "SCHEME_DEPENDENCY_BLOCKED": (True, False),
+        "PARAMETER_DEPENDENCY_BLOCKED": (False, True),
+    }.get(mode, (False, False))
+
     dependencies = (report.get("dependentSchemeFound"), report.get("dependentParameterFound"))
-    if any(type(value) is not bool for value in dependencies) or any(dependencies) != (mode == "DEPENDENCY_BLOCKED"):
+    if any(type(value) is not bool for value in dependencies) or dependencies != expected_dependencies:
         raise ValueError("dependency evidence does not match the requested scenario")
     return None

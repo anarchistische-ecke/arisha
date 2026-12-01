@@ -12,7 +12,8 @@ from run_verification_rehearsal import (
 )
 
 PROBE = Path(__file__).with_name("attachment_rehearsal.sql")
-MODES = ("ADD_ROLLBACK", "ADD_COMMIT", "REUSE_COMMIT", "DEPENDENCY_BLOCKED", "STALE_BLOCKED")
+MODES = ("ADD_ROLLBACK", "ADD_COMMIT", "REUSE_COMMIT", "SCHEME_DEPENDENCY_BLOCKED",
+         "PARAMETER_DEPENDENCY_BLOCKED", "STALE_BLOCKED")
 SCENARIO = "__ARISHA_ATTACHMENT_SCENARIO__"
 
 

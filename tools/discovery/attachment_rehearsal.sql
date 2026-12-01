@@ -2,8 +2,9 @@ SET NOCOUNT ON;
 SET XACT_ABORT ON;
 SET LOCK_TIMEOUT 3000;
 
-DECLARE @Mode varchar(24) = '__ARISHA_ATTACHMENT_SCENARIO__';
-IF @Mode NOT IN ('ADD_ROLLBACK', 'ADD_COMMIT', 'REUSE_COMMIT', 'DEPENDENCY_BLOCKED', 'STALE_BLOCKED')
+DECLARE @Mode varchar(32) = '__ARISHA_ATTACHMENT_SCENARIO__';
+IF @Mode NOT IN ('ADD_ROLLBACK', 'ADD_COMMIT', 'REUSE_COMMIT',
+                 'SCHEME_DEPENDENCY_BLOCKED', 'PARAMETER_DEPENDENCY_BLOCKED', 'STALE_BLOCKED')
     THROW 51100, 'Unexpected attachment scenario.', 1;
 IF DB_NAME() <> N'VzljotVerificationRehearsal'
  OR DATABASEPROPERTYEX(DB_NAME(), 'Updateability') <> 'READ_WRITE'
@@ -21,11 +22,22 @@ DECLARE @OtherVerified bit, @SchemesVerified bit, @ParamsVerified bit, @NodesVer
 DECLARE @Outcome varchar(24);
 DECLARE @SchemeReference bit=0, @ParameterReference bit=0;
 
-IF @Mode='DEPENDENCY_BLOCKED'
-    SELECT TOP (1) @Device = link.EquipId FROM dbo.NodeEquip link
-    WHERE EXISTS (SELECT 1 FROM dbo.MeasureScheme s WHERE s.NodeEquipId=link.Id)
-       OR EXISTS (SELECT 1 FROM dbo.MeasureSchemeParam p WHERE p.NodeEquipId=link.Id)
-    ORDER BY link.Id;
+DECLARE @DependencyFixture bit=CASE WHEN @Mode IN ('SCHEME_DEPENDENCY_BLOCKED', 'PARAMETER_DEPENDENCY_BLOCKED')
+                                    THEN 1 ELSE 0 END;
+IF @DependencyFixture=1
+    SELECT TOP (1) @Device = candidate.EquipId
+    FROM dbo.NodeEquip candidate
+    CROSS APPLY (SELECT
+        CASE WHEN EXISTS (SELECT 1 FROM dbo.NodeEquip link
+            JOIN dbo.MeasureScheme s ON s.NodeEquipId=link.Id WHERE link.EquipId=candidate.EquipId)
+            THEN 1 ELSE 0 END AS HasScheme,
+        CASE WHEN EXISTS (SELECT 1 FROM dbo.NodeEquip link
+            JOIN dbo.MeasureSchemeParam p ON p.NodeEquipId=link.Id WHERE link.EquipId=candidate.EquipId)
+            THEN 1 ELSE 0 END AS HasParameter
+    ) dependency
+    WHERE (dependency.HasScheme=1 AND dependency.HasParameter=0 AND @Mode='SCHEME_DEPENDENCY_BLOCKED')
+       OR (dependency.HasScheme=0 AND dependency.HasParameter=1 AND @Mode='PARAMETER_DEPENDENCY_BLOCKED')
+    ORDER BY candidate.Id;
 ELSE
     SELECT TOP (1) @Device = e.Id FROM dbo.Equip e
     WHERE (SELECT COUNT(*) FROM dbo.NodeEquip link WHERE link.EquipId=e.Id)<=1
@@ -38,7 +50,7 @@ ELSE
 IF @Device IS NULL THROW 51102, 'Expected eligible attachment fixture equipment.', 1;
 
 -- Seed superseded links on the disposable copy only. No scheme or node is created.
-IF @Mode<>'DEPENDENCY_BLOCKED'
+IF @DependencyFixture=0
 BEGIN
     SET @InitialCount=(SELECT COUNT(*) FROM dbo.NodeEquip WHERE EquipId=@Device);
     INSERT dbo.NodeEquip (NodeId,EquipId)

@@ -10,7 +10,8 @@ def report(mode, outcome, inserted, removed, destinations):
         "schemesPreserved": True, "parametersPreserved": True, "nodesPreserved": True,
         "verifiedAfterTransaction": True, "leastPrivilegeVerified": True,
         "targetIdentityPreserved": True, "deviceStateVerified": True,
-        "dependentSchemeFound": mode == "DEPENDENCY_BLOCKED", "dependentParameterFound": False,
+        "dependentSchemeFound": mode == "SCHEME_DEPENDENCY_BLOCKED",
+        "dependentParameterFound": mode == "PARAMETER_DEPENDENCY_BLOCKED",
     }
 
 
@@ -20,7 +21,8 @@ class AttachmentRehearsalEvidenceTest(unittest.TestCase):
             ("ADD_ROLLBACK", "ROLLED_BACK", 1, 2, 0),
             ("ADD_COMMIT", "COMMITTED", 1, 2, 1),
             ("REUSE_COMMIT", "COMMITTED", 0, 2, 1),
-            ("DEPENDENCY_BLOCKED", "DEPENDENCY_BLOCKED", 0, 0, 0),
+            ("SCHEME_DEPENDENCY_BLOCKED", "DEPENDENCY_BLOCKED", 0, 0, 0),
+            ("PARAMETER_DEPENDENCY_BLOCKED", "DEPENDENCY_BLOCKED", 0, 0, 0),
             ("STALE_BLOCKED", "STALE_BLOCKED", 0, 0, 0),
         ):
             with self.subTest(mode=spec[0]):
@@ -43,3 +45,19 @@ class AttachmentRehearsalEvidenceTest(unittest.TestCase):
                         validate("ADD_ROLLBACK", {**result, field: 1})
         with self.assertRaises(ValueError):
             validate("UNKNOWN", result)
+
+    def test_dependency_evidence_requires_the_requested_reference_in_isolation(self):
+        for mode, scheme, parameter in (
+            ("SCHEME_DEPENDENCY_BLOCKED", True, False),
+            ("PARAMETER_DEPENDENCY_BLOCKED", False, True),
+        ):
+            result = report(mode, "DEPENDENCY_BLOCKED", 0, 0, 0)
+            validate(mode, result)
+            for wrong in (
+                {"dependentSchemeFound": not scheme, "dependentParameterFound": not parameter},
+                {"dependentSchemeFound": True, "dependentParameterFound": True},
+                {"dependentSchemeFound": False, "dependentParameterFound": False},
+                {"dependentParameterFound": int(parameter)},
+            ):
+                with self.subTest(mode=mode, wrong=wrong), self.assertRaises(ValueError):
+                    validate(mode, {**result, **wrong})
