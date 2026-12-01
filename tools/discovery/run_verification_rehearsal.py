@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise guarded date updates on a disposable clone of the retained discovery volume."""
 import argparse
+from contextlib import contextmanager
 from datetime import timedelta
 import hashlib
 import json
@@ -71,7 +72,7 @@ def read_json(result, label, output):
     return json.loads(require(result, label + ' failed', output/(label + '.log')).replace('\n', '').strip())
 
 
-def provision(container, output):
+def prepare_database(container, output):
     require(sql(container, 'master', f"""
 SET NOCOUNT ON;
 IF DB_ID(N'{SOURCE_DATABASE}') IS NULL
@@ -84,6 +85,13 @@ ALTER DATABASE [{SOURCE_DATABASE}] MODIFY NAME = [{CLONE_DATABASE}];
     require(sql(container, CLONE_DATABASE, """
 SET NOCOUNT ON;
 EXEC sys.sp_addextendedproperty @name=N'ArishaDisposableVerification', @value=N'isolated-copy-v1';
+"""), 'Cannot mark the disposable database', output/'marker.log')
+
+
+def provision(container, output):
+    prepare_database(container, output)
+    require(sql(container, CLONE_DATABASE, """
+SET NOCOUNT ON;
 CREATE USER [arisha_verification_fixture] WITHOUT LOGIN;
 GRANT SELECT ON OBJECT::dbo.Equip
     (Id,RowVersion,TimeLastChecking,TimeNextChecking,TimeLastEditUtc,UserIdLastEdit) TO [arisha_verification_fixture];
@@ -107,10 +115,10 @@ def validate(rollback, commit):
             raise ValueError('Incomplete transaction evidence')
 
 
-def rehearse(output):
+@contextmanager
+def disposable_clone(output, prefix='arisha-verification'):
     original, password = inspect_source()
-    probe = PROBE.read_text()
-    clone = 'arisha-verification-' + uuid.uuid4().hex[:12]
+    clone = prefix + '-' + uuid.uuid4().hex[:12]
     copier = clone + '-copy'
     created = False
     try:
@@ -143,6 +151,18 @@ def rehearse(output):
                 raise RuntimeError('Disposable server did not become ready')
             time.sleep(1)
 
+        yield clone
+        inspect_source()
+    finally:
+        if created:
+            docker('rm', '-f', copier, clone)
+            require(docker('volume', 'rm', clone), 'Disposable SQL storage cleanup failed')
+
+
+
+def rehearse(output):
+    probe = PROBE.read_text()
+    with disposable_clone(output) as clone:
         metadata = provision(clone, output)
         if not metadata.get('equipEditSha256'):
             raise ValueError('Expected the vendor EquipEdit trigger')
@@ -169,17 +189,12 @@ def rehearse(output):
         if (not comparison['markerChanged'] or not comparison['markerIsEdit'] or not comparison['nextAtMidnight']
                 or comparison['lastVerificationRule'] not in ('MOVED_PREVIOUS_NEXT', 'MATCHES_BOTH')):
             raise ValueError('Read-only pair disagrees with the disposable verification update')
-        inspect_source()
         return {'kind': 'VZLJOT_VERIFICATION_DISPOSABLE_RESTORE', 'productionWriteApproved': False,
                 'originalBackupSha256': BACKUP_SHA256, 'originalDiscoveryStopped': True,
                 'network': 'none', 'sqlServerImage': IMAGE, 'metadata': metadata,
                 'probeSha256': hashlib.sha256(probe.encode()).hexdigest(),
                 'observationSha256': hashlib.sha256(observation.encode()).hexdigest(),
                 'rollback': rollback, 'commit': commit, 'readOnlyObservationComparison': comparison}
-    finally:
-        if created:
-            docker('rm', '-f', copier, clone)
-            require(docker('volume', 'rm', clone), 'Disposable SQL storage cleanup failed')
 
 
 def main():

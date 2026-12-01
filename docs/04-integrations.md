@@ -164,6 +164,11 @@ No address, node, or metering scheme is created as a side effect. Directly
 deleting a `NodeEquip` row is initially disabled because its delete trigger can
 delete linked `MeasureScheme` rows.
 
+The [disposable attachment rehearsal](discovery/attachment-rehearsal.md)
+exercises the guarded transaction under attachment-only mutation grants.
+It verifies the destination identity and protects unrelated attachments,
+schemes, scheme parameters and nodes.
+
 ### 3.4 Device edit semantics
 
 The backend validates a field against the capability matrix. Fields that are
