@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "kind": "TGK01_CYCLE_INPUT",
+  "context": {
+    "periodFrom": "2000-01-01",
+    "periodTo": "2000-01-31",
+    "timeZone": "Europe/Moscow",
+    "sourceSnapshotSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "referenceBuildSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "referenceLogSha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "referenceCommit": "22e9b4c80c78a8ccfb68062248d5013ed7f25823",
+    "candidateRunId": "f28fc374-ba4d-4c43-a6d2-7347f5c68ea8",
+    "candidateProfileId": "3bb0ef01-d49b-4692-90c5-1c17784c07db",
+    "candidateInputsSha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "candidateZipSha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+  },
+  "referenceSettings": {
+    "report.contract": "SYNTHETIC"
+  },
+  "items": [
+    {
+      "selectionId": 1,
+      "externalDeviceId": 11,
+      "referenceFilename": "shared.txt",
+      "scheme": "SI-1",
+      "referenceOutcome": "FILE",
+      "referencePath": "device-1/shared.txt",
+      "referenceSha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+    },
+    {
+      "selectionId": 2,
+      "externalDeviceId": 12,
+      "referenceFilename": "shared.txt",
+      "scheme": "SI-4",
+      "referenceOutcome": "FILE",
+      "referencePath": "device-2/shared.txt",
+      "referenceSha256": "1111111111111111111111111111111111111111111111111111111111111111"
+    },
+    {
+      "selectionId": 3,
+      "externalDeviceId": 13,
+      "referenceFilename": "unsupported.txt",
+      "scheme": "SI-5",
+      "referenceOutcome": "ERROR",
+      "candidateErrorCode": "REPORT_ITEM_UNSUPPORTED_OR_INVALID"
+    }
+  ]
+}

@@ -67,13 +67,12 @@ query, formatting and deployed-build compatibility.
 
 ## Comparison and acceptance
 
-Use the existing `compare_reports.py` for individual pairs and
-`compare_report_runs.py` with the declared expected run manifest for complete runs.
-Keep manifests outside flat report directories. The tools check missing/unexpected
-files, exact names/bytes, BOM/encoding, CRLF, headers and row/cell differences.
-Declare intentional differences explicitly; do not normalize bytes until tests pass.
+Use [TGK01 cycle evidence](../tgk01-cycle-evidence.md) to compare the
+original Arisha ZIP with the declared reference outputs. The comparison
+checks the expected helper rows, outcomes, file names and bytes before
+reporting equality. Use `compare_reports.py` for a single pair or
+`compare_report_runs.py` for an older pair of flat report directories.
 
-Phase 0 needs trusted baseline inputs/outputs and approved reference scope. The
-new application generator and two full production-cycle comparisons remain later
-delivery work. Matching two copies of the same reference output is not candidate
-implementation parity.
+Phase 0 needs trusted baseline inputs and outputs with approved reference
+scope. Two full production cycles still require independent confirmation
+that both generators read the same source state.
