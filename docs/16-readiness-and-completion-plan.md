@@ -302,8 +302,21 @@ Source `152920f` passed Java 21 gate
 skips, PostgreSQL runtime-role checks, 172 discovery tests, 379 operator
 tests, 53 Sheet reader and reconciliation tests, 161 frontend tests and
 23 Chromium workflows.
-Source confirmation still requires installed-client edit metadata evidence
-and approval of the write path.
+A default-off confirmation API now checks the prepared plan against the
+current inventory again and requires an approved write contract for its
+installations. It consumes a one-use reauthentication proof for the plan
+in the same PostgreSQL transaction that records the immutable receipt.
+Owner retries return the existing receipt. A synthetic permitted deployment
+verified wrong-hash and stale-plan refusal, proof consumption, replay and
+ownership. The packaged application's default configuration rejected
+confirmation in Chromium. Source `ae6ba6e` passed Java 21 gate
+`20261201T114805Z-bigwork-verify-5bb36051303d` with 508 backend tests and zero skips,
+PostgreSQL runtime-role checks, 172 discovery tests, 379 operator tests,
+53 Sheet reader and reconciliation tests, 161 frontend tests and
+23 Chromium workflows.
+The active runtime has no approved write adapter. Installed-client edit
+metadata evidence, approval of the write path, source execution,
+interrupted-command recovery and staff confirmation controls remain open.
 
 The Reports workspace now previews the next three TGK01 schedule dates
 and previous complete reporting months. The API restricts access to
@@ -731,7 +744,7 @@ inferred, and wider channel/time/report semantics still need review.
 | 4 — Accept Phase 1 | Narrow pilot numerical/browser/restart/failure checks passed; isolated two-times-source-size device, address and node inventory/detail load passed the two-second p95 target with 25 authenticated accounts | Reviewed scoped source reconciliation and representative business distributions; all Phase 1 exit criteria and owner acceptance. Current Linux synthetic UUTE/31-day/concurrent-export performance passes; source semantics and acceptance remain separate. |
 | 5 — Operational workflows | V20 is live with versioned manual operational profiles, controlled dictionaries, structured issues, comments/work logs, assignment, exact transitions, draft/conflict recovery, unified History, global search and read-only register/card summaries. Complete gate, representative warm load, populated upgrade/fallback, live deployment and archived V20 recovery pass. Transactional outbox remains disabled until a real consumer exists | Reviewed historical OPS/issue normalization, staff acceptance, real outbox consumers and alert delivery. |
 | 6 — Google Sheets coexistence | Original field map, reviewed baseline import and source retention. The staged journal supports audited decisions. Read-only reconciliation includes protected fields and evidence from the published reading pilot. The metadata audit checks workbook protections. A Linux cron rehearsal verified scheduled reporting and failure recovery with synthetic data. | Run the audit and exercise ordinary-editor access, capture, intake, review, decisions and scheduled reconciliation in a copied Google workbook. Verify wider reading coverage, no-loop recovery and a scoped two-way pilot. |
-| 7 — Guarded device changes | Saved bulk preview, immutable execution plans and disposable verification-date rehearsal with stale guards, rollback and commit readback | Installed-client edit metadata evidence, approved source write path, reauthenticated confirmation, recovery of interrupted commands and safe reassignment. |
+| 7 — Guarded device changes | Saved bulk preview, immutable execution plans, default-off reauthenticated confirmation receipts and disposable verification-date rehearsal with stale guards, rollback and commit readback | Installed-client edit metadata evidence, approved source adapter, staff confirmation controls, per-device execution, recovery of interrupted commands and safe reassignment. |
 | 8 — Reporting and handover | Export jobs, offline report comparison, durable CSV/XLSX previews with original-file download, TGK01 schedule preview, immutable report profiles, the staff workspace for opt-in manual and scheduled comparisons with verified downloads, and native ZIP cycle comparison | Effective TGK01 configuration, production schedule acceptance, confirmed bulk verification execution, two reporting cycles of parity, monitoring/manuals/support ownership and departmental UAT. |
 
 ## Current-source evidence
