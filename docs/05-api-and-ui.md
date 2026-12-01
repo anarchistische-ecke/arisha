@@ -552,8 +552,11 @@ The device inspector currently supports the read-only steps. The
 `device.reassign` and CSRF. Submit the reviewed destination UUTE ID,
 effective time and reason. It returns retained and superseded attachments,
 the proposed destination, and blocking schemes in the PostgreSQL snapshot.
-The snapshot omits scheme-parameter references, so changes that have no known
-blocker still require source review. The preview has confirmation disabled.
+The snapshot omits scheme-parameter references. With approved source review
+enabled, Arisha compares all attached source IDs and node IDs with the
+snapshot, then shows any scheme or parameter references on superseded links.
+A failed read or changed attachment set requires another review. Confirmation
+remains disabled even when dependencies have been checked.
 
 There is no optimistic UI update for Vzljot-owned state.
 

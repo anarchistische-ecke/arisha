@@ -3560,9 +3560,13 @@ export interface components {
                 name: string;
             }[];
             /** @enum {string} */
-            state: "NO_CHANGE" | "SNAPSHOT_INCONSISTENT" | "BLOCKED_BY_SCHEME" | "SOURCE_REVIEW_REQUIRED";
+            state: "NO_CHANGE" | "SNAPSHOT_INCONSISTENT" | "BLOCKED_BY_SCHEME" | "SOURCE_REVIEW_REQUIRED" | "SOURCE_CHANGED" | "SOURCE_INCONSISTENT" | "BLOCKED_BY_PARAMETER" | "SOURCE_DEPENDENCIES_CHECKED";
             /** @enum {string} */
-            parameterEvidence: "NOT_IN_SNAPSHOT";
+            parameterEvidence: "NOT_IN_SNAPSHOT" | "SOURCE_UNAVAILABLE" | "SOURCE_MISMATCH" | "SOURCE_VERIFIED";
+            /** Format: date-time */
+            sourceCheckedAt: string | null;
+            blockingSourceSchemeLinks: components["schemas"]["ReassignmentLink"][];
+            blockingParameterLinks: components["schemas"]["ReassignmentLink"][];
             /** @enum {boolean} */
             confirmationAvailable: false;
         };

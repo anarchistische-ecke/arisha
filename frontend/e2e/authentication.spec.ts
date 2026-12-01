@@ -236,6 +236,16 @@ test.describe.serial('real backend authentication', () => {
     await expect(preview.getByText('Сохраняемая привязка NodeEquip 902.')).toBeVisible()
     await expect(preview.getByText(/NodeEquip 904/)).toBeVisible()
     await expect(preview.getByText(/Применение переназначения отключено/)).toBeVisible()
+    await page.route(`**/api/v1/devices/${id}/reassignment-preview`, async route => {
+      const response = await route.fetch()
+      const evidence = await response.json()
+      await route.fulfill({ response, json: { ...evidence, state: 'BLOCKED_BY_PARAMETER',
+        parameterEvidence: 'SOURCE_VERIFIED', sourceCheckedAt: '2026-12-01T12:00:00Z',
+        blockingParameterLinks: evidence.removedAttachments } })
+    })
+    await preview.getByRole('button', { name: 'Сформировать предварительный просмотр' }).click()
+    await expect(preview.getByRole('status')).toHaveText('Удаление прежней привязки заблокировано параметром схемы.')
+    await expect(preview.getByText('Параметры схем во Взлёт ссылаются на NodeEquip 904.')).toBeVisible()
     expect(await (await page.request.get('/api/v1/devices/' + id)).json()).toEqual(before)
   })
 

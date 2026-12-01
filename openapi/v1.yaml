@@ -4512,7 +4512,7 @@ components:
       type: object
       required: [deviceId, externalDeviceId, deviceObservedAt, destination, effectiveAt, reason,
         currentAttachments, retainedAttachment, addsDestination, removedAttachments, blockingSchemes,
-        state, parameterEvidence, confirmationAvailable]
+        state, parameterEvidence, sourceCheckedAt, blockingSourceSchemeLinks, blockingParameterLinks, confirmationAvailable]
       properties:
         deviceId: { type: string, format: uuid }
         externalDeviceId: { type: integer }
@@ -4554,8 +4554,18 @@ components:
               externalSchemeId: { type: integer }
               schemeNodeId: { type: string, format: uuid }
               name: { type: string }
-        state: { type: string, enum: [NO_CHANGE, SNAPSHOT_INCONSISTENT, BLOCKED_BY_SCHEME, SOURCE_REVIEW_REQUIRED] }
-        parameterEvidence: { type: string, enum: [NOT_IN_SNAPSHOT] }
+        state: { type: string, enum: [NO_CHANGE, SNAPSHOT_INCONSISTENT, BLOCKED_BY_SCHEME, SOURCE_REVIEW_REQUIRED,
+            SOURCE_CHANGED, SOURCE_INCONSISTENT, BLOCKED_BY_PARAMETER, SOURCE_DEPENDENCIES_CHECKED] }
+        parameterEvidence: { type: string, enum: [NOT_IN_SNAPSHOT, SOURCE_UNAVAILABLE, SOURCE_MISMATCH, SOURCE_VERIFIED] }
+        sourceCheckedAt: { type: [string, 'null'], format: date-time }
+        blockingSourceSchemeLinks:
+          type: array
+          maxItems: 500
+          items: { $ref: '#/components/schemas/ReassignmentLink' }
+        blockingParameterLinks:
+          type: array
+          maxItems: 500
+          items: { $ref: '#/components/schemas/ReassignmentLink' }
         confirmationAvailable: { type: boolean, enum: [false] }
     DeviceLocation:
       type: object

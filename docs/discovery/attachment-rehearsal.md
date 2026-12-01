@@ -34,3 +34,28 @@ Production reassignment requires reviewed destination bindings, an approved
 adapter, repeats against the installed schema and grants, and integration
 with command reconciliation, snapshot refresh and audit. The rehearsal
 exercises SQL Server behavior on the disposable copy.
+
+## Source dependency read
+
+The application query reads one statement snapshot from SQL Server and
+returns one row for each current attachment. It checks whether the device
+and destination still exist and reports scheme and parameter references by
+attachment. Arisha compares the exact source attachment and node pairs with
+its local snapshot before showing source results.
+
+```sh
+python3 tools/discovery/run_reassignment_dependency_read.py \
+  artifacts/verification/vzljot-attachment-source-read-new
+```
+
+The runner uses the application SQL on the isolated restore with column-level
+SELECT grants. It exercises scheme-only and parameter-only references,
+multiple attachments, an unattached device and a missing destination. The
+evidence contains counts, verification flags and the application query hash.
+
+`VZLJOT_REASSIGN_SOURCE_REVIEW_ENABLED` defaults to false. Production source
+review also requires the inventory permit for the same installation and
+approval for the source principal to read the query's columns, including
+`MeasureSchemeParam.NodeEquipId`. This check supplies preview evidence.
+Production reassignment remains disabled pending adapter approval and
+command reconciliation.

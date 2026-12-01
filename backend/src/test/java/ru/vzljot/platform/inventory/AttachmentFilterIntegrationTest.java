@@ -1,6 +1,7 @@
 package ru.vzljot.platform.inventory;
 
 import static org.assertj.core.api.Assertions.*;
+import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -8,19 +9,26 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import ru.vzljot.platform.common.ApiException;
 
 @SpringBootTest(properties = {"app.exports.worker-enabled=false", "app.bootstrap-admin.enabled=false",
         "spring.flyway.locations=classpath:db/migration,classpath:db/devmigration"})
@@ -33,6 +41,7 @@ class AttachmentFilterIntegrationTest {
     @Autowired InventoryService service;
     @Autowired JdbcTemplate jdbc;
     @Autowired WebApplicationContext context;
+    @MockitoBean ReassignmentDependencySource dependencySource;
 
     @DynamicPropertySource static void properties(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.url", () -> System.getenv("TEST_POSTGRES_URL") + "?currentSchema=" + SCHEMA);
@@ -92,6 +101,10 @@ class AttachmentFilterIntegrationTest {
             {"destinationId":"70000000-0000-0000-0000-000000000001",
               "effectiveAt":"2026-12-01T12:00:00Z","reason":"Reviewed destination"}
             """;
+        when(dependencySource.inspect(UUID.fromString("10000000-0000-0000-0000-000000000001"), 1102, 501))
+            .thenThrow(new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "FIXTURE_OFFLINE", "Offline fixture"));
+        when(dependencySource.inspect(UUID.fromString("10000000-0000-0000-0000-000000000001"), 1104, 501))
+            .thenThrow(new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "FIXTURE_OFFLINE", "Offline fixture"));
         var manager = user("manager").authorities(new SimpleGrantedAuthority("device.reassign"));
         mvc.perform(post(route).with(csrf()).contentType("application/json").content(body))
             .andExpect(status().isForbidden());
@@ -104,7 +117,7 @@ class AttachmentFilterIntegrationTest {
             .andExpect(jsonPath("$.retainedAttachment.externalLinkId").value(902))
             .andExpect(jsonPath("$.removedAttachments[0].externalLinkId").value(904))
             .andExpect(jsonPath("$.addsDestination").value(false))
-            .andExpect(jsonPath("$.parameterEvidence").value("NOT_IN_SNAPSHOT"))
+            .andExpect(jsonPath("$.parameterEvidence").value("SOURCE_UNAVAILABLE"))
             .andExpect(jsonPath("$.confirmationAvailable").value(false));
 
         jdbc.update("UPDATE vz_measure_scheme_ref SET external_node_equip_id=904 WHERE external_measure_scheme_id=802");
@@ -128,6 +141,48 @@ class AttachmentFilterIntegrationTest {
             .andExpect(jsonPath("$.removedAttachments.length()").value(0));
         assertThat(jdbc.queryForObject("SELECT count(*) FROM vz_node_equip_ref WHERE device_id=? AND active",
             Integer.class, UUID.fromString(device))).isEqualTo(2);
+    }
+
+    @Test void reassignmentSourceReviewFindsParametersAndRefusesChangedAttachments() throws Exception {
+        var mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        var installation = UUID.fromString("10000000-0000-0000-0000-000000000001");
+        var checked = Instant.parse("2026-12-01T12:00:00Z");
+        var retained = new ReassignmentDependencySource.Link(902, 501, false, false, false);
+        var parameter = new ReassignmentDependencySource.Link(904, 502, false, true, false);
+        var clear = new ReassignmentDependencySource.Link(904, 502, false, false, false);
+        when(dependencySource.inspect(installation, 1102, 501)).thenReturn(
+            new ReassignmentDependencySource.Evidence(true, List.of(retained, parameter), checked),
+            new ReassignmentDependencySource.Evidence(true, List.of(retained), checked),
+            new ReassignmentDependencySource.Evidence(true, List.of(retained, clear), checked),
+            new ReassignmentDependencySource.Evidence(true,
+                List.of(retained, new ReassignmentDependencySource.Link(904, 502, true, false, true)), checked),
+            new ReassignmentDependencySource.Evidence(true,
+                List.of(retained, new ReassignmentDependencySource.Link(904, 502, true, false, false)), checked));
+        String route = "/api/v1/devices/50000000-0000-0000-0000-000000000002/reassignment-preview";
+        String body = """
+            {"destinationId":"70000000-0000-0000-0000-000000000001",
+              "effectiveAt":"2026-12-01T12:00:00Z","reason":"Reviewed destination"}
+            """;
+        var manager = user("manager").authorities(new SimpleGrantedAuthority("device.reassign"));
+        Supplier<MockHttpServletRequestBuilder> request = () ->
+            post(route).with(manager).with(csrf()).contentType("application/json").content(body);
+        mvc.perform(request.get()).andExpect(status().isOk())
+            .andExpect(jsonPath("$.state").value("BLOCKED_BY_PARAMETER"))
+            .andExpect(jsonPath("$.sourceCheckedAt").value(checked.toString()))
+            .andExpect(jsonPath("$.blockingParameterLinks[0].externalLinkId").value(904))
+            .andExpect(jsonPath("$.confirmationAvailable").value(false));
+        mvc.perform(request.get()).andExpect(status().isOk())
+            .andExpect(jsonPath("$.state").value("SOURCE_CHANGED"))
+            .andExpect(jsonPath("$.parameterEvidence").value("SOURCE_MISMATCH"));
+        mvc.perform(request.get()).andExpect(status().isOk())
+            .andExpect(jsonPath("$.state").value("SOURCE_DEPENDENCIES_CHECKED"))
+            .andExpect(jsonPath("$.parameterEvidence").value("SOURCE_VERIFIED"))
+            .andExpect(jsonPath("$.confirmationAvailable").value(false));
+        mvc.perform(request.get()).andExpect(status().isOk())
+            .andExpect(jsonPath("$.state").value("SOURCE_INCONSISTENT"));
+        mvc.perform(request.get()).andExpect(status().isOk())
+            .andExpect(jsonPath("$.state").value("BLOCKED_BY_SCHEME"))
+            .andExpect(jsonPath("$.blockingSourceSchemeLinks[0].externalLinkId").value(904));
     }
 
     private java.util.List<UUID> collectDeviceIds(String direction) {

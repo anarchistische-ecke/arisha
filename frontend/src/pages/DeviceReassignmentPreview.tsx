@@ -11,6 +11,10 @@ const stateText: Record<Preview['state'], string> = {
   BLOCKED_BY_SCHEME: 'Удаление прежней привязки заблокировано связанной схемой.',
   SNAPSHOT_INCONSISTENT: 'Узел привязки и связанной схемы различаются. Проверьте снимок реестра.',
   SOURCE_REVIEW_REQUIRED: 'Перед переназначением требуется проверка зависимостей во Взлёт.',
+  SOURCE_CHANGED: 'Привязки или назначение во Взлёт изменились. Обновите реестр.',
+  SOURCE_INCONSISTENT: 'В источнике различаются узлы привязки и связанной схемы.',
+  BLOCKED_BY_PARAMETER: 'Удаление прежней привязки заблокировано параметром схемы.',
+  SOURCE_DEPENDENCIES_CHECKED: 'В источнике проверены зависимости для удаляемых привязок.',
 }
 
 export default function DeviceReassignmentPreview({ deviceId }: { deviceId: string }) {
@@ -135,7 +139,12 @@ export default function DeviceReassignmentPreview({ deviceId }: { deviceId: stri
         <p>Схемы, блокирующие переназначение</p>
         <ul>{preview.blockingSchemes.map(scheme => <li key={scheme.schemeId}>{scheme.name} · MeasureScheme {scheme.externalSchemeId}</li>)}</ul>
       </>}
-      <p>Параметры схем проверяются по источнику Взлёт. Применение переназначения отключено.</p>
+      {preview.blockingSourceSchemeLinks.length > 0 && <p>Схемы во Взлёт ссылаются на NodeEquip {preview.blockingSourceSchemeLinks.map(link => link.externalLinkId).join(', ')}.</p>}
+      {preview.blockingParameterLinks.length > 0 && <p>Параметры схем во Взлёт ссылаются на NodeEquip {preview.blockingParameterLinks.map(link => link.externalLinkId).join(', ')}.</p>}
+      {preview.sourceCheckedAt && <p>Источник проверен {healthTime(preview.sourceCheckedAt)}.</p>}
+      {preview.parameterEvidence === 'SOURCE_UNAVAILABLE' && <p>Сейчас недоступна проверка источника Взлёт.</p>}
+      {preview.parameterEvidence === 'NOT_IN_SNAPSHOT' && <p>Для проверки параметров схем нужен источник Взлёт.</p>}
+      <p>Применение переназначения отключено.</p>
     </div>}
   </section>
 }

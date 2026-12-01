@@ -40,6 +40,9 @@ final class ReassignmentPreviewRules {
         return !reference.linkNodeId().equals(reference.schemeNodeId());
     }
 
-    enum State { SNAPSHOT_INCONSISTENT, BLOCKED_BY_SCHEME, NO_CHANGE, SOURCE_REVIEW_REQUIRED }
+    enum State {
+        SNAPSHOT_INCONSISTENT, BLOCKED_BY_SCHEME, NO_CHANGE, SOURCE_REVIEW_REQUIRED,
+        SOURCE_CHANGED, SOURCE_INCONSISTENT, BLOCKED_BY_PARAMETER, SOURCE_DEPENDENCIES_CHECKED
+    }
     record Result(Link retained, List<Link> removals, List<SchemeReference> blockers, State state) {}
 }

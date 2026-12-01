@@ -3,26 +3,37 @@ package ru.vzljot.platform.inventory;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.UUID;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Isolation;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 import ru.vzljot.platform.common.ApiException;
 
 @Service
 class ReassignmentPreviewService {
     private static final int MAX_ROWS = 500;
     private final JdbcTemplate jdbc;
+    private final TransactionTemplate snapshots;
+    private final ObjectProvider<ReassignmentDependencySource> sources;
 
-    ReassignmentPreviewService(JdbcTemplate jdbc) {
+    ReassignmentPreviewService(JdbcTemplate jdbc, PlatformTransactionManager transactions,
+            ObjectProvider<ReassignmentDependencySource> sources) {
         this.jdbc = jdbc;
+        this.sources = sources;
+        snapshots = new TransactionTemplate(transactions);
+        snapshots.setReadOnly(true);
+        snapshots.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
     }
 
     @PreAuthorize("hasAuthority('device.reassign')")
-    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Preview preview(UUID deviceId, Request request) {
         if (request == null || request.destinationId() == null || request.effectiveAt() == null
                 || request.reason() == null || request.reason().isBlank() || request.reason().length() > 500
@@ -31,6 +42,11 @@ class ReassignmentPreviewService {
                 "Выберите УУТЭ, время и причину переназначения.");
         }
 
+        var snapshot = snapshots.execute(status -> snapshot(deviceId, request));
+        return inspectSource(snapshot);
+    }
+
+    private Snapshot snapshot(UUID deviceId, Request request) {
         var device = jdbc.query("""
             SELECT installation_id,external_device_id,observed_at FROM vz_device_ref
             WHERE id=? AND active
@@ -87,9 +103,44 @@ class ReassignmentPreviewService {
         } catch (IllegalArgumentException inconsistent) {
             throw inconsistentSnapshot();
         }
-        return new Preview(deviceId, device.sourceId(), device.observedAt(), destination, request.effectiveAt(),
+        var preview = new Preview(deviceId, device.sourceId(), device.observedAt(), destination, request.effectiveAt(),
             request.reason().strip(), current, plan.retained(), plan.retained() == null, plan.removals(), plan.blockers(),
-            plan.state(), "NOT_IN_SNAPSHOT", false);
+            plan.state(), ParameterEvidence.NOT_IN_SNAPSHOT, null, List.of(), List.of(), false);
+        return new Snapshot(device.installationId(), preview);
+    }
+
+    private Preview inspectSource(Snapshot snapshot) {
+        var preview = snapshot.preview();
+        if (preview.state() != ReassignmentPreviewRules.State.SOURCE_REVIEW_REQUIRED) return preview;
+        var source = sources.getIfUnique();
+        if (source == null) return preview;
+        ReassignmentDependencySource.Evidence result;
+        try {
+            result = source.inspect(snapshot.installationId(), preview.externalDeviceId(), preview.destination().externalNodeId());
+        } catch (ApiException unavailable) {
+            return preview.withSource(preview.state(), ParameterEvidence.SOURCE_UNAVAILABLE, null, List.of(), List.of());
+        }
+        Map<Integer, ReassignmentDependencySource.Link> byId = result.links().stream()
+            .collect(Collectors.toMap(ReassignmentDependencySource.Link::attachmentId, Function.identity()));
+        if (!result.targetExists() || byId.size() != preview.currentAttachments().size()
+                || preview.currentAttachments().stream().anyMatch(link -> {
+                    var observed = byId.get(link.externalLinkId());
+                    return observed == null || observed.nodeId() != link.externalNodeId();
+                })) {
+            return preview.withSource(ReassignmentPreviewRules.State.SOURCE_CHANGED, ParameterEvidence.SOURCE_MISMATCH,
+                result.checkedAt(), List.of(), List.of());
+        }
+        var schemes = preview.removedAttachments().stream().filter(link -> byId.get(link.externalLinkId()).schemeReference()).toList();
+        var parameters = preview.removedAttachments().stream().filter(link -> byId.get(link.externalLinkId()).parameterReference()).toList();
+        var state = ReassignmentPreviewRules.State.SOURCE_DEPENDENCIES_CHECKED;
+        if (result.links().stream().anyMatch(ReassignmentDependencySource.Link::inconsistentSchemeNode)) {
+            state = ReassignmentPreviewRules.State.SOURCE_INCONSISTENT;
+        } else if (!schemes.isEmpty()) {
+            state = ReassignmentPreviewRules.State.BLOCKED_BY_SCHEME;
+        } else if (!parameters.isEmpty()) {
+            state = ReassignmentPreviewRules.State.BLOCKED_BY_PARAMETER;
+        }
+        return preview.withSource(state, ParameterEvidence.SOURCE_VERIFIED, result.checkedAt(), schemes, parameters);
     }
 
     private static ApiException inconsistentSnapshot() {
@@ -104,15 +155,25 @@ class ReassignmentPreviewService {
     }
 
     record Request(UUID destinationId, Instant effectiveAt, String reason) {}
+    private record Snapshot(UUID installationId, Preview preview) {}
     private record Device(UUID installationId, int sourceId, Instant observedAt) {}
     @JsonInclude(JsonInclude.Include.ALWAYS)
     record Destination(UUID id, UUID nodeId, int externalNodeId, String nodeName, String addressPath) {}
     @JsonInclude(JsonInclude.Include.ALWAYS)
     record Link(UUID id, int externalLinkId, UUID nodeId, int externalNodeId, String nodeName, String addressPath) {}
     record SchemeReference(UUID linkId, UUID linkNodeId, UUID schemeId, int externalSchemeId, UUID schemeNodeId, String name) {}
+    enum ParameterEvidence { NOT_IN_SNAPSHOT, SOURCE_UNAVAILABLE, SOURCE_MISMATCH, SOURCE_VERIFIED }
     @JsonInclude(JsonInclude.Include.ALWAYS)
     record Preview(UUID deviceId, int externalDeviceId, Instant deviceObservedAt, Destination destination,
                    Instant effectiveAt, String reason, List<Link> currentAttachments, Link retainedAttachment,
                    boolean addsDestination, List<Link> removedAttachments, List<SchemeReference> blockingSchemes,
-                   ReassignmentPreviewRules.State state, String parameterEvidence, boolean confirmationAvailable) {}
+                   ReassignmentPreviewRules.State state, ParameterEvidence parameterEvidence, Instant sourceCheckedAt,
+                   List<Link> blockingSourceSchemeLinks, List<Link> blockingParameterLinks, boolean confirmationAvailable) {
+        Preview withSource(ReassignmentPreviewRules.State state, ParameterEvidence evidence, Instant checkedAt,
+                List<Link> schemes, List<Link> parameters) {
+            return new Preview(deviceId, externalDeviceId, deviceObservedAt, destination, effectiveAt, reason,
+                currentAttachments, retainedAttachment, addsDestination, removedAttachments, blockingSchemes,
+                state, evidence, checkedAt, schemes, parameters, confirmationAvailable);
+        }
+    }
 }
