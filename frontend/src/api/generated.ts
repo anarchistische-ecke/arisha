@@ -1642,6 +1642,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/devices/{id}/reassignment-confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Record a device command for the approved, freshly verified preview. */
+        post: operations["confirmDeviceReassignment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/devices/{id}/reassignment-commands/{receipt}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                receipt: string;
+            };
+            cookie?: never;
+        };
+        get: operations["getDeviceReassignmentReceipt"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/devices/{id}/history": {
         parameters: {
             query?: never;
@@ -3525,6 +3563,19 @@ export interface components {
             nodeName: string;
             addressPath: string | null;
         };
+        DeviceReassignmentReceipt: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            deviceId: string;
+            previewSha256: string;
+            /** Format: date-time */
+            reauthenticatedAt: string;
+            /** Format: date-time */
+            confirmedAt: string;
+            /** @enum {string} */
+            state: "PENDING";
+        };
         DeviceReassignmentPreview: {
             /** Format: uuid */
             deviceId: string;
@@ -3567,8 +3618,8 @@ export interface components {
             sourceCheckedAt: string | null;
             blockingSourceSchemeLinks: components["schemas"]["ReassignmentLink"][];
             blockingParameterLinks: components["schemas"]["ReassignmentLink"][];
-            /** @enum {boolean} */
-            confirmationAvailable: false;
+            confirmationAvailable: boolean;
+            previewSha256: string | null;
         };
         DeviceLocation: {
             /** Format: uuid */
@@ -6843,6 +6894,77 @@ export interface operations {
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
             422: components["responses"]["Problem"];
+        };
+    };
+    confirmDeviceReassignment: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    destinationId: string;
+                    /** Format: date-time */
+                    effectiveAt: string;
+                    reason: string;
+                    previewSha256: string;
+                    /** @description Required for the initial confirmation. */
+                    reauthenticationProof?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Durable command receipt */
+            201: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceReassignmentReceipt"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getDeviceReassignmentReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                receipt: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The owner's device reassignment command receipt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceReassignmentReceipt"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     getDeviceHistory: {

@@ -40,6 +40,7 @@ def main(container):
         CREATE TABLE public.sheet_shadow_resolution (id integer PRIMARY KEY);
         CREATE TABLE public.sheet_shadow_detected_resolution (id integer PRIMARY KEY);
         CREATE TABLE public.app_user (id uuid PRIMARY KEY);
+        CREATE TABLE public.vz_device_ref (id uuid PRIMARY KEY);
         INSERT INTO public.app_user VALUES ('00000000-0000-0000-0000-000000000001');
         CREATE FUNCTION public.reject_change_event_mutation()
         RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'Immutable'; END; $$;
@@ -49,7 +50,8 @@ def main(container):
                  'V28__tgk01_report_runs.sql', 'V29__tgk01_report_manifests.sql',
                  'V30__tgk01_report_schedules.sql', 'V31__bulk_verification_execution_plans.sql',
                  'V32__bulk_verification_confirmations.sql', 'V33__bulk_verification_commands.sql',
-                 'V34__bulk_verification_command_reviews.sql'):
+                 'V34__bulk_verification_command_reviews.sql',
+                 'V35__device_reassignment_commands.sql'):
         sql((migrations / name).read_text(), 'vzljot_migrator')
     sql((ROOT / 'deploy/sql/postgres-roles.sql').read_text())
     for table in ('uute_baseline_import', 'uute_baseline_import_row', 'uute_operational_command',
@@ -145,6 +147,9 @@ def main(container):
         'UPDATE public.bulk_verification_command_review SET reason=reason WHERE false',
         'DELETE FROM public.bulk_verification_command_review WHERE false',
         'TRUNCATE public.bulk_verification_command_review',
+        'UPDATE public.device_reassignment_command SET plan_json=plan_json WHERE false',
+        'DELETE FROM public.device_reassignment_command WHERE false',
+        'TRUNCATE public.device_reassignment_command',
     ):
         sql(statement, 'vzljot_runtime', expected=False)
     sql('UPDATE public.bulk_verification_command SET state=state,reviewed_at=reviewed_at WHERE false', 'vzljot_runtime')

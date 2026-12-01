@@ -236,6 +236,14 @@ test.describe.serial('real backend authentication', () => {
     await expect(preview.getByText('Сохраняемая привязка NodeEquip 902.')).toBeVisible()
     await expect(preview.getByText(/NodeEquip 904/)).toBeVisible()
     await expect(preview.getByText(/Применение переназначения отключено/)).toBeVisible()
+    const csrf = (await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')
+    const disabled = await page.request.post('/api/v1/devices/' + id + '/reassignment-confirm', {
+      headers: { 'X-XSRF-TOKEN': decodeURIComponent(csrf?.value ?? ''), 'Idempotency-Key': 'disabled-reassignment' },
+      data: { destinationId: '70000000-0000-0000-0000-000000000001', effectiveAt: '2026-12-01T12:00:00Z',
+        reason: 'Reviewed destination', previewSha256: '0'.repeat(64) },
+    })
+    expect(disabled.status()).toBe(503)
+    expect((await disabled.json()).code).toBe('REASSIGNMENT_WRITE_DISABLED')
     await page.route(`**/api/v1/devices/${id}/reassignment-preview`, async route => {
       const response = await route.fetch()
       const evidence = await response.json()

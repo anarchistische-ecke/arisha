@@ -46,10 +46,11 @@ def exercise(directory, realtime=False):
     # V32 adds append-only bulk verification confirmations.
     # V33 adds the per-device verification command queue.
     # V34 adds immutable administrator command reviews.
+    # V35 adds immutable device reassignment command receipts.
     # None changes publication/control/runtime tables used
     # by the monitor or collector. Refuse revisions beyond the reviewed set.
-    if ([int(path.name.split('__')[0][1:]) for path in files] != list(range(1, 35))
-            or files[-1].name != 'V34__bulk_verification_command_reviews.sql'):
+    if ([int(path.name.split('__')[0][1:]) for path in files] != list(range(1, 36))
+            or files[-1].name != 'V35__device_reassignment_commands.sql'):
         raise RuntimeError('INVENTORY_HEALTH_DRILL_SCHEMA_REVIEW_REQUIRED')
     created = False
     env = {key: value for key, value in os.environ.items() if not key.startswith(('POSTGRES_', 'PG'))}

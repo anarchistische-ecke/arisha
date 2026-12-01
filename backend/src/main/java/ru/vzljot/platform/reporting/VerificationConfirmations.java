@@ -23,6 +23,7 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 import ru.vzljot.platform.common.ApiException;
 import ru.vzljot.platform.common.Sha256;
+import ru.vzljot.platform.identity.ActionReauthenticationProofs;
 import ru.vzljot.platform.identity.AuthenticatedUser;
 import ru.vzljot.platform.operations.OperationalActorGuard;
 import tools.jackson.databind.ObjectMapper;
@@ -39,13 +40,13 @@ class VerificationConfirmations {
     private final VerificationExecutionPlans plans;
     private final ObjectProvider<VerificationWriteGateway> gateways;
     private final VerificationCommands commands;
-    private final VerificationProofs proofs;
+    private final ActionReauthenticationProofs proofs;
     private final boolean enabled;
     private final Clock clock;
     private final TransactionTemplate snapshots;
 
     VerificationConfirmations(JdbcTemplate jdbc, ObjectMapper json, OperationalActorGuard actors,
-            VerificationExecutionPlans plans, ObjectProvider<VerificationWriteGateway> gateways, VerificationCommands commands, VerificationProofs proofs,
+            VerificationExecutionPlans plans, ObjectProvider<VerificationWriteGateway> gateways, VerificationCommands commands, ActionReauthenticationProofs proofs,
             @Value("${app.verification.confirmation-enabled:false}") boolean enabled, Clock clock,
             PlatformTransactionManager manager) {
         this.jdbc = jdbc;

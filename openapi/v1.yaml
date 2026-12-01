@@ -2338,6 +2338,69 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
+  /devices/{id}/reassignment-confirm:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      operationId: confirmDeviceReassignment
+      description: Record a device command for the approved, freshly verified preview.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, pattern: '^[A-Za-z0-9._:-]{1,120}$' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [destinationId, effectiveAt, reason, previewSha256]
+              properties:
+                destinationId: { type: string, format: uuid }
+                effectiveAt: { type: string, format: date-time }
+                reason: { type: string, minLength: 1, maxLength: 500 }
+                previewSha256: { type: string, pattern: '^[a-f0-9]{64}$' }
+                reauthenticationProof: { type: string, writeOnly: true, maxLength: 200, description: Required for the initial confirmation. }
+      responses:
+        '201':
+          description: Durable command receipt
+          headers:
+            Location: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DeviceReassignmentReceipt' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /devices/{id}/reassignment-commands/{receipt}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - name: receipt
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      operationId: getDeviceReassignmentReceipt
+      responses:
+        '200':
+          description: The owner's device reassignment command receipt
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DeviceReassignmentReceipt' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /devices/{id}/history:
     get:
       operationId: getDeviceHistory
@@ -4508,11 +4571,21 @@ components:
         externalNodeId: { type: integer }
         nodeName: { type: string }
         addressPath: { type: [string, 'null'] }
+    DeviceReassignmentReceipt:
+      type: object
+      required: [id, deviceId, previewSha256, reauthenticatedAt, confirmedAt, state]
+      properties:
+        id: { type: string, format: uuid }
+        deviceId: { type: string, format: uuid }
+        previewSha256: { type: string, pattern: '^[a-f0-9]{64}$' }
+        reauthenticatedAt: { type: string, format: date-time }
+        confirmedAt: { type: string, format: date-time }
+        state: { type: string, enum: [PENDING] }
     DeviceReassignmentPreview:
       type: object
       required: [deviceId, externalDeviceId, deviceObservedAt, destination, effectiveAt, reason,
         currentAttachments, retainedAttachment, addsDestination, removedAttachments, blockingSchemes,
-        state, parameterEvidence, sourceCheckedAt, blockingSourceSchemeLinks, blockingParameterLinks, confirmationAvailable]
+        state, parameterEvidence, sourceCheckedAt, blockingSourceSchemeLinks, blockingParameterLinks, confirmationAvailable, previewSha256]
       properties:
         deviceId: { type: string, format: uuid }
         externalDeviceId: { type: integer }
@@ -4566,7 +4639,8 @@ components:
           type: array
           maxItems: 500
           items: { $ref: '#/components/schemas/ReassignmentLink' }
-        confirmationAvailable: { type: boolean, enum: [false] }
+        confirmationAvailable: { type: boolean }
+        previewSha256: { type: [string, 'null'], pattern: '^[a-f0-9]{64}$' }
     DeviceLocation:
       type: object
       required: [nodeEquipId, vzljotNodeEquipId, nodeId, vzljotNodeId, nodeName, observedAt]

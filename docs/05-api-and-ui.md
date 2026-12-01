@@ -555,8 +555,21 @@ the proposed destination, and blocking schemes in the PostgreSQL snapshot.
 The snapshot omits scheme-parameter references. With approved source review
 enabled, Arisha compares all attached source IDs and node IDs with the
 snapshot, then shows any scheme or parameter references on superseded links.
-A failed read or changed attachment set requires another review. Confirmation
-remains disabled even when dependencies have been checked.
+A failed read or changed attachment set requires another review. A preview
+with verified dependencies and an approved write contract includes the plan
+SHA-256.
+
+`POST /devices/{id}/reassignment-confirm` requires `device.reassign`, CSRF,
+an `Idempotency-Key`, the same destination, effective time and reason, and
+the preview SHA-256. Issue the one-use session proof for
+`device.reassign:{previewSha256}`. The service rechecks the source, local plan
+and contract, then commits the proof consumption with a pending receipt.
+A retry with the same key and intent returns the original receipt. A changed
+intent or an already reserved device returns `409`. Read the owner's receipt
+at `GET /devices/{id}/reassignment-commands/{receipt}`.
+
+The active runtime keeps confirmation disabled. The device inspector shows
+the preview. Execution and command reconciliation remain pending.
 
 There is no optimistic UI update for Vzljot-owned state.
 

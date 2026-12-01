@@ -74,6 +74,8 @@ WHERE EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='publi
   AND table_name='bulk_verification_command' AND column_name='reviewed_at') \gexec
 SELECT 'REVOKE UPDATE, DELETE, TRUNCATE ON public.bulk_verification_command_review FROM vzljot_runtime'
 WHERE to_regclass('public.bulk_verification_command_review') IS NOT NULL \gexec
+SELECT 'REVOKE UPDATE, DELETE, TRUNCATE ON public.device_reassignment_command FROM vzljot_runtime'
+WHERE to_regclass('public.device_reassignment_command') IS NOT NULL \gexec
 -- Runtime must never rewrite migration history.
 SELECT 'REVOKE ALL ON public.flyway_schema_history FROM vzljot_runtime'
 WHERE to_regclass('public.flyway_schema_history') IS NOT NULL \gexec

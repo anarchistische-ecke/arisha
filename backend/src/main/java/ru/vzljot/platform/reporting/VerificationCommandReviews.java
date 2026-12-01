@@ -14,6 +14,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 import ru.vzljot.platform.common.ApiException;
+import ru.vzljot.platform.identity.ActionReauthenticationProofs;
 import ru.vzljot.platform.identity.AuthenticatedUser;
 import ru.vzljot.platform.operations.OperationalActorGuard;
 
@@ -23,13 +24,13 @@ class VerificationCommandReviews {
     private static final String PROOF_ACTION = "verification.bulk.review:";
     private final JdbcTemplate jdbc;
     private final VerificationCommands commands;
-    private final VerificationProofs proofs;
+    private final ActionReauthenticationProofs proofs;
     private final OperationalActorGuard actors;
     private final ObjectProvider<VerificationWriteGateway> gateways;
     private final TransactionTemplate tx;
     private final Clock clock;
 
-    VerificationCommandReviews(JdbcTemplate jdbc, VerificationCommands commands, VerificationProofs proofs,
+    VerificationCommandReviews(JdbcTemplate jdbc, VerificationCommands commands, ActionReauthenticationProofs proofs,
             OperationalActorGuard actors, ObjectProvider<VerificationWriteGateway> gateways,
             TransactionTemplate tx, Clock clock) {
         this.jdbc = jdbc;
