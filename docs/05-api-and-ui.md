@@ -315,6 +315,10 @@ export, not the planned background compatibility export.
   plan for the owner's saved preview and returns it with `Location`.
 - `GET /bulk-verification-jobs/{id}/execution-plans/{planId}` returns that
   plan to its owner while it is valid.
+- `POST /bulk-verification-jobs/{id}/confirm` records confirmation against an
+  approved write contract when the capability is enabled.
+- `GET /bulk-verification-jobs/{id}/confirmations/{receipt}` returns the
+  owner's permanent receipt.
 - `POST /device-list-exports`
 - `POST /inventory-exports`
 
@@ -337,8 +341,18 @@ date carries forward. The uploaded date becomes the proposed next date.
 The response includes the original file, preview and plan SHA-256 hashes.
 The plan is valid for ten minutes and access returns `410` after expiration.
 
-Source updates remain disabled. The planned confirmation route requires
-an approved source write path and reauthentication.
+Confirmation requires the exact plan ID and hash, a reason, an idempotency
+key, CSRF protection and a one-use session proof for the reauthentication
+action `verification.bulk.confirm:{planId}`. The application checks the
+plan against the current inventory and records the approved write-contract
+hash in the receipt. The proof and receipt commit together. Owner retries
+with identical intent return the original receipt. A different request
+using the same key or a second confirmation of the plan returns `409`.
+
+The capability defaults to disabled via `app.verification.confirmation-enabled`
+and the current runtime has no approved
+write adapter. New confirmations return `503`. A confirmation receipt
+records authorization. Source execution and per-device results remain pending.
 
 For the preview, send the file bytes directly as `text/csv` or as the
 XLSX media type. Columns are equipment name, serial number and next
@@ -603,7 +617,7 @@ Changing the file or its options clears the preview on screen.
    and next verification dates, plan expiry and plan hash.
 
 The plan includes only ready rows. Source updates remain disabled.
-Reauthenticated confirmation, per-device execution progress and final
+Staff confirmation controls, per-device execution progress and final
 result downloads are pending.
 
 ### 7.11 Administration

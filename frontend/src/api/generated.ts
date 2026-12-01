@@ -1074,6 +1074,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/bulk-verification-jobs/{id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["VerificationJobId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Record owner confirmation for an unexpired current plan under an approved write contract. */
+        post: operations["confirmBulkVerificationPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bulk-verification-jobs/{id}/confirmations/{receipt}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["VerificationJobId"];
+                receipt: string;
+            };
+            cookie?: never;
+        };
+        get: operations["getBulkVerificationConfirmation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/bulk-verification-jobs/{id}/source": {
         parameters: {
             query?: never;
@@ -2358,6 +2396,18 @@ export interface components {
                 /** Format: date */
                 periodEndExclusive: string;
             }[];
+        };
+        BulkVerificationConfirmation: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            previewId: string;
+            /** Format: uuid */
+            planId: string;
+            /** Format: date-time */
+            reauthenticatedAt: string;
+            /** Format: date-time */
+            confirmedAt: string;
         };
         BulkVerificationExecutionPlan: {
             /** Format: uuid */
@@ -5511,6 +5561,75 @@ export interface operations {
             404: components["responses"]["Problem"];
             410: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
+        };
+    };
+    confirmBulkVerificationPlan: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: components["parameters"]["VerificationJobId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    planId: string;
+                    planSha256: string;
+                    reason: string;
+                    /** @description Required for the first successful confirmation. */
+                    reauthenticationProof?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Durable confirmation receipt */
+            201: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkVerificationConfirmation"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            410: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getBulkVerificationConfirmation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["VerificationJobId"];
+                receipt: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Owner's confirmation receipt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkVerificationConfirmation"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     downloadBulkVerificationJobSource: {

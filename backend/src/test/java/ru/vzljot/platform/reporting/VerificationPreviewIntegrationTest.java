@@ -15,10 +15,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
@@ -26,11 +29,15 @@ import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -42,7 +49,9 @@ import ru.vzljot.platform.identity.RoleCode;
 import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest(properties = {"app.exports.worker-enabled=false", "app.bootstrap-admin.enabled=false",
+    "app.verification.confirmation-enabled=true",
     "spring.flyway.locations=classpath:db/migration,classpath:db/devmigration"})
+@Import(VerificationPreviewIntegrationTest.ConfirmationFixture.class)
 @EnabledIfEnvironmentVariable(named = "TEST_POSTGRES_URL", matches = ".+")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class VerificationPreviewIntegrationTest {
@@ -53,6 +62,8 @@ class VerificationPreviewIntegrationTest {
     @Autowired VerificationPreviewJobs jobs;
     @Autowired ObjectMapper json;
     @Autowired WebApplicationContext context;
+    @Autowired PasswordEncoder passwords;
+    @Autowired ConfirmationFixture fixture;
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
@@ -236,6 +247,96 @@ class VerificationPreviewIntegrationTest {
             FROM bulk_verification_execution_plan WHERE id=?
             """, expired, planId);
         mvc.perform(get(path + "/" + expired).with(owner)).andExpect(status().isGone());
+    }
+
+    @Test
+    void acceptsAPlanOnlyWithAnApprovedContractAndOneUseReauthentication() throws Exception {
+        var principal = createActor("confirm-owner");
+        var owner = authentication(principal);
+        var other = authentication(createActor("other-confirm-owner"));
+        var actor = (AuthenticatedUser) principal.getPrincipal();
+        String password = "confirmation test fixture password";
+        jdbc.update("UPDATE app_user SET password_hash=? WHERE id=?", passwords.encode(password), actor.userId());
+        jdbc.update("""
+            UPDATE vz_device_ref SET name='Confirmation fixture',serial='CONFIRM-100',
+                last_verification_date='2025-01-01',next_verification_date='2026-02-03'
+            WHERE external_device_id=1101
+            """);
+        var mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        var upload = mvc.perform(post(JOBS).with(owner).with(csrf()).header("Idempotency-Key", "confirmation-upload")
+                .contentType("text/csv").content("Confirmation fixture,CONFIRM-100,01.05.2027"))
+            .andExpect(status().isCreated()).andReturn().getResponse();
+        var preview = json.readTree(upload.getContentAsByteArray());
+        var path = JOBS + "/" + preview.path("id").asText();
+        var prepared = mvc.perform(post(path + "/execution-plans").with(owner).with(csrf())
+                .header("Idempotency-Key", "confirmation-plan").contentType("application/json")
+                .content(json.writeValueAsString(Map.of("previewSha256", preview.path("previewSha256").asText()))))
+            .andExpect(status().isCreated()).andReturn().getResponse();
+        var plan = json.readTree(prepared.getContentAsByteArray());
+        var planId = UUID.fromString(plan.path("id").asText());
+        var planHash = plan.path("planSha256").asText();
+        var reauthenticated = mvc.perform(post("/api/v1/session/reauthenticate").with(owner).with(csrf())
+                .contentType("application/json").content(json.writeValueAsString(Map.of(
+                    "password", password, "action", "verification.bulk.confirm:" + planId))))
+            .andExpect(status().isOk()).andReturn().getResponse();
+        var proof = json.readTree(reauthenticated.getContentAsByteArray()).path("proof").asText();
+        var proofHash = Sha256.hex(proof);
+        var reason = "Reviewed device verification record";
+        var body = new VerificationConfirmations.Request(planId, planHash, reason, proof);
+        var payload = json.writeValueAsString(body);
+        Supplier<MockHttpServletRequestBuilder> confirm = () -> post(path + "/confirm").with(owner).with(csrf())
+            .contentType("application/json");
+
+        mvc.perform(confirm.get().header("Idempotency-Key", "confirm").content(payload))
+            .andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.code").value("VERIFICATION_WRITE_DISABLED"));
+        fixture.installation.set(jdbc.queryForObject("SELECT installation_id FROM vz_device_ref WHERE external_device_id=1101", UUID.class));
+        var wrong = json.writeValueAsString(new VerificationConfirmations.Request(planId, "0".repeat(64), reason, proof));
+        mvc.perform(confirm.get().header("Idempotency-Key", "confirm").content(wrong))
+            .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("VERIFICATION_PLAN_HASH_CHANGED"));
+        jdbc.update("UPDATE vz_device_ref SET last_verification_date='2025-01-02' WHERE external_device_id=1101");
+        mvc.perform(confirm.get().header("Idempotency-Key", "confirm").content(payload))
+            .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("VERIFICATION_PREVIEW_CHANGED"));
+        jdbc.update("UPDATE vz_device_ref SET last_verification_date='2025-01-01' WHERE external_device_id=1101");
+        var wrongProof = json.writeValueAsString(new VerificationConfirmations.Request(planId, planHash, reason, "invalid"));
+        mvc.perform(confirm.get().header("Idempotency-Key", "confirm").content(wrongProof))
+            .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("REAUTHENTICATION_REQUIRED"));
+        assertThat(jdbc.queryForObject("SELECT consumed_at IS NULL FROM reauthentication_proof WHERE proof_hash=?",
+            Boolean.class, proofHash)).isTrue();
+
+        var accepted = mvc.perform(confirm.get().header("Idempotency-Key", "confirm").content(payload))
+            .andExpect(status().isCreated()).andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(jsonPath("$.planId").value(planId.toString())).andReturn().getResponse();
+        var location = accepted.getHeader("Location");
+        mvc.perform(get(location).with(owner)).andExpect(status().isOk()).andExpect(content().bytes(accepted.getContentAsByteArray()));
+        mvc.perform(get(location).with(other)).andExpect(status().isNotFound());
+        mvc.perform(confirm.get().header("Idempotency-Key", "another-key").content(payload))
+            .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("VERIFICATION_PLAN_ALREADY_CONFIRMED"));
+        var changed = json.writeValueAsString(new VerificationConfirmations.Request(planId, planHash, "Changed reason", proof));
+        mvc.perform(confirm.get().header("Idempotency-Key", "confirm").content(changed))
+            .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("VERIFICATION_CONFIRMATION_KEY_REUSED"));
+        fixture.installation.set(null);
+        mvc.perform(confirm.get().header("Idempotency-Key", "confirm").content(wrongProof))
+            .andExpect(status().isCreated()).andExpect(content().bytes(accepted.getContentAsByteArray()));
+
+        assertThat(jdbc.queryForObject("SELECT consumed_at IS NOT NULL FROM reauthentication_proof WHERE proof_hash=?",
+            Boolean.class, proofHash)).isTrue();
+        assertThat(jdbc.queryForList("SELECT write_contract_sha256 FROM bulk_verification_confirmation WHERE plan_id=?",
+            String.class, planId)).containsExactly("a".repeat(64));
+        assertThatThrownBy(() -> jdbc.update("UPDATE bulk_verification_confirmation SET reason='rewritten' WHERE plan_id=?", planId))
+            .isInstanceOf(DataAccessException.class);
+        assertThat(jdbc.queryForObject("SELECT next_verification_date FROM vz_device_ref WHERE external_device_id=1101",
+            LocalDate.class)).isEqualTo(LocalDate.of(2026, 2, 3));
+    }
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class ConfirmationFixture {
+        final AtomicReference<UUID> installation = new AtomicReference<>();
+
+        @Bean
+        VerificationWritePermit testPermit() {
+            return requested -> Optional.ofNullable(installation.get())
+                .filter(approved -> requested.equals(Set.of(approved))).map(approved -> "a".repeat(64));
+        }
     }
 
     private UsernamePasswordAuthenticationToken createActor(String username) {

@@ -47,7 +47,8 @@ def main(container):
     migrations = ROOT / 'backend/src/main/resources/db/migration'
     for name in ('V26__bulk_verification_preview_jobs.sql', 'V27__tgk01_report_profile_versions.sql',
                  'V28__tgk01_report_runs.sql', 'V29__tgk01_report_manifests.sql',
-                 'V30__tgk01_report_schedules.sql', 'V31__bulk_verification_execution_plans.sql'):
+                 'V30__tgk01_report_schedules.sql', 'V31__bulk_verification_execution_plans.sql',
+                 'V32__bulk_verification_confirmations.sql'):
         sql((migrations / name).read_text(), 'vzljot_migrator')
     sql((ROOT / 'deploy/sql/postgres-roles.sql').read_text())
     for table in ('uute_baseline_import', 'uute_baseline_import_row', 'uute_operational_command',
@@ -134,6 +135,9 @@ def main(container):
         'UPDATE public.bulk_verification_execution_plan SET payload_json=payload_json WHERE false',
         'DELETE FROM public.bulk_verification_execution_plan WHERE false',
         'TRUNCATE public.bulk_verification_execution_plan',
+        'UPDATE public.bulk_verification_confirmation SET reason=reason WHERE false',
+        'DELETE FROM public.bulk_verification_confirmation WHERE false',
+        'TRUNCATE public.bulk_verification_confirmation',
     ):
         sql(statement, 'vzljot_runtime', expected=False)
     sql('UPDATE public.report_run SET state=state WHERE false', 'vzljot_runtime')

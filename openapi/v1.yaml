@@ -1574,6 +1574,62 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
         '410': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
+  /bulk-verification-jobs/{id}/confirm:
+    parameters:
+      - $ref: '#/components/parameters/VerificationJobId'
+    post:
+      operationId: confirmBulkVerificationPlan
+      description: Record owner confirmation for an unexpired current plan under an approved write contract.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, pattern: '^[A-Za-z0-9._:-]{1,120}$' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [planId, planSha256, reason]
+              properties:
+                planId: { type: string, format: uuid }
+                planSha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+                reason: { type: string, minLength: 1, maxLength: 500 }
+                reauthenticationProof: { type: string, writeOnly: true, maxLength: 200, description: Required for the first successful confirmation. }
+      responses:
+        '201':
+          description: Durable confirmation receipt
+          headers:
+            Location: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BulkVerificationConfirmation' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '410': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /bulk-verification-jobs/{id}/confirmations/{receipt}:
+    parameters:
+      - $ref: '#/components/parameters/VerificationJobId'
+      - name: receipt
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      operationId: getBulkVerificationConfirmation
+      responses:
+        '200':
+          description: Owner's confirmation receipt
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BulkVerificationConfirmation' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /bulk-verification-jobs/{id}/source:
     parameters:
       - $ref: '#/components/parameters/VerificationJobId'
@@ -3166,6 +3222,15 @@ components:
               runAt: { type: string, format: date-time, description: Run time with the selected zone's UTC offset. }
               periodStart: { type: string, format: date }
               periodEndExclusive: { type: string, format: date }
+    BulkVerificationConfirmation:
+      type: object
+      required: [id, previewId, planId, reauthenticatedAt, confirmedAt]
+      properties:
+        id: { type: string, format: uuid }
+        previewId: { type: string, format: uuid }
+        planId: { type: string, format: uuid }
+        reauthenticatedAt: { type: string, format: date-time }
+        confirmedAt: { type: string, format: date-time }
     BulkVerificationExecutionPlan:
       type: object
       required: [id, previewId, sourceSha256, previewSha256, planSha256, createdAt, expiresAt, steps]

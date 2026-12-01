@@ -838,13 +838,22 @@ test.describe.serial('real backend authentication', () => {
     await expect(table.getByRole('cell', { name: 'Некорректная дата' })).toBeVisible()
     await preview.getByRole('button', { name: 'К изменению', exact: true }).click()
     await expect(table.getByRole('row')).toHaveCount(2)
+    const planResponse = page.waitForResponse(response => response.url().endsWith('/execution-plans'))
     await preview.getByRole('button', { name: 'Подготовить план изменений' }).click()
+    const prepared = await (await planResponse).json()
     const plan = preview.getByRole('region', { name: 'План изменений' })
     const plannedRow = plan.getByRole('table', { name: 'Даты поверки в плане' }).getByRole('row').nth(1)
     await expect(plannedRow.getByRole('cell').last()).toHaveText('01.05.2027')
     await expect(plannedRow.getByRole('cell').nth(3)).toHaveText(
       (before.nextVerificationDate ?? before.lastVerificationDate)?.split('-').reverse().join('.') ?? '—')
     await expect(plan.getByText('Применение в Взлёт отключено.', { exact: false })).toBeVisible()
+    const csrf = decodeURIComponent((await page.context().cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')!.value)
+    const blocked = await page.request.post(`/api/v1/bulk-verification-jobs/${prepared.previewId}/confirm`, {
+      headers: { 'X-XSRF-TOKEN': csrf, 'Idempotency-Key': 'disabled-verification-confirmation' },
+      data: { planId: prepared.id, planSha256: prepared.planSha256, reason: 'Browser fixture' },
+    })
+    expect(blocked.status()).toBe(503)
+    expect((await blocked.json()).code).toBe('VERIFICATION_WRITE_DISABLED')
     await preview.getByText('Контрольные суммы', { exact: true }).click()
     const uploadHash = createHash('sha256').update(csv).digest('hex')
     await expect(preview.getByText(uploadHash, { exact: true })).toBeVisible()

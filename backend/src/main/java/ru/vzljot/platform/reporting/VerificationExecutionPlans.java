@@ -79,14 +79,7 @@ class VerificationExecutionPlans {
         var original = previews.result(actor, previewId);
         var job = previews.get(actor, previewId);
         if (!original.previewSha256().equals(previewHash) || !job.previewSha256().equals(previewHash)) throw changed();
-        var current = previews.recheck(actor, previewId);
-        if (!current.previewSha256().equals(previewHash)) throw changed();
-
-        var ready = current.rows().stream().filter(row -> row.state() == VerificationPreviewService.State.VALID
-            && "READY".equals(row.reason())).toList();
-        if (ready.isEmpty()) throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "VERIFICATION_PLAN_EMPTY",
-            "В проверке нет строк, готовых к изменению.");
-        var steps = steps(ready);
+        var steps = checkedSteps(actor, previewId, previewHash);
         var created = clock.instant().truncatedTo(ChronoUnit.MICROS);
         var expires = created.plus(VALIDITY);
         if (job.retainUntil().isBefore(expires)) throw new ApiException(HttpStatus.GONE, "VERIFICATION_PREVIEW_EXPIRED",
@@ -123,6 +116,21 @@ class VerificationExecutionPlans {
             VerificationExecutionPlans::stored, id, previewId, actor.userId()).stream().findFirst()
             .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "VERIFICATION_PLAN_NOT_FOUND", "План не найден."));
         return decode(saved);
+    }
+
+    void requireCurrent(AuthenticatedUser actor, Plan plan) {
+        if (!checkedSteps(actor, plan.previewId(), plan.previewSha256()).equals(plan.steps())) throw changed();
+    }
+
+    private List<Step> checkedSteps(AuthenticatedUser actor, UUID previewId, String previewHash) {
+        var current = previews.recheck(actor, previewId);
+        if (!current.previewSha256().equals(previewHash)) throw changed();
+
+        var ready = current.rows().stream().filter(row -> row.state() == VerificationPreviewService.State.VALID
+            && "READY".equals(row.reason())).toList();
+        if (ready.isEmpty()) throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "VERIFICATION_PLAN_EMPTY",
+            "В проверке нет строк, готовых к изменению.");
+        return steps(ready);
     }
 
     private List<Step> steps(List<VerificationPreviewService.Finding> ready) {

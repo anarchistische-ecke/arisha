@@ -39,11 +39,14 @@ class VerificationPreviewController {
     private final VerificationPreviewService service;
     private final VerificationPreviewJobs jobs;
     private final VerificationExecutionPlans plans;
+    private final VerificationConfirmations confirmations;
 
-    VerificationPreviewController(VerificationPreviewService service, VerificationPreviewJobs jobs, VerificationExecutionPlans plans) {
+    VerificationPreviewController(VerificationPreviewService service, VerificationPreviewJobs jobs,
+            VerificationExecutionPlans plans, VerificationConfirmations confirmations) {
         this.service = service;
         this.jobs = jobs;
         this.plans = plans;
+        this.confirmations = confirmations;
     }
 
     @PostMapping(path = "/api/v1/bulk-verification-preview", consumes = {CSV, XLSX})
@@ -112,6 +115,28 @@ class VerificationPreviewController {
     }
 
     record PlanRequest(String previewSha256) {}
+
+    @PostMapping(path = JOBS + "/{id}/confirm", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<VerificationConfirmations.Receipt> confirm(@AuthenticationPrincipal AuthenticatedUser actor,
+            @PathVariable UUID id, @RequestHeader("Idempotency-Key") String requestKey,
+            @RequestBody VerificationConfirmations.Request input) {
+        try {
+            var receipt = confirmations.confirm(actor, id, requestKey, input);
+            return ResponseEntity.created(URI.create(JOBS + "/" + id + "/confirmations/" + receipt.id()))
+                .cacheControl(CacheControl.noStore()).body(receipt);
+        } catch (org.springframework.dao.ConcurrencyFailureException busy) {
+            throw new ApiException(HttpStatus.CONFLICT, "VERIFICATION_PLAN_CONCURRENT",
+                "Не удалось завершить сверку одновременно с обновлением. Повторите запрос.");
+        } catch (DataAccessException | TransactionException error) {
+            throw unavailable();
+        }
+    }
+
+    @GetMapping(JOBS + "/{id}/confirmations/{receipt}")
+    public ResponseEntity<VerificationConfirmations.Receipt> confirmation(@AuthenticationPrincipal AuthenticatedUser actor,
+            @PathVariable UUID id, @PathVariable UUID receipt) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(confirmations.get(actor, id, receipt));
+    }
 
     @GetMapping(JOBS + "/{id}/source")
     public ResponseEntity<byte[]> source(@AuthenticationPrincipal AuthenticatedUser actor, @PathVariable UUID id) {

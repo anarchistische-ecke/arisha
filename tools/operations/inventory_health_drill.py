@@ -43,10 +43,11 @@ def exercise(directory, realtime=False):
     # V29 retains TGK01 run manifests separately from the ZIP files.
     # V30 adds TGK01 comparison schedules and links dispatched runs.
     # V31 adds immutable bulk verification preparation plans.
+    # V32 adds append-only bulk verification confirmations.
     # None changes publication/control/runtime tables used
     # by the monitor or collector. Refuse revisions beyond the reviewed set.
-    if ([int(path.name.split('__')[0][1:]) for path in files] != list(range(1, 32))
-            or files[-1].name != 'V31__bulk_verification_execution_plans.sql'):
+    if ([int(path.name.split('__')[0][1:]) for path in files] != list(range(1, 33))
+            or files[-1].name != 'V32__bulk_verification_confirmations.sql'):
         raise RuntimeError('INVENTORY_HEALTH_DRILL_SCHEMA_REVIEW_REQUIRED')
     created = False
     env = {key: value for key, value in os.environ.items() if not key.startswith(('POSTGRES_', 'PG'))}
