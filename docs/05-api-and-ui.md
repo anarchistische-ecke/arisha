@@ -371,6 +371,13 @@ result. Either verified result releases the device slot and creates one
 immutable receipt. The original attempt remains available for audit. Repeating
 the same decision by the same administrator returns the receipt.
 
+In **Интеграции**, administrators open **Разбор изменений дат поверки**,
+select a command and enter the decision, reason and current password.
+If source evidence is unavailable or inconclusive, the pending command and
+decision draft remain visible. Re-entry of the password is required on retry.
+After successful review the screen shows the receipt and History event ID
+when the decision confirms an applied change.
+
 The capability defaults to disabled via `app.verification.confirmation-enabled`
 and the current runtime has no approved write adapter. New confirmations
 return `503`.

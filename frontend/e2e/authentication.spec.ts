@@ -804,6 +804,61 @@ test.describe.serial('real backend authentication', () => {
     expect((await zipDownload).suggestedFilename()).toBe(`tgk01-${runId}.zip`)
   })
 
+  test('preserves a verification review draft when source evidence is unavailable', async ({ page }) => {
+    const commandId = '60000000-0000-0000-0000-000000000001'
+    const deviceId = '50000000-0000-0000-0000-000000000001'
+    const pending = { id: commandId, deviceId, row: 2, outcome: 'SOURCE_UNCERTAIN',
+      confirmationId: '70000000-0000-0000-0000-000000000001', reviewRequiredAt: '2026-11-30T10:00:00Z' }
+    let attempts = 0
+    await page.route('**/api/v1/administration/verification-command-reviews', route =>
+      route.fulfill({ json: attempts < 2 ? [pending] : [] }))
+    await page.route(`**/api/v1/administration/verification-command-reviews/${commandId}`, async route => {
+      const request = route.request().postDataJSON()
+      expect(request.disposition).toBe('APPLIED')
+      expect(request.reason).toBe('Проверены данные по попытке')
+      expect(request.reauthenticationProof).toBeTruthy()
+      expect(request.password).toBeUndefined()
+      attempts++
+      if (attempts === 1) {
+        await route.fulfill({ status: 503, json: {
+          code: 'VERIFICATION_REVIEW_UNAVAILABLE', detail: 'Проверка подтверждающих данных Взлёт недоступна.',
+        } })
+      } else {
+        await route.fulfill({ json: {
+          commandId, disposition: 'APPLIED', reviewedAt: '2026-11-30T11:00:00Z',
+          evidenceSha256: 'a'.repeat(64), changeEventId: '90000000-0000-0000-0000-000000000001',
+        } })
+      }
+    })
+    await login(page, password + '-changed')
+    await page.getByRole('button', { name: /Состояние интеграций:/ }).click()
+    const review = page.getByRole('region', { name: 'Разбор изменений дат поверки' })
+    await review.getByRole('button', { name: /Проверить команду поверки, строка 2/ }).press('Enter')
+    const disposition = review.getByLabel('Результат проверки')
+    await expect(disposition).toBeFocused()
+    await disposition.selectOption('APPLIED')
+    const reason = review.getByLabel('Обоснование решения')
+    await reason.fill('Проверены данные по попытке')
+    const passwordField = review.getByLabel('Текущий пароль')
+    const submit = review.getByRole('button', { name: 'Проверить и записать решение' })
+    await passwordField.fill(password + '-changed')
+    await submit.click()
+    await expect(review.getByRole('alert')).toContainText('данных Взлёт недоступна')
+    await expect(disposition).toHaveValue('APPLIED')
+    await expect(reason).toHaveValue('Проверены данные по попытке')
+    await expect(passwordField).toHaveValue('')
+    await expect(review.getByRole('table')).toContainText(deviceId)
+
+    await passwordField.fill(password + '-changed')
+    const reauthentication = page.waitForRequest(req => req.url().endsWith('/session/reauthenticate'))
+    await submit.click()
+    expect((await reauthentication).postDataJSON().action).toBe(`verification.bulk.review:${commandId}`)
+    await expect(review.getByRole('status').filter({ hasText: 'Решение записано' })).toBeVisible()
+    await expect(review.getByText('На этой странице нет команд для проверки.')).toBeVisible()
+    await expect(reason).toHaveCount(0)
+    expect(attempts).toBe(2)
+  })
+
   test('previews a bulk verification upload and downloads row problems', async ({ page }, testInfo) => {
     await login(page, password + '-changed')
     await expect(page.getByRole('heading', { name: 'Обзор', exact: true })).toBeVisible()

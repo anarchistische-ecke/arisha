@@ -167,6 +167,12 @@ select { min-height: 38px; padding: 8px 30px 8px 10px; color: var(--ink); border
 .sheet-conflict-decision .sheet-decision-check { display: flex; align-items: center; gap: 8px; }
 .sheet-conflict-decision input[type=checkbox] { width: auto; margin: 0; }
 .sheet-conflict-decision button { justify-self: start; }
+.verification-review-form { margin-top: 16px; }
+.verification-review-form fieldset { min-width: 0; display: grid; gap: 12px; max-width: 580px; border: 1px solid var(--line); padding: 14px; }
+.verification-review-form legend { padding: 0 4px; font-weight: 650; }
+.verification-review-form label { display: grid; gap: 4px; }
+.verification-review-form p { margin: 0; overflow-wrap: anywhere; }
+.verification-review-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .installation-evidence { padding: 10px 0 20px; border-bottom: 1px solid var(--line); }
 .installation-evidence h3 { font-size: 14px; }
 .capability-evidence { padding: 16px 0; font-size: 12px; }

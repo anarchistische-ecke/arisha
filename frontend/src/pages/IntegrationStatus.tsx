@@ -1,5 +1,8 @@
+import { lazy, Suspense } from 'react'
 import { PilotPanel } from './PilotPanel'
 import { healthTime, healthTone, statusLabel, type HealthView } from './integrationHealthModel'
+
+const VerificationCommandReviews = lazy(() => import('./VerificationCommandReviews'))
 
 const originLabels = { EMPTY: 'Снимок отсутствует', SYNTHETIC: 'Учебные данные', SNAPSHOT: 'Сохранённый снимок', MIXED: 'Снимок содержит учебные данные' }
 const freshnessLabels = { EMPTY: 'Нет данных', FRESH: 'Наблюдения не старше 10 минут', STALE: 'Есть наблюдения старше 10 минут', UNKNOWN: 'Свежесть неизвестна' }
@@ -83,6 +86,9 @@ export function IntegrationStatusPage({ view, canManage = false }: { view: Healt
         <p className="muted">Учтены активные адреса, узлы, схемы, приборы и связи. Возраст определяется по самому старому наблюдению, а не по дате изменения записи в источнике. Это не подтверждение полного обновления реестра.</p>
       </section>
     </>}
+    {canManage && <Suspense fallback={<p role="status">Загружаем список команд для проверки…</p>}>
+      <VerificationCommandReviews />
+    </Suspense>}
   </>
 }
 
