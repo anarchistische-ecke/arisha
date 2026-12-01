@@ -17,6 +17,8 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
@@ -26,6 +28,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -152,9 +155,87 @@ class VerificationPreviewIntegrationTest {
         mvc.perform(get(expiredPath + "/rows").with(owner)).andExpect(status().isGone());
         mvc.perform(get(expiredPath + "/source").with(owner)).andExpect(status().isGone());
         jobs.purgeExpired();
-        assertThat(jdbc.queryForList("SELECT job_id FROM bulk_verification_preview_payload", UUID.class)).containsExactly(id);
+        assertThat(jdbc.queryForList("""
+            SELECT payload.job_id FROM bulk_verification_preview_payload payload
+            JOIN bulk_verification_preview_job job ON job.id=payload.job_id
+            WHERE job.owner_id=(SELECT owner_id FROM bulk_verification_preview_job WHERE id=?)
+            """, UUID.class, id)).containsExactly(id);
         mvc.perform(get(expiredPath).with(owner)).andExpect(status().isOk());
         mvc.perform(get(jobPath + "/source").with(owner)).andExpect(content().bytes(csv));
+    }
+
+    @Test
+    void preparesAnImmutablePlanAndRejectsAChangedInventoryMatch() throws Exception {
+        var owner = authentication(createActor("plan-owner"));
+        var other = authentication(createActor("other-plan-owner"));
+        var mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        jdbc.update("""
+            UPDATE vz_device_ref SET name='Planning fixture A', serial='PLAN-100',
+                last_verification_date='2025-01-01',next_verification_date='2026-02-03'
+            WHERE external_device_id=1101
+            """);
+        jdbc.update("""
+            UPDATE vz_device_ref SET name='Planning fixture B', serial='PLAN-200',
+                last_verification_date='2025-04-02',next_verification_date=NULL
+            WHERE external_device_id=1102
+            """);
+        byte[] csv = ("device;serial;date\r\nPlanning fixture A;PLAN-100;01.05.2027\r\n"
+            + "Planning fixture B;PLAN-200;02.05.2027\r\nUnknown;NO-MATCH;01.05.2027\r\n")
+            .getBytes(StandardCharsets.UTF_8);
+        var upload = mvc.perform(post(JOBS).with(owner).with(csrf()).header("Idempotency-Key", "upload-plan")
+                .param("hasHeader", "true").param("separator", "semicolon").contentType("text/csv").content(csv))
+            .andExpect(status().isCreated()).andReturn().getResponse();
+        var preview = json.readTree(upload.getContentAsByteArray());
+        var path = JOBS + "/" + preview.path("id").asText() + "/execution-plans";
+        var input = json.writeValueAsString(java.util.Map.of("previewSha256", preview.path("previewSha256").asText()));
+        Supplier<MockHttpServletRequestBuilder> prepare = () -> post(path)
+            .contentType("application/json").content(input).with(csrf());
+
+        MockHttpServletResponse result;
+        try (var pool = Executors.newSingleThreadExecutor()) {
+            var concurrent = pool.submit(() -> mvc.perform(prepare.get().with(owner).header("Idempotency-Key", "plan"))
+                .andExpect(status().isCreated()).andReturn().getResponse());
+            result = mvc.perform(prepare.get().with(owner).header("Idempotency-Key", "plan"))
+                .andExpect(status().isCreated()).andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.sourceSha256").value(Sha256.hex(csv)))
+                .andExpect(jsonPath("$.steps.length()").value(2))
+                .andExpect(jsonPath("$.steps[0].row").value(2))
+                .andExpect(jsonPath("$.steps[0].beforeLast").value("2025-01-01"))
+                .andExpect(jsonPath("$.steps[0].afterLast").value("2026-02-03"))
+                .andExpect(jsonPath("$.steps[0].afterNext").value("2027-05-01"))
+                .andExpect(jsonPath("$.steps[1].afterLast").value("2025-04-02"))
+                .andReturn().getResponse();
+            assertThat(concurrent.get(20, TimeUnit.SECONDS).getContentAsByteArray())
+                .isEqualTo(result.getContentAsByteArray());
+        }
+        var plan = json.readTree(result.getContentAsByteArray());
+        var life = java.time.Duration.between(java.time.Instant.parse(plan.path("createdAt").asText()),
+            java.time.Instant.parse(plan.path("expiresAt").asText()));
+        assertThat(life).isEqualTo(java.time.Duration.ofMinutes(10));
+        String location = result.getHeader("Location");
+        mvc.perform(get(location).with(owner)).andExpect(status().isOk()).andExpect(content().bytes(result.getContentAsByteArray()));
+        mvc.perform(get(location).with(other)).andExpect(status().isNotFound());
+
+        assertThat(jdbc.queryForObject("SELECT next_verification_date FROM vz_device_ref WHERE external_device_id=1101",
+            LocalDate.class)).isEqualTo(LocalDate.of(2026, 2, 3));
+        var planId = UUID.fromString(plan.path("id").asText());
+        assertThatThrownBy(() -> jdbc.update("UPDATE bulk_verification_execution_plan SET payload_json='{}' WHERE id=?", planId))
+            .isInstanceOf(DataAccessException.class);
+        jdbc.update("UPDATE vz_device_ref SET next_verification_date='2026-03-03' WHERE external_device_id=1101");
+        mvc.perform(prepare.get().with(owner).header("Idempotency-Key", "plan"))
+            .andExpect(status().isCreated()).andExpect(content().bytes(result.getContentAsByteArray()));
+        mvc.perform(prepare.get().with(owner).header("Idempotency-Key", "new-plan"))
+            .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("VERIFICATION_PREVIEW_CHANGED"));
+
+        var expired = UUID.randomUUID();
+        jdbc.update("""
+            INSERT INTO bulk_verification_execution_plan (id,preview_id,owner_id,request_key,preview_sha256,source_sha256,
+                plan_sha256,payload_sha256,payload_json,created_at,expires_at,total_ready)
+            SELECT ?,preview_id,owner_id,'expired-plan',preview_sha256,source_sha256,plan_sha256,payload_sha256,payload_json,
+                now()-interval '20 minutes',now()-interval '10 minutes',total_ready
+            FROM bulk_verification_execution_plan WHERE id=?
+            """, expired, planId);
+        mvc.perform(get(path + "/" + expired).with(owner)).andExpect(status().isGone());
     }
 
     private UsernamePasswordAuthenticationToken createActor(String username) {

@@ -311,6 +311,10 @@ export, not the planned background compatibility export.
 - `GET /bulk-verification-jobs/{id}/rows` returns the saved preview.
 - `GET /bulk-verification-jobs/{id}/source` downloads the exact original
   bytes with their SHA-256 in `X-Artifact-SHA256`.
+- `POST /bulk-verification-jobs/{id}/execution-plans` prepares an immutable
+  plan for the owner's saved preview and returns it with `Location`.
+- `GET /bulk-verification-jobs/{id}/execution-plans/{planId}` returns that
+  plan to its owner while it is valid.
 - `POST /device-list-exports`
 - `POST /inventory-exports`
 
@@ -319,8 +323,22 @@ also requires CSRF protection. Source files and row details expire after
 the configured export retention period, which defaults to 1,826 days.
 Rows and downloads return `410` after expiry. Job metadata stays available.
 
-The planned `POST /bulk-verification-jobs/{id}/confirm` route requires the
-original preview hash and a reauthentication proof.
+Plan creation requires CSRF protection, an `Idempotency-Key` header and a
+JSON body with the saved `previewSha256`. The application rechecks the
+retained upload with its original parsing settings against one current
+inventory snapshot. A changed preview returns `409` and requires a new upload
+and review. An identical retry returns the existing plan until it expires.
+Reusing a key for a different preview or hash returns `409`.
+
+Each ready row includes its source identity, source fingerprint, current
+dates and proposed dates. The current next verification date becomes the
+proposed last date. If the current next date is absent, the current last
+date carries forward. The uploaded date becomes the proposed next date.
+The response includes the original file, preview and plan SHA-256 hashes.
+The plan is valid for ten minutes and access returns `410` after expiration.
+
+Source updates remain disabled. The planned confirmation route requires
+an approved source write path and reauthentication.
 
 For the preview, send the file bytes directly as `text/csv` or as the
 XLSX media type. Columns are equipment name, serial number and next
@@ -580,11 +598,13 @@ Changing the file or its options clears the preview on screen.
 1. Upload CSV/XLSX.
 2. Parse and display valid/missing/ambiguous/invalid counts.
 3. Review rows and download problems.
-4. Reauthenticate and confirm.
-5. Show per-device execution progress.
-6. Download final missing/error/log artifacts.
+4. Use **Подготовить план изменений** to recheck the saved preview against
+   the current inventory snapshot. Review the current and proposed last
+   and next verification dates, plan expiry and plan hash.
 
-Ambiguous matches are never automatically updated.
+The plan includes only ready rows. Source updates remain disabled.
+Reauthenticated confirmation, per-device execution progress and final
+result downloads are pending.
 
 ### 7.11 Administration
 

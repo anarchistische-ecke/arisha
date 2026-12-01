@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import ru.vzljot.platform.common.ApiException;
@@ -37,10 +38,12 @@ class VerificationPreviewController {
     private static final String JOBS = "/api/v1/bulk-verification-jobs";
     private final VerificationPreviewService service;
     private final VerificationPreviewJobs jobs;
+    private final VerificationExecutionPlans plans;
 
-    VerificationPreviewController(VerificationPreviewService service, VerificationPreviewJobs jobs) {
+    VerificationPreviewController(VerificationPreviewService service, VerificationPreviewJobs jobs, VerificationExecutionPlans plans) {
         this.service = service;
         this.jobs = jobs;
+        this.plans = plans;
     }
 
     @PostMapping(path = "/api/v1/bulk-verification-preview", consumes = {CSV, XLSX})
@@ -86,6 +89,29 @@ class VerificationPreviewController {
             @AuthenticationPrincipal AuthenticatedUser actor, @PathVariable UUID id) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(jobs.result(actor, id));
     }
+
+    @PostMapping(JOBS + "/{id}/execution-plans")
+    public ResponseEntity<VerificationExecutionPlans.Plan> preparePlan(@AuthenticationPrincipal AuthenticatedUser actor,
+            @PathVariable UUID id, @RequestHeader("Idempotency-Key") String requestKey, @RequestBody PlanRequest input) {
+        try {
+            var plan = plans.create(actor, id, requestKey, input.previewSha256());
+            return ResponseEntity.created(URI.create(JOBS + "/" + id + "/execution-plans/" + plan.id()))
+                .cacheControl(CacheControl.noStore()).body(plan);
+        } catch (org.springframework.dao.ConcurrencyFailureException busy) {
+            throw new ApiException(HttpStatus.CONFLICT, "VERIFICATION_PLAN_CONCURRENT",
+                "Не удалось завершить сверку одновременно с обновлением. Повторите запрос.");
+        } catch (DataAccessException | TransactionException error) {
+            throw unavailable();
+        }
+    }
+
+    @GetMapping(JOBS + "/{id}/execution-plans/{plan}")
+    public ResponseEntity<VerificationExecutionPlans.Plan> getPlan(@AuthenticationPrincipal AuthenticatedUser actor,
+            @PathVariable UUID id, @PathVariable UUID plan) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(plans.get(actor, id, plan));
+    }
+
+    record PlanRequest(String previewSha256) {}
 
     @GetMapping(JOBS + "/{id}/source")
     public ResponseEntity<byte[]> source(@AuthenticationPrincipal AuthenticatedUser actor, @PathVariable UUID id) {

@@ -1036,6 +1036,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/bulk-verification-jobs/{id}/execution-plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["VerificationJobId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Recheck the retained upload against the current inventory mirror and prepare an immutable ten-minute plan. Does not execute source changes. */
+        post: operations["prepareBulkVerificationPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bulk-verification-jobs/{id}/execution-plans/{plan}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["VerificationJobId"];
+                plan: string;
+            };
+            cookie?: never;
+        };
+        get: operations["getBulkVerificationExecutionPlan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/bulk-verification-jobs/{id}/source": {
         parameters: {
             query?: never;
@@ -2319,6 +2357,36 @@ export interface components {
                 periodStart: string;
                 /** Format: date */
                 periodEndExclusive: string;
+            }[];
+        };
+        BulkVerificationExecutionPlan: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            previewId: string;
+            sourceSha256: string;
+            previewSha256: string;
+            planSha256: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            steps: {
+                row: number;
+                /** Format: uuid */
+                deviceId: string;
+                /** Format: uuid */
+                installationId: string;
+                externalDeviceId: number;
+                sourceSha256: string;
+                /** Format: date */
+                beforeLast: string | null;
+                /** Format: date */
+                beforeNext: string | null;
+                /** Format: date */
+                afterLast: string | null;
+                /** Format: date */
+                afterNext: string;
             }[];
         };
         BulkVerificationJob: {
@@ -5370,6 +5438,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BulkVerificationPreview"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            410: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    prepareBulkVerificationPlan: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: components["parameters"]["VerificationJobId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    previewSha256: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Prepared verification plan */
+            201: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkVerificationExecutionPlan"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            410: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getBulkVerificationExecutionPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["VerificationJobId"];
+                plan: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Owner's unexpired execution plan */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkVerificationExecutionPlan"];
                 };
             };
             401: components["responses"]["Problem"];

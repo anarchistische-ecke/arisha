@@ -1,5 +1,6 @@
 package ru.vzljot.platform.reporting;
 
+import java.io.IOException;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -26,7 +27,7 @@ import tools.jackson.databind.ObjectMapper;
 @Service
 class VerificationPreviewJobs {
     private static final String JOB_COLUMNS = """
-        id, owner_id, request_sha256, source_sha256, preview_sha256, payload_sha256, format, total_rows,
+        id, owner_id, request_sha256, source_sha256, preview_sha256, payload_sha256, format, has_header, separator, total_rows,
         created_at, retain_until
         """;
     private final JdbcTemplate jdbc;
@@ -118,12 +119,32 @@ class VerificationPreviewJobs {
     @PreAuthorize("hasAuthority('verification.bulk')")
     public UploadedSource source(AuthenticatedUser actor, UUID id) {
         var job = owned(actor, id).job();
+        return new UploadedSource(job, sourceBytes(job));
+    }
+
+    @PreAuthorize("hasAuthority('verification.bulk')")
+    public VerificationPreviewService.Preview recheck(AuthenticatedUser actor, UUID id) {
+        var stored = owned(actor, id);
+        var job = stored.job();
+        var bytes = sourceBytes(job);
+        List<VerificationUpload.InputRow> rows;
+        try {
+            rows = job.format().equals("CSV")
+                ? VerificationUpload.csv(bytes, stored.separator().equals("semicolon") ? ';' : ',', stored.hasHeader())
+                : VerificationUpload.xlsx(bytes, stored.hasHeader());
+        } catch (IOException | IllegalArgumentException invalid) {
+            throw invalidPayload();
+        }
+        return previews.preview(job.sourceSha256(), job.format(), stored.hasHeader(), stored.separator(), rows);
+    }
+
+    private byte[] sourceBytes(Job job) {
         requireAvailable(job);
         var bytes = jdbc.query("SELECT source_bytes FROM bulk_verification_preview_payload WHERE job_id=?",
-            (rs, row) -> rs.getBytes(1), id).stream().findFirst().orElse(null);
+            (rs, row) -> rs.getBytes(1), job.id()).stream().findFirst().orElse(null);
         if (bytes == null) requireAvailable(job);
         if (bytes == null || !Sha256.hex(bytes).equals(job.sourceSha256())) throw invalidPayload();
-        return new UploadedSource(job, bytes);
+        return bytes;
     }
 
     @Scheduled(initialDelayString = "PT1H", fixedDelayString = "PT1H")
@@ -148,6 +169,7 @@ class VerificationPreviewJobs {
 
     private static Stored record(ResultSet rs, int row) throws SQLException {
         return new Stored(rs.getString("request_sha256"), rs.getString("payload_sha256"),
+            rs.getBoolean("has_header"), rs.getString("separator"),
             new Job(rs.getObject("id", UUID.class), rs.getString("source_sha256"), rs.getString("preview_sha256"),
                 rs.getString("format"), rs.getInt("total_rows"), rs.getTimestamp("created_at").toInstant(),
                 rs.getTimestamp("retain_until").toInstant()));
@@ -180,5 +202,5 @@ class VerificationPreviewJobs {
     record Job(UUID id, String sourceSha256, String previewSha256, String format, int totalRows,
         Instant createdAt, Instant retainUntil) {}
     record UploadedSource(Job job, byte[] bytes) {}
-    private record Stored(String requestHash, String payloadHash, Job job) {}
+    private record Stored(String requestHash, String payloadHash, boolean hasHeader, String separator, Job job) {}
 }

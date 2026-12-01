@@ -1519,6 +1519,61 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
         '410': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
+  /bulk-verification-jobs/{id}/execution-plans:
+    parameters:
+      - $ref: '#/components/parameters/VerificationJobId'
+    post:
+      operationId: prepareBulkVerificationPlan
+      description: Recheck the retained upload against the current inventory mirror and prepare an immutable ten-minute plan. Does not execute source changes.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, pattern: '^[A-Za-z0-9._:-]{1,120}$' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [previewSha256]
+              properties:
+                previewSha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+      responses:
+        '201':
+          description: Prepared verification plan
+          headers:
+            Location: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BulkVerificationExecutionPlan' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '410': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /bulk-verification-jobs/{id}/execution-plans/{plan}:
+    parameters:
+      - $ref: '#/components/parameters/VerificationJobId'
+      - name: plan
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      operationId: getBulkVerificationExecutionPlan
+      responses:
+        '200':
+          description: Owner's unexpired execution plan
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BulkVerificationExecutionPlan' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '410': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
   /bulk-verification-jobs/{id}/source:
     parameters:
       - $ref: '#/components/parameters/VerificationJobId'
@@ -3111,6 +3166,34 @@ components:
               runAt: { type: string, format: date-time, description: Run time with the selected zone's UTC offset. }
               periodStart: { type: string, format: date }
               periodEndExclusive: { type: string, format: date }
+    BulkVerificationExecutionPlan:
+      type: object
+      required: [id, previewId, sourceSha256, previewSha256, planSha256, createdAt, expiresAt, steps]
+      properties:
+        id: { type: string, format: uuid }
+        previewId: { type: string, format: uuid }
+        sourceSha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+        previewSha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+        planSha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+        createdAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time }
+        steps:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            type: object
+            required: [row, deviceId, installationId, externalDeviceId, sourceSha256, beforeLast, beforeNext, afterLast, afterNext]
+            properties:
+              row: { type: integer, minimum: 1 }
+              deviceId: { type: string, format: uuid }
+              installationId: { type: string, format: uuid }
+              externalDeviceId: { type: integer }
+              sourceSha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+              beforeLast: { type: [string, 'null'], format: date }
+              beforeNext: { type: [string, 'null'], format: date }
+              afterLast: { type: [string, 'null'], format: date }
+              afterNext: { type: string, format: date }
     BulkVerificationJob:
       type: object
       required: [id, sourceSha256, previewSha256, format, totalRows, createdAt, retainUntil]

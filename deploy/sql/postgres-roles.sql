@@ -60,6 +60,8 @@ SELECT 'REVOKE UPDATE, DELETE, TRUNCATE ON public.report_run_manifest FROM vzljo
 WHERE to_regclass('public.report_run_manifest') IS NOT NULL \gexec
 SELECT 'REVOKE DELETE, TRUNCATE ON public.report_schedule FROM vzljot_runtime'
 WHERE to_regclass('public.report_schedule') IS NOT NULL \gexec
+SELECT 'REVOKE UPDATE, DELETE, TRUNCATE ON public.bulk_verification_execution_plan FROM vzljot_runtime'
+WHERE to_regclass('public.bulk_verification_execution_plan') IS NOT NULL \gexec
 -- Runtime must never rewrite migration history.
 SELECT 'REVOKE ALL ON public.flyway_schema_history FROM vzljot_runtime'
 WHERE to_regclass('public.flyway_schema_history') IS NOT NULL \gexec
