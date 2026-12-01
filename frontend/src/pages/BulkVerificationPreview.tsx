@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type SubmitEvent } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type SubmitEvent } from 'react'
 import { api, downloadVerificationSource } from '../api/client'
 import type { components } from '../api/generated'
 import { BulkVerificationRows } from './BulkVerificationRows'
-import { BulkVerificationPlan } from './BulkVerificationPlan'
 import { healthTime } from './integrationHealthModel'
+
+const BulkVerificationPlan = lazy(() => import('./BulkVerificationPlan'))
 
 type Preview = components['schemas']['BulkVerificationPreview']
 type Job = components['schemas']['BulkVerificationJob']
@@ -223,7 +224,9 @@ function PreviewResults({ preview, job, onDownloadSource }: { preview: Preview; 
       <span>{page + 1} из {pages}</span>
       <button className="secondary" disabled={page + 1 === pages} onClick={() => setPage(value => value + 1)}>Следующая</button>
     </nav>}
-    {ready.length > 0 && <BulkVerificationPlan preview={preview} jobId={job.id} />}
+    {ready.length > 0 && <Suspense fallback={<p>Загружаем план изменений…</p>}>
+      <BulkVerificationPlan key={job.id} preview={preview} jobId={job.id} />
+    </Suspense>}
     <details>
       <summary>Контрольные суммы</summary>
       <dl className="health-facts">

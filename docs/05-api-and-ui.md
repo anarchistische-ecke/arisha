@@ -317,6 +317,10 @@ export, not the planned background compatibility export.
   plan to its owner while it is valid.
 - `POST /bulk-verification-jobs/{id}/confirm` records confirmation against an
   approved write contract when the capability is enabled.
+- `GET /bulk-verification-jobs/{id}/execution-plans/{plan}/confirmation-availability`
+  checks whether the selected plan has an approved write contract.
+- `GET /bulk-verification-jobs/{id}/confirmations` lists the owner's latest 25
+  confirmation receipts for the saved preview.
 - `GET /bulk-verification-jobs/{id}/confirmations/{receipt}` returns the
   owner's permanent receipt.
 - `GET /bulk-verification-jobs/{id}/confirmations/{receipt}/commands` lists the
@@ -645,8 +649,11 @@ Changing the file or its options clears the preview on screen.
    and next verification dates, plan expiry and plan hash.
 
 The plan includes only ready rows. Source updates remain disabled.
-Staff confirmation controls, per-device execution progress and final
-result downloads are pending.
+When the write contract is available, enter a reason and reauthenticate to
+submit the exact plan. Reopen a saved preview to see its recent confirmations
+and per-device results. The results update while work is pending or under
+review. Download the receipt and final results as JSON when every command
+has finished.
 
 ### 7.11 Administration
 

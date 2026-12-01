@@ -300,7 +300,13 @@ class VerificationPreviewIntegrationTest {
 
         mvc.perform(confirm.get().header("Idempotency-Key", "confirm").content(payload))
             .andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.code").value("VERIFICATION_WRITE_DISABLED"));
+        var availability = prepared.getHeader("Location") + "/confirmation-availability";
+        mvc.perform(get(availability).with(owner)).andExpect(status().isOk()).andExpect(jsonPath("$.available").value(false));
+        mvc.perform(get(availability).with(other)).andExpect(status().isNotFound());
+        mvc.perform(get(path + "/confirmations").with(owner)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get(path + "/confirmations").with(other)).andExpect(status().isNotFound());
         fixture.installation.set(jdbc.queryForObject("SELECT installation_id FROM vz_device_ref WHERE external_device_id=1101", UUID.class));
+        mvc.perform(get(availability).with(owner)).andExpect(status().isOk()).andExpect(jsonPath("$.available").value(true));
         var wrong = json.writeValueAsString(new VerificationConfirmations.Request(planId, "0".repeat(64), reason, proof));
         mvc.perform(confirm.get().header("Idempotency-Key", "confirm").content(wrong))
             .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("VERIFICATION_PLAN_HASH_CHANGED"));
@@ -318,6 +324,9 @@ class VerificationPreviewIntegrationTest {
             .andExpect(status().isCreated()).andExpect(header().string("Cache-Control", "no-store"))
             .andExpect(jsonPath("$.planId").value(planId.toString())).andReturn().getResponse();
         var location = accepted.getHeader("Location");
+        mvc.perform(get(availability).with(owner)).andExpect(status().isOk()).andExpect(jsonPath("$.available").value(false));
+        mvc.perform(get(path + "/confirmations").with(owner)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].id").value(location.substring(location.lastIndexOf('/') + 1)));
         mvc.perform(get(location).with(owner)).andExpect(status().isOk()).andExpect(content().bytes(accepted.getContentAsByteArray()));
         mvc.perform(get(location).with(other)).andExpect(status().isNotFound());
         mvc.perform(confirm.get().header("Idempotency-Key", "another-key").content(payload))

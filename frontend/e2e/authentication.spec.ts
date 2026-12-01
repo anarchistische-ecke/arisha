@@ -947,6 +947,91 @@ test.describe.serial('real backend authentication', () => {
     await expect(table).toHaveCount(0)
   })
 
+  test('retries the same verification confirmation and reopens its command results', async ({ page }) => {
+    const receiptId = '74000000-0000-0000-0000-000000000001'
+    const commandId = '74000000-0000-0000-0000-000000000002'
+    const eventId = '74000000-0000-0000-0000-000000000003'
+    let receipt: { id: string; planId: string; previewId: string; confirmedAt: string; reauthenticatedAt: string } | undefined
+    let applied = false
+    const keys: string[] = []
+    await page.route('**/execution-plans/*/confirmation-availability', route => route.fulfill({ json: { available: true } }))
+    await page.route('**/bulk-verification-jobs/*/confirmations', route => route.fulfill({ json: receipt ? [receipt] : [] }))
+    await page.route('**/bulk-verification-jobs/*/confirm', async route => {
+      const request = route.request()
+      const body = request.postDataJSON()
+      expect(body.planSha256).toMatch(/^[0-9a-f]{64}$/)
+      expect(body.reason).toBe('Даты сверены с документами')
+      expect(body.reauthenticationProof).toBeTruthy()
+      expect(body.password).toBeUndefined()
+      keys.push(request.headers()['idempotency-key'])
+      if (keys.length === 1) {
+        await route.abort('failed')
+      } else {
+        receipt = { id: receiptId, planId: body.planId, previewId: new URL(request.url()).pathname.split('/').at(-2)!,
+          confirmedAt: '2026-12-01T07:30:00Z', reauthenticatedAt: '2026-12-01T07:29:59Z' }
+        await route.fulfill({ status: 201, json: receipt })
+      }
+    })
+
+    await login(page, password + '-changed')
+    await expect(page.getByRole('heading', { name: 'Обзор', exact: true })).toBeVisible()
+    const devices = await page.request.get('/api/v1/devices?q=MD-77201')
+    const device = (await devices.json()).items.find((item: { serial: string }) => item.serial === 'MD-77201')
+    expect(device).toBeDefined()
+    await page.route(`**/confirmations/${receiptId}/commands`, route => route.fulfill({ json: [{
+      id: commandId, row: 1, deviceId: device.id, state: applied ? 'SUCCEEDED' : 'PENDING',
+      outcome: applied ? 'APPLIED' : null, changeEventId: applied ? eventId : null,
+      queuedAt: '2026-12-01T07:30:00Z', startedAt: null, finishedAt: null,
+    }] }))
+
+    await page.getByRole('button', { name: 'Отчёты', exact: true }).click()
+    const workspace = page.getByRole('region', { name: 'Массовая проверка дат поверки' })
+    const source = [device.name, device.serial, '02.05.2027']
+      .map(value => '"' + value.replaceAll('"', '""') + '"').join(',')
+    await workspace.getByLabel('Файл поверок').setInputFiles({
+      name: 'confirm-verification.csv', mimeType: 'text/csv', buffer: Buffer.from(source),
+    })
+    await workspace.getByRole('button', { name: 'Проверить файл' }).click()
+    await workspace.getByRole('button', { name: 'Подготовить план изменений' }).click()
+    const reason = workspace.getByLabel('Причина изменения')
+    await reason.fill('Даты сверены с документами')
+    const currentPassword = workspace.getByLabel('Текущий пароль')
+    await currentPassword.fill(password + '-changed')
+    await workspace.getByRole('button', { name: 'Подтвердить изменения' }).click()
+    await expect(workspace.getByRole('alert')).toContainText('Повторите тот же запрос')
+    await expect(currentPassword).toHaveValue('')
+    await expect(reason).toHaveValue('Даты сверены с документами')
+
+    const reauthentication = page.waitForRequest(req => req.url().endsWith('/session/reauthenticate'))
+    await currentPassword.fill(password + '-changed')
+    await workspace.getByRole('button', { name: 'Повторить подтверждение' }).click()
+    const proofAction = (await reauthentication).postDataJSON().action
+    const results = workspace.getByRole('table', { name: 'Результаты изменений дат поверки' })
+    await expect(results).toContainText('В ожидании')
+    expect(keys[0]).toBeTruthy()
+    expect(keys).toEqual([keys[0], keys[0]])
+    expect(proofAction).toBe('verification.bulk.confirm:' + receipt!.planId)
+
+    applied = true
+    await workspace.getByRole('button', { name: 'Обновить результаты' }).click()
+    await expect(results).toContainText(eventId)
+    const download = page.waitForEvent('download')
+    await workspace.getByRole('button', { name: 'Скачать результаты изменений' }).click()
+    const exported = await download
+    expect(exported.suggestedFilename()).toBe(`verification-results-${receiptId}.json`)
+    const chunks: Buffer[] = []
+    for await (const chunk of await exported.createReadStream()) chunks.push(chunk)
+    expect(JSON.parse(Buffer.concat(chunks).toString('utf8'))).toMatchObject({
+      receipt: { id: receiptId }, commands: [{ id: commandId, state: 'SUCCEEDED', changeEventId: eventId }],
+    })
+
+    await page.getByRole('button', { name: 'Обзор', exact: true }).click()
+    await page.getByRole('button', { name: 'Отчёты', exact: true }).click()
+    await workspace.getByLabel('Мои сохранённые проверки').selectOption(receipt!.previewId)
+    await workspace.getByRole('button', { name: 'Открыть проверку' }).click()
+    await expect(results).toContainText(eventId)
+  })
+
   test('connects scoped job events and closes workspace access after another tab logs out', async ({ page, context }) => {
     await login(page, password + '-changed')
     await expect(page.getByRole('heading', { name: 'Обзор', exact: true })).toBeVisible()

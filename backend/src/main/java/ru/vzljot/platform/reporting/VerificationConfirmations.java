@@ -7,6 +7,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.ObjectProvider;
@@ -92,10 +93,7 @@ class VerificationConfirmations {
         }
         var gateway = enabled ? gateways.getIfUnique() : null;
         if (gateway == null) throw disabled();
-        var alreadyConfirmed = jdbc.queryForObject("""
-            SELECT EXISTS (SELECT 1 FROM bulk_verification_confirmation WHERE plan_id=? AND preview_id=? AND owner_id=?)
-            """, Boolean.class, input.planId(), previewId, actor.userId());
-        if (Boolean.TRUE.equals(alreadyConfirmed)) {
+        if (alreadyConfirmed(actor, previewId, input.planId())) {
             throw new ApiException(HttpStatus.CONFLICT, "VERIFICATION_PLAN_ALREADY_CONFIRMED", "Этот план уже подтверждён.");
         }
 
@@ -104,10 +102,7 @@ class VerificationConfirmations {
             throw new ApiException(HttpStatus.CONFLICT, "VERIFICATION_PLAN_HASH_CHANGED",
                 "Контрольная сумма плана изменилась. Откройте план заново.");
         }
-        var installations = plan.steps().stream().map(VerificationExecutionPlans.Step::installationId)
-            .collect(Collectors.toUnmodifiableSet());
-        String contract = gateway.approvedContract(installations).filter(value -> value.matches("[0-9a-f]{64}"))
-            .orElseThrow(VerificationConfirmations::disabled);
+        String contract = approvedContract(gateway, plan).orElseThrow(VerificationConfirmations::disabled);
         plans.requireCurrent(actor, plan);
 
         var now = clock.instant().truncatedTo(ChronoUnit.MICROS);
@@ -124,6 +119,36 @@ class VerificationConfirmations {
             Timestamp.from(approvedAt), Timestamp.from(now));
         commands.enqueue(receipt.id(), now, plan.steps());
         return receipt;
+    }
+
+    public Availability availability(AuthenticatedUser actor, UUID previewId, UUID planId) {
+        var plan = plans.get(actor, previewId, planId);
+        var gateway = enabled ? gateways.getIfUnique() : null;
+        return new Availability(gateway != null && !alreadyConfirmed(actor, previewId, planId)
+            && approvedContract(gateway, plan).isPresent());
+    }
+
+    private boolean alreadyConfirmed(AuthenticatedUser actor, UUID previewId, UUID planId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+            SELECT EXISTS (SELECT 1 FROM bulk_verification_confirmation WHERE plan_id=? AND preview_id=? AND owner_id=?)
+            """, Boolean.class, planId, previewId, actor.userId()));
+    }
+
+    private static Optional<String> approvedContract(VerificationWriteGateway gateway, VerificationExecutionPlans.Plan plan) {
+        var installations = plan.steps().stream().map(VerificationExecutionPlans.Step::installationId)
+            .collect(Collectors.toUnmodifiableSet());
+        try {
+            return gateway.approvedContract(installations).filter(value -> value.matches("[0-9a-f]{64}"));
+        } catch (RuntimeException unavailable) {
+            return Optional.empty();
+        }
+    }
+
+    public List<Receipt> recent(AuthenticatedUser actor, UUID previewId) {
+        if (actor == null) throw new ApiException(HttpStatus.UNAUTHORIZED, "AUTHENTICATION_REQUIRED", "Требуется вход в систему.");
+        return jdbc.query("SELECT " + FIELDS + " FROM bulk_verification_confirmation WHERE preview_id=? AND owner_id=?"
+            + " ORDER BY confirmed_at DESC,id DESC LIMIT 25", VerificationConfirmations::stored, previewId, actor.userId())
+            .stream().map(Stored::receipt).toList();
     }
 
     public Receipt get(AuthenticatedUser actor, UUID previewId, UUID id) {
@@ -150,6 +175,7 @@ class VerificationConfirmations {
             "Применение дат поверки в Взлёт отключено.");
     }
 
+    record Availability(boolean available) {}
     record Request(UUID planId, String planSha256, String reason, String reauthenticationProof) {}
     record Receipt(UUID id, UUID previewId, UUID planId, Instant reauthenticatedAt, Instant confirmedAt) {}
     private record Stored(Receipt receipt, String requestHash) {}

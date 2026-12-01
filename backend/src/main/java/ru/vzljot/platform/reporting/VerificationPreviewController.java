@@ -116,6 +116,19 @@ class VerificationPreviewController {
 
     record PlanRequest(String previewSha256) {}
 
+    @GetMapping(JOBS + "/{id}/execution-plans/{plan}/confirmation-availability")
+    public ResponseEntity<VerificationConfirmations.Availability> confirmationAvailability(
+            @AuthenticationPrincipal AuthenticatedUser actor, @PathVariable UUID id, @PathVariable UUID plan) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(confirmations.availability(actor, id, plan));
+    }
+
+    @GetMapping(JOBS + "/{id}/confirmations")
+    public ResponseEntity<List<VerificationConfirmations.Receipt>> recentConfirmations(
+            @AuthenticationPrincipal AuthenticatedUser actor, @PathVariable UUID id) {
+        jobs.get(actor, id);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(confirmations.recent(actor, id));
+    }
+
     @PostMapping(path = JOBS + "/{id}/confirm", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<VerificationConfirmations.Receipt> confirm(@AuthenticationPrincipal AuthenticatedUser actor,
             @PathVariable UUID id, @RequestHeader("Idempotency-Key") String requestKey,

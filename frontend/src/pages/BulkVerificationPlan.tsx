@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
 import type { components } from '../api/generated'
 import { healthTime } from './integrationHealthModel'
+import { VerificationConfirmationForm } from './VerificationConfirmationForm'
+import type { VerificationReceipt } from './verificationResultModel'
+import { VerificationCommandResults } from './VerificationCommandResults'
 
 type Plan = components['schemas']['BulkVerificationExecutionPlan']
 type Preview = components['schemas']['BulkVerificationPreview']
@@ -9,7 +12,10 @@ type Preview = components['schemas']['BulkVerificationPreview']
 const pageSize = 25
 const date = (value: string | null) => value?.split('-').reverse().join('.') ?? '—'
 
-export function BulkVerificationPlan({ preview, jobId }: { preview: Preview; jobId: string }) {
+export default function BulkVerificationPlan({ preview, jobId }: { preview: Preview; jobId: string }) {
+  const [confirmed, setConfirmed] = useState<VerificationReceipt | null>(null)
+  const [confirmationBusy, setConfirmationBusy] = useState(false)
+  const [receiptRevision, setReceiptRevision] = useState(0)
   const [plan, setPlan] = useState<Plan | null>(null)
   const [expired, setExpired] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -27,7 +33,7 @@ export function BulkVerificationPlan({ preview, jobId }: { preview: Preview; job
   }, [plan])
 
   async function prepare() {
-    if (request.current) return
+    if (request.current || confirmationBusy) return
     const controller = new AbortController()
     request.current = controller
     key.current ??= crypto.randomUUID()
@@ -62,8 +68,8 @@ export function BulkVerificationPlan({ preview, jobId }: { preview: Preview; job
 
   return <section className="report-run-results" aria-labelledby="bulk-verification-plan-heading">
     <h4 id="bulk-verification-plan-heading">План изменений</h4>
-    <p>План сверяется с текущим снимком реестра и действует 10 минут. Применение в Взлёт отключено.</p>
-    <button className="secondary" type="button" disabled={busy}
+    <p>План сверяется с текущим снимком реестра и действует 10 минут.</p>
+    <button className="secondary" type="button" disabled={busy || confirmationBusy}
       onClick={() => void prepare()}>{plan ? 'Пересчитать план' : 'Подготовить план изменений'}</button>
     {busy && <p role="status">Сверяем сохранённую проверку с реестром…</p>}
     {problem && <p className="alert error" role="alert">{problem}</p>}
@@ -87,5 +93,10 @@ export function BulkVerificationPlan({ preview, jobId }: { preview: Preview; job
       </nav>}
       <details><summary>Контрольная сумма плана</summary><code>{plan.planSha256}</code></details>
     </>}
+    {plan && confirmed?.planId !== plan.id &&
+      <VerificationConfirmationForm key={plan.id} plan={plan} expired={expired} onConfirmed={setConfirmed}
+        onBusy={setConfirmationBusy} onReceiptCheck={() => setReceiptRevision(value => value + 1)} />}
+    <VerificationCommandResults key={confirmed?.id ?? jobId} jobId={jobId} confirmed={confirmed}
+      names={names} revision={receiptRevision} />
   </section>
 }
