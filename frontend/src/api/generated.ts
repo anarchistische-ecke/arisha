@@ -731,6 +731,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/bulk-verification-jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Return the owner's latest 25 saved verification previews. */
+        get: operations["listBulkVerificationJobs"];
+        put?: never;
+        /** @description Save the original upload and read-only preview in a single transaction. Reusing the request key returns the saved job. */
+        post: operations["createBulkVerificationJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bulk-verification-jobs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["VerificationJobId"];
+            };
+            cookie?: never;
+        };
+        get: operations["getBulkVerificationJob"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bulk-verification-jobs/{id}/rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["VerificationJobId"];
+            };
+            cookie?: never;
+        };
+        get: operations["getBulkVerificationJobRows"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bulk-verification-jobs/{id}/source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["VerificationJobId"];
+            };
+            cookie?: never;
+        };
+        get: operations["downloadBulkVerificationJobSource"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/administration/integration-health": {
         parameters: {
             query?: never;
@@ -1827,6 +1899,19 @@ export interface components {
             /** @enum {string} */
             destination: "DISABLED" | "SIMULATED" | "WEBHOOK";
         };
+        BulkVerificationJob: {
+            /** Format: uuid */
+            id: string;
+            sourceSha256: string;
+            previewSha256: string;
+            /** @enum {string} */
+            format: "CSV" | "XLSX";
+            totalRows: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            retainUntil: string;
+        };
         BulkVerificationPreview: {
             sourceSha256: string;
             previewSha256: string;
@@ -2822,6 +2907,7 @@ export interface components {
         };
     };
     parameters: {
+        VerificationJobId: string;
         /** @description Inclusive next-verification local-date lower bound, years 0001–9999. Unknown dates are excluded. Cannot combine with MISSING. */
         VerificationFrom: string;
         /** @description Inclusive next-verification local-date upper bound, years 0001–9999; must not precede verificationFrom. Unknown dates are excluded. */
@@ -4285,6 +4371,146 @@ export interface operations {
             413: components["responses"]["Problem"];
             415: components["responses"]["Problem"];
             422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    listBulkVerificationJobs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recent previews */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkVerificationJob"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    createBulkVerificationJob: {
+        parameters: {
+            query?: {
+                hasHeader?: boolean;
+                separator?: "comma" | "semicolon";
+            };
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "text/csv": string;
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+            };
+        };
+        responses: {
+            /** @description Saved preview with its source and preview hashes */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkVerificationJob"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            413: components["responses"]["Problem"];
+            415: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getBulkVerificationJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["VerificationJobId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Owner's preview metadata */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkVerificationJob"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    getBulkVerificationJobRows: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["VerificationJobId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Integrity-checked preview at creation time */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkVerificationPreview"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            410: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    downloadBulkVerificationJobSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["VerificationJobId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Exact submitted file */
+            200: {
+                headers: {
+                    "X-Artifact-SHA256"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            410: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
         };
     };

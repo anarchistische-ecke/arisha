@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type SubmitEvent } from 'react'
-import { api } from '../api/client'
+import { api, downloadVerificationSource } from '../api/client'
 import type { components } from '../api/generated'
 import { BulkVerificationRows } from './BulkVerificationRows'
+import { healthTime } from './integrationHealthModel'
 
 type Preview = components['schemas']['BulkVerificationPreview']
+type Job = components['schemas']['BulkVerificationJob']
 type Filter = 'all' | 'ready' | 'problems'
 const pageSize = 25
 const maxBytes = 1024 * 1024
@@ -17,10 +19,27 @@ export function BulkVerificationPreview() {
   const [hasHeader, setHasHeader] = useState(false)
   const [separator, setSeparator] = useState('comma')
   const [preview, setPreview] = useState<Preview | null>(null)
+  const [selectedJob, setSelectedJob] = useState<Job | null>(null)
+  const [recent, setRecent] = useState<Job[]>([])
+  const [choice, setChoice] = useState('')
+  const [recentRevision, setRecentRevision] = useState(0)
+  const [recentProblem, setRecentProblem] = useState(false)
   const [problem, setProblem] = useState('')
   const [busy, setBusy] = useState(false)
   const task = useRef<AbortController | null>(null)
+  const requestKey = useRef<string | null>(null)
   useEffect(() => () => task.current?.abort(), [])
+  useEffect(() => {
+    const controller = new AbortController()
+    api<Job[]>('/bulk-verification-jobs', {
+      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]),
+    }).then(jobs => {
+      if (!controller.signal.aborted) setRecent(current => mergeJobs(current, jobs))
+    }).catch(() => {
+      if (!controller.signal.aborted) setRecentProblem(true)
+    })
+    return () => controller.abort()
+  }, [recentRevision])
   const extension = file?.name.split('.').at(-1)?.toLowerCase()
   const format = extension === 'csv' || extension === 'xlsx' ? extension : null
 
@@ -28,8 +47,10 @@ export function BulkVerificationPreview() {
     task.current?.abort()
     task.current = null
     setPreview(null)
+    setSelectedJob(null)
     setProblem('')
     setBusy(false)
+    requestKey.current = null
   }
 
   function select(next: File | null) {
@@ -47,19 +68,38 @@ export function BulkVerificationPreview() {
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!file || !format || task.current) return
+    const query = new URLSearchParams({ hasHeader: String(hasHeader) })
+    if (format === 'csv') query.set('separator', separator)
+    requestKey.current ??= crypto.randomUUID()
+    const key = requestKey.current
+    await load(async signal => {
+      const job = await api<Job>(`/bulk-verification-jobs?${query}`, {
+        method: 'POST', body: file, headers: { 'Content-Type': formats[format], 'Idempotency-Key': key }, signal,
+      })
+      if (!signal.aborted) {
+        setRecent(current => mergeJobs(current, [job]))
+        setChoice(job.id)
+      }
+      return job
+    })
+  }
+
+  async function load(getJob: (signal: AbortSignal) => Promise<Job>) {
+    if (task.current) return
     const controller = new AbortController()
     task.current = controller
     setBusy(true)
     setProblem('')
     setPreview(null)
-    const query = new URLSearchParams({ hasHeader: String(hasHeader) })
-    if (format === 'csv') query.set('separator', separator)
+    setSelectedJob(null)
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(35000)])
     try {
-      const result = await api<Preview>(`/bulk-verification-preview?${query}`, {
-        method: 'POST', body: file, headers: { 'Content-Type': formats[format] },
-        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(35000)]),
-      })
-      if (!controller.signal.aborted) setPreview(result)
+      const job = await getJob(signal)
+      const result = await api<Preview>(`/bulk-verification-jobs/${job.id}/rows`, { signal })
+      if (!controller.signal.aborted) {
+        setSelectedJob(job)
+        setPreview(result)
+      }
     } catch (error) {
       if (!controller.signal.aborted) {
         setProblem(typeof error === 'object' && error !== null && 'detail' in error && typeof error.detail === 'string'
@@ -72,6 +112,16 @@ export function BulkVerificationPreview() {
       }
     }
   }
+
+  async function downloadSource(job: Job) {
+    try {
+      await downloadVerificationSource(job.id, job.format)
+    } catch {
+      setProblem('Не удалось скачать исходный файл.')
+    }
+  }
+
+  const chosen = recent.find(job => job.id === choice)
 
   return <section className="panel health-panel bulk-preview" aria-labelledby="bulk-preview-heading">
     <h2 id="bulk-preview-heading">Массовая проверка дат поверки</h2>
@@ -94,13 +144,37 @@ export function BulkVerificationPreview() {
       </label>
       <button className="secondary" type="submit" disabled={!file || busy}>Проверить файл</button>
     </form>
+    {recent.length > 0 && <div className="bulk-preview-saved">
+      <label>Мои сохранённые проверки
+        <select value={choice} onChange={event => setChoice(event.target.value)}>
+          <option value="">Выберите проверку</option>
+          {recent.map(job => <option key={job.id} value={job.id}>
+            {healthTime(job.createdAt)} · {job.format} · {job.totalRows} строк · {job.sourceSha256.slice(0, 8)}
+          </option>)}
+        </select>
+      </label>
+      <button className="secondary" type="button" disabled={!chosen || busy}
+        onClick={() => { if (chosen) void load(async () => chosen) }}>Открыть проверку</button>
+    </div>}
+    {recentProblem && <p role="alert" className="alert error">Не удалось загрузить сохранённые проверки.
+      <button className="secondary" type="button" onClick={() => {
+        setRecentProblem(false); setRecentRevision(value => value + 1)
+      }}>Повторить загрузку</button>
+    </p>}
     {busy && <p role="status">Проверяем файл по реестру приборов…</p>}
     {problem && <p className="alert error" role="alert">{problem}</p>}
-    {preview && <PreviewResults preview={preview} />}
+    {preview && selectedJob && <PreviewResults preview={preview} job={selectedJob}
+      onDownloadSource={() => void downloadSource(selectedJob)} />}
   </section>
 }
 
-function PreviewResults({ preview }: { preview: Preview }) {
+function mergeJobs(previous: Job[], incoming: Job[]) {
+  const byId = new Map([...previous, ...incoming].map(job => [job.id, job]))
+  return [...byId.values()].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)
+    || b.id.localeCompare(a.id)).slice(0, 25)
+}
+
+function PreviewResults({ preview, job, onDownloadSource }: { preview: Preview; job: Job; onDownloadSource: () => void }) {
   const [filter, setFilter] = useState<Filter>('all')
   const [page, setPage] = useState(0)
   const problems = preview.rows.filter(row => row.state !== 'VALID')
@@ -124,6 +198,7 @@ function PreviewResults({ preview }: { preview: Preview }) {
   return <div className="bulk-preview-result">
     <h3>Результат проверки</h3>
     <p role="status">Проверено строк — {preview.totalRows}.</p>
+    <p>Проверка сохранена {healthTime(job.createdAt)}. Файл доступен до {healthTime(job.retainUntil)}.</p>
     <dl className="health-facts">
       <div><dt>Готово к изменению</dt><dd>{ready.length}</dd></div>
       <div><dt>Без изменений</dt><dd>{preview.counts.VALID - ready.length}</dd></div>
@@ -138,6 +213,7 @@ function PreviewResults({ preview }: { preview: Preview }) {
       <button className="secondary" type="button" disabled={problems.length === 0} onClick={downloadProblems}>
         Скачать проблемы
       </button>
+      <button className="secondary" type="button" onClick={onDownloadSource}>Скачать исходный файл</button>
     </div>
     {rows.length ? <BulkVerificationRows rows={rows.slice(page * pageSize, (page + 1) * pageSize)} />
       : <p>Нет строк для выбранного фильтра.</p>}

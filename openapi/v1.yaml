@@ -1118,6 +1118,105 @@ paths:
         '415': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
+  /bulk-verification-jobs:
+    get:
+      operationId: listBulkVerificationJobs
+      description: Return the owner's latest 25 saved verification previews.
+      responses:
+        '200':
+          description: Recent previews
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/BulkVerificationJob' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+    post:
+      operationId: createBulkVerificationJob
+      description: Save the original upload and read-only preview in a single transaction. Reusing the request key returns the saved job.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 120 }
+        - name: hasHeader
+          in: query
+          schema: { type: boolean, default: false }
+        - name: separator
+          in: query
+          schema: { type: string, enum: [comma, semicolon] }
+      requestBody:
+        required: true
+        content:
+          text/csv:
+            schema: { type: string, format: binary }
+          application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+            schema: { type: string, format: binary }
+      responses:
+        '201':
+          description: Saved preview with its source and preview hashes
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BulkVerificationJob' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '413': { $ref: '#/components/responses/Problem' }
+        '415': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /bulk-verification-jobs/{id}:
+    parameters:
+      - $ref: '#/components/parameters/VerificationJobId'
+    get:
+      operationId: getBulkVerificationJob
+      responses:
+        '200':
+          description: Owner's preview metadata
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BulkVerificationJob' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /bulk-verification-jobs/{id}/rows:
+    parameters:
+      - $ref: '#/components/parameters/VerificationJobId'
+    get:
+      operationId: getBulkVerificationJobRows
+      responses:
+        '200':
+          description: Integrity-checked preview at creation time
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BulkVerificationPreview' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '410': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /bulk-verification-jobs/{id}/source:
+    parameters:
+      - $ref: '#/components/parameters/VerificationJobId'
+    get:
+      operationId: downloadBulkVerificationJobSource
+      responses:
+        '200':
+          description: Exact submitted file
+          headers:
+            X-Artifact-SHA256:
+              schema: { type: string }
+          content:
+            text/csv:
+              schema: { type: string, format: binary }
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '410': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
   /administration/integration-health:
     get:
       operationId: getIntegrationHealth
@@ -1884,6 +1983,11 @@ components:
       type: http
       scheme: bearer
   parameters:
+    VerificationJobId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
     VerificationFrom:
       name: verificationFrom
       in: query
@@ -2498,6 +2602,17 @@ components:
           items: { $ref: '#/components/schemas/OperationalAlert' }
         pendingCount: { type: integer, minimum: 0 }
         destination: { type: string, enum: [DISABLED, SIMULATED, WEBHOOK] }
+    BulkVerificationJob:
+      type: object
+      required: [id, sourceSha256, previewSha256, format, totalRows, createdAt, retainUntil]
+      properties:
+        id: { type: string, format: uuid }
+        sourceSha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+        previewSha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+        format: { type: string, enum: [CSV, XLSX] }
+        totalRows: { type: integer, minimum: 1, maximum: 500 }
+        createdAt: { type: string, format: date-time }
+        retainUntil: { type: string, format: date-time }
     BulkVerificationPreview:
       type: object
       required: [sourceSha256, previewSha256, totalRows, counts, rows]

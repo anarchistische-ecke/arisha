@@ -255,14 +255,25 @@ export, not the planned background compatibility export.
 - `POST /bulk-verification-preview` returns a dry-run preview from the
   current application inventory snapshot. It requires `verification.bulk`
   and the normal session and CSRF protection.
-- `POST /bulk-verification-jobs` with uploaded CSV/XLSX
-- `GET /bulk-verification-jobs/{id}`
-- `GET /bulk-verification-jobs/{id}/rows`
-- `POST /bulk-verification-jobs/{id}/confirm`
+- `POST /bulk-verification-jobs` saves the original upload and its preview and
+  returns the job metadata and `Location`. Send an `Idempotency-Key` header.
+  Repeating the same file and settings under that key returns the original job.
+  Reusing the key for different input returns `409`.
+- `GET /bulk-verification-jobs` lists the signed-in owner's latest 25 previews.
+- `GET /bulk-verification-jobs/{id}` returns the owner's saved metadata.
+- `GET /bulk-verification-jobs/{id}/rows` returns the saved preview.
+- `GET /bulk-verification-jobs/{id}/source` downloads the exact original
+  bytes with their SHA-256 in `X-Artifact-SHA256`.
 - `POST /device-list-exports`
 - `POST /inventory-exports`
 
-Confirmation requires unchanged preview hash and a reauthentication proof.
+Saved preview routes require `verification.bulk` and a session. Creation
+also requires CSRF protection. Source files and row details expire after
+the configured export retention period, which defaults to 1,826 days.
+Rows and downloads return `410` after expiry. Job metadata stays available.
+
+The planned `POST /bulk-verification-jobs/{id}/confirm` route requires the
+original preview hash and a reauthentication proof.
 
 For the preview, send the file bytes directly as `text/csv` or as the
 XLSX media type. Columns are equipment name, serial number and next
@@ -277,8 +288,7 @@ The preview includes the upload hash, a hash of the returned preview
 and one result per input row. A duplicate serial uses the exact
 normalized equipment name as the tie-break. Repeated input for the same
 device is marked invalid. The endpoint reads the local inventory
-snapshot and performs no date updates. The confirmed job routes above
-are part of the planned execution workflow.
+snapshot and performs no date updates.
 
 ### 3.10 Administration
 
@@ -495,11 +505,13 @@ Wireframe: [Bulk verification module](10-frontend-wireframes.md#11-bulk-verifica
 
 Report Managers and Administrators use **Отчёты → Массовая проверка дат
 поверки**. Choose the CSV/XLSX file, mark whether it has a header, and
-select the CSV separator if needed. **Проверить файл** shows counts
-and paged rows with current and proposed dates. Use **К изменению** or
-**Проблемы** to narrow the list. **Скачать проблемы** saves the problem
-rows and both SHA-256 hashes as JSON. Changing the file or its options
-clears the previous preview.
+select the CSV separator if needed. **Проверить файл** saves the preview
+and shows counts and paged rows with current and proposed dates. Use
+**К изменению** or **Проблемы** to narrow the list. **Скачать проблемы** saves
+the problem rows and both SHA-256 hashes as JSON. **Мои сохранённые проверки**
+lists recent previews. Open one to see the saved rows and download the exact
+upload with **Скачать исходный файл** before the displayed retention date.
+Changing the file or its options clears the preview on screen.
 
 1. Upload CSV/XLSX.
 2. Parse and display valid/missing/ambiguous/invalid counts.

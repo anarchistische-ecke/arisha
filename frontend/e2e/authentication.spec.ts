@@ -688,7 +688,21 @@ test.describe.serial('real backend authentication', () => {
     expect(await (await page.request.get('/api/v1/devices/' + device.id)).json()).toEqual(before)
     await preview.getByRole('button', { name: 'К изменению', exact: true }).click()
     await preview.screenshot({ path: testInfo.outputPath('bulk-verification-preview.png') })
-    await preview.getByLabel('Первая строка содержит заголовки').uncheck()
+    const sourceDownload = page.waitForEvent('download')
+    await preview.getByRole('button', { name: 'Скачать исходный файл' }).click()
+    const sourceChunks: Buffer[] = []
+    for await (const chunk of await (await sourceDownload).createReadStream()) sourceChunks.push(chunk)
+    expect(Buffer.concat(sourceChunks)).toEqual(csv)
+
+    await page.getByRole('button', { name: 'Обзор', exact: true }).click()
+    await page.getByRole('button', { name: 'Отчёты', exact: true }).click()
+    const saved = preview.getByLabel('Мои сохранённые проверки')
+    await expect(saved.locator('option')).toHaveCount(2)
+    await saved.selectOption({ index: 1 })
+    await preview.getByRole('button', { name: 'Открыть проверку' }).click()
+    await expect(preview.getByRole('status')).toContainText('Проверено строк — 27')
+    await expect(table.getByRole('cell', { name: device.serial, exact: true })).toBeVisible()
+    await preview.getByLabel('Первая строка содержит заголовки').check()
     await expect(table).toHaveCount(0)
   })
 

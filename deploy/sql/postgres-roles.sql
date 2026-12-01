@@ -42,6 +42,10 @@ SELECT 'REVOKE UPDATE, DELETE, TRUNCATE ON public.sheet_shadow_resolution FROM v
 WHERE to_regclass('public.sheet_shadow_resolution') IS NOT NULL \gexec
 SELECT 'REVOKE UPDATE, DELETE, TRUNCATE ON public.sheet_shadow_detected_resolution FROM vzljot_runtime'
 WHERE to_regclass('public.sheet_shadow_detected_resolution') IS NOT NULL \gexec
+SELECT 'REVOKE UPDATE, DELETE, TRUNCATE ON public.bulk_verification_preview_job FROM vzljot_runtime'
+WHERE to_regclass('public.bulk_verification_preview_job') IS NOT NULL \gexec
+SELECT 'REVOKE UPDATE, TRUNCATE ON public.bulk_verification_preview_payload FROM vzljot_runtime'
+WHERE to_regclass('public.bulk_verification_preview_payload') IS NOT NULL \gexec
 SELECT 'REVOKE DELETE, TRUNCATE ON public.sheet_shadow_checkpoint FROM vzljot_runtime'
 WHERE to_regclass('public.sheet_shadow_checkpoint') IS NOT NULL \gexec
 -- Runtime must never rewrite migration history.

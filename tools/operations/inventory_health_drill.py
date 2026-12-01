@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise the health query through V25 in an isolated synthetic PostgreSQL instance."""
+"""Exercise the health query through V26 in an isolated synthetic PostgreSQL instance."""
 import argparse
 from datetime import datetime, timezone
 import hashlib
@@ -37,10 +37,11 @@ def exercise(directory, realtime=False):
     # and issue-only triggers. V21 and V22 add the separate Sheet staging ledgers,
     # V23 adds attribution for unattended Sheet intake, and V24 indexes those observations.
     # V25 adds the separate append-only resolution receipts for detected differences.
+    # V26 adds bulk verification preview jobs and retained uploads.
     # None changes publication/control/runtime tables used
     # by the monitor or collector. Refuse revisions beyond the reviewed set.
-    if ([int(path.name.split('__')[0][1:]) for path in files] != list(range(1, 26))
-            or files[-1].name != 'V25__sheet_shadow_detected_resolution.sql'):
+    if ([int(path.name.split('__')[0][1:]) for path in files] != list(range(1, 27))
+            or files[-1].name != 'V26__bulk_verification_preview_jobs.sql'):
         raise RuntimeError('INVENTORY_HEALTH_DRILL_SCHEMA_REVIEW_REQUIRED')
     created = False
     env = {key: value for key, value in os.environ.items() if not key.startswith(('POSTGRES_', 'PG'))}

@@ -1,16 +1,21 @@
 package ru.vzljot.platform.reporting;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterAll;
@@ -19,7 +24,9 @@ import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -27,6 +34,8 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.web.context.WebApplicationContext;
 import ru.vzljot.platform.common.Sha256;
+import ru.vzljot.platform.identity.AuthenticatedUser;
+import ru.vzljot.platform.identity.RoleCode;
 import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest(properties = {"app.exports.worker-enabled=false", "app.bootstrap-admin.enabled=false",
@@ -36,7 +45,9 @@ import tools.jackson.databind.ObjectMapper;
 class VerificationPreviewIntegrationTest {
     private static final String SCHEMA = "verification_preview_" + UUID.randomUUID().toString().replace("-", "");
     private static final String PATH = "/api/v1/bulk-verification-preview";
+    private static final String JOBS = "/api/v1/bulk-verification-jobs";
     @Autowired JdbcTemplate jdbc;
+    @Autowired VerificationPreviewJobs jobs;
     @Autowired ObjectMapper json;
     @Autowired WebApplicationContext context;
 
@@ -85,5 +96,82 @@ class VerificationPreviewIntegrationTest {
         mvc.perform(post(PATH).contentType("text/csv").content(duplicate).with(authorized).with(csrf()))
             .andExpect(status().isOk()).andExpect(jsonPath("$.counts.INVALID").value(2))
             .andExpect(jsonPath("$.rows[0].reason").value("DUPLICATE_DEVICE_IN_UPLOAD"));
+    }
+
+    @Test
+    void retainsImmutableOwnerScopedPreviewsAndPurgesOnlyExpiredPayloads() throws Exception {
+        var owner = authentication(createActor("preview-owner"));
+        var other = authentication(createActor("other-preview-owner"));
+        var mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        byte[] csv = "Equipment,not-listed,1.5.27\r\nSecond,also-unlisted,2.5.27\r\n"
+            .getBytes(StandardCharsets.UTF_8);
+        Supplier<MockHttpServletRequestBuilder> upload = () -> post(JOBS).header("Idempotency-Key", "retry-key")
+            .contentType("text/csv").content(csv).with(owner).with(csrf());
+
+        var created = mvc.perform(upload.get()).andExpect(status().isCreated())
+            .andExpect(jsonPath("$.sourceSha256").value(Sha256.hex(csv)))
+            .andExpect(jsonPath("$.totalRows").value(2)).andReturn().getResponse();
+        var id = UUID.fromString(json.readTree(created.getContentAsString()).path("id").asText());
+        var jobPath = JOBS + "/" + id;
+        assertThat(created.getHeader("Location")).isEqualTo(jobPath);
+        mvc.perform(upload.get()).andExpect(status().isCreated())
+            .andExpect(content().json(created.getContentAsString()));
+        mvc.perform(upload.get().param("hasHeader", "true")).andExpect(status().isConflict());
+        mvc.perform(get(JOBS).with(owner)).andExpect(jsonPath("$[0].id").value(id.toString()));
+        mvc.perform(get(jobPath + "/rows").with(owner)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.counts.MISSING").value(2))
+            .andExpect(jsonPath("$.previewSha256").value(json.readTree(created.getContentAsString()).path("previewSha256").asText()));
+        mvc.perform(get(jobPath + "/source").with(owner)).andExpect(status().isOk())
+            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(header().string("X-Artifact-SHA256", Sha256.hex(csv))).andExpect(content().bytes(csv));
+        mvc.perform(get(JOBS).with(other)).andExpect(content().json("[]"));
+        for (String suffix : new String[]{"", "/rows", "/source"}) {
+            mvc.perform(get(jobPath + suffix).with(other)).andExpect(status().isNotFound());
+        }
+
+        assertThatThrownBy(() -> jdbc.update("UPDATE bulk_verification_preview_job SET total_rows=1 WHERE id=?", id))
+            .isInstanceOf(DataAccessException.class);
+        assertThatThrownBy(() -> jdbc.update("UPDATE bulk_verification_preview_payload SET preview_json='{}' WHERE job_id=?", id))
+            .isInstanceOf(DataAccessException.class);
+        assertThatThrownBy(() -> jdbc.update("DELETE FROM bulk_verification_preview_payload WHERE job_id=?", id))
+            .isInstanceOf(DataAccessException.class);
+
+        var expired = UUID.randomUUID();
+        jdbc.update("""
+            INSERT INTO bulk_verification_preview_job (id,owner_id,request_key,request_sha256,source_sha256,
+                preview_sha256,payload_sha256,format,has_header,separator,total_rows,created_at,retain_until)
+            SELECT ?,owner_id,'expired',request_sha256,source_sha256,preview_sha256,payload_sha256,format,
+                has_header,separator,total_rows,now()-interval '2 days',now()-interval '1 day'
+            FROM bulk_verification_preview_job WHERE id=?
+            """, expired, id);
+        jdbc.update("""
+            INSERT INTO bulk_verification_preview_payload (job_id,source_bytes,preview_json)
+            SELECT ?,source_bytes,preview_json FROM bulk_verification_preview_payload WHERE job_id=?
+            """, expired, id);
+        var expiredPath = JOBS + "/" + expired;
+        mvc.perform(get(expiredPath + "/rows").with(owner)).andExpect(status().isGone());
+        mvc.perform(get(expiredPath + "/source").with(owner)).andExpect(status().isGone());
+        jobs.purgeExpired();
+        assertThat(jdbc.queryForList("SELECT job_id FROM bulk_verification_preview_payload", UUID.class)).containsExactly(id);
+        mvc.perform(get(expiredPath).with(owner)).andExpect(status().isOk());
+        mvc.perform(get(jobPath + "/source").with(owner)).andExpect(content().bytes(csv));
+    }
+
+    private UsernamePasswordAuthenticationToken createActor(String username) {
+        var userId = UUID.randomUUID();
+        var session = UUID.randomUUID();
+        var role = RoleCode.REPORT_MANAGER;
+        jdbc.update("""
+            INSERT INTO app_user(id,username,display_name,password_hash,force_password_change,password_changed_at,created_at,updated_at)
+            VALUES (?,?,?,'unused',false,now(),now(),now())
+            """, userId, username, username);
+        jdbc.update("INSERT INTO user_role(user_id,role_code,granted_at) VALUES (?,?,now())", userId, role.name());
+        jdbc.update("""
+            INSERT INTO application_session(id,token_hash,user_id,created_at,last_seen_at,idle_expires_at,absolute_expires_at)
+            VALUES (?,?,?,now(),now(),now()+interval '1 hour',now()+interval '2 hours')
+            """, session, Sha256.hex(session.toString()), userId);
+        return UsernamePasswordAuthenticationToken.authenticated(
+            new AuthenticatedUser(userId, session, username, username, Set.of(role), role.permissions(), false),
+            null, role.permissions().stream().map(SimpleGrantedAuthority::new).toList());
     }
 }

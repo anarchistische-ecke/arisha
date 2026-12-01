@@ -39,7 +39,13 @@ def main(container):
         CREATE TABLE public.sheet_shadow_observation (id integer PRIMARY KEY);
         CREATE TABLE public.sheet_shadow_resolution (id integer PRIMARY KEY);
         CREATE TABLE public.sheet_shadow_detected_resolution (id integer PRIMARY KEY);
+        CREATE TABLE public.app_user (id uuid PRIMARY KEY);
+        INSERT INTO public.app_user VALUES ('00000000-0000-0000-0000-000000000001');
+        CREATE FUNCTION public.reject_change_event_mutation()
+        RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'Immutable'; END; $$;
     ''', 'vzljot_migrator')
+    migration = ROOT / 'backend/src/main/resources/db/migration/V26__bulk_verification_preview_jobs.sql'
+    sql(migration.read_text(), 'vzljot_migrator')
     sql((ROOT / 'deploy/sql/postgres-roles.sql').read_text())
     for table in ('uute_baseline_import', 'uute_baseline_import_row', 'uute_operational_command',
                   'issue_comment','issue_transition','issue_command','sheet_shadow_observation',
@@ -55,6 +61,30 @@ def main(container):
         'vzljot_runtime')
     for operation in ('DELETE FROM public.sheet_shadow_checkpoint WHERE false', 'TRUNCATE public.sheet_shadow_checkpoint'):
         sql(operation, 'vzljot_runtime', expected=False)
+    live = '00000000-0000-0000-0000-000000000002'
+    expired = '00000000-0000-0000-0000-000000000003'
+    sql(f'''
+        INSERT INTO public.bulk_verification_preview_job
+        SELECT id, '00000000-0000-0000-0000-000000000001', request_key, repeat('a',64), repeat('b',64),
+               repeat('c',64), repeat('d',64), 'CSV', false, 'comma', 1, now()-interval '2 days', retain_until
+          FROM (VALUES ('{live}'::uuid, 'live', now()+interval '1 day'),
+                       ('{expired}'::uuid, 'expired', now()-interval '1 day')) AS fixtures(id,request_key,retain_until);
+        INSERT INTO public.bulk_verification_preview_payload
+        SELECT id, decode('01','hex'), '{{}}' FROM public.bulk_verification_preview_job;
+    ''', 'vzljot_runtime')
+    for operation in ('UPDATE public.bulk_verification_preview_job SET total_rows=2 WHERE false',
+                      'DELETE FROM public.bulk_verification_preview_job WHERE false',
+                      'TRUNCATE public.bulk_verification_preview_job',
+                      "UPDATE public.bulk_verification_preview_payload SET preview_json='{}' WHERE false",
+                      'TRUNCATE public.bulk_verification_preview_payload'):
+        sql(operation, 'vzljot_runtime', expected=False)
+    sql(f"DELETE FROM public.bulk_verification_preview_payload WHERE job_id='{live}'",
+        'vzljot_runtime', expected=False)
+    sql('SELECT purge_expired_bulk_verification_previews()', 'vzljot_runtime')
+    if sql('SELECT job_id FROM public.bulk_verification_preview_payload', 'vzljot_runtime') != live:
+        raise RuntimeError('Runtime purge did not preserve only the retained preview payload')
+    if sql('SELECT count(*) FROM public.bulk_verification_preview_job', 'vzljot_runtime') != '2':
+        raise RuntimeError('Runtime purge removed retained preview metadata')
     sql('''
         SELECT id FROM public.change_event;
         INSERT INTO public.change_event VALUES (2);

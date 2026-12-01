@@ -58,6 +58,11 @@ export async function downloadInventoryArtifact(id: string, filename: string): P
   return downloadExportFile(`/api/v1/inventory-export-artifacts/${encodeURIComponent(id)}/download`, filename)
 }
 
+export async function downloadVerificationSource(id: string, format: 'CSV' | 'XLSX'): Promise<void> {
+  return downloadExportFile(`/api/v1/bulk-verification-jobs/${encodeURIComponent(id)}/source`,
+    `verification-${id}.${format.toLowerCase()}`)
+}
+
 async function downloadExportFile(path: string, filename: string): Promise<void> {
   const response = await fetch(path, { credentials: 'same-origin' })
   if (!response.ok) {
