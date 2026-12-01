@@ -319,6 +319,8 @@ export, not the planned background compatibility export.
   approved write contract when the capability is enabled.
 - `GET /bulk-verification-jobs/{id}/confirmations/{receipt}` returns the
   owner's permanent receipt.
+- `GET /bulk-verification-jobs/{id}/confirmations/{receipt}/commands` lists the
+  owner's per-device status and audit reference in upload row order.
 - `POST /device-list-exports`
 - `POST /inventory-exports`
 
@@ -345,14 +347,21 @@ Confirmation requires the exact plan ID and hash, a reason, an idempotency
 key, CSRF protection and a one-use session proof for the reauthentication
 action `verification.bulk.confirm:{planId}`. The application checks the
 plan against the current inventory and records the approved write-contract
-hash in the receipt. The proof and receipt commit together. Owner retries
-with identical intent return the original receipt. A different request
-using the same key or a second confirmation of the plan returns `409`.
+hash in the receipt. The proof, receipt and per-device commands commit
+together. Owner retries with identical intent return the original receipt.
+A different request using the same key, a second confirmation of the plan,
+or a device with an active command or unresolved outcome returns `409`.
+Receipts from before the command migration contain no commands.
+
+The worker checks the current operator permission and approved contract before
+calling the source adapter. A verified readback records success and one audit
+event. A stale source, revoked permission or changed contract records a failure.
+An uncertain outcome or expired attempt goes to manual review and holds the
+device slot. PostgreSQL prevents an automatic retry of that attempt.
 
 The capability defaults to disabled via `app.verification.confirmation-enabled`
-and the current runtime has no approved
-write adapter. New confirmations return `503`. A confirmation receipt
-records authorization. Source execution and per-device results remain pending.
+and the current runtime has no approved write adapter. New confirmations
+return `503`.
 
 For the preview, send the file bytes directly as `text/csv` or as the
 XLSX media type. Columns are equipment name, serial number and next

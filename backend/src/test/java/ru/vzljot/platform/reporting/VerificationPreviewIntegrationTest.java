@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -49,7 +50,7 @@ import ru.vzljot.platform.identity.RoleCode;
 import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest(properties = {"app.exports.worker-enabled=false", "app.bootstrap-admin.enabled=false",
-    "app.verification.confirmation-enabled=true",
+    "app.verification.confirmation-enabled=true", "app.verification.command-poll-delay-ms=3600000",
     "spring.flyway.locations=classpath:db/migration,classpath:db/devmigration"})
 @Import(VerificationPreviewIntegrationTest.ConfirmationFixture.class)
 @EnabledIfEnvironmentVariable(named = "TEST_POSTGRES_URL", matches = ".+")
@@ -64,6 +65,7 @@ class VerificationPreviewIntegrationTest {
     @Autowired WebApplicationContext context;
     @Autowired PasswordEncoder passwords;
     @Autowired ConfirmationFixture fixture;
+    @Autowired VerificationCommandWorker worker;
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
@@ -258,13 +260,18 @@ class VerificationPreviewIntegrationTest {
         String password = "confirmation test fixture password";
         jdbc.update("UPDATE app_user SET password_hash=? WHERE id=?", passwords.encode(password), actor.userId());
         jdbc.update("""
-            UPDATE vz_device_ref SET name='Confirmation fixture',serial='CONFIRM-100',
+            UPDATE vz_device_ref SET name='Confirmation fixture ' || external_device_id,serial='CONFIRM-' || external_device_id,
                 last_verification_date='2025-01-01',next_verification_date='2026-02-03'
-            WHERE external_device_id=1101
+            WHERE external_device_id BETWEEN 1101 AND 1104
             """);
         var mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
         var upload = mvc.perform(post(JOBS).with(owner).with(csrf()).header("Idempotency-Key", "confirmation-upload")
-                .contentType("text/csv").content("Confirmation fixture,CONFIRM-100,01.05.2027"))
+                .contentType("text/csv").content("""
+                    Confirmation fixture 1101,CONFIRM-1101,01.05.2027
+                    Confirmation fixture 1102,CONFIRM-1102,01.05.2027
+                    Confirmation fixture 1103,CONFIRM-1103,01.05.2027
+                    Confirmation fixture 1104,CONFIRM-1104,01.05.2027
+                    """))
             .andExpect(status().isCreated()).andReturn().getResponse();
         var preview = json.readTree(upload.getContentAsByteArray());
         var path = JOBS + "/" + preview.path("id").asText();
@@ -314,6 +321,57 @@ class VerificationPreviewIntegrationTest {
         var changed = json.writeValueAsString(new VerificationConfirmations.Request(planId, planHash, "Changed reason", proof));
         mvc.perform(confirm.get().header("Idempotency-Key", "confirm").content(changed))
             .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("VERIFICATION_CONFIRMATION_KEY_REUSED"));
+        var commandsPath = location + "/commands";
+        mvc.perform(get(commandsPath).with(other)).andExpect(status().isNotFound());
+        mvc.perform(get(commandsPath).with(owner)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(4)).andExpect(jsonPath("$[0].state").value("PENDING"));
+
+        var competing = mvc.perform(post(path + "/execution-plans").with(owner).with(csrf())
+                .header("Idempotency-Key", "competing-plan").contentType("application/json")
+                .content(json.writeValueAsString(Map.of("previewSha256", preview.path("previewSha256").asText()))))
+            .andExpect(status().isCreated()).andReturn().getResponse();
+        var competingPlan = json.readTree(competing.getContentAsByteArray());
+        var competingId = UUID.fromString(competingPlan.path("id").asText());
+        var competingReauth = mvc.perform(post("/api/v1/session/reauthenticate").with(owner).with(csrf())
+                .contentType("application/json").content(json.writeValueAsString(Map.of(
+                    "password", password, "action", "verification.bulk.confirm:" + competingId))))
+            .andExpect(status().isOk()).andReturn().getResponse();
+        var competingProof = json.readTree(competingReauth.getContentAsByteArray()).path("proof").asText();
+        var competingPayload = new VerificationConfirmations.Request(competingId, competingPlan.path("planSha256").asText(),
+            reason, competingProof);
+        mvc.perform(confirm.get().header("Idempotency-Key", "competing-confirm")
+                .content(json.writeValueAsString(competingPayload)))
+            .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("VERIFICATION_DEVICE_HAS_ACTIVE_COMMAND"));
+        assertThat(jdbc.queryForObject("SELECT consumed_at IS NULL FROM reauthentication_proof WHERE proof_hash=?",
+            Boolean.class, Sha256.hex(competingProof))).isTrue();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM bulk_verification_confirmation WHERE plan_id=?",
+            Integer.class, competingId)).isZero();
+
+        jdbc.update("""
+            UPDATE bulk_verification_command SET state='EXECUTING',attempt_id=?,started_at=queued_at,
+                lease_until=queued_at+interval '1 microsecond'
+            WHERE external_device_id=1104
+            """, UUID.randomUUID());
+        for (int tick = 0; tick < 5; tick++) worker.runOnce();
+        assertThat(fixture.attempts).containsOnlyKeys(1101, 1102, 1103);
+        var attempt = fixture.attempts.get(1101);
+        assertThat(attempt.step().beforeNext()).isEqualTo(LocalDate.of(2026, 2, 3));
+        assertThat(attempt.step().afterNext()).isEqualTo(LocalDate.of(2027, 5, 1));
+        var statuses = mvc.perform(get(commandsPath).with(owner)).andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].state").value("SUCCEEDED"))
+            .andExpect(jsonPath("$[1].outcome").value("SOURCE_STALE"))
+            .andExpect(jsonPath("$[2].outcome").value("SOURCE_UNCERTAIN"))
+            .andExpect(jsonPath("$[3].state").value("NEEDS_REVIEW"))
+            .andExpect(jsonPath("$[3].outcome").value("LEASE_EXPIRED"))
+            .andReturn().getResponse();
+        var eventId = UUID.fromString(json.readTree(statuses.getContentAsByteArray()).get(0).path("changeEventId").asText());
+        assertThat(jdbc.queryForList("SELECT id FROM change_event WHERE event_type='DEVICE_VERIFICATION_CHANGED'",
+            UUID.class)).containsExactly(eventId);
+        assertThat(jdbc.queryForObject("""
+            SELECT count(*) FROM outbox_event WHERE event_type='DEVICE_VERIFICATION_CHANGED' AND payload->>'changeEventId'=?
+            """, Integer.class, eventId.toString())).isEqualTo(1);
+        assertThatThrownBy(() -> jdbc.update("UPDATE bulk_verification_command SET state='PENDING' WHERE external_device_id=1104"))
+            .isInstanceOf(DataAccessException.class);
         fixture.installation.set(null);
         mvc.perform(confirm.get().header("Idempotency-Key", "confirm").content(wrongProof))
             .andExpect(status().isCreated()).andExpect(content().bytes(accepted.getContentAsByteArray()));
@@ -331,11 +389,29 @@ class VerificationPreviewIntegrationTest {
     @TestConfiguration(proxyBeanMethods = false)
     static class ConfirmationFixture {
         final AtomicReference<UUID> installation = new AtomicReference<>();
+        final Map<Integer, VerificationWriteGateway.Attempt> attempts = new ConcurrentHashMap<>();
 
         @Bean
-        VerificationWritePermit testPermit() {
-            return requested -> Optional.ofNullable(installation.get())
-                .filter(approved -> requested.equals(Set.of(approved))).map(approved -> "a".repeat(64));
+        VerificationWriteGateway testGateway() {
+            return new VerificationWriteGateway() {
+                @Override
+                public Optional<String> approvedContract(Set<UUID> requested) {
+                    return Optional.ofNullable(installation.get())
+                        .filter(approved -> requested.equals(Set.of(approved))).map(approved -> "a".repeat(64));
+                }
+
+                @Override
+                public Result applyAndVerify(Attempt attempt) {
+                    int id = attempt.step().externalDeviceId();
+                    if (attempts.putIfAbsent(id, attempt) != null) throw new AssertionError("Source attempt repeated");
+                    return switch (id) {
+                        case 1101 -> new Result(Outcome.APPLIED, "b".repeat(64));
+                        case 1102 -> new Result(Outcome.STALE, null);
+                        case 1103 -> throw new IllegalStateException("Simulated connection loss after request");
+                        default -> throw new AssertionError("Unexpected source attempt");
+                    };
+                }
+            };
         }
     }
 

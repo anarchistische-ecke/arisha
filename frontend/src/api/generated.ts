@@ -1112,6 +1112,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/bulk-verification-jobs/{id}/confirmations/{receipt}/commands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["VerificationJobId"];
+                receipt: string;
+            };
+            cookie?: never;
+        };
+        /** @description Return the receipt owner's durable per-device results in upload row order. */
+        get: operations["listBulkVerificationCommands"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/bulk-verification-jobs/{id}/source": {
         parameters: {
             query?: never;
@@ -2396,6 +2416,25 @@ export interface components {
                 /** Format: date */
                 periodEndExclusive: string;
             }[];
+        };
+        BulkVerificationCommand: {
+            /** Format: uuid */
+            id: string;
+            row: number;
+            /** Format: uuid */
+            deviceId: string;
+            /** @enum {string} */
+            state: "PENDING" | "EXECUTING" | "SUCCEEDED" | "FAILED" | "NEEDS_REVIEW";
+            /** @enum {string|null} */
+            outcome: "APPLIED" | "SOURCE_STALE" | "WRITE_CONTRACT_CHANGED" | "AUTHORIZATION_REVOKED" | "SOURCE_UNCERTAIN" | "LEASE_EXPIRED" | null;
+            /** Format: date-time */
+            queuedAt: string;
+            /** Format: date-time */
+            startedAt: string | null;
+            /** Format: date-time */
+            finishedAt: string | null;
+            /** Format: uuid */
+            changeEventId: string | null;
         };
         BulkVerificationConfirmation: {
             /** Format: uuid */
@@ -5625,6 +5664,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BulkVerificationConfirmation"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    listBulkVerificationCommands: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["VerificationJobId"];
+                receipt: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Verification commands bound to the receipt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkVerificationCommand"][];
                 };
             };
             401: components["responses"]["Problem"];

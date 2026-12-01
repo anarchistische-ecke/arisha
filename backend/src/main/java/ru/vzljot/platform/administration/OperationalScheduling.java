@@ -19,6 +19,9 @@ class OperationalScheduling {
     @Bean
     ThreadPoolTaskScheduler tgk01Scheduler() { return scheduler("tgk01-comparison-"); }
 
+    @Bean
+    ThreadPoolTaskScheduler verificationCommandScheduler() { return scheduler("verification-command-"); }
+
     private static ThreadPoolTaskScheduler scheduler(String prefix) {
         var scheduler = new ThreadPoolTaskScheduler();
         scheduler.setPoolSize(1);

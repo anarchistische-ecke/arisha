@@ -138,6 +138,12 @@ class VerificationPreviewController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(confirmations.get(actor, id, receipt));
     }
 
+    @GetMapping(JOBS + "/{id}/confirmations/{receipt}/commands")
+    public ResponseEntity<List<VerificationCommands.Status>> verificationCommands(@AuthenticationPrincipal AuthenticatedUser actor,
+            @PathVariable UUID id, @PathVariable UUID receipt) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(confirmations.listCommands(actor, id, receipt));
+    }
+
     @GetMapping(JOBS + "/{id}/source")
     public ResponseEntity<byte[]> source(@AuthenticationPrincipal AuthenticatedUser actor, @PathVariable UUID id) {
         var uploaded = jobs.source(actor, id);

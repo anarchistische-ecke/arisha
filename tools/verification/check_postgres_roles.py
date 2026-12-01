@@ -19,10 +19,10 @@ def main(container):
 
     subprocess.run(['docker', 'exec', container, 'createdb', '-U', 'vzljot_verify', DATABASE], check=True)
     sql('''
-        CREATE TABLE public.change_event (id integer PRIMARY KEY);
+        CREATE TABLE public.change_event (id uuid PRIMARY KEY);
         CREATE TABLE public.outbox_event (id integer PRIMARY KEY, published_at timestamptz);
         CREATE TABLE public.flyway_schema_history (id integer PRIMARY KEY);
-        INSERT INTO public.change_event VALUES (1);
+        INSERT INTO public.change_event VALUES ('00000000-0000-0000-0000-000000000001');
     ''')
     sql((ROOT / 'deploy/sql/postgres-roles.sql').read_text())
     # The same provisioning file must work on the fallback schema without V18,
@@ -48,7 +48,7 @@ def main(container):
     for name in ('V26__bulk_verification_preview_jobs.sql', 'V27__tgk01_report_profile_versions.sql',
                  'V28__tgk01_report_runs.sql', 'V29__tgk01_report_manifests.sql',
                  'V30__tgk01_report_schedules.sql', 'V31__bulk_verification_execution_plans.sql',
-                 'V32__bulk_verification_confirmations.sql'):
+                 'V32__bulk_verification_confirmations.sql', 'V33__bulk_verification_commands.sql'):
         sql((migrations / name).read_text(), 'vzljot_migrator')
     sql((ROOT / 'deploy/sql/postgres-roles.sql').read_text())
     for table in ('uute_baseline_import', 'uute_baseline_import_row', 'uute_operational_command',
@@ -91,7 +91,7 @@ def main(container):
         raise RuntimeError('Runtime purge removed retained preview metadata')
     sql('''
         SELECT id FROM public.change_event;
-        INSERT INTO public.change_event VALUES (2);
+        INSERT INTO public.change_event VALUES ('00000000-0000-0000-0000-000000000002');
         INSERT INTO public.outbox_event VALUES (1, null);
         UPDATE public.outbox_event SET published_at=now() WHERE id=1;
     ''', 'vzljot_runtime')
@@ -138,8 +138,12 @@ def main(container):
         'UPDATE public.bulk_verification_confirmation SET reason=reason WHERE false',
         'DELETE FROM public.bulk_verification_confirmation WHERE false',
         'TRUNCATE public.bulk_verification_confirmation',
+        'UPDATE public.bulk_verification_command SET device_id=device_id WHERE false',
+        'DELETE FROM public.bulk_verification_command WHERE false',
+        'TRUNCATE public.bulk_verification_command',
     ):
         sql(statement, 'vzljot_runtime', expected=False)
+    sql('UPDATE public.bulk_verification_command SET state=state WHERE false', 'vzljot_runtime')
     sql('UPDATE public.report_run SET state=state WHERE false', 'vzljot_runtime')
     sql('UPDATE public.report_run_artifact SET expired_at=now() WHERE false', 'vzljot_runtime')
     print('Runtime can append audit rows and maintain outbox; audit mutation and schema operations denied.')

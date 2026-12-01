@@ -1630,6 +1630,28 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
+  /bulk-verification-jobs/{id}/confirmations/{receipt}/commands:
+    parameters:
+      - $ref: '#/components/parameters/VerificationJobId'
+      - name: receipt
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      operationId: listBulkVerificationCommands
+      description: Return the receipt owner's durable per-device results in upload row order.
+      responses:
+        '200':
+          description: Verification commands bound to the receipt
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 500
+                items: { $ref: '#/components/schemas/BulkVerificationCommand' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
   /bulk-verification-jobs/{id}/source:
     parameters:
       - $ref: '#/components/parameters/VerificationJobId'
@@ -3222,6 +3244,21 @@ components:
               runAt: { type: string, format: date-time, description: Run time with the selected zone's UTC offset. }
               periodStart: { type: string, format: date }
               periodEndExclusive: { type: string, format: date }
+    BulkVerificationCommand:
+      type: object
+      required: [id, row, deviceId, state, outcome, queuedAt, startedAt, finishedAt, changeEventId]
+      properties:
+        id: { type: string, format: uuid }
+        row: { type: integer, minimum: 1 }
+        deviceId: { type: string, format: uuid }
+        state: { type: string, enum: [PENDING, EXECUTING, SUCCEEDED, FAILED, NEEDS_REVIEW] }
+        outcome:
+          type: [string, 'null']
+          enum: [APPLIED, SOURCE_STALE, WRITE_CONTRACT_CHANGED, AUTHORIZATION_REVOKED, SOURCE_UNCERTAIN, LEASE_EXPIRED, null]
+        queuedAt: { type: string, format: date-time }
+        startedAt: { type: [string, 'null'], format: date-time }
+        finishedAt: { type: [string, 'null'], format: date-time }
+        changeEventId: { type: [string, 'null'], format: uuid }
     BulkVerificationConfirmation:
       type: object
       required: [id, previewId, planId, reauthenticatedAt, confirmedAt]

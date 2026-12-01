@@ -44,6 +44,7 @@ class InventoryActivationTest(unittest.TestCase):
             self.assertIn('V30__tgk01_report_schedules.sql',report['schemaMigrations'])
             self.assertIn('V31__bulk_verification_execution_plans.sql',report['schemaMigrations'])
             self.assertIn('V32__bulk_verification_confirmations.sql',report['schemaMigrations'])
+            self.assertIn('V33__bulk_verification_commands.sql',report['schemaMigrations'])
             self.assertTrue(report['containerRemoved'])
             cases={case['case'] for case in report['scenarios']}
             self.assertTrue({'audited-active-current','paused-over-obsolete-publication',

@@ -36,20 +36,22 @@ class VerificationConfirmations {
     private final ObjectMapper json;
     private final OperationalActorGuard actors;
     private final VerificationExecutionPlans plans;
-    private final ObjectProvider<VerificationWritePermit> permits;
+    private final ObjectProvider<VerificationWriteGateway> gateways;
+    private final VerificationCommands commands;
     private final boolean enabled;
     private final Clock clock;
     private final TransactionTemplate snapshots;
 
     VerificationConfirmations(JdbcTemplate jdbc, ObjectMapper json, OperationalActorGuard actors,
-            VerificationExecutionPlans plans, ObjectProvider<VerificationWritePermit> permits,
+            VerificationExecutionPlans plans, ObjectProvider<VerificationWriteGateway> gateways, VerificationCommands commands,
             @Value("${app.verification.confirmation-enabled:false}") boolean enabled, Clock clock,
             PlatformTransactionManager manager) {
         this.jdbc = jdbc;
         this.json = json;
         this.actors = actors;
         this.plans = plans;
-        this.permits = permits;
+        this.gateways = gateways;
+        this.commands = commands;
         this.enabled = enabled;
         this.clock = clock;
         snapshots = new TransactionTemplate(manager);
@@ -86,8 +88,8 @@ class VerificationConfirmations {
             }
             return prior.receipt();
         }
-        var permit = enabled ? permits.getIfUnique() : null;
-        if (permit == null) throw disabled();
+        var gateway = enabled ? gateways.getIfUnique() : null;
+        if (gateway == null) throw disabled();
         var alreadyConfirmed = jdbc.queryForObject("""
             SELECT EXISTS (SELECT 1 FROM bulk_verification_confirmation WHERE plan_id=? AND preview_id=? AND owner_id=?)
             """, Boolean.class, input.planId(), previewId, actor.userId());
@@ -102,7 +104,7 @@ class VerificationConfirmations {
         }
         var installations = plan.steps().stream().map(VerificationExecutionPlans.Step::installationId)
             .collect(Collectors.toUnmodifiableSet());
-        String contract = permit.approvedContract(installations).filter(value -> value.matches("[0-9a-f]{64}"))
+        String contract = gateway.approvedContract(installations).filter(value -> value.matches("[0-9a-f]{64}"))
             .orElseThrow(VerificationConfirmations::disabled);
         plans.requireCurrent(actor, plan);
 
@@ -118,6 +120,7 @@ class VerificationConfirmations {
             VALUES (?,?,?,?,?,?,?,?,?,?)
             """, receipt.id(), receipt.planId(), previewId, actor.userId(), key, hash, contract, reason,
             Timestamp.from(approvedAt), Timestamp.from(now));
+        commands.enqueue(receipt.id(), now, plan.steps());
         return receipt;
     }
 
@@ -139,6 +142,10 @@ class VerificationConfirmations {
             VerificationConfirmations::stored, id, previewId, actor.userId()).stream().findFirst().map(Stored::receipt)
             .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "VERIFICATION_CONFIRMATION_NOT_FOUND",
                 "Подтверждение не найдено."));
+    }
+
+    public List<VerificationCommands.Status> listCommands(AuthenticatedUser actor, UUID previewId, UUID id) {
+        return commands.list(get(actor, previewId, id).id());
     }
 
     private static Stored stored(ResultSet rs, int row) throws SQLException {

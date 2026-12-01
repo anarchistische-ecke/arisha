@@ -44,10 +44,11 @@ def exercise(directory, realtime=False):
     # V30 adds TGK01 comparison schedules and links dispatched runs.
     # V31 adds immutable bulk verification preparation plans.
     # V32 adds append-only bulk verification confirmations.
+    # V33 adds the per-device verification command queue.
     # None changes publication/control/runtime tables used
     # by the monitor or collector. Refuse revisions beyond the reviewed set.
-    if ([int(path.name.split('__')[0][1:]) for path in files] != list(range(1, 33))
-            or files[-1].name != 'V32__bulk_verification_confirmations.sql'):
+    if ([int(path.name.split('__')[0][1:]) for path in files] != list(range(1, 34))
+            or files[-1].name != 'V33__bulk_verification_commands.sql'):
         raise RuntimeError('INVENTORY_HEALTH_DRILL_SCHEMA_REVIEW_REQUIRED')
     created = False
     env = {key: value for key, value in os.environ.items() if not key.startswith(('POSTGRES_', 'PG'))}
