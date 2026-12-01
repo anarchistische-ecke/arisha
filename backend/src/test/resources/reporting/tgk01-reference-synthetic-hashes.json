@@ -1,0 +1,71 @@
+{
+  "sourceCommit": "22e9b4c80c78a8ccfb68062248d5013ed7f25823",
+  "source": "SYNTHETIC_JDBC_RESULT_ROWS",
+  "productionParityVerified": false,
+  "files": {
+    "Synthetic_device_1.txt": {
+      "sha256": "741b60a038217cd0aafac239a1feca25112488b19891454dc213cbdbdab5aaa0",
+      "columns": 20
+    },
+    "Synthetic_device_10.txt": {
+      "sha256": "b20ef6793fa9ba65ef6d77077a6c45b6e8506ec8a0ecb0cf11a11992ac7c36c6",
+      "columns": 20
+    },
+    "Synthetic_device_11.txt": {
+      "sha256": "579bd0f72e8cb8f4c9aa0f852a2c0ea69237d1b79c9c2549d9e440168557bd5e",
+      "columns": 26
+    },
+    "Synthetic_device_12.txt": {
+      "sha256": "7376de3ee38c83808cd35cbbe7b4e9f6315350eee34c3d1ae204ee2e183070f2",
+      "columns": 33
+    },
+    "Synthetic_device_13.txt": {
+      "sha256": "923b11559a25a499439874aecd17b8d9a5f959ecb01b7e137ee18c03edf9587d",
+      "columns": 20
+    },
+    "Synthetic_device_14.txt": {
+      "sha256": "6826ead7d6fb111f4a74166c9980bf4919910c8d865ec0806c080927a13c737e",
+      "columns": 26
+    },
+    "Synthetic_device_15.txt": {
+      "sha256": "983a7f17edb4f50874830aff743c7089b31d3b6e7c091fbc5f02cc289c10e4c2",
+      "columns": 33
+    },
+    "Synthetic_device_16.txt": {
+      "sha256": "136330e4f60e8fb6708b30d898318b4c2e63b2bc6234a201228bc10b51d4a1ad",
+      "columns": 20
+    },
+    "Synthetic_device_2.txt": {
+      "sha256": "8b69c32851cf16b5b1ca0957fa316c89ddc48a0b4d2ccc4d9f0758e4a5f9a10c",
+      "columns": 26
+    },
+    "Synthetic_device_3.txt": {
+      "sha256": "b65cae461b11e946305931942321ae20ec1a5ea1c2e6c6e3ad10d7779a9c3e7e",
+      "columns": 33
+    },
+    "Synthetic_device_4.txt": {
+      "sha256": "a4eb9b2ed491905dc642ad5d68d17e37fa2450daa6f3db4dc66f0b3e67b56500",
+      "columns": 20
+    },
+    "Synthetic_device_5.txt": {
+      "sha256": "2b4e4d1e252ff9d5663d8caa6cf8c86d8cae34735a64196458b4b98af39fc718",
+      "columns": 26
+    },
+    "Synthetic_device_6.txt": {
+      "sha256": "2865042968aea1eb64253f986b6c7364a1292245e5168d5e0ad371357b982e42",
+      "columns": 33
+    },
+    "Synthetic_device_7.txt": {
+      "sha256": "ad8a08f77d126d7e33389cdd25ee5a0eb44325ddc64af74c428d6d3bab6baabb",
+      "columns": 20
+    },
+    "Synthetic_device_8.txt": {
+      "sha256": "6de4d652622187853a9c3716f089fc049808edc3b9667acd0316194bbfec81fa",
+      "columns": 26
+    },
+    "Synthetic_device_9.txt": {
+      "sha256": "a3ded957bac1f7a8c556f95ed2faaed0aaaeb51123332875fee6ec88a48af9a0",
+      "columns": 33
+    }
+  }
+}
