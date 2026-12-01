@@ -641,6 +641,21 @@ test.describe.serial('real backend authentication', () => {
     await login(page, password + '-changed')
     await expect(page.getByRole('heading', { name: 'Обзор', exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Отчёты', exact: true }).click()
+    const profiles = page.getByRole('region', { name: 'Профили отчётов' })
+    await expect(profiles.getByRole('heading', { name: 'TGK01 · версия 1' })).toBeVisible()
+    await expect(profiles.getByText('Ожидается сверка с эталонными отчётами.')).toBeVisible()
+    await profiles.getByText('Типы приборов и схемы по эталонному исходному коду').click()
+    await expect(profiles.getByRole('row')).toHaveCount(19)
+    const catalog = await page.request.get('/api/v1/report-profiles')
+    expect(catalog.status()).toBe(200)
+    const [profile] = await catalog.json()
+    const profileResponse = await page.request.get('/api/v1/report-profiles/' + profile.id)
+    expect(profileResponse.status()).toBe(200)
+    expect(await profileResponse.json()).toEqual(profile)
+    expect(profile.definition.combinations.filter(
+      (item: { supportedByReference: boolean }) => item.supportedByReference,
+    )).toHaveLength(16)
+
     const panel = page.getByRole('region', { name: 'Предпросмотр расписания TGK01' })
     await panel.getByLabel('День месяца').fill('31')
     await panel.getByLabel('Время запуска').fill('07:15')
@@ -818,6 +833,8 @@ test.describe.serial('real backend authentication', () => {
       await staffPage.getByRole('button', { name: 'Отчёты', exact: true }).click()
       await expect(staffPage.getByRole('heading', { name: 'Отчёты', exact: true })).toBeVisible()
       await expect(staffPage.getByLabel('Файл поверок')).toHaveCount(0)
+      await expect(staffPage.getByRole('region', { name: 'Профили отчётов' })).toHaveCount(0)
+      expect((await staffPage.request.get('/api/v1/report-profiles')).status()).toBe(403)
       await expect(staffPage.getByRole('region', { name: 'Предпросмотр расписания TGK01' })).toHaveCount(0)
       const staffCsrf = (await staffContext.cookies()).find(cookie => cookie.name === 'XSRF-TOKEN')!.value
       const deniedSchedule = await staffPage.request.post('/api/v1/report-schedules/preview-periods', {

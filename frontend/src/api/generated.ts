@@ -714,6 +714,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/report-profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description List current profile versions in code order. Requires reports.run or reports.schedule. */
+        get: operations["listReportProfiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/report-profiles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Read an immutable profile version by its ID, including superseded versions. */
+        get: operations["getReportProfileVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/report-schedules/preview-periods": {
         parameters: {
             query?: never;
@@ -1915,6 +1949,35 @@ export interface components {
             pendingCount: number;
             /** @enum {string} */
             destination: "DISABLED" | "SIMULATED" | "WEBHOOK";
+        };
+        ReportProfile: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            displayName: string;
+            version: number;
+            /** Format: uuid */
+            supersedesId?: string;
+            current: boolean;
+            referenceCommit: string;
+            definition: {
+                /** @enum {string} */
+                compatibility: "SOURCE_REFERENCE";
+                encoding: string;
+                bom: boolean;
+                lineEnding: string;
+                delimiter: string;
+                filenameRule: string;
+                sourcePeriod: string;
+                configurationKeys: string[];
+                combinations: {
+                    deviceType: string;
+                    scheme: string;
+                    supportedByReference: boolean;
+                    columnCount?: number;
+                    endDateExcludedHour?: number;
+                }[];
+            };
         };
         ReportSchedulePreviewRequest: {
             dayOfMonth: number;
@@ -4375,6 +4438,54 @@ export interface operations {
             413: components["responses"]["Problem"];
             422: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
+        };
+    };
+    listReportProfiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current report profiles */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportProfile"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    getReportProfileVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Requested report profile version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportProfile"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
         };
     };
     previewReportSchedulePeriods: {

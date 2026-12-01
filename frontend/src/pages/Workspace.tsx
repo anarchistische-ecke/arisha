@@ -15,6 +15,7 @@ import { IssuesPage, type IssueScope } from './IssuesPage'
 import { SheetConflictReview } from './SheetConflictReview'
 import { BulkVerificationPreview } from './BulkVerificationPreview'
 import { ReportSchedulePreview } from './ReportSchedulePreview'
+import { ReportProfiles } from './ReportProfiles'
 import { workspaceNavigateEvent } from './useIssueDraftGuard'
 
 type PageKey = 'overview' | 'uutes' | 'devices' | 'issues' | 'reports' | 'history' | 'admin' | 'integrations'
@@ -155,6 +156,7 @@ function ReportsPage({ permissions }: { permissions: Session['permissions'] }) {
   return <>
     <div className="page-heading"><div><p className="breadcrumbs">Главная / Отчёты</p><h1>Отчёты</h1>
       <p>Для запуска TGK01 требуется подтверждение совместимости отчётов.</p></div></div>
+    {(permissions.includes('reports.run') || permissions.includes('reports.schedule')) && <ReportProfiles />}
     {permissions.includes('reports.schedule') && <ReportSchedulePreview />}
     {permissions.includes('verification.bulk') && <BulkVerificationPreview />}
   </>

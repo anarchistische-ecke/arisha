@@ -206,6 +206,13 @@ or any fingerprint change.
 - `POST /report-schedules/{id}/disable`
 - `POST /report-schedules/preview-periods`
 
+The profile list returns the current version of each profile. A profile
+version remains accessible by ID after it is superseded. Both routes require
+`reports.run` or `reports.schedule`. TGK01 version 1 records the pinned Java
+reference, file format, configuration keys and type/scheme support. Its
+`SOURCE_REFERENCE` status means the catalog is based on source review.
+The effective production configuration and output parity require verification.
+
 Creating a run snapshots the chosen profile version and returns a job/run ID.
 Changing a profile never modifies an existing run.
 
@@ -501,6 +508,9 @@ invented exact time.
 ### 7.9 Reports
 
 Wireframe: [Reports module](10-frontend-wireframes.md#10-reports-module).
+
+**Профили отчётов** shows the current TGK01 profile version, format and
+reference device/scheme matrix.
 
 Report Managers and Administrators use **Отчёты → Предпросмотр
 расписания TGK01** to calculate three local run times and their report

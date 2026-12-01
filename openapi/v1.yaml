@@ -1087,6 +1087,39 @@ paths:
         '413': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
+  /report-profiles:
+    get:
+      operationId: listReportProfiles
+      description: List current profile versions in code order. Requires reports.run or reports.schedule.
+      responses:
+        '200':
+          description: Current report profiles
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ReportProfile' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /report-profiles/{id}:
+    get:
+      operationId: getReportProfileVersion
+      description: Read an immutable profile version by its ID, including superseded versions.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Requested report profile version
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReportProfile' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
   /report-schedules/preview-periods:
     post:
       operationId: previewReportSchedulePeriods
@@ -2620,6 +2653,42 @@ components:
           items: { $ref: '#/components/schemas/OperationalAlert' }
         pendingCount: { type: integer, minimum: 0 }
         destination: { type: string, enum: [DISABLED, SIMULATED, WEBHOOK] }
+    ReportProfile:
+      type: object
+      required: [id, code, displayName, version, current, referenceCommit, definition]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        displayName: { type: string }
+        version: { type: integer, minimum: 1 }
+        supersedesId: { type: string, format: uuid }
+        current: { type: boolean }
+        referenceCommit: { type: string, pattern: '^[0-9a-f]{40}$' }
+        definition:
+          type: object
+          required: [compatibility, encoding, bom, lineEnding, delimiter, filenameRule, sourcePeriod, configurationKeys, combinations]
+          properties:
+            compatibility: { type: string, enum: [SOURCE_REFERENCE] }
+            encoding: { type: string }
+            bom: { type: boolean }
+            lineEnding: { type: string }
+            delimiter: { type: string }
+            filenameRule: { type: string }
+            sourcePeriod: { type: string }
+            configurationKeys:
+              type: array
+              items: { type: string }
+            combinations:
+              type: array
+              items:
+                type: object
+                required: [deviceType, scheme, supportedByReference]
+                properties:
+                  deviceType: { type: string }
+                  scheme: { type: string }
+                  supportedByReference: { type: boolean }
+                  columnCount: { type: integer, minimum: 1 }
+                  endDateExcludedHour: { type: integer, minimum: 0, maximum: 23 }
     ReportSchedulePreviewRequest:
       type: object
       required: [dayOfMonth, runTime, timeZone]

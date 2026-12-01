@@ -48,6 +48,8 @@ SELECT 'REVOKE UPDATE, TRUNCATE ON public.bulk_verification_preview_payload FROM
 WHERE to_regclass('public.bulk_verification_preview_payload') IS NOT NULL \gexec
 SELECT 'REVOKE DELETE, TRUNCATE ON public.sheet_shadow_checkpoint FROM vzljot_runtime'
 WHERE to_regclass('public.sheet_shadow_checkpoint') IS NOT NULL \gexec
+SELECT 'REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.report_profile FROM vzljot_runtime'
+WHERE to_regclass('public.report_profile') IS NOT NULL \gexec
 -- Runtime must never rewrite migration history.
 SELECT 'REVOKE ALL ON public.flyway_schema_history FROM vzljot_runtime'
 WHERE to_regclass('public.flyway_schema_history') IS NOT NULL \gexec

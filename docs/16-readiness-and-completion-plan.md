@@ -287,6 +287,22 @@ with zero skips, 379 operator tests, 53 Sheet-tool tests, 161 frontend
 tests and 22 Chromium workflows. Versioned profiles, saved schedules,
 the report worker and output parity remain open.
 
+TGK01 version 1 is now available in the Reports catalog. Its definition
+matches all 18 combinations and 25 output configuration keys against the
+pinned Java reference and the reviewed matrix. A new version points to its
+immediate predecessor. Current listings advance to the successor while
+existing version IDs remain readable. PostgreSQL enforces immutability and
+the runtime role can read the catalog. Java 21 gate
+`20261201T003210Z-bigwork-verify-8e76d2d0c4b2` passed 497 backend tests with
+zero skips, 379 operator tests, 53 Sheet-tool tests, 161 frontend tests and
+22 Chromium workflows. The pinned renderer also produced 16 files from synthetic
+JDBC result rows and exercised both unsupported plans. The fixture checks
+UTF-8, CRLF, all three output widths, and numeric, blank and null values.
+The local bytes and hashes are retained under
+`artifacts/verification/tgk01-pinned-reference-synthetic/`. Effective
+configuration, source-query behavior, a producing worker and two cycles of
+production output parity remain open.
+
 The [staff and support guide](18-staff-and-support-guide.md) covers the current
 workflows, account and integration checks, escalation and handover evidence.
 The selected Java report reference builds from its pinned source with Java 21.
@@ -611,7 +627,7 @@ inferred, and wider channel/time/report semantics still need review.
 | 5 — Operational workflows | V20 is live with versioned manual operational profiles, controlled dictionaries, structured issues, comments/work logs, assignment, exact transitions, draft/conflict recovery, unified History, global search and read-only register/card summaries. Complete gate, representative warm load, populated upgrade/fallback, live deployment and archived V20 recovery pass. Transactional outbox remains disabled until a real consumer exists | Reviewed historical OPS/issue normalization, staff acceptance, real outbox consumers and alert delivery. |
 | 6 — Google Sheets coexistence | Original field map, reviewed baseline import and source retention. The staged journal supports audited decisions. Read-only reconciliation includes protected fields and evidence from the published reading pilot. The metadata audit checks workbook protections. A Linux cron rehearsal verified scheduled reporting and failure recovery with synthetic data. | Run the audit and exercise ordinary-editor access, capture, intake, review, decisions and scheduled reconciliation in a copied Google workbook. Verify wider reading coverage, no-loop recovery and a scoped two-way pilot. |
 | 7 — Guarded device changes | Source writes remain disabled | Preview, concurrency/idempotency, reauthentication, verification/recovery and safe reassignment tested against a restored source database. |
-| 8 — Reporting and handover | Export job infrastructure, offline report-comparison tools and durable CSV/XLSX preview jobs with staff review and original-file download, and the TGK01 schedule preview | TGK01 profiles and schedule persistence and execution, confirmed bulk verification execution, two reporting cycles of parity, monitoring/manuals/support ownership and departmental UAT. |
+| 8 — Reporting and handover | Export jobs, offline report comparison, durable CSV/XLSX previews with original-file download, TGK01 schedule preview, and immutable report profiles tied to the pinned reference | Effective TGK01 configuration, schedule persistence and execution, confirmed bulk verification execution, two reporting cycles of parity, monitoring/manuals/support ownership and departmental UAT. |
 
 ## Current-source evidence
 

@@ -44,8 +44,9 @@ def main(container):
         CREATE FUNCTION public.reject_change_event_mutation()
         RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'Immutable'; END; $$;
     ''', 'vzljot_migrator')
-    migration = ROOT / 'backend/src/main/resources/db/migration/V26__bulk_verification_preview_jobs.sql'
-    sql(migration.read_text(), 'vzljot_migrator')
+    migrations = ROOT / 'backend/src/main/resources/db/migration'
+    for name in ('V26__bulk_verification_preview_jobs.sql', 'V27__tgk01_report_profile_versions.sql'):
+        sql((migrations / name).read_text(), 'vzljot_migrator')
     sql((ROOT / 'deploy/sql/postgres-roles.sql').read_text())
     for table in ('uute_baseline_import', 'uute_baseline_import_row', 'uute_operational_command',
                   'issue_comment','issue_transition','issue_command','sheet_shadow_observation',
@@ -108,6 +109,15 @@ def main(container):
         raise RuntimeError('Runtime still has change_event UPDATE privilege')
     if sql("SELECT has_table_privilege('vzljot_runtime', 'public.change_event', 'DELETE')") != 'f':
         raise RuntimeError('Runtime still has change_event DELETE privilege')
+    if sql("SELECT version FROM public.report_profile WHERE code='TGK01'", 'vzljot_runtime') != '1':
+        raise RuntimeError('Runtime could not read the initial TGK01 report profile')
+    for statement in (
+        'INSERT INTO public.report_profile (id) SELECT id FROM public.report_profile WHERE false',
+        'UPDATE public.report_profile SET display_name=display_name WHERE false',
+        'DELETE FROM public.report_profile WHERE false',
+        'TRUNCATE public.report_profile',
+    ):
+        sql(statement, 'vzljot_runtime', expected=False)
     print('Runtime can append audit rows and maintain outbox; audit mutation and schema operations denied.')
 
 
