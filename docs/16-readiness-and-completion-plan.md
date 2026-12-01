@@ -334,10 +334,29 @@ PostgreSQL runtime-role checks, 172 discovery tests, 379 operator tests,
 53 Sheet reader and reconciliation tests, 161 frontend tests and
 23 Chromium workflows.
 
+Administrators can list unresolved attempts and record a decision when
+an approved adapter can verify the exact attempt with a read-only inspection.
+Each decision requires a command-scoped reauthentication proof. Inconclusive
+evidence leaves the command open. Verified closure records an immutable
+receipt and releases the device slot while preserving the original attempt.
+The applied disposition creates one History event. The unapplied disposition
+records failure. Both dispositions use read-only source inspection.
+
+The synthetic adapter tests verified access, proof scoping, refusal of
+inconclusive evidence, both dispositions, unchanged source-attempt counts,
+exact replay and admission of a new confirmation after review. A populated
+V33 fixture preserved the unresolved command across migration and the
+database rejected unpaired review receipts and closures. Evidence is at
+`artifacts/verification/arisha-v34-upgrade.5Tqyqf/verified.txt`. Source
+`410375a` passed Java 21 gate `20261201T140047Z-bigwork-verify-fe1b1b5f3b09` with 508 backend tests and zero skips,
+PostgreSQL runtime-role checks, 172 discovery tests, 379 operator tests,
+53 Sheet reader and reconciliation tests, 161 frontend tests and
+23 Chromium workflows.
+
 The active runtime has no approved write adapter. Installed-client edit
-metadata evidence, source execution against the approved adapter,
-administrator resolution of manual-review outcomes and staff confirmation
-controls remain open.
+metadata evidence, source inspection and execution against the approved
+adapter, administrator review screens and staff confirmation controls
+remain open.
 
 The Reports workspace now previews the next three TGK01 schedule dates
 and previous complete reporting months. The API restricts access to
@@ -765,7 +784,7 @@ inferred, and wider channel/time/report semantics still need review.
 | 4 — Accept Phase 1 | Narrow pilot numerical/browser/restart/failure checks passed; isolated two-times-source-size device, address and node inventory/detail load passed the two-second p95 target with 25 authenticated accounts | Reviewed scoped source reconciliation and representative business distributions; all Phase 1 exit criteria and owner acceptance. Current Linux synthetic UUTE/31-day/concurrent-export performance passes; source semantics and acceptance remain separate. |
 | 5 — Operational workflows | V20 is live with versioned manual operational profiles, controlled dictionaries, structured issues, comments/work logs, assignment, exact transitions, draft/conflict recovery, unified History, global search and read-only register/card summaries. Complete gate, representative warm load, populated upgrade/fallback, live deployment and archived V20 recovery pass. Transactional outbox remains disabled until a real consumer exists | Reviewed historical OPS/issue normalization, staff acceptance, real outbox consumers and alert delivery. |
 | 6 — Google Sheets coexistence | Original field map, reviewed baseline import and source retention. The staged journal supports audited decisions. Read-only reconciliation includes protected fields and evidence from the published reading pilot. The metadata audit checks workbook protections. A Linux cron rehearsal verified scheduled reporting and failure recovery with synthetic data. | Run the audit and exercise ordinary-editor access, capture, intake, review, decisions and scheduled reconciliation in a copied Google workbook. Verify wider reading coverage, no-loop recovery and a scoped two-way pilot. |
-| 7 — Guarded device changes | Saved bulk preview, immutable execution plans, default-off confirmation receipts, durable per-device commands with audited synthetic execution and manual-review recovery, and disposable verification-date rehearsal | Installed-client edit metadata evidence, approved source adapter, production execution, staff confirmation controls, administrator resolution of uncertain commands and safe reassignment. |
+| 7 — Guarded device changes | Saved bulk preview, immutable execution plans, default-off confirmation receipts, durable per-device commands, administrator review API with audited synthetic closure, and disposable verification-date rehearsal | Installed-client edit metadata evidence, approved source adapter, real-source execution and inspection, staff confirmation and administrator review screens, and safe reassignment. |
 | 8 — Reporting and handover | Export jobs, offline report comparison, durable CSV/XLSX previews with original-file download, TGK01 schedule preview, immutable report profiles, the staff workspace for opt-in manual and scheduled comparisons with verified downloads, and native ZIP cycle comparison | Effective TGK01 configuration, production schedule acceptance, confirmed bulk verification execution, two reporting cycles of parity, monitoring/manuals/support ownership and departmental UAT. |
 
 ## Current-source evidence
