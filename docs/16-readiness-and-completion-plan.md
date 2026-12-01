@@ -404,8 +404,17 @@ Source `eeaf0f1` passed Java 21 gate `20261201T145713Z-bigwork-verify-e62e8a8143
 PostgreSQL runtime-role checks, 179 discovery tests, 379 operator tests,
 53 Sheet reader and reconciliation tests, 161 frontend tests and
 25 Chromium workflows.
-A parameter-only dependency fixture and installed-source approval,
-adapter integration, reconciliation and audit remain open.
+A follow-up rehearsal selected separate retained devices whose superseded
+attachments were referenced only by schemes or only by scheme parameters.
+Each case identified its own dependency and refused before changing any
+attachment. All six scenarios passed, with the paired refusal evidence at
+`artifacts/verification/vzljot-attachment-parameter-20261201/evidence.json`.
+Source `0d6f48e` passed Java 21 gate `20261201T150642Z-bigwork-verify-ed5104aca1d0` with 508 backend tests and zero skips,
+PostgreSQL runtime-role checks, 180 discovery tests, 379 operator tests,
+53 Sheet reader and reconciliation tests, 161 frontend tests and
+25 Chromium workflows.
+Installed-source approval, adapter integration, reconciliation and audit
+remain open.
 
 The Reports workspace now previews the next three TGK01 schedule dates
 and previous complete reporting months. The API restricts access to
