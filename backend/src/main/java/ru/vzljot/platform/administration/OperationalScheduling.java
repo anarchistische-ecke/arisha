@@ -16,6 +16,9 @@ class OperationalScheduling {
     @Bean(name = "operationalAlertScheduler")
     ThreadPoolTaskScheduler alertScheduler() { return scheduler("operational-alert-"); }
 
+    @Bean
+    ThreadPoolTaskScheduler tgk01Scheduler() { return scheduler("tgk01-comparison-"); }
+
     private static ThreadPoolTaskScheduler scheduler(String prefix) {
         var scheduler = new ThreadPoolTaskScheduler();
         scheduler.setPoolSize(1);

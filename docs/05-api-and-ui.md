@@ -197,7 +197,7 @@ or any fingerprint change.
 - `GET /report-runs`
 - `GET /report-runs/{id}`
 - `POST /report-runs/{id}/cancel`
-- `GET /report-runs/{id}/items`
+- `GET /report-runs/{id}/download`
 - `GET /artifacts/{id}/download`
 - `GET /report-schedules`
 - `POST /report-schedules`
@@ -215,6 +215,23 @@ The effective production configuration and output parity require verification.
 
 Creating a run snapshots the chosen profile version and returns a job/run ID.
 Changing a profile never modifies an existing run.
+
+TGK01 comparison runs are available through the API on a deployment with
+`TGK01_COMPARISON_ENABLED=true` and a configured read-only Vzljot SQL
+connection. Send `Idempotency-Key`, `profileId`, inclusive calendar dates
+`start` and `endInclusive`, and optional external `deviceIds` and
+non-secret output `settings`. Omit the device list to use all matching
+helper rows within the 200-item limit. The queue freezes the settings
+and helper-row identities at submission. The worker reads the archive
+rows during execution.
+
+The owner can list, inspect and cancel their runs with `reports.run`.
+Downloading also requires `reports.download`. The ZIP contains a
+manifest with the run inputs, item outcomes and checksums. It preserves
+successful files when other items fail. Item paths use helper IDs to
+keep identical reference filenames distinct. The original filenames are
+in the manifest. The dedicated item endpoint and scheduled dispatch
+remain planned.
 
 The schedule preview is available with `reports.schedule`. Send
 `dayOfMonth` from 1 to 31, `runTime` in 24-hour HH:mm, and an IANA

@@ -1,0 +1,64 @@
+package ru.vzljot.platform.reporting;
+
+import java.net.URI;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.core.io.InputStreamResource;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import ru.vzljot.platform.identity.AuthenticatedUser;
+
+@RestController
+@RequestMapping("/api/v1/report-runs")
+class ReportRunController {
+    private final ReportRunService service;
+    private final ArtifactStorage storage;
+
+    ReportRunController(ReportRunService service, ArtifactStorage storage) {
+        this.service = service;
+        this.storage = storage;
+    }
+
+    @PostMapping
+    ResponseEntity<ReportRunRepository.View> create(@AuthenticationPrincipal AuthenticatedUser actor,
+            @RequestHeader("Idempotency-Key") String key, @RequestBody ReportRunService.Request input) {
+        var run = service.create(actor, key, input);
+        return ResponseEntity.accepted().location(URI.create("/api/v1/report-runs/" + run.id()))
+            .cacheControl(CacheControl.noStore()).body(run);
+    }
+
+    @GetMapping
+    ResponseEntity<List<ReportRunRepository.View>> recent(@AuthenticationPrincipal AuthenticatedUser actor) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.recent(actor));
+    }
+
+    @GetMapping("/{id}")
+    ResponseEntity<ReportRunRepository.View> get(@AuthenticationPrincipal AuthenticatedUser actor, @PathVariable UUID id) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.get(actor, id));
+    }
+
+    @PostMapping("/{id}/cancel")
+    ResponseEntity<ReportRunRepository.View> cancel(@AuthenticationPrincipal AuthenticatedUser actor, @PathVariable UUID id) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.cancel(actor, id));
+    }
+
+    @GetMapping("/{id}/download")
+    ResponseEntity<InputStreamResource> download(@AuthenticationPrincipal AuthenticatedUser actor, @PathVariable UUID id) {
+        var artifact = service.artifact(actor, id);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+            .contentType(MediaType.parseMediaType(artifact.mediaType())).contentLength(artifact.sizeBytes())
+            .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(artifact.filename()).build().toString())
+            .header("X-Artifact-SHA256", artifact.sha256()).body(new InputStreamResource(storage.verifiedStream(artifact)));
+    }
+}

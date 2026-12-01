@@ -45,7 +45,8 @@ def main(container):
         RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'Immutable'; END; $$;
     ''', 'vzljot_migrator')
     migrations = ROOT / 'backend/src/main/resources/db/migration'
-    for name in ('V26__bulk_verification_preview_jobs.sql', 'V27__tgk01_report_profile_versions.sql'):
+    for name in ('V26__bulk_verification_preview_jobs.sql', 'V27__tgk01_report_profile_versions.sql',
+                 'V28__tgk01_report_runs.sql'):
         sql((migrations / name).read_text(), 'vzljot_migrator')
     sql((ROOT / 'deploy/sql/postgres-roles.sql').read_text())
     for table in ('uute_baseline_import', 'uute_baseline_import_row', 'uute_operational_command',
@@ -118,6 +119,16 @@ def main(container):
         'TRUNCATE public.report_profile',
     ):
         sql(statement, 'vzljot_runtime', expected=False)
+    for statement in (
+        'DELETE FROM public.report_run WHERE false',
+        'TRUNCATE public.report_run',
+        'UPDATE public.report_run_artifact SET sha256=sha256 WHERE false',
+        'DELETE FROM public.report_run_artifact WHERE false',
+        'TRUNCATE public.report_run_artifact',
+    ):
+        sql(statement, 'vzljot_runtime', expected=False)
+    sql('UPDATE public.report_run SET state=state WHERE false', 'vzljot_runtime')
+    sql('UPDATE public.report_run_artifact SET expired_at=now() WHERE false', 'vzljot_runtime')
     print('Runtime can append audit rows and maintain outbox; audit mutation and schema operations denied.')
 
 

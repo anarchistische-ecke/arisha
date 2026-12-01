@@ -40,6 +40,8 @@ management:
           show-details: never
 
 app:
+  tgk01:
+    comparison-enabled: ${TGK01_COMPARISON_ENABLED:false}
   sheet-shadow:
     enabled: ${SHEET_SHADOW_ENABLED:false}
     workbook-id: ${SHEET_SHADOW_WORKBOOK_ID:}

@@ -27,6 +27,7 @@ public class ArtifactStorage {
     void checkWritable(long minimumFreeBytes) throws IOException {
         checkWritable("readings",minimumFreeBytes);
         checkWritable("inventory",minimumFreeBytes);
+        checkWritable("tgk01", minimumFreeBytes);
     }
 
     private void checkWritable(String child,long minimumFreeBytes) throws IOException {
@@ -70,8 +71,20 @@ public class ArtifactStorage {
         return publish(job,temporary,"XLSX","inventory");
     }
 
+    Artifact publishTgk01(UUID job, Path temporary) throws IOException {
+        return publish(job, temporary, "ZIP", "tgk01");
+    }
+
     private Artifact publish(UUID job,Path temporary,String format,String child) throws IOException {
-        if (!java.util.List.of("CSV", "XLSX").contains(format)) throw new IOException("Unsupported artifact format");
+        var mediaType = switch (format) {
+            case "CSV" -> "text/csv;charset=UTF-8";
+            case "XLSX" -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+            case "ZIP" -> {
+                if (!child.equals("tgk01")) throw new IOException("Unsupported artifact format");
+                yield "application/zip";
+            }
+            default -> throw new IOException("Unsupported artifact format");
+        };
         var extension = format.toLowerCase(java.util.Locale.ROOT);
         var id = UUID.randomUUID();
         var digest = digest();
@@ -82,7 +95,7 @@ public class ArtifactStorage {
         Files.move(temporary, finalPath, StandardCopyOption.ATOMIC_MOVE);
         var now = clock.instant();
         return new Artifact(id, job, child+"/" + id + "." + extension, child+"-" + job + "." + extension, size,
-                HexFormat.of().formatHex(digest.digest()), format.equals("CSV") ? "text/csv;charset=UTF-8" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", now,
+                HexFormat.of().formatHex(digest.digest()), mediaType, now,
                 now.plus(Duration.ofDays(properties.retentionDays())), null);
     }
 
@@ -119,6 +132,10 @@ public class ArtifactStorage {
         cleanup("inventory",referenced);
     }
 
+    void cleanupTgk01(java.util.function.Predicate<String> referenced) throws IOException {
+        cleanup("tgk01", referenced);
+    }
+
     private void cleanup(String child,java.util.function.Predicate<String> referenced) throws IOException {
         var cutoff = clock.instant().minus(Duration.ofHours(24));
         try (var entries = Files.list(directory("tmp"))) {
@@ -131,7 +148,7 @@ public class ArtifactStorage {
         try (var entries = Files.list(directory(child))) {
             for (var path : entries.toList()) {
                 var name = path.getFileName().toString();
-                if (name.matches("[0-9a-f-]{36}\\.(csv|xlsx)") && Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)
+                if (name.matches("[0-9a-f-]{36}\\.(csv|xlsx|zip)") && Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)
                         && Files.getLastModifiedTime(path, LinkOption.NOFOLLOW_LINKS).toInstant().isBefore(cutoff)
                         && !referenced.test(child+"/" + name)) Files.delete(path);
             }
@@ -139,7 +156,7 @@ public class ArtifactStorage {
     }
 
     private Path path(String relative) throws IOException {
-        if (!relative.matches("(readings|inventory)/[0-9a-f-]{36}\\.(csv|xlsx)")) throw new IOException("Invalid artifact path");
+        if (!relative.matches("((readings|inventory)/[0-9a-f-]{36}\\.(csv|xlsx)|tgk01/[0-9a-f-]{36}\\.zip)")) throw new IOException("Invalid artifact path");
         var pieces=relative.split("/",2);
         return directory(pieces[0]).resolve(pieces[1]);
     }

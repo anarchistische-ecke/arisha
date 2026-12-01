@@ -1120,6 +1120,95 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
+  /report-runs:
+    get:
+      operationId: listReportRuns
+      description: Return the owner's latest 25 TGK01 comparison runs. Requires reports.run.
+      responses:
+        '200':
+          description: Recent runs
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ReportRun' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+    post:
+      operationId: createReportRun
+      description: Queue a TGK01 comparison run against the selected immutable profile version. Requires reports.run and enabled comparison mode.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, pattern: '^[A-Za-z0-9._:-]{1,120}$' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReportRunRequest' }
+      responses:
+        '202':
+          description: Accepted or recovered the same run by request key
+          headers:
+            Location: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReportRun' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /report-runs/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ReportRunId'
+    get:
+      operationId: getReportRun
+      responses:
+        '200':
+          description: Owner's run
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReportRun' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /report-runs/{id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/ReportRunId'
+    post:
+      operationId: cancelReportRun
+      responses:
+        '200':
+          description: Cancelled the run
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReportRun' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /report-runs/{id}/download:
+    parameters:
+      - $ref: '#/components/parameters/ReportRunId'
+    get:
+      operationId: downloadReportRun
+      description: Download the verified ZIP with manifest and successful item files. Requires reports.run and reports.download.
+      responses:
+        '200':
+          description: TGK01 comparison archive
+          headers:
+            X-Artifact-SHA256: { schema: { type: string } }
+          content:
+            application/zip:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '410': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
   /report-schedules/preview-periods:
     post:
       operationId: previewReportSchedulePeriods
@@ -2034,6 +2123,11 @@ components:
       type: http
       scheme: bearer
   parameters:
+    ReportRunId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
     VerificationJobId:
       name: id
       in: path
@@ -2653,6 +2747,45 @@ components:
           items: { $ref: '#/components/schemas/OperationalAlert' }
         pendingCount: { type: integer, minimum: 0 }
         destination: { type: string, enum: [DISABLED, SIMULATED, WEBHOOK] }
+    ReportRunRequest:
+      type: object
+      required: [profileId, start, endInclusive]
+      properties:
+        profileId: { type: string, format: uuid }
+        start: { type: string, format: date }
+        endInclusive: { type: string, format: date }
+        deviceIds:
+          type: array
+          maxItems: 200
+          description: External equipment IDs. An omitted or empty list selects all helper rows within the run limit.
+          items: { type: integer, minimum: 1 }
+        settings:
+          type: object
+          maxProperties: 25
+          description: Non-secret output settings from the selected reference profile.
+          additionalProperties: { type: string, maxLength: 4096 }
+    ReportRun:
+      type: object
+      required: [id, profileId, state, inputsSha256, totalItems, queuedAt]
+      properties:
+        id: { type: string, format: uuid }
+        profileId: { type: string, format: uuid }
+        state: { type: string, enum: [QUEUED, RUNNING, SUCCEEDED, PARTIAL, FAILED, CANCELLED] }
+        inputsSha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+        totalItems: { type: integer, minimum: 1, maximum: 200 }
+        errorCode: { type: string }
+        queuedAt: { type: string, format: date-time }
+        startedAt: { type: string, format: date-time }
+        finishedAt: { type: string, format: date-time }
+        artifact:
+          type: object
+          required: [id, sizeBytes, sha256, retainUntil]
+          properties:
+            id: { type: string, format: uuid }
+            sizeBytes: { type: integer, format: int64, minimum: 0 }
+            sha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+            retainUntil: { type: string, format: date-time }
+            expiredAt: { type: string, format: date-time }
     ReportProfile:
       type: object
       required: [id, code, displayName, version, current, referenceCommit, definition]

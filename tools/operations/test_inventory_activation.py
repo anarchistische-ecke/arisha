@@ -39,6 +39,7 @@ class InventoryActivationTest(unittest.TestCase):
             self.assertIn('V25__sheet_shadow_detected_resolution.sql',report['schemaMigrations'])
             self.assertIn('V26__bulk_verification_preview_jobs.sql',report['schemaMigrations'])
             self.assertIn('V27__tgk01_report_profile_versions.sql',report['schemaMigrations'])
+            self.assertIn('V28__tgk01_report_runs.sql',report['schemaMigrations'])
             self.assertTrue(report['containerRemoved'])
             cases={case['case'] for case in report['scenarios']}
             self.assertTrue({'audited-active-current','paused-over-obsolete-publication',
