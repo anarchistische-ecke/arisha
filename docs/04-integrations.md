@@ -188,6 +188,12 @@ is present in the export. A direct adapter must reproduce the live client’s
 rules for `RowVersion`, `TimeLastEditUtc`, and `UserIdLastEdit`; otherwise the
 capability remains read-only.
 
+The [disposable restore rehearsal](discovery/verification-write-rehearsal.md)
+verified the two-column update and its event marker under limited grants.
+The operation left all three edit metadata fields unchanged. A supported
+desktop edit on the installed build remains necessary to determine the
+reviewed adapter contract.
+
 ## 4. Vzljot external-change detection
 
 The scheduler reads the allowlisted current state every five minutes:
