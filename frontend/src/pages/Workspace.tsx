@@ -13,6 +13,7 @@ import { HistoryPage } from './HistoryPage'
 import { OperationalDictionaries } from './OperationalDictionaries'
 import { IssuesPage, type IssueScope } from './IssuesPage'
 import { SheetConflictReview } from './SheetConflictReview'
+import { BulkVerificationPreview } from './BulkVerificationPreview'
 import { workspaceNavigateEvent } from './useIssueDraftGuard'
 
 type PageKey = 'overview' | 'uutes' | 'devices' | 'issues' | 'reports' | 'history' | 'admin' | 'integrations'
@@ -99,7 +100,7 @@ export function Workspace({ session, onSignedOut }: { session: Session; onSigned
         {page === 'devices' && <DeviceRegistry onOpenIssues={id => openIssues({ deviceId: id })} key={searchTarget ? `${searchTarget.id}:${searchTarget.revision}` : 'registry'} session={session} initialDetailId={searchTarget?.kind === 'DEVICE' ? searchTarget.id : undefined} />}
         {page === 'history' && <HistoryPage />}
         {page === 'issues' && <IssuesPage key={searchTarget ? `${searchTarget.id}:${searchTarget.revision}` : issueScope ? `scope:${issueScope.revision}` : 'issues'} initialScope={issueScope ?? undefined} initialDetailId={searchTarget?.kind === 'ISSUE' ? searchTarget.id : undefined} session={session} onUute={id => navigate('uutes', { kind: 'UUTE', id })} onDevice={id => navigate('devices', { kind: 'DEVICE', id })} />}
-        {page === 'reports' && <ModulePage page={page} />}
+        {page === 'reports' && <ReportsPage canPreview={session.permissions.includes('verification.bulk')} />}
         {page === 'admin' && <AdminPage session={session} view={integrationStatus} />}
       </main>
     </div>
@@ -149,14 +150,12 @@ function Metric({ title, value, detail, accent }: { title: string; value: string
   return <article className={`metric ${accent}`}><div className="metric-top"><span>{title}</span><i /></div><strong>{value}</strong><p>{detail}</p></article>
 }
 
-const moduleCopy: Record<'issues' | 'reports', { title: string; description: string; phase: string }> = {
-  issues: { title: 'Неисправности', description: 'Структурированный жизненный цикл будет включён после базового импорта УУТЭ.', phase: 'Этап 2 · Операционный процесс' },
-  reports: { title: 'Отчёты', description: 'TGK01 останется недоступен до проверки совместимости по золотым файлам.', phase: 'Этап 4 · Совместимость' },
-}
-
-function ModulePage({ page }: { page: 'issues' | 'reports' }) {
-  const copy = moduleCopy[page]
-  return <><div className="page-heading"><div><p className="breadcrumbs">Главная / {copy.title}</p><h1>{copy.title}</h1><p>{copy.description}</p></div><span className="phase-pill">{copy.phase}</span></div><section className="panel module-empty"><div className="module-symbol">◇</div><h2>Модуль подготовлен</h2><p>Пустое состояние показано намеренно: реальные внешние данные не используются до завершения проверки и сопоставления.</p></section></>
+function ReportsPage({ canPreview }: { canPreview: boolean }) {
+  return <>
+    <div className="page-heading"><div><p className="breadcrumbs">Главная / Отчёты</p><h1>Отчёты</h1>
+      <p>Для запуска TGK01 требуется подтверждение совместимости отчётов.</p></div></div>
+    {canPreview && <BulkVerificationPreview />}
+  </>
 }
 
 function AdminPage({ session, view }: { session: Session; view: HealthView }) {

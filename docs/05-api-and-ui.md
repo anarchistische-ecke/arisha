@@ -493,6 +493,14 @@ Wireframe: [Reports module](10-frontend-wireframes.md#10-reports-module).
 
 Wireframe: [Bulk verification module](10-frontend-wireframes.md#11-bulk-verification-module).
 
+Report Managers and Administrators use **Отчёты → Массовая проверка дат
+поверки**. Choose the CSV/XLSX file, mark whether it has a header, and
+select the CSV separator if needed. **Проверить файл** shows counts
+and paged rows with current and proposed dates. Use **К изменению** or
+**Проблемы** to narrow the list. **Скачать проблемы** saves the problem
+rows and both SHA-256 hashes as JSON. Changing the file or its options
+clears the previous preview.
+
 1. Upload CSV/XLSX.
 2. Parse and display valid/missing/ambiguous/invalid counts.
 3. Review rows and download problems.

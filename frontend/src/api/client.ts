@@ -118,7 +118,7 @@ function cookie(name: string): string | undefined {
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers)
-  if (init.body) headers.set('Content-Type', 'application/json')
+  if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
   const csrf = cookie('XSRF-TOKEN')
   if (csrf && init.method && init.method !== 'GET') {
     headers.set('X-XSRF-TOKEN', decodeURIComponent(csrf))

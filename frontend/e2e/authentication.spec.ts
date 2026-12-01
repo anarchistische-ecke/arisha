@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { createHash } from 'node:crypto'
 
 const username = process.env.E2E_USERNAME!
 const password = process.env.E2E_PASSWORD!
@@ -636,6 +637,61 @@ test.describe.serial('real backend authentication', () => {
     expect(after.fields.accessNotes).toBe(literal)
   })
 
+  test('previews a bulk verification upload and downloads row problems', async ({ page }, testInfo) => {
+    await login(page, password + '-changed')
+    await expect(page.getByRole('heading', { name: 'Обзор', exact: true })).toBeVisible()
+    const devices = await page.request.get('/api/v1/devices?q=MD-77201')
+    expect(devices.status()).toBe(200)
+    const device = (await devices.json()).items.find((item: { serial: string }) => item.serial === 'MD-77201')
+    expect(device).toBeDefined()
+    const before = await (await page.request.get('/api/v1/devices/' + device.id)).json()
+    const quoted = (value: string) => '"' + value.replaceAll('"', '""') + '"'
+    const csv = Buffer.from([
+      '\uFEFFname;serial;date',
+      [quoted(device.name), quoted(device.serial), '1.5.27'].join(';'),
+      ...Array.from({ length: 25 }, (_, index) => `Missing;UNLISTED-${index};1.5.27`),
+      'Invalid;UNLISTED-INVALID;31.02.2027',
+    ].join('\r\n'))
+    await page.getByRole('button', { name: 'Отчёты', exact: true }).click()
+    const preview = page.getByRole('region', { name: 'Массовая проверка дат поверки' })
+    const file = preview.getByLabel('Файл поверок')
+    const submit = preview.getByRole('button', { name: 'Проверить файл' })
+    await file.setInputFiles({ name: 'invalid.txt', mimeType: 'text/plain', buffer: Buffer.from('invalid') })
+    await expect(preview.getByRole('alert')).toContainText('CSV или XLSX')
+    await expect(submit).toBeDisabled()
+    await file.setInputFiles({ name: 'verification.csv', mimeType: 'text/plain', buffer: csv })
+    await preview.getByLabel('Разделитель CSV').selectOption('semicolon')
+    await preview.getByLabel('Первая строка содержит заголовки').check()
+    await submit.click()
+    await expect(preview.getByRole('status')).toContainText('Проверено строк — 27')
+    const table = preview.getByRole('table')
+    await expect(table.getByRole('cell', { name: '01.05.2027' }).first()).toBeVisible()
+    await expect(table.getByRole('cell', { name: device.serial, exact: true })).toBeVisible()
+    await preview.getByRole('button', { name: 'Следующая', exact: true }).click()
+    await expect(table.getByRole('cell', { name: 'Некорректная дата' })).toBeVisible()
+    await preview.getByRole('button', { name: 'К изменению', exact: true }).click()
+    await expect(table.getByRole('row')).toHaveCount(2)
+    await preview.getByText('Контрольные суммы', { exact: true }).click()
+    const uploadHash = createHash('sha256').update(csv).digest('hex')
+    await expect(preview.getByText(uploadHash, { exact: true })).toBeVisible()
+    await preview.getByRole('button', { name: 'Проблемы', exact: true }).click()
+    const downloaded = page.waitForEvent('download')
+    await preview.getByRole('button', { name: 'Скачать проблемы' }).click()
+    const download = await downloaded
+    expect(download.suggestedFilename()).toBe('verification-preview-issues.json')
+    const chunks: Buffer[] = []
+    for await (const chunk of await download.createReadStream()) chunks.push(chunk)
+    const diagnostics = JSON.parse(Buffer.concat(chunks).toString('utf-8'))
+    expect(diagnostics.sourceSha256).toBe(uploadHash)
+    expect(diagnostics.rows).toHaveLength(26)
+    expect(diagnostics.rows.every((row: { state: string }) => row.state !== 'VALID')).toBe(true)
+    expect(await (await page.request.get('/api/v1/devices/' + device.id)).json()).toEqual(before)
+    await preview.getByRole('button', { name: 'К изменению', exact: true }).click()
+    await preview.screenshot({ path: testInfo.outputPath('bulk-verification-preview.png') })
+    await preview.getByLabel('Первая строка содержит заголовки').uncheck()
+    await expect(table).toHaveCount(0)
+  })
+
   test('connects scoped job events and closes workspace access after another tab logs out', async ({ page, context }) => {
     await login(page, password + '-changed')
     await expect(page.getByRole('heading', { name: 'Обзор', exact: true })).toBeVisible()
@@ -699,6 +755,9 @@ test.describe.serial('real backend authentication', () => {
       await staffPage.getByRole('button', { name: 'Сохранить и продолжить' }).click()
       await expect(staffPage.getByRole('heading', { name: 'Обзор', exact: true })).toBeVisible()
       await expect(staffPage.getByRole('button', { name: 'Администрирование', exact: true })).toHaveCount(0)
+      await staffPage.getByRole('button', { name: 'Отчёты', exact: true }).click()
+      await expect(staffPage.getByRole('heading', { name: 'Отчёты', exact: true })).toBeVisible()
+      await expect(staffPage.getByLabel('Файл поверок')).toHaveCount(0)
       expect((await staffPage.request.get('/api/v1/administration/users')).status()).toBe(403)
       expect((await staffPage.request.get('/api/v1/administration/users/' + user.id + '/audit')).status()).toBe(403)
       await accounts.getByRole('button', { name: 'Обновить пользователей', exact: true }).click()
