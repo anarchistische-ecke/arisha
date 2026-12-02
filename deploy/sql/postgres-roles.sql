@@ -80,6 +80,11 @@ SELECT 'GRANT UPDATE (state, attempt_id, started_at, lease_until, finished_at, o
 ON public.device_reassignment_command TO vzljot_runtime'
 WHERE EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public'
   AND table_name='device_reassignment_command' AND column_name='state') \gexec
+SELECT 'GRANT UPDATE (reviewed_at) ON public.device_reassignment_command TO vzljot_runtime'
+WHERE EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public'
+  AND table_name='device_reassignment_command' AND column_name='reviewed_at') \gexec
+SELECT 'REVOKE UPDATE, DELETE, TRUNCATE ON public.device_reassignment_command_review FROM vzljot_runtime'
+WHERE to_regclass('public.device_reassignment_command_review') IS NOT NULL \gexec
 -- Runtime must never rewrite migration history.
 SELECT 'REVOKE ALL ON public.flyway_schema_history FROM vzljot_runtime'
 WHERE to_regclass('public.flyway_schema_history') IS NOT NULL \gexec

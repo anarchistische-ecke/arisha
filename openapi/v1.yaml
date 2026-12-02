@@ -2306,6 +2306,55 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/PasswordChangeRequired' }
         '422': { $ref: '#/components/responses/Problem' }
+  /administration/reassignment-command-reviews:
+    get:
+      operationId: listReassignmentCommandReviews
+      description: Requires integrations.manage. Returns up to 100 unresolved reassignment attempts.
+      parameters:
+        - name: afterId
+          in: query
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Unresolved reassignment attempts in review order
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 100
+                items: { $ref: '#/components/schemas/PendingReassignmentCommandReview' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /administration/reassignment-command-reviews/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: resolveReassignmentCommandReview
+      description: Requires integrations.manage and CSRF. Resolves the original attempt using approved read-only source evidence.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [disposition, reason]
+              properties:
+                disposition: { type: string, enum: [APPLIED, NOT_APPLIED] }
+                reason: { type: string, minLength: 1, maxLength: 500 }
+                reauthenticationProof: { type: string, writeOnly: true, maxLength: 200, description: Proof scoped to device.reassign.review and the command ID. }
+      responses:
+        '200':
+          description: Immutable administrator review receipt
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReassignmentCommandReviewReceipt' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
   /devices/{id}/reassignment-preview:
     parameters:
       - name: id
@@ -4589,9 +4638,28 @@ components:
         externalNodeId: { type: integer }
         nodeName: { type: string }
         addressPath: { type: [string, 'null'] }
+    PendingReassignmentCommandReview:
+      type: object
+      required: [commandId, deviceId, outcome, reviewRequiredAt]
+      properties:
+        commandId: { type: string, format: uuid }
+        deviceId: { type: string, format: uuid }
+        outcome: { type: string, enum: [SOURCE_UNCERTAIN, LEASE_EXPIRED] }
+        reviewRequiredAt: { type: string, format: date-time }
+    ReassignmentCommandReviewReceipt:
+      type: object
+      required: [commandId, reviewerId, reason, disposition, evidenceSha256, reviewedAt, changeEventId]
+      properties:
+        commandId: { type: string, format: uuid }
+        reviewerId: { type: string, format: uuid }
+        reason: { type: string }
+        disposition: { type: string, enum: [APPLIED, NOT_APPLIED] }
+        evidenceSha256: { type: string, pattern: '^[a-f0-9]{64}$' }
+        reviewedAt: { type: string, format: date-time }
+        changeEventId: { type: [string, 'null'], format: uuid }
     DeviceReassignmentReceipt:
       type: object
-      required: [id, deviceId, previewSha256, reauthenticatedAt, confirmedAt, state, outcome, finishedAt, changeEventId]
+      required: [id, deviceId, previewSha256, reauthenticatedAt, confirmedAt, state, outcome, finishedAt, reviewedAt, changeEventId]
       properties:
         id: { type: string, format: uuid }
         deviceId: { type: string, format: uuid }
@@ -4601,8 +4669,9 @@ components:
         state: { type: string, enum: [PENDING, EXECUTING, SUCCEEDED, FAILED, NEEDS_REVIEW] }
         outcome:
           type: [string, 'null']
-          enum: [APPLIED, PLAN_INVALID, AUTHORIZATION_REVOKED, WRITE_CONTRACT_CHANGED, LOCAL_STALE, SOURCE_STALE, SOURCE_UNCERTAIN, LEASE_EXPIRED, null]
+          enum: [APPLIED, PLAN_INVALID, AUTHORIZATION_REVOKED, WRITE_CONTRACT_CHANGED, LOCAL_STALE, SOURCE_STALE, SOURCE_UNCERTAIN, LEASE_EXPIRED, REVIEWED_NOT_APPLIED, null]
         finishedAt: { type: [string, 'null'], format: date-time }
+        reviewedAt: { type: [string, 'null'], format: date-time }
         changeEventId: { type: [string, 'null'], format: uuid }
     RecentDeviceReassignmentCommands:
       type: object

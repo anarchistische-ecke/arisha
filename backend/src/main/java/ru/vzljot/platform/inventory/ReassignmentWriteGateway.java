@@ -19,7 +19,17 @@ interface ReassignmentWriteGateway {
      */
     Result applyAndVerify(Attempt attempt);
 
+    /**
+     * Inspects retained evidence for the exact settled attempt without writing. A current
+     * attachment match alone proves neither disposition. Bound every read by the deadline.
+     */
+    default Optional<ReviewEvidence> inspect(Attempt attempt) {
+        return Optional.empty();
+    }
+
     record Attempt(UUID commandId, UUID attemptId, String contractSha256, Instant deadline, CommandPlan plan) {}
     record Result(Outcome outcome, List<ExpectedLink> readback, String evidenceSha256) {}
     enum Outcome { APPLIED, STALE, UNCERTAIN }
+    enum Disposition { APPLIED, NOT_APPLIED }
+    record ReviewEvidence(Disposition disposition, List<ExpectedLink> readback, String evidenceSha256) {}
 }

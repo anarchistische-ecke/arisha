@@ -31,7 +31,7 @@ public class HistoryService {
             "READING_EXPORT_REQUESTED", "READING_EXPORT_SUCCEEDED", "READING_EXPORT_FAILED", "READING_EXPORT_CANCELLED",
             "READING_EXPORT_DOWNLOAD_REQUESTED", "DEVICE_LIST_EXPORT_DOWNLOADED", "UUTE_BASELINE_IMPORTED", "UUTE_OPERATIONAL_PROFILE_CHANGED", "OPERATIONAL_DICTIONARY_CHANGED",
             "INVENTORY_EXPORT_REQUESTED", "INVENTORY_EXPORT_SUCCEEDED", "INVENTORY_EXPORT_FAILED", "INVENTORY_EXPORT_CANCELLED", "INVENTORY_EXPORT_DOWNLOAD_REQUESTED",
-            "ISSUE_CREATED","ISSUE_UPDATED","ISSUE_STATE_CHANGED","ISSUE_COMMENT_ADDED","SHEET_SHADOW_CONFLICT_RESOLVED");
+            "ISSUE_CREATED","ISSUE_UPDATED","ISSUE_STATE_CHANGED","ISSUE_COMMENT_ADDED","SHEET_SHADOW_CONFLICT_RESOLVED","DEVICE_REASSIGNED");
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
 
@@ -65,6 +65,8 @@ public class HistoryService {
                 LEFT JOIN app_user u ON u.id=e.actor_user_id
                 WHERE ((e.entity_type='DEVICE' AND e.source='VZLJOT_EXTERNAL' AND e.precision='OBSERVATION_ONLY'
                          AND e.event_type IN ('SOURCE_FIRST_OBSERVED','SOURCE_CHANGED','SOURCE_NO_LONGER_OBSERVED','SOURCE_REOBSERVED'))
+                    OR (e.entity_type='DEVICE' AND e.source='APPLICATION' AND e.event_type='DEVICE_REASSIGNED'
+                        AND e.precision IN ('EXACT','OBSERVATION_ONLY') AND e.actor_user_id=?)
                     OR (e.entity_type='UUTE' AND e.source='APPLICATION' AND e.precision='EXACT'
                         AND e.event_type IN ('UUTE_BASELINE_IMPORTED','UUTE_OPERATIONAL_PROFILE_CHANGED','SHEET_SHADOW_CONFLICT_RESOLVED'))
                     OR (e.entity_type='OPERATIONAL_DICTIONARY' AND e.source='APPLICATION' AND e.precision='EXACT'
@@ -77,7 +79,7 @@ public class HistoryService {
                           OR (e.entity_type='DEVICE_LIST_EXPORT' AND e.event_type='DEVICE_LIST_EXPORT_DOWNLOADED')
                           OR (e.entity_type='INVENTORY_EXPORT' AND e.event_type IN ('INVENTORY_EXPORT_REQUESTED','INVENTORY_EXPORT_SUCCEEDED','INVENTORY_EXPORT_FAILED','INVENTORY_EXPORT_CANCELLED','INVENTORY_EXPORT_DOWNLOAD_REQUESTED')))))
                 """);
-        var args = new ArrayList<Object>(); args.add(owner);
+        var args = new ArrayList<Object>(); args.add(owner); args.add(owner);
         condition(sql, args, "e.entity_type", filter.entityType());
         condition(sql, args, "e.entity_id", filter.entityId());
         condition(sql, args, "e.source", filter.source());
@@ -89,8 +91,13 @@ public class HistoryService {
         if (filter.to() != null) { sql.append(" AND e.observed_at<?"); args.add(Timestamp.from(filter.to())); }
         if (filter.changedField() != null) {
             // Parameterized field code; fields absent from both states (or explicit nulls) are unchanged.
-            sql.append(" AND coalesce(e.before_values->?, 'null'::jsonb) IS DISTINCT FROM coalesce(e.after_values->?, 'null'::jsonb)");
+            sql.append(" AND (coalesce(e.before_values->?, 'null'::jsonb) IS DISTINCT FROM coalesce(e.after_values->?, 'null'::jsonb)");
             args.add(filter.changedField()); args.add(filter.changedField());
+            if ("attachments".equals(filter.changedField())) {
+                sql.append(" OR (e.event_type='DEVICE_REASSIGNED' AND jsonb_typeof(e.before_values)='array'"
+                    + " AND e.before_values IS DISTINCT FROM e.after_values)");
+            }
+            sql.append(")");
         }
         if (cursor != null) {
             try {
@@ -118,20 +125,21 @@ public class HistoryService {
 
     private Event event(ResultSet rs, int row) throws SQLException {
         String entity = rs.getString("entity_type");
-        var before = state(entity, tree(rs.getString("before_values")));
-        var after = state(entity, tree(rs.getString("after_values")));
+        var eventType = rs.getString("event_type");
+        var before = state(entity, eventType, tree(rs.getString("before_values")));
+        var after = state(entity, eventType, tree(rs.getString("after_values")));
         var fields = "DEVICE".equals(entity) ? DEVICE_FIELDS : "SAVED_VIEW".equals(entity) ? VIEW_FIELDS : "UUTE".equals(entity) ? UUTE_FIELDS : "ISSUE".equals(entity) ? ISSUE_FIELDS : "OPERATIONAL_DICTIONARY".equals(entity) ? DICTIONARY_FIELDS : List.<String>of();
         var changed = fields.stream().filter(field -> !Objects.equals(before == null ? null : before.get(field), after == null ? null : after.get(field))).toList();
         String precision = rs.getString("precision");
-        return new Event(rs.getObject("id", UUID.class), entity, rs.getObject("entity_id", UUID.class), rs.getString("event_type"),
+        return new Event(rs.getObject("id", UUID.class), entity, rs.getObject("entity_id", UUID.class), eventType,
                 rs.getString("source"), rs.getObject("actor_user_id", UUID.class), rs.getString("actor_name"), precision,
                 "EXACT".equals(precision) ? rs.getTimestamp("occurred_at").toInstant() : null,
                 rs.getTimestamp("observed_after") == null ? null : rs.getTimestamp("observed_after").toInstant(),
                 rs.getTimestamp("observed_at").toInstant(), changed, before, after,
-                details(rs.getString("event_type"),tree(rs.getString("metadata"))));
+                details(eventType,tree(rs.getString("metadata"))));
     }
 
-    private JsonNode state(String entity, JsonNode input) {
+    private JsonNode state(String entity, String eventType, JsonNode input) {
         if (input == null || input.isNull()) return null;
         if ("UUTE".equals(entity)) return pick(input, UUTE_FIELDS);
         if ("OPERATIONAL_DICTIONARY".equals(entity)) return pick(input, DICTIONARY_FIELDS);
@@ -140,7 +148,14 @@ public class HistoryService {
             var result = pick(input, DEVICE_FIELDS);
             var attachments = json.createArrayNode();
             var raw = input.get("attachments");
-            if (raw != null && raw.isArray()) raw.forEach(a -> attachments.add(pick(a,
+            if ("DEVICE_REASSIGNED".equals(eventType) && input.isArray()) {
+                input.forEach(link -> {
+                    var legacy = json.createObjectNode();
+                    if (link.has("sourceLinkId")) legacy.set("externalAttachmentId", link.get("sourceLinkId"));
+                    if (link.has("sourceNodeId")) legacy.set("externalNodeId", link.get("sourceNodeId"));
+                    attachments.add(legacy);
+                });
+            } else if (raw != null && raw.isArray()) raw.forEach(a -> attachments.add(pick(a,
                     List.of("externalAttachmentId", "externalNodeId", "nodeName", "addressPath"))));
             result.set("attachments", attachments);
             return result;

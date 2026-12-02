@@ -51,7 +51,8 @@ def main(container):
                  'V30__tgk01_report_schedules.sql', 'V31__bulk_verification_execution_plans.sql',
                  'V32__bulk_verification_confirmations.sql', 'V33__bulk_verification_commands.sql',
                  'V34__bulk_verification_command_reviews.sql',
-                 'V35__device_reassignment_commands.sql', 'V36__device_reassignment_lifecycle.sql'):
+                 'V35__device_reassignment_commands.sql', 'V36__device_reassignment_lifecycle.sql',
+                 'V37__device_reassignment_command_reviews.sql'):
         sql((migrations / name).read_text(), 'vzljot_migrator')
     sql((ROOT / 'deploy/sql/postgres-roles.sql').read_text())
     for table in ('uute_baseline_import', 'uute_baseline_import_row', 'uute_operational_command',
@@ -150,12 +151,15 @@ def main(container):
         'UPDATE public.device_reassignment_command SET plan_json=plan_json WHERE false',
         'DELETE FROM public.device_reassignment_command WHERE false',
         'TRUNCATE public.device_reassignment_command',
+        'UPDATE public.device_reassignment_command_review SET reason=reason WHERE false',
+        'DELETE FROM public.device_reassignment_command_review WHERE false',
+        'TRUNCATE public.device_reassignment_command_review',
     ):
         sql(statement, 'vzljot_runtime', expected=False)
     sql('UPDATE public.bulk_verification_command SET state=state,reviewed_at=reviewed_at WHERE false', 'vzljot_runtime')
     sql('UPDATE public.device_reassignment_command SET state=state,attempt_id=attempt_id,'
         'started_at=started_at,lease_until=lease_until,finished_at=finished_at,outcome=outcome,'
-        'evidence_sha256=evidence_sha256,change_event_id=change_event_id WHERE false', 'vzljot_runtime')
+        'evidence_sha256=evidence_sha256,change_event_id=change_event_id,reviewed_at=reviewed_at WHERE false', 'vzljot_runtime')
     sql('UPDATE public.report_run SET state=state WHERE false', 'vzljot_runtime')
     sql('UPDATE public.report_run_artifact SET expired_at=now() WHERE false', 'vzljot_runtime')
     print('Runtime can append audit rows and maintain outbox; audit mutation and schema operations denied.')

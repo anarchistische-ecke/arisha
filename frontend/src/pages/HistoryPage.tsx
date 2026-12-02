@@ -10,6 +10,7 @@ const eventLabels: Record<string, string> = {
   UUTE_BASELINE_IMPORTED: 'УУТЭ добавлен из проверенного реестра',
   SHEET_SHADOW_CONFLICT_RESOLVED: 'Принято решение по конфликту Google Таблиц',
   SOURCE_FIRST_OBSERVED: 'Первое наблюдение прибора', SOURCE_CHANGED: 'Обнаружено изменение прибора',
+  DEVICE_REASSIGNED: 'Переназначение прибора подтверждено',
   SOURCE_NO_LONGER_OBSERVED: 'Прибор больше не наблюдается', SOURCE_REOBSERVED: 'Прибор снова наблюдается',
   SAVED_VIEW_CREATED: 'Представление сохранено', SAVED_VIEW_UPDATED: 'Представление изменено',
   SAVED_VIEW_DELETED: 'Представление удалено', SAVED_VIEW_DEFAULT_CLEARED: 'Снят выбор по умолчанию',
@@ -83,13 +84,15 @@ export function HistoryPage() {
 
 export function TimelineEvent({ event, compact = false }: { event: HistoryEvent; compact?: boolean }) {
   const observed = event.precision === 'OBSERVATION_ONLY'
+  const reviewed = observed && event.eventType === 'DEVICE_REASSIGNED'
   const name = event.afterValues?.name ?? event.beforeValues?.name
   return <article className="history-event">
-    <div className="history-event-heading">{compact ? <h4>{eventLabels[event.eventType] ?? event.eventType}</h4> : <h2>{eventLabels[event.eventType] ?? event.eventType}</h2>}<span className="state-pill">{observed ? 'Обнаружено' : 'Точное время'}</span></div>
+    <div className="history-event-heading">{compact ? <h4>{eventLabels[event.eventType] ?? event.eventType}</h4> : <h2>{eventLabels[event.eventType] ?? event.eventType}</h2>}<span className="state-pill">{reviewed ? 'Проверено' : observed ? 'Обнаружено' : 'Точное время'}</span></div>
     {typeof name === 'string' && <strong>{name}</strong>}
-    <p>{observed ? 'Vzljot · автор неизвестен' : `Приложение · ${event.actorName ?? 'Автор неизвестен'}`}</p>
-    <p>{observed ? 'Обнаружено' : 'Операция'}: {time(observed ? event.observedAt : event.occurredAt ?? event.observedAt)} МСК</p>
-    {observed && <p className="muted">{event.observedAfter && <>Предыдущее наблюдение: {time(event.observedAfter)} МСК. </>}Точное время изменения в источнике неизвестно. Интервал наблюдений не гарантирует время изменения.</p>}
+    <p>{observed && !reviewed ? 'Vzljot · автор неизвестен' : `Приложение · ${event.actorName ?? 'Автор неизвестен'}`}</p>
+    <p>{reviewed ? 'Проверено' : observed ? 'Обнаружено' : 'Операция'}: {time(observed ? event.observedAt : event.occurredAt ?? event.observedAt)} МСК</p>
+    {reviewed && <p className="muted">Переназначение подтверждено при проверке. Точное время изменения во Взлёт неизвестно.</p>}
+    {observed && !reviewed && <p className="muted">{event.observedAfter && <>Предыдущее наблюдение: {time(event.observedAfter)} МСК. </>}Точное время изменения в источнике неизвестно. Интервал наблюдений не гарантирует время изменения.</p>}
     {event.eventType === 'SOURCE_NO_LONGER_OBSERVED' && <p>Отсутствие в выборке не подтверждает удаление в Vzljot.</p>}
     {event.changedFields.length > 0 && <p>Изменены: {event.changedFields.map(field => eventFieldLabel(event, field)).join(', ')}.</p>}
     <details><summary>Подробнее</summary>

@@ -28,8 +28,14 @@ import tools.jackson.databind.ObjectMapper;
 @Service
 @PreAuthorize("hasAuthority('device.reassign')")
 class ReassignmentCommands {
-    private static final String FIELDS = """
-        id,device_id,request_sha256,plan_sha256,reauthenticated_at,confirmed_at,state,outcome,finished_at,change_event_id
+    private static final String RECEIPTS = """
+        SELECT c.id,c.device_id,c.request_sha256,c.plan_sha256,c.reauthenticated_at,c.confirmed_at,c.finished_at,
+            c.reviewed_at,COALESCE(r.change_event_id,c.change_event_id) AS change_event_id,
+            CASE r.disposition WHEN 'APPLIED' THEN 'SUCCEEDED' WHEN 'NOT_APPLIED' THEN 'FAILED' ELSE c.state END AS state,
+            CASE r.disposition WHEN 'APPLIED' THEN 'APPLIED' WHEN 'NOT_APPLIED' THEN 'REVIEWED_NOT_APPLIED'
+                ELSE c.outcome END AS outcome
+        FROM device_reassignment_command c
+        LEFT JOIN device_reassignment_command_review r ON r.command_id=c.id AND r.reviewed_at=c.reviewed_at
         """;
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
@@ -104,13 +110,13 @@ class ReassignmentCommands {
 
         var now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         var approved = proofs.consume(actor, "device.reassign:" + input.previewSha256(), input.reauthenticationProof(), now);
-        var receipt = new Receipt(UUID.randomUUID(), deviceId, input.previewSha256(), approved, now, "PENDING", null, null, null);
+        var receipt = new Receipt(UUID.randomUUID(), deviceId, input.previewSha256(), approved, now, "PENDING", null, null, null, null);
         int inserted = jdbc.update("""
             INSERT INTO device_reassignment_command
                 (id,owner_id,device_id,request_key,request_sha256,plan_sha256,contract_sha256,plan_json,
                  reauthenticated_at,confirmed_at)
             VALUES (?,?,?,?,?,?,?,?,?,?)
-            ON CONFLICT (device_id) WHERE state IN ('PENDING','EXECUTING','NEEDS_REVIEW') DO NOTHING
+            ON CONFLICT (device_id) WHERE state IN ('PENDING','EXECUTING','NEEDS_REVIEW') AND reviewed_at IS NULL DO NOTHING
             """, receipt.id(), actor.userId(), deviceId, key, requestHash, input.previewSha256(),
             prepared.contractSha256(), json.writeValueAsString(prepared.plan()), Timestamp.from(approved), Timestamp.from(now));
         if (inserted == 0) throw new ApiException(HttpStatus.CONFLICT, "REASSIGNMENT_DEVICE_HAS_ACTIVE_COMMAND",
@@ -119,7 +125,7 @@ class ReassignmentCommands {
     }
 
     private Receipt replay(AuthenticatedUser actor, String key, String expectedHash) {
-        var saved = jdbc.query("SELECT " + FIELDS + " FROM device_reassignment_command WHERE owner_id=? AND request_key=?",
+        var saved = jdbc.query(RECEIPTS + "WHERE c.owner_id=? AND c.request_key=?",
             ReassignmentCommands::stored, actor.userId(), key).stream().findFirst().orElse(null);
         if (saved == null) return null;
         if (!saved.requestHash().equals(expectedHash)) {
@@ -131,26 +137,28 @@ class ReassignmentCommands {
 
     public Recent recent(AuthenticatedUser actor, UUID deviceId) {
         if (actor == null) throw new ApiException(HttpStatus.UNAUTHORIZED, "AUTHENTICATION_REQUIRED", "Требуется вход в систему.");
-        var receipts = jdbc.query("SELECT " + FIELDS + """
-            FROM device_reassignment_command WHERE owner_id=? AND device_id=?
-            ORDER BY confirmed_at DESC,id DESC LIMIT 20
+        var receipts = jdbc.query(RECEIPTS + """
+            WHERE c.owner_id=? AND c.device_id=?
+            ORDER BY c.confirmed_at DESC,c.id DESC LIMIT 20
             """, ReassignmentCommands::stored, actor.userId(), deviceId);
         return new Recent(receipts.stream().map(Stored::receipt).toList());
     }
 
     public Receipt get(AuthenticatedUser actor, UUID deviceId, UUID receiptId) {
         if (actor == null) throw new ApiException(HttpStatus.UNAUTHORIZED, "AUTHENTICATION_REQUIRED", "Требуется вход в систему.");
-        return jdbc.query("SELECT " + FIELDS + " FROM device_reassignment_command WHERE id=? AND device_id=? AND owner_id=?",
+        return jdbc.query(RECEIPTS + "WHERE c.id=? AND c.device_id=? AND c.owner_id=?",
             ReassignmentCommands::stored, receiptId, deviceId, actor.userId()).stream().findFirst().map(Stored::receipt)
             .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "REASSIGNMENT_COMMAND_NOT_FOUND", "Команда не найдена."));
     }
 
     private static Stored stored(ResultSet rs, int row) throws SQLException {
         var finished = rs.getTimestamp("finished_at");
+        var reviewed = rs.getTimestamp("reviewed_at");
         return new Stored(rs.getString("request_sha256"), new Receipt(rs.getObject("id", UUID.class),
             rs.getObject("device_id", UUID.class), rs.getString("plan_sha256"), rs.getTimestamp("reauthenticated_at").toInstant(),
             rs.getTimestamp("confirmed_at").toInstant(), rs.getString("state"), rs.getString("outcome"),
-            finished == null ? null : finished.toInstant(), rs.getObject("change_event_id", UUID.class)));
+            finished == null ? null : finished.toInstant(), reviewed == null ? null : reviewed.toInstant(),
+            rs.getObject("change_event_id", UUID.class)));
     }
 
     private static ApiException disabled() {
@@ -166,7 +174,7 @@ class ReassignmentCommands {
     record Request(UUID destinationId, Instant effectiveAt, String reason, String previewSha256, String reauthenticationProof) {}
     @JsonInclude(JsonInclude.Include.ALWAYS)
     record Receipt(UUID id, UUID deviceId, String previewSha256, Instant reauthenticatedAt, Instant confirmedAt,
-                   String state, String outcome, Instant finishedAt, UUID changeEventId) {}
+                   String state, String outcome, Instant finishedAt, Instant reviewedAt, UUID changeEventId) {}
     record Recent(List<Receipt> items) {}
     private record Stored(String requestHash, Receipt receipt) {}
 }

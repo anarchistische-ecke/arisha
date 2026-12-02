@@ -18,7 +18,11 @@ class ReassignmentWritePolicy {
     }
 
     ReassignmentWriteGateway gateway() {
-        return enabled ? authorities.getIfUnique() : null;
+        return enabled ? reviewGateway() : null;
+    }
+
+    ReassignmentWriteGateway reviewGateway() {
+        return authorities.getIfUnique();
     }
 
     boolean configured() {

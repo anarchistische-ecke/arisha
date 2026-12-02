@@ -1623,6 +1623,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/administration/reassignment-command-reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires integrations.manage. Returns up to 100 unresolved reassignment attempts. */
+        get: operations["listReassignmentCommandReviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/administration/reassignment-command-reviews/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Requires integrations.manage and CSRF. Resolves the original attempt using approved read-only source evidence. */
+        post: operations["resolveReassignmentCommandReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/devices/{id}/reassignment-preview": {
         parameters: {
             query?: never;
@@ -3582,6 +3618,30 @@ export interface components {
             nodeName: string;
             addressPath: string | null;
         };
+        PendingReassignmentCommandReview: {
+            /** Format: uuid */
+            commandId: string;
+            /** Format: uuid */
+            deviceId: string;
+            /** @enum {string} */
+            outcome: "SOURCE_UNCERTAIN" | "LEASE_EXPIRED";
+            /** Format: date-time */
+            reviewRequiredAt: string;
+        };
+        ReassignmentCommandReviewReceipt: {
+            /** Format: uuid */
+            commandId: string;
+            /** Format: uuid */
+            reviewerId: string;
+            reason: string;
+            /** @enum {string} */
+            disposition: "APPLIED" | "NOT_APPLIED";
+            evidenceSha256: string;
+            /** Format: date-time */
+            reviewedAt: string;
+            /** Format: uuid */
+            changeEventId: string | null;
+        };
         DeviceReassignmentReceipt: {
             /** Format: uuid */
             id: string;
@@ -3595,9 +3655,11 @@ export interface components {
             /** @enum {string} */
             state: "PENDING" | "EXECUTING" | "SUCCEEDED" | "FAILED" | "NEEDS_REVIEW";
             /** @enum {string|null} */
-            outcome: "APPLIED" | "PLAN_INVALID" | "AUTHORIZATION_REVOKED" | "WRITE_CONTRACT_CHANGED" | "LOCAL_STALE" | "SOURCE_STALE" | "SOURCE_UNCERTAIN" | "LEASE_EXPIRED" | null;
+            outcome: "APPLIED" | "PLAN_INVALID" | "AUTHORIZATION_REVOKED" | "WRITE_CONTRACT_CHANGED" | "LOCAL_STALE" | "SOURCE_STALE" | "SOURCE_UNCERTAIN" | "LEASE_EXPIRED" | "REVIEWED_NOT_APPLIED" | null;
             /** Format: date-time */
             finishedAt: string | null;
+            /** Format: date-time */
+            reviewedAt: string | null;
             /** Format: uuid */
             changeEventId: string | null;
         };
@@ -6884,6 +6946,69 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["PasswordChangeRequired"];
             422: components["responses"]["Problem"];
+        };
+    };
+    listReassignmentCommandReviews: {
+        parameters: {
+            query?: {
+                afterId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unresolved reassignment attempts in review order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingReassignmentCommandReview"][];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+        };
+    };
+    resolveReassignmentCommandReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    disposition: "APPLIED" | "NOT_APPLIED";
+                    reason: string;
+                    /** @description Proof scoped to device.reassign.review and the command ID. */
+                    reauthenticationProof?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Immutable administrator review receipt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReassignmentCommandReviewReceipt"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
         };
     };
     previewDeviceReassignment: {

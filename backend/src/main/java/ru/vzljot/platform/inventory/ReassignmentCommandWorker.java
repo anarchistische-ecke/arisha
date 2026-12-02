@@ -2,7 +2,6 @@ package ru.vzljot.platform.inventory;
 
 import java.sql.Timestamp;
 import java.time.Instant;
-import java.util.Map;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -10,30 +9,25 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import ru.vzljot.platform.common.ApiException;
-import ru.vzljot.platform.common.Sha256;
-import ru.vzljot.platform.history.HistoryWriter;
 import ru.vzljot.platform.identity.RoleCode;
+import ru.vzljot.platform.inventory.ReassignmentCommandEvidence.Claim;
 import ru.vzljot.platform.inventory.ReassignmentPreviewService.CommandPlan;
 import ru.vzljot.platform.inventory.ReassignmentWriteGateway.Result;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.ObjectMapper;
 
 @Component
 class ReassignmentCommandWorker {
     private final JdbcTemplate jdbc;
-    private final ObjectMapper json;
     private final ReassignmentPreviewService previews;
     private final ReassignmentWritePolicy writes;
-    private final HistoryWriter history;
+    private final ReassignmentCommandEvidence evidence;
     private final TransactionTemplate transactions;
 
-    ReassignmentCommandWorker(JdbcTemplate jdbc, ObjectMapper json, ReassignmentPreviewService previews,
-            ReassignmentWritePolicy writes, HistoryWriter history, PlatformTransactionManager manager) {
+    ReassignmentCommandWorker(JdbcTemplate jdbc, ReassignmentPreviewService previews,
+            ReassignmentWritePolicy writes, ReassignmentCommandEvidence evidence, PlatformTransactionManager manager) {
         this.jdbc = jdbc;
-        this.json = json;
         this.previews = previews;
         this.writes = writes;
-        this.history = history;
+        this.evidence = evidence;
         transactions = new TransactionTemplate(manager);
     }
 
@@ -71,20 +65,18 @@ class ReassignmentCommandWorker {
             SET state='EXECUTING',attempt_id=?,started_at=greatest(confirmed_at,statement_timestamp()),
                 lease_until=greatest(confirmed_at,statement_timestamp()) + interval '2 minutes'
             FROM pending WHERE c.id=pending.id
-            RETURNING c.id,owner_id,device_id,attempt_id,plan_json,plan_sha256,contract_sha256,lease_until
-            """, (rs, row) -> new Claim(rs.getObject("id", UUID.class), rs.getObject("owner_id", UUID.class),
-                rs.getObject("device_id", UUID.class), rs.getObject("attempt_id", UUID.class), rs.getString("plan_json"),
-                rs.getString("plan_sha256"), rs.getString("contract_sha256"), rs.getTimestamp("lease_until").toInstant()),
+            RETURNING c.id,owner_id,device_id,attempt_id,plan_json,plan_sha256,contract_sha256,started_at,lease_until
+            """, ReassignmentCommandEvidence::mapClaim,
             UUID.randomUUID()).stream().findFirst().orElse(null);
     }
 
     private void execute(Claim claim, ReassignmentWriteGateway gateway) {
-        var plan = parse(claim);
+        var plan = evidence.plan(claim);
         if (plan == null) {
             finish(claim, "FAILED", "PLAN_INVALID", null, null);
             return;
         }
-        if (ReassignmentWritePolicy.contract(gateway, plan.installationId()).filter(claim.contractHash()::equals).isEmpty()) {
+        if (!evidence.matchesContract(gateway, plan, claim)) {
             finish(claim, "FAILED", "WRITE_CONTRACT_CHANGED", null, null);
             return;
         }
@@ -111,21 +103,12 @@ class ReassignmentCommandWorker {
         }
         if (result != null && result.outcome() == ReassignmentWriteGateway.Outcome.STALE) {
             finish(claim, "FAILED", "SOURCE_STALE", null, null);
-        } else if (verified(plan, result)) {
+        } else if (result != null && result.outcome() == ReassignmentWriteGateway.Outcome.APPLIED
+                && ReassignmentCommandEvidence.digestValid(result.evidenceSha256())
+                && ReassignmentCommandEvidence.readbackMatches(plan, result.readback())) {
             finish(claim, "SUCCEEDED", "APPLIED", plan, result);
         } else {
             finish(claim, "NEEDS_REVIEW", "SOURCE_UNCERTAIN", null, null);
-        }
-    }
-
-    private CommandPlan parse(Claim claim) {
-        if (!claim.planHash().equals(Sha256.hex(claim.planJson()))) return null;
-        try {
-            var plan = json.readValue(claim.planJson(), CommandPlan.class);
-            return plan != null && plan.version() == 1 && claim.device().equals(plan.deviceId())
-                && plan.installationId() != null ? plan : null;
-        } catch (JacksonException invalid) {
-            return null;
         }
     }
 
@@ -149,17 +132,6 @@ class ReassignmentCommandWorker {
             .anyMatch(role -> role.permissions().contains("device.reassign"));
     }
 
-    private static boolean verified(CommandPlan plan, Result result) {
-        if (result == null || result.outcome() != ReassignmentWriteGateway.Outcome.APPLIED
-                || result.evidenceSha256() == null || !result.evidenceSha256().matches("[0-9a-f]{64}")
-                || result.readback() == null || result.readback().size() != 1) return false;
-        var link = result.readback().getFirst();
-        if (link == null || link.sourceLinkId() <= 0 || link.sourceNodeId() != plan.sourceDestinationNodeId()) return false;
-        return plan.currentLinks().stream().filter(current -> current.sourceNodeId() == plan.sourceDestinationNodeId())
-            .findFirst().map(link::equals)
-            .orElseGet(() -> plan.currentLinks().stream().noneMatch(current -> current.sourceLinkId() == link.sourceLinkId()));
-    }
-
     private void finish(Claim claim, String state, String outcome, CommandPlan plan, Result result) {
         transactions.executeWithoutResult(status -> {
             var locked = jdbc.queryForList("""
@@ -171,17 +143,9 @@ class ReassignmentCommandWorker {
                 save(claim, "NEEDS_REVIEW", "LEASE_EXPIRED", now, null, null);
                 return;
             }
-            UUID event = null;
-            String evidence = null;
-            if (result != null) {
-                evidence = result.evidenceSha256();
-                var metadata = Map.of("commandId", claim.id(), "destinationId", plan.destinationId(),
-                    "effectiveAt", plan.effectiveAt(), "reason", plan.reason(), "sourceEvidenceSha256", evidence);
-                event = history.record(new HistoryWriter.Change("DEVICE", claim.device(), "DEVICE_REASSIGNED",
-                    "APPLICATION", claim.owner(), now, "EXACT", null, now, plan.currentLinks(),
-                    result.readback(), metadata, Map.of("commandId", claim.id())));
-            }
-            save(claim, state, outcome, now, evidence, event);
+            String hash = result == null ? null : result.evidenceSha256();
+            UUID event = result == null ? null : evidence.audit(claim, plan, result.readback(), now, hash, null);
+            save(claim, state, outcome, now, hash, event);
         });
     }
 
@@ -195,7 +159,4 @@ class ReassignmentCommandWorker {
     private Instant databaseNow() {
         return jdbc.queryForObject("SELECT clock_timestamp()", Timestamp.class).toInstant();
     }
-
-    private record Claim(UUID id, UUID owner, UUID device, UUID attempt, String planJson, String planHash,
-                         String contractHash, Instant deadline) {}
 }

@@ -118,6 +118,7 @@ export function ReassignmentReceiptDetails({ receipt, announce = false }: { rece
       <div><dt>Команда</dt><dd>{receipt.id}</dd></div>
       <div><dt>Подтверждено</dt><dd>{healthTime(receipt.confirmedAt)}</dd></div>
       {receipt.finishedAt && <div><dt>Завершено</dt><dd>{healthTime(receipt.finishedAt)}</dd></div>}
+      {receipt.reviewedAt && <div><dt>Проверено администратором</dt><dd>{healthTime(receipt.reviewedAt)}</dd></div>}
       {receipt.changeEventId && <div><dt>Событие в истории</dt><dd>{receipt.changeEventId}</dd></div>}
     </dl>
   </>

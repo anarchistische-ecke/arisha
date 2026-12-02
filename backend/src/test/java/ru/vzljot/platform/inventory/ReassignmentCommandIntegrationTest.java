@@ -3,6 +3,7 @@ package ru.vzljot.platform.inventory;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -43,6 +44,8 @@ import org.springframework.web.context.WebApplicationContext;
 import ru.vzljot.platform.common.Sha256;
 import ru.vzljot.platform.identity.AuthenticatedUser;
 import ru.vzljot.platform.identity.RoleCode;
+import ru.vzljot.platform.inventory.ReassignmentWriteGateway.Disposition;
+import ru.vzljot.platform.inventory.ReassignmentWriteGateway.ReviewEvidence;
 import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest(properties = {"app.exports.worker-enabled=false", "app.bootstrap-admin.enabled=false",
@@ -56,6 +59,7 @@ class ReassignmentCommandIntegrationTest {
     private static final UUID DEVICE = UUID.fromString("50000000-0000-0000-0000-000000000002");
     private static final UUID DESTINATION = UUID.fromString("70000000-0000-0000-0000-000000000001");
     private static final String DEVICE_PATH = "/api/v1/devices/" + DEVICE;
+    private static final String REVIEW_PATH = "/api/v1/administration/reassignment-command-reviews";
     private static final String PASSWORD = "reassignment test fixture password";
 
     @Autowired JdbcTemplate jdbc;
@@ -168,7 +172,7 @@ class ReassignmentCommandIntegrationTest {
             .andExpect(jsonPath("$.items[0].changeEventId").value(event.toString()))
             .andExpect(jsonPath("$.items[0].state").value("SUCCEEDED"));
         assertThat(jdbc.queryForObject("""
-            SELECT jsonb_array_length(after_values) FROM change_event
+            SELECT jsonb_array_length(after_values->'attachments') FROM change_event
             WHERE id=? AND event_type='DEVICE_REASSIGNED' AND entity_id=?
               AND metadata->>'sourceEvidenceSha256'=?
             """, Integer.class, event, DEVICE, "b".repeat(64))).isEqualTo(1);
@@ -196,6 +200,49 @@ class ReassignmentCommandIntegrationTest {
         mvc.perform(confirm(owner, "blocked", new ReassignmentCommands.Request(DESTINATION, effective, reason, hash, blockedProof)))
             .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("REASSIGNMENT_DEVICE_HAS_ACTIVE_COMMAND"));
         assertThat(consumed(blockedProof)).isFalse();
+        var admin = actor("reassignment-reviewer", RoleCode.ADMINISTRATOR);
+        var commandId = json.readTree(next.getContentAsByteArray()).path("id").asText();
+        mvc.perform(get(REVIEW_PATH).with(owner)).andExpect(status().isForbidden());
+        mvc.perform(get(REVIEW_PATH).with(admin)).andExpect(status().isOk())
+            .andExpect(jsonPath("$[?(@.commandId=='" + commandId + "' && @.outcome=='LEASE_EXPIRED')]").isNotEmpty());
+        String reviewProof = actionProof(mvc, admin, "device.reassign.review:" + commandId);
+        var review = new ReassignmentCommandReviews.Request(Disposition.NOT_APPLIED, "Source attempt rolled back", reviewProof);
+        when(authority.approvedContract(INSTALLATION)).thenReturn(Optional.of("d".repeat(64)));
+        mvc.perform(review(admin, commandId, review)).andExpect(status().isServiceUnavailable())
+            .andExpect(jsonPath("$.code").value("REASSIGNMENT_REVIEW_UNAVAILABLE"));
+        assertThat(consumed(reviewProof)).isFalse();
+        when(authority.approvedContract(INSTALLATION)).thenReturn(Optional.of("a".repeat(64)));
+        when(authority.inspect(any())).thenAnswer(invocation -> {
+            ReassignmentWriteGateway.Attempt attempt = invocation.getArgument(0);
+            assertThat(attempt.commandId().toString()).isEqualTo(commandId);
+            assertThat(attempt.attemptId()).isEqualTo(jdbc.queryForObject("""
+                SELECT attempt_id FROM device_reassignment_command WHERE id=?::uuid
+                """, UUID.class, commandId));
+            return Optional.of(new ReviewEvidence(Disposition.NOT_APPLIED, null, "c".repeat(64)));
+        });
+        var reviewReceipt = mvc.perform(review(admin, commandId, review)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.disposition").value("NOT_APPLIED")).andExpect(jsonPath("$.changeEventId").doesNotExist())
+            .andReturn().getResponse();
+        assertThat(consumed(reviewProof)).isTrue();
+        mvc.perform(review(admin, commandId, new ReassignmentCommandReviews.Request(
+                Disposition.NOT_APPLIED, "Source attempt rolled back", null)))
+            .andExpect(status().isOk()).andExpect(content().bytes(reviewReceipt.getContentAsByteArray()));
+        mvc.perform(review(admin, commandId, new ReassignmentCommandReviews.Request(Disposition.APPLIED, review.reason(), null)))
+            .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("REASSIGNMENT_COMMAND_ALREADY_REVIEWED"));
+        verify(authority, times(1)).inspect(any());
+        verify(authority, times(1)).applyAndVerify(any());
+        mvc.perform(get(next.getHeader("Location")).with(other)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.state").value("FAILED")).andExpect(jsonPath("$.outcome").value("REVIEWED_NOT_APPLIED"))
+            .andExpect(jsonPath("$.reviewedAt").isString()).andExpect(jsonPath("$.changeEventId").doesNotExist());
+        mvc.perform(get(REVIEW_PATH).with(admin)).andExpect(status().isOk())
+            .andExpect(jsonPath("$[?(@.commandId=='" + commandId + "')]").isEmpty());
+        var released = mvc.perform(confirm(owner, "blocked", new ReassignmentCommands.Request(DESTINATION, effective, reason, hash, blockedProof)))
+            .andExpect(status().isCreated()).andReturn().getResponse();
+        doReturn(new ReassignmentWriteGateway.Result(ReassignmentWriteGateway.Outcome.STALE, null, null))
+            .when(authority).applyAndVerify(any());
+        worker.runOnce();
+        mvc.perform(get(released.getHeader("Location")).with(owner)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.outcome").value("SOURCE_STALE"));
     }
 
     @Test void rejectsAnAppliedResultWithoutTheApprovedDestination() throws Exception {
@@ -232,6 +279,39 @@ class ReassignmentCommandIntegrationTest {
         assertThat(jdbc.queryForObject("""
             SELECT count(*) FROM change_event WHERE event_type='DEVICE_REASSIGNED' AND entity_id=?
             """, Integer.class, device)).isZero();
+        String commandId = json.readTree(confirmed.getContentAsByteArray()).path("id").asText();
+        var admin = actor("reassignment-applied-reviewer", RoleCode.ADMINISTRATOR);
+        String reviewProof = actionProof(mvc, admin, "device.reassign.review:" + commandId);
+        var review = new ReassignmentCommandReviews.Request(Disposition.APPLIED, "Source evidence matches", reviewProof);
+        when(authority.inspect(any())).thenReturn(Optional.of(new ReviewEvidence(Disposition.APPLIED,
+            List.of(new ReassignmentPreviewService.ExpectedLink(990, 502)), "c".repeat(64))));
+        mvc.perform(review(admin, commandId, review)).andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("REASSIGNMENT_REVIEW_EVIDENCE_INCONCLUSIVE"));
+        assertThat(consumed(reviewProof)).isFalse();
+        when(authority.inspect(any())).thenReturn(Optional.of(new ReviewEvidence(Disposition.APPLIED,
+            List.of(new ReassignmentPreviewService.ExpectedLink(991, 501)), "c".repeat(64))));
+        var resolved = mvc.perform(review(admin, commandId, review)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.changeEventId").isString()).andReturn().getResponse();
+        assertThat(consumed(reviewProof)).isTrue();
+        String event = json.readTree(resolved.getContentAsByteArray()).path("changeEventId").asText();
+        mvc.perform(get(confirmed.getHeader("Location")).with(owner)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.state").value("SUCCEEDED")).andExpect(jsonPath("$.reviewedAt").isString())
+            .andExpect(jsonPath("$.changeEventId").value(event));
+        assertThat(jdbc.queryForObject("""
+            SELECT count(*) FROM change_event WHERE id=?::uuid AND event_type='DEVICE_REASSIGNED'
+              AND entity_id=? AND precision='OBSERVATION_ONLY' AND observed_after IS NOT NULL
+              AND metadata->>'sourceEvidenceSha256'=? AND metadata->>'reviewerId' IS NOT NULL
+            """, Integer.class, event, device, "c".repeat(64))).isEqualTo(1);
+        assertThat(jdbc.queryForObject("""
+            SELECT count(*) FROM outbox_event WHERE event_type='DEVICE_REASSIGNED' AND payload->>'changeEventId'=?
+            """, Integer.class, event)).isEqualTo(1);
+        var history = "/api/v1/history?eventType=DEVICE_REASSIGNED&changedField=attachments&entityId=" + device;
+        mvc.perform(get(history).with(owner)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.items[0].id").value(event))
+            .andExpect(jsonPath("$.items[0].occurredAt").doesNotExist())
+            .andExpect(jsonPath("$.items[0].afterValues.attachments[0].externalAttachmentId").value(991));
+        mvc.perform(get(history).with(admin)).andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
+        verify(authority, times(1)).applyAndVerify(any());
     }
 
     private MockHttpServletRequestBuilder confirm(RequestPostProcessor actor,
@@ -240,9 +320,19 @@ class ReassignmentCommandIntegrationTest {
             .contentType("application/json").content(json.writeValueAsString(request));
     }
 
+    private MockHttpServletRequestBuilder review(RequestPostProcessor actor, String commandId,
+            ReassignmentCommandReviews.Request request) {
+        return post(REVIEW_PATH + "/" + commandId).with(actor).with(csrf())
+            .contentType("application/json").content(json.writeValueAsString(request));
+    }
+
     private String proof(MockMvc mvc, RequestPostProcessor actor, String hash) throws Exception {
+        return actionProof(mvc, actor, "device.reassign:" + hash);
+    }
+
+    private String actionProof(MockMvc mvc, RequestPostProcessor actor, String action) throws Exception {
         var response = mvc.perform(post("/api/v1/session/reauthenticate").with(actor).with(csrf())
-                .contentType("application/json").content(json.writeValueAsString(Map.of("password", PASSWORD, "action", "device.reassign:" + hash))))
+                .contentType("application/json").content(json.writeValueAsString(Map.of("password", PASSWORD, "action", action))))
             .andExpect(status().isOk()).andReturn().getResponse();
         return json.readTree(response.getContentAsByteArray()).path("proof").asText();
     }
@@ -253,9 +343,12 @@ class ReassignmentCommandIntegrationTest {
     }
 
     private RequestPostProcessor actor(String username) {
+        return actor(username, RoleCode.DEVICE_MANAGER);
+    }
+
+    private RequestPostProcessor actor(String username, RoleCode role) {
         var user = UUID.randomUUID();
         var session = UUID.randomUUID();
-        var role = RoleCode.DEVICE_MANAGER;
         jdbc.update("""
             INSERT INTO app_user(id,username,display_name,password_hash,force_password_change,password_changed_at,created_at,updated_at)
             VALUES (?,?,?,?,false,now(),now(),now())

@@ -285,7 +285,7 @@ test.describe.serial('real backend authentication', () => {
     const seen: { key: string | undefined; proof: string }[] = []
     const receipt = {
       id: receiptId, deviceId: id, previewSha256, reauthenticatedAt: '2026-12-01T12:00:00Z',
-      confirmedAt: '2026-12-01T12:00:01Z', state: 'PENDING', outcome: null, finishedAt: null, changeEventId: null,
+      confirmedAt: '2026-12-01T12:00:01Z', state: 'PENDING', outcome: null, finishedAt: null, reviewedAt: null, changeEventId: null,
     }
     await page.route(`**/api/v1/devices/${id}/reassignment-confirm`, async route => {
       const data = route.request().postDataJSON()
@@ -974,6 +974,55 @@ test.describe.serial('real backend authentication', () => {
     await expect(review.getByRole('status').filter({ hasText: 'Решение записано' })).toBeVisible()
     await expect(review.getByText('На этой странице нет команд для проверки.')).toBeVisible()
     await expect(reason).toHaveCount(0)
+    expect(attempts).toBe(2)
+  })
+
+  test('reconciles an uncertain reassignment after a source evidence disagreement', async ({ page }) => {
+    const commandId = '60000000-0000-0000-0000-000000000004'
+    const deviceId = '50000000-0000-0000-0000-000000000004'
+    const reason = 'В источнике подтверждён откат попытки'
+    const path = '**/api/v1/administration/reassignment-command-reviews'
+    let attempts = 0
+    await page.route(path, route => route.fulfill({ json: attempts < 2
+      ? [{ commandId, deviceId, outcome: 'LEASE_EXPIRED', reviewRequiredAt: '2026-12-02T10:00:00Z' }] : [] }))
+    await page.route(`${path}/${commandId}`, async route => {
+      expect(route.request().postDataJSON()).toMatchObject({
+        disposition: 'NOT_APPLIED', reason, reauthenticationProof: expect.any(String),
+      })
+      expect(route.request().postDataJSON()).not.toHaveProperty('password')
+      if (++attempts === 1) {
+        await route.fulfill({ status: 409, json: { code: 'REASSIGNMENT_REVIEW_EVIDENCE_INCONCLUSIVE',
+          detail: 'Данные Взлёт не подтверждают выбранный результат для этой попытки.' } })
+        return
+      }
+      await route.fulfill({ json: { commandId, reviewerId: '90000000-0000-0000-0000-000000000001',
+        reason, disposition: 'NOT_APPLIED', reviewedAt: '2026-12-02T10:01:00Z',
+        evidenceSha256: 'd'.repeat(64), changeEventId: null } })
+    })
+    await login(page, password + '-changed')
+    await page.getByRole('button', { name: /Состояние интеграций:/ }).click()
+    const review = page.getByRole('region', { name: 'Проверка переназначений' })
+    await expect(review.getByRole('table')).toContainText(deviceId)
+    await review.getByRole('button', { name: 'Проверить', exact: true }).press('Enter')
+    const disposition = review.getByLabel('Результат проверки')
+    await expect(disposition).toBeFocused()
+    await disposition.selectOption('NOT_APPLIED')
+    await review.getByLabel('Обоснование решения').fill(reason)
+    const passwordField = review.getByLabel('Текущий пароль')
+    const submit = review.getByRole('button', { name: 'Проверить и записать решение' })
+    await passwordField.fill(password + '-changed')
+    await submit.click()
+    await expect(review.getByRole('alert')).toContainText('не подтверждают выбранный результат')
+    await expect(review.getByLabel('Обоснование решения')).toHaveValue(reason)
+    await expect(disposition).toHaveValue('NOT_APPLIED')
+    await expect(passwordField).toHaveValue('')
+
+    await passwordField.fill(password + '-changed')
+    const authentication = page.waitForRequest(request => request.url().endsWith('/session/reauthenticate'))
+    await submit.click()
+    expect((await authentication).postDataJSON().action).toBe(`device.reassign.review:${commandId}`)
+    await expect(review.getByRole('status').filter({ hasText: 'Изменение не применено' })).toBeVisible()
+    await expect(review.getByText('На этой странице нет команд для проверки.')).toBeVisible()
     expect(attempts).toBe(2)
   })
 

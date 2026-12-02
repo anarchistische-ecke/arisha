@@ -48,10 +48,11 @@ def exercise(directory, realtime=False):
     # V34 adds immutable administrator command reviews.
     # V35 adds immutable device reassignment command receipts.
     # V36 adds reassignment execution leases and outcomes.
+    # V37 adds immutable reassignment administrator reviews.
     # None changes publication/control/runtime tables used
     # by the monitor or collector. Refuse revisions beyond the reviewed set.
-    if ([int(path.name.split('__')[0][1:]) for path in files] != list(range(1, 37))
-            or files[-1].name != 'V36__device_reassignment_lifecycle.sql'):
+    if ([int(path.name.split('__')[0][1:]) for path in files] != list(range(1, 38))
+            or files[-1].name != 'V37__device_reassignment_command_reviews.sql'):
         raise RuntimeError('INVENTORY_HEALTH_DRILL_SCHEMA_REVIEW_REQUIRED')
     created = False
     env = {key: value for key, value in os.environ.items() if not key.startswith(('POSTGRES_', 'PG'))}

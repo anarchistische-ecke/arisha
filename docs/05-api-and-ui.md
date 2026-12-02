@@ -584,8 +584,17 @@ visible preview reuses its request key with a fresh proof. Staff can reopen
 their recent commands and refresh their status from the device card.
 The inspector updates attachment details when the inventory snapshot refreshes.
 
-The active runtime keeps confirmation disabled pending an approved installed
-adapter and administrator reconciliation.
+Administrators open **Проверка переназначений** under integration status.
+`GET /administration/reassignment-command-reviews` lists unresolved attempts.
+`POST /administration/reassignment-command-reviews/{id}` requires CSRF,
+`integrations.manage` and a password proof scoped to
+`device.reassign.review:{id}`. The adapter reads source evidence for the
+original attempt. A verified result records the review and releases the
+reservation in one transaction. Evidence of a committed reassignment
+also produces the correlated history event. Inconclusive evidence keeps
+the command open. The owner sees the resolved status and review time.
+
+The active runtime keeps confirmation disabled pending an approved installed adapter.
 
 There is no optimistic UI update for Vzljot-owned state.
 
