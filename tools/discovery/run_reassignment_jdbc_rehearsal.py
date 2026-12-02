@@ -5,12 +5,14 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import re
 import secrets
 import shutil
 import subprocess
 import time
 from tempfile import TemporaryDirectory
 
+from reassignment_recovery_capture import read_capture, start_capture, terminal_state
 from run_verification_rehearsal import (
     BACKUP_SHA256, CLONE_DATABASE, SOURCE_DATABASE, disposable_clone, docker, inspect_source, prepare_database, require, sql,
 )
@@ -32,8 +34,41 @@ EXPECTED = {
     'CONTRACT_CHANGED': 'STALE',
     'POST_INSERT_ROLLBACK': 'UNCERTAIN',
     'LOST_READBACK': 'UNCERTAIN',
+    'LOST_COMMIT_ACK': 'UNCERTAIN',
+    'MARKER_FAULT': 'UNCERTAIN',
     'DEADLINE_EXPIRED': 'UNCERTAIN',
 }
+WRITER = 'arisha_reassignment_jdbc'
+EXPECTED_TERMINALS = {
+    'ADD_COMMIT': 'Commit',
+    'REUSE_COMMIT': 'Commit',
+    'POST_INSERT_ROLLBACK': 'Rollback',
+    'LOST_READBACK': 'Commit',
+    'LOST_COMMIT_ACK': 'Commit',
+}
+
+
+def parse_results(stdout):
+    lines = [line.split() for line in stdout.splitlines()]
+    if any(len(line) != 2 for line in lines):
+        raise ValueError('Malformed JDBC scenario evidence')
+    fields = dict(lines)
+    metadata = fields.pop('QUALIFIED_METADATA', '')
+    coordinates = {key[3:]: fields.pop(key) for key in list(fields) if key.startswith('TX_')}
+    if (coordinates.keys() != EXPECTED_TERMINALS.keys() or fields != EXPECTED
+            or len(lines) != len(EXPECTED) + len(EXPECTED_TERMINALS) + 1
+            or not re.fullmatch('[0-9a-f]{64}', metadata)):
+        raise ValueError('Incomplete JDBC scenario evidence')
+    attempts = {}
+    for label, coordinate in coordinates.items():
+        if not re.fullmatch(r'[1-9][0-9]*:[0-9a-fA-F]{32}', coordinate):
+            raise ValueError('Invalid JDBC transaction coordinate')
+        transaction_id, context = coordinate.split(':')
+        attempts[label] = {'transactionId': int(transaction_id), 'context': context.lower()}
+    if (len({attempt['transactionId'] for attempt in attempts.values()}) != len(attempts)
+            or len({attempt['context'] for attempt in attempts.values()}) != len(attempts)):
+        raise ValueError('JDBC transaction coordinates are not distinct')
+    return metadata, fields, attempts
 
 
 def provision(clone, password):
@@ -122,6 +157,9 @@ def rehearse(output, driver):
             wait_for_restore(clone)
             prepare_database(clone, output)
             trigger = provision(clone, password)
+            database_id = int(require(sql(clone, CLONE_DATABASE, 'SET NOCOUNT ON; SELECT DB_ID();'),
+                                      'Cannot identify the disposable source database'))
+            start_capture(clone, database_id, WRITER, output)
             client = clone + '-java'
             require(docker(
                 'create', '-i', '--name', client, '--pull', 'never', '--platform', 'linux/amd64',
@@ -135,11 +173,19 @@ def rehearse(output, driver):
                 require(result, 'Java reassignment rehearsal failed', output / 'jdbc-failure.log')
             finally:
                 docker('rm', '-f', client)
-            scenarios = dict(line.split() for line in result.stdout.splitlines())
-            metadata = scenarios.pop('QUALIFIED_METADATA', '')
-            if (scenarios != EXPECTED or len(result.stdout.splitlines()) != len(EXPECTED) + 1
-                    or len(metadata) != 64 or any(c not in '0123456789abcdef' for c in metadata)):
-                raise ValueError('Incomplete JDBC scenario evidence')
+            metadata, scenarios, attempts = parse_results(result.stdout)
+            health, records = read_capture(clone, output)
+            for label, attempt in attempts.items():
+                attempt['terminalState'] = terminal_state(records, transaction_id=attempt['transactionId'],
+                    context=attempt['context'], database_id=database_id, principal=WRITER)
+            capture = {'databaseId': database_id, 'principal': WRITER, 'health': health,
+                       'attempts': attempts, 'records': records}
+            (output/'transaction-capture.json').write_text(json.dumps(capture, indent=2) + '\n')
+            terminal_outcomes = {label: attempt['terminalState'] for label, attempt in attempts.items()}
+            if terminal_outcomes != EXPECTED_TERMINALS:
+                raise ValueError(f'Unexpected JDBC source terminal evidence: {terminal_outcomes}')
+            if health['droppedEventCount'] or health['droppedBufferCount'] or health['bytesWritten'] <= 0:
+                raise ValueError('JDBC Extended Events did not report a healthy capture')
     return {
         'kind': 'VZLJOT_REASSIGNMENT_JDBC_DISPOSABLE_RESTORE',
         'productionWriteApproved': False,
@@ -151,6 +197,7 @@ def rehearse(output, driver):
         'classHashes': class_hashes,
         'qualificationSqlHashes': sql_hashes,
         'scenarios': scenarios,
+        'terminalEvidence': capture,
     }
 
 

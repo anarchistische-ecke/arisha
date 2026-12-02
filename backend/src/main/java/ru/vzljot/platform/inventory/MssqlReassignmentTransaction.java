@@ -103,6 +103,7 @@ final class MssqlReassignmentTransaction {
                     connection.rollback();
                     return null;
                 }
+                sql.tagAttempt(attempt.attemptId());
 
                 var destinationLink = retained.isEmpty()
                     ? new ExpectedLink(sql.insert(device, destination), destination) : retained.getFirst();

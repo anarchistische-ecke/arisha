@@ -11,7 +11,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import ru.vzljot.platform.inventory.ReassignmentPreviewService.CommandPlan;
 import ru.vzljot.platform.inventory.ReassignmentPreviewService.ExpectedLink;
@@ -36,7 +35,8 @@ public final class MssqlReassignmentRehearsal {
 
     private enum Scenario {
         ADD_COMMIT, REUSE_COMMIT, SCHEME_BLOCKED, PARAMETER_BLOCKED, STALE_PLAN,
-        CONTRACT_CHANGED, POST_INSERT_ROLLBACK, LOST_READBACK, DEADLINE_EXPIRED
+        CONTRACT_CHANGED, POST_INSERT_ROLLBACK, LOST_READBACK, DEADLINE_EXPIRED,
+        LOST_COMMIT_ACK, MARKER_FAULT
     }
 
     public static void main(String[] args) throws Exception {
@@ -85,12 +85,12 @@ public final class MssqlReassignmentRehearsal {
             scenario == Scenario.DEADLINE_EXPIRED ? Instant.EPOCH : CLOCK.instant().plusSeconds(90), plan);
 
         var opens = new AtomicInteger();
-        var failedDelete = new AtomicBoolean();
+        var probe = new MutationProbe(scenario, device, attempt.attemptId());
         var transaction = new MssqlReassignmentTransaction(timeout -> {
             int open = opens.incrementAndGet();
             if (scenario == Scenario.LOST_READBACK && open == 2) throw new SQLException("Injected readback failure");
             var connection = open(USER, password, timeout);
-            return scenario == Scenario.POST_INSERT_ROLLBACK ? failDelete(connection, failedDelete) : connection;
+            return open == 1 ? probe.wrap(connection) : connection;
         }, (connection, request, timeout) -> MssqlReassignmentSourceQualification.inspect(connection, timeout)
             .matches(DATABASE, USER, request.contractSha256()), CLOCK);
         var result = transaction.execute(attempt);
@@ -99,16 +99,20 @@ public final class MssqlReassignmentRehearsal {
 
         var expected = switch (scenario) {
             case ADD_COMMIT, REUSE_COMMIT -> Outcome.APPLIED;
-            case POST_INSERT_ROLLBACK, LOST_READBACK, DEADLINE_EXPIRED -> Outcome.UNCERTAIN;
+            case POST_INSERT_ROLLBACK, LOST_READBACK, DEADLINE_EXPIRED, LOST_COMMIT_ACK, MARKER_FAULT -> Outcome.UNCERTAIN;
             default -> Outcome.STALE;
         };
         ensure(result.outcome() == expected, scenario + ": expected " + expected + ", received " + result.outcome());
-        if (scenario == Scenario.POST_INSERT_ROLLBACK) ensure(failedDelete.get(), "Fixture did not reach the injected rollback");
+        if (scenario == Scenario.POST_INSERT_ROLLBACK || scenario == Scenario.LOST_COMMIT_ACK
+                || scenario == Scenario.MARKER_FAULT) {
+            ensure(probe.failureInjected, "Fixture did not reach the injected failure in " + scenario);
+        }
         if (scenario == Scenario.DEADLINE_EXPIRED) ensure(opens.get() == 0, "Expired attempt opened a connection");
         if (scenario == Scenario.LOST_READBACK) ensure(opens.get() == 2, "Fixture did not reach the injected readback failure");
 
-        if (expected == Outcome.APPLIED || scenario == Scenario.LOST_READBACK) {
-            ensure(after.size() == 1 && after.getFirst().sourceNodeId() == destination, "Source destination differs");
+        if (expected == Outcome.APPLIED || scenario == Scenario.LOST_READBACK || scenario == Scenario.LOST_COMMIT_ACK) {
+            ensure(after.size() == 1 && after.getFirst().sourceNodeId() == destination
+                && after.equals(probe.beforeCommit), "Committed attachment identity differs");
             if (scenario == Scenario.REUSE_COMMIT) ensure(before.contains(after.getFirst()), "Retained link identity changed");
             if (expected == Outcome.APPLIED) {
                 ensure(result.readback().equals(after) && result.evidenceSha256().matches("[0-9a-f]{64}"), "Readback evidence differs");
@@ -118,6 +122,12 @@ public final class MssqlReassignmentRehearsal {
         }
         if (expected != Outcome.APPLIED) ensure(result.readback().isEmpty() && result.evidenceSha256() == null,
             "Unverified attempt produced success evidence");
+        boolean mutated = switch (scenario) {
+            case ADD_COMMIT, REUSE_COMMIT, POST_INSERT_ROLLBACK, LOST_READBACK, LOST_COMMIT_ACK -> true;
+            default -> false;
+        };
+        ensure((probe.transactionId > 0) == mutated, "Unexpected DML observation in " + scenario);
+        if (mutated) System.out.printf("TX_%s %d:%s%n", scenario, probe.transactionId, probe.expectedMarker);
         System.out.printf("%s %s%n", scenario, result.outcome());
     }
 
@@ -160,20 +170,60 @@ public final class MssqlReassignmentRehearsal {
             """, device);
     }
 
-    private static Connection failDelete(Connection real, AtomicBoolean injected) {
-        return (Connection) Proxy.newProxyInstance(Connection.class.getClassLoader(), new Class<?>[]{Connection.class},
-            (proxy, method, args) -> {
-                if ("prepareStatement".equals(method.getName()) && args[0] instanceof String query
-                        && query.contains("DELETE dbo.NodeEquip")) {
-                    injected.set(true);
-                    throw new SQLException("Injected after destination insert");
-                }
-                try {
-                    return method.invoke(real, args);
-                } catch (InvocationTargetException failure) {
-                    throw failure.getCause();
-                }
-            });
+    private static final class MutationProbe {
+        private final Scenario scenario;
+        private final int device;
+        private final String expectedMarker;
+        private long transactionId;
+        private boolean failureInjected;
+        private List<ExpectedLink> beforeCommit = List.of();
+
+        private MutationProbe(Scenario scenario, int device, UUID attemptId) {
+            this.scenario = scenario;
+            this.device = device;
+            this.expectedMarker = attemptId.toString().replace("-", "");
+        }
+
+        private Connection wrap(Connection real) {
+            return (Connection) Proxy.newProxyInstance(Connection.class.getClassLoader(), new Class<?>[]{Connection.class},
+                (proxy, method, args) -> {
+                    if ("prepareStatement".equals(method.getName()) && args[0] instanceof String query) {
+                        if (scenario == Scenario.MARKER_FAULT && query.contains("SET CONTEXT_INFO")) {
+                            failureInjected = true;
+                            throw new SQLException("Injected marker fault");
+                        }
+                        boolean deleting = query.contains("DELETE dbo.NodeEquip");
+                        if (deleting || query.contains("INSERT dbo.NodeEquip")) verifyCoordinate(real);
+                        if (scenario == Scenario.POST_INSERT_ROLLBACK && deleting) {
+                            failureInjected = true;
+                            throw new SQLException("Injected after destination insert");
+                        }
+                    }
+                    boolean committing = "commit".equals(method.getName());
+                    if (committing) beforeCommit = new MssqlReassignmentStatements(real, () -> 10).links(device, true);
+                    try {
+                        var result = method.invoke(real, args);
+                        if (committing && scenario == Scenario.LOST_COMMIT_ACK) {
+                            failureInjected = true;
+                            throw new SQLException("Injected lost commit acknowledgement");
+                        }
+                        return result;
+                    } catch (InvocationTargetException failure) {
+                        throw failure.getCause();
+                    }
+                });
+        }
+
+        private void verifyCoordinate(Connection connection) throws SQLException {
+            var coordinate = value(connection, """
+                SELECT CONCAT(CURRENT_TRANSACTION_ID(), ':',
+                    CONVERT(varchar(32), SUBSTRING(CONTEXT_INFO(),1,16),2))
+                """).split(":", -1);
+            long observedId = Long.parseLong(coordinate[0]);
+            ensure(observedId > 0 && expectedMarker.equalsIgnoreCase(coordinate[1]), "Invalid attempt coordinate");
+            ensure(transactionId == 0 || transactionId == observedId, "Transaction changed before attachment mutation");
+            transactionId = observedId;
+        }
     }
 
     private static void verifyQualification(Connection seed, Connection restricted, String metadata) throws SQLException {

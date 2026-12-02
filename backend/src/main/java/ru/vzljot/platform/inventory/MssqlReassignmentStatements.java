@@ -1,11 +1,13 @@
 package ru.vzljot.platform.inventory;
 
+import java.nio.ByteBuffer;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.function.IntSupplier;
 import ru.vzljot.platform.inventory.ReassignmentPreviewService.ExpectedLink;
 
@@ -34,6 +36,8 @@ final class MssqlReassignmentStatements {
             "SET NOCOUNT ON; "
                     + "DELETE dbo.NodeEquip WHERE EquipId = ? AND Id = ? AND NodeId = ?; "
                     + "SELECT @@ROWCOUNT";
+    private static final String TAG_ATTEMPT_SQL =
+            "DECLARE @attempt binary(16) = ?; SET CONTEXT_INFO @attempt;";
 
     private final Connection connection;
     private final IntSupplier timeout;
@@ -147,6 +151,17 @@ final class MssqlReassignmentStatements {
                 }
                 return count;
             }
+        }
+    }
+
+    void tagAttempt(UUID attemptId) throws SQLException {
+        byte[] bytes = ByteBuffer.allocate(16)
+                .putLong(attemptId.getMostSignificantBits())
+                .putLong(attemptId.getLeastSignificantBits())
+                .array();
+        try (PreparedStatement statement = prepare(TAG_ATTEMPT_SQL)) {
+            statement.setBytes(1, bytes);
+            statement.execute();
         }
     }
 
