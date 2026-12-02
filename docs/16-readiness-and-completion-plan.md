@@ -564,9 +564,24 @@ and zero skips, PostgreSQL runtime-role checks, 180 discovery tests,
 379 operator tests, 53 Sheet reader and reconciliation tests,
 161 frontend tests and 28 Chromium workflows.
 
+The JDBC gateway now has default-off production registration. The pinned
+write permit binds the installed inventory policy, installation, release
+image, dedicated writer and TLS trust store, source metadata and recovery
+procedure. The adapter rechecks SQL Server on the write connection before
+using the installed contract. Registration alone leaves confirmation
+unavailable until an approved attempt-evidence provider is present.
+Focused Java tests cover registration, permit drift, provider eligibility,
+and TLS and timeout settings. The isolated rollback guard refuses both
+reassignment flags when they are enabled.
+
+Source `0330ef0` passed Java 21 gate `20261202T180522Z-bigwork-verify-6f703a58ad08` with 521 backend tests
+and zero skips, PostgreSQL runtime-role checks, 180 discovery tests,
+379 operator tests, 53 Sheet reader and reconciliation tests,
+161 frontend tests and 28 Chromium workflows.
+
 Production reassignment remains disabled. Installed source identity, schema
-and grants, production adapter registration, attempt-specific inspection
-evidence and operational acceptance still require qualification.
+and grants, installed attempt-specific recovery evidence and operational
+acceptance still require qualification.
 
 The Reports workspace now previews the next three TGK01 schedule dates
 and previous complete reporting months. The API restricts access to
