@@ -1,0 +1,117 @@
+package ru.vzljot.platform.inventory;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.sql.SQLException;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import ru.vzljot.platform.inventory.MssqlReassignmentAttemptEvidence.Source;
+import ru.vzljot.platform.inventory.MssqlReassignmentAttemptEvidence.Terminal;
+import ru.vzljot.platform.inventory.MssqlReassignmentAttemptEvidence.TerminalOutcome;
+import ru.vzljot.platform.inventory.ReassignmentAttemptJournal.Binding;
+import ru.vzljot.platform.inventory.ReassignmentPreviewService.ExpectedLink;
+import ru.vzljot.platform.inventory.ReassignmentWriteGateway.Attempt;
+import ru.vzljot.platform.inventory.ReassignmentWriteGateway.Disposition;
+
+final class MssqlReassignmentAttemptEvidenceTest {
+    private static final UUID INSTALL = UUID.fromString("00000000-0000-0000-0000-00000000000a");
+    private static final UUID DEVICE = UUID.fromString("00000000-0000-0000-0000-00000000000d");
+    private static final UUID CMD = UUID.fromString("00000000-0000-0000-0000-0000000000c1");
+    private static final UUID ATTEMPT_ID = UUID.fromString("00000000-0000-0000-0000-0000000000a1");
+    private static final Instant NOW = Instant.parse("2024-01-01T00:00:00Z");
+    private static final String HASH = "a".repeat(64);
+    private static final String RECORD = "b".repeat(64);
+    private static final ExpectedLink LINK = new ExpectedLink(7, 11);
+    private static final ExpectedLink OTHER = new ExpectedLink(8, 11);
+
+    private final List<Integer> linkReads = new ArrayList<>();
+
+    private Attempt attempt(Instant deadline) {
+        var plan = new ReassignmentPreviewService.CommandPlan(1, INSTALL, DEVICE, 5, NOW, UUID.randomUUID(), 2,
+            UUID.randomUUID(), 11, NOW, "r", List.of(LINK));
+        return new Attempt(CMD, ATTEMPT_ID, HASH, deadline, plan);
+    }
+
+    private Source source(boolean rollback, ExpectedLink observed, String record) {
+        return new Source() {
+            @Override public Optional<Terminal> terminal(long tx, UUID id, int t) {
+                return Optional.of(new Terminal(rollback ? TerminalOutcome.ROLLBACK : TerminalOutcome.COMMIT, record));
+            }
+            @Override public List<ExpectedLink> links(int sourceDeviceId, int t) {
+                linkReads.add(sourceDeviceId);
+                return List.of(observed);
+            }
+        };
+    }
+
+    private MssqlReassignmentAttemptEvidence evidence(Optional<Binding> binding, Source source) {
+        return new MssqlReassignmentAttemptEvidence(INSTALL, HASH,
+            (Attempt a, int t) -> binding, source, Clock.fixed(NOW, ZoneOffset.UTC));
+    }
+
+    @Test void supportsScopeAndValidHashWithoutIo() {
+        var e = evidence(Optional.of(new Binding(1, LINK)), source(false, LINK, RECORD));
+        assertThat(e.supports(INSTALL, HASH)).isTrue();
+        assertThat(e.supports(UUID.randomUUID(), HASH)).isFalse();
+        assertThat(e.supports(INSTALL, "c".repeat(64))).isFalse();
+        assertThat(e.supports(null, HASH)).isFalse();
+        assertThat(linkReads).isEmpty();
+    }
+
+    @Test void failsClosedOnMissingBindingAmbiguousTerminalAndExpiry() {
+        var a = attempt(NOW.plusSeconds(30));
+        assertThat(evidence(Optional.empty(), source(false, LINK, RECORD)).inspect(a)).isEmpty();
+        Source ambiguous = new Source() {
+            @Override public Optional<Terminal> terminal(long tx, UUID id, int t) { return Optional.empty(); }
+            @Override public List<ExpectedLink> links(int s, int t) { return List.of(LINK); }
+        };
+        assertThat(evidence(Optional.of(new Binding(1, LINK)), ambiguous).inspect(a)).isEmpty();
+        assertThat(evidence(Optional.of(new Binding(1, LINK)), source(false, LINK, RECORD))
+            .inspect(attempt(NOW.minusSeconds(1)))).isEmpty();
+    }
+
+    @Test void rollbackIsNotAppliedWithoutReadingLinks() {
+        linkReads.clear();
+        var out = evidence(Optional.of(new Binding(9, null)), source(true, LINK, RECORD)).inspect(attempt(NOW.plusSeconds(30)));
+        assertThat(out.orElseThrow().disposition()).isEqualTo(Disposition.NOT_APPLIED);
+        assertThat(out.orElseThrow().readback()).isEmpty();
+        assertThat(linkReads).isEmpty();
+    }
+
+    @Test void commitRequiresMatchingPrecommitAndExactObservedLink() {
+        var a = attempt(NOW.plusSeconds(30));
+        assertThat(evidence(Optional.of(new Binding(1, null)), source(false, LINK, RECORD)).inspect(a)).isEmpty();
+        assertThat(evidence(Optional.of(new Binding(1, OTHER)), source(false, OTHER, RECORD)).inspect(a)).isEmpty();
+        assertThat(evidence(Optional.of(new Binding(1, LINK)), source(false, OTHER, RECORD)).inspect(a)).isEmpty();
+        var ok = evidence(Optional.of(new Binding(1, LINK)), source(false, LINK, RECORD)).inspect(a);
+        assertThat(ok.orElseThrow().disposition()).isEqualTo(Disposition.APPLIED);
+        assertThat(ok.orElseThrow().readback()).containsExactly(LINK);
+    }
+
+    @Test void rejectsBadDigestAndSqlFailure() {
+        var a = attempt(NOW.plusSeconds(30));
+        assertThat(evidence(Optional.of(new Binding(1, LINK)), source(false, LINK, "short")).inspect(a)).isEmpty();
+        Source failing = new Source() {
+            @Override public Optional<Terminal> terminal(long tx, UUID id, int t) throws SQLException {
+                throw new SQLException("boom");
+            }
+            @Override public List<ExpectedLink> links(int s, int t) { return List.of(LINK); }
+        };
+        assertThat(evidence(Optional.of(new Binding(1, LINK)), failing).inspect(a)).isEmpty();
+    }
+
+    @Test void digestIsStableAndChangesWithFingerprint() {
+        var a = attempt(NOW.plusSeconds(30));
+        var first = evidence(Optional.of(new Binding(1, LINK)), source(false, LINK, RECORD)).inspect(a).orElseThrow();
+        var again = evidence(Optional.of(new Binding(1, LINK)), source(false, LINK, RECORD)).inspect(a).orElseThrow();
+        var other = evidence(Optional.of(new Binding(1, LINK)), source(false, LINK, "c".repeat(64))).inspect(a).orElseThrow();
+        assertThat(again.evidenceSha256()).isEqualTo(first.evidenceSha256());
+        assertThat(other.evidenceSha256()).isNotEqualTo(first.evidenceSha256());
+    }
+}

@@ -102,11 +102,15 @@ class ReassignmentCommandIntegrationTest {
             journal.bound(attempt, 42, 5);
             status.setRollbackOnly();
         });
+        assertThat(journal.read(attempt, 5)).contains(new ReassignmentAttemptJournal.Binding(42, null));
+        assertThat(journal.read(wrongAttempt, 5)).isEmpty();
+        assertThat(journal.read(wrongContract, 5)).isEmpty();
         assertThatThrownBy(() -> journal.bound(attempt, 42, 5)).isInstanceOf(DataAccessException.class);
         assertThatThrownBy(() -> journal.precommit(attempt, 43, link, 5)).isInstanceOf(DataAccessException.class);
         assertThatThrownBy(() -> journal.precommit(attempt, 42, new ReassignmentPreviewService.ExpectedLink(9001, 502), 5))
             .isInstanceOf(DataAccessException.class);
         journal.precommit(attempt, 42, link, 5);
+        assertThat(journal.read(attempt, 5)).contains(new ReassignmentAttemptJournal.Binding(42, link));
         assertThatThrownBy(() -> journal.precommit(attempt, 42, link, 5)).isInstanceOf(DataAccessException.class);
 
         var records = jdbc.queryForList("""

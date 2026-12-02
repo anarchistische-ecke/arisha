@@ -66,6 +66,11 @@ app:
       writer-password: ${VZLJOT_REASSIGN_WRITE_PASSWORD:}
       writer-trust-store: ${VZLJOT_REASSIGN_WRITE_TRUST_STORE:}
       writer-trust-store-password: ${VZLJOT_REASSIGN_WRITE_TRUST_STORE_PASSWORD:}
+    recovery:
+      installation-id: ${VZLJOT_REASSIGN_RECOVERY_INSTALLATION_ID:}
+      username: ${VZLJOT_REASSIGN_RECOVERY_USER:}
+      password: ${VZLJOT_REASSIGN_RECOVERY_PASSWORD:}
+      qualification-sha256: ${VZLJOT_REASSIGN_RECOVERY_QUALIFICATION_SHA256:}
   inventory:
     production:
       enabled: ${VZLJOT_INVENTORY_ENABLED:false}
