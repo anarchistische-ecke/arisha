@@ -59,3 +59,33 @@ approval for the source principal to read the query's columns, including
 `MeasureSchemeParam.NodeEquipId`. This check supplies preview evidence.
 The application records command reconciliation and publication using verified source evidence.
 Production reassignment requires installed adapter qualification and acceptance.
+
+## Java transaction candidate
+
+The JDBC rehearsal runs the candidate's Java transaction and prepared
+statements against the disposable SQL Server restore. It creates a restricted
+fixture identity with attachment insert and delete grants and the SELECT
+columns used by the transaction. The Java process shares the clone's
+loopback-only network namespace.
+
+Compile the Java 21 test classes and pass the Maven-resolved Microsoft driver
+JAR to the runner.
+
+```sh
+mvn -B -f backend/pom.xml -DskipTests test-compile
+python3 tools/discovery/run_reassignment_jdbc_rehearsal.py \
+  artifacts/verification/vzljot-reassignment-jdbc-new \
+  --jdbc-driver /path/to/mssql-jdbc.jar
+```
+
+The runner emits scenario outcomes and hashes of the driver, transaction,
+prepared statements and retained trigger metadata. It verifies that the
+transaction preserves unrelated attachments, schemes, parameters and nodes.
+It exercises a new destination, an existing destination, each dependency
+blocker, a stale plan, a changed contract, rollback after insertion, loss
+of the committed readback, and an expired deadline.
+
+Production registration still requires the reviewed installed source,
+effective grants, approved trigger and schema metadata, and a trusted
+write connection. Attempt-specific inspection requires authoritative
+evidence from the installed source for uncertain outcomes.

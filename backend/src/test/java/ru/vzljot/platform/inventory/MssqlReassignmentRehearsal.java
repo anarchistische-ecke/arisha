@@ -1,0 +1,224 @@
+package ru.vzljot.platform.inventory;
+
+import com.microsoft.sqlserver.jdbc.SQLServerDataSource;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import ru.vzljot.platform.inventory.ReassignmentPreviewService.CommandPlan;
+import ru.vzljot.platform.inventory.ReassignmentPreviewService.ExpectedLink;
+import ru.vzljot.platform.inventory.ReassignmentWriteGateway.Attempt;
+import ru.vzljot.platform.inventory.ReassignmentWriteGateway.Outcome;
+
+public final class MssqlReassignmentRehearsal {
+    private static final String DATABASE = "VzljotVerificationRehearsal";
+    private static final String USER = "arisha_reassignment_jdbc";
+    private static final String MARKER = """
+        EXISTS (SELECT 1 FROM sys.extended_properties WHERE class=0 AND name=N'ArishaDisposableVerification'
+            AND CONVERT(nvarchar(max),value)=N'isolated-copy-v1')
+        """;
+    private static final String TRIGGERS = """
+        SELECT LOWER(CONVERT(varchar(64),HASHBYTES('SHA2_256',(
+            SELECT t.name,t.is_disabled,OBJECT_DEFINITION(t.object_id) AS definition
+            FROM sys.triggers t WHERE t.parent_id=OBJECT_ID('dbo.NodeEquip') ORDER BY t.name FOR JSON PATH
+        )),2))
+        """;
+    private static final Clock CLOCK = Clock.systemUTC();
+    private static final UUID INSTALLATION = UUID.randomUUID();
+
+    private enum Scenario {
+        ADD_COMMIT, REUSE_COMMIT, SCHEME_BLOCKED, PARAMETER_BLOCKED, STALE_PLAN,
+        CONTRACT_CHANGED, POST_INSERT_ROLLBACK, LOST_READBACK, DEADLINE_EXPIRED
+    }
+
+    public static void main(String[] args) throws Exception {
+        var input = new BufferedReader(new InputStreamReader(System.in));
+        var administrator = input.readLine();
+        var password = input.readLine();
+        try (var seed = open("sa", administrator, 20)) {
+            ensure(value(seed, "SELECT CASE WHEN DB_NAME()=? AND " + MARKER + " THEN 1 ELSE 0 END", DATABASE).equals("1"),
+                "Expected a marked disposable restore");
+            var originalTrigger = value(seed, TRIGGERS);
+            ensure(originalTrigger.equals(input.readLine()), "Fixture trigger fingerprint changed");
+            // Verify the configured read-only contract check through the actual restricted login.
+            try (var restricted = open(USER, password, 20)) {
+                ensure(approved(restricted, originalTrigger), "Fixture identity or grants failed");
+            }
+            for (var scenario : Scenario.values()) {
+                try {
+                    rehearse(seed, password, originalTrigger, scenario);
+                } catch (SQLException failure) {
+                    // Permit diagnosis without exposing credentials, row values or database identities.
+                    throw new SQLException("Fixture query failed in " + scenario + " with SQL state " + failure.getSQLState());
+                }
+            }
+        }
+    }
+
+    private static void rehearse(Connection seed, String password, String trigger, Scenario scenario) throws SQLException {
+        int device = device(seed, scenario);
+        var sql = new MssqlReassignmentStatements(seed, () -> 10);
+        if (scenario != Scenario.SCHEME_BLOCKED && scenario != Scenario.PARAMETER_BLOCKED) {
+            int missing = 2 - sql.links(device, false).size();
+            for (int index = 0; index < missing; index++) sql.insert(device, destination(seed, device));
+        }
+        int destination = destination(seed, device);
+        if (scenario == Scenario.REUSE_COMMIT) sql.insert(device, destination);
+        var before = sql.links(device, false);
+        var unrelated = protectedState(seed, device);
+        var contractSha256 = scenario == Scenario.CONTRACT_CHANGED ? "0".repeat(64) : trigger;
+        var plan = new CommandPlan(1, INSTALLATION, UUID.randomUUID(), device, CLOCK.instant(), UUID.randomUUID(), 1,
+            UUID.randomUUID(), destination, CLOCK.instant(), "Disposable source rehearsal",
+            scenario == Scenario.STALE_PLAN ? List.of(new ExpectedLink(Integer.MAX_VALUE, destination)) : before);
+        var attempt = new Attempt(UUID.randomUUID(), UUID.randomUUID(), contractSha256,
+            scenario == Scenario.DEADLINE_EXPIRED ? Instant.EPOCH : CLOCK.instant().plusSeconds(90), plan);
+
+        var opens = new AtomicInteger();
+        var failedDelete = new AtomicBoolean();
+        var transaction = new MssqlReassignmentTransaction(timeout -> {
+            int open = opens.incrementAndGet();
+            if (scenario == Scenario.LOST_READBACK && open == 2) throw new SQLException("Injected readback failure");
+            var connection = open(USER, password, timeout);
+            return scenario == Scenario.POST_INSERT_ROLLBACK ? failDelete(connection, failedDelete) : connection;
+        }, (connection, request, timeout) -> approved(connection, request.contractSha256()), CLOCK);
+        var result = transaction.execute(attempt);
+        var after = sql.links(device, false);
+        ensure(unrelated.equals(protectedState(seed, device)), "A protected fixture relation changed in " + scenario);
+
+        var expected = switch (scenario) {
+            case ADD_COMMIT, REUSE_COMMIT -> Outcome.APPLIED;
+            case POST_INSERT_ROLLBACK, LOST_READBACK, DEADLINE_EXPIRED -> Outcome.UNCERTAIN;
+            default -> Outcome.STALE;
+        };
+        ensure(result.outcome() == expected, scenario + ": expected " + expected + ", received " + result.outcome());
+        if (scenario == Scenario.POST_INSERT_ROLLBACK) ensure(failedDelete.get(), "Fixture did not reach the injected rollback");
+        if (scenario == Scenario.DEADLINE_EXPIRED) ensure(opens.get() == 0, "Expired attempt opened a connection");
+        if (scenario == Scenario.LOST_READBACK) ensure(opens.get() == 2, "Fixture did not reach the injected readback failure");
+
+        if (expected == Outcome.APPLIED || scenario == Scenario.LOST_READBACK) {
+            ensure(after.size() == 1 && after.getFirst().sourceNodeId() == destination, "Source destination differs");
+            if (scenario == Scenario.REUSE_COMMIT) ensure(before.contains(after.getFirst()), "Retained link identity changed");
+            if (expected == Outcome.APPLIED) {
+                ensure(result.readback().equals(after) && result.evidenceSha256().matches("[0-9a-f]{64}"), "Readback evidence differs");
+            }
+        } else {
+            ensure(after.equals(before), "An unapplied attempt changed source attachments");
+        }
+        if (expected != Outcome.APPLIED) ensure(result.readback().isEmpty() && result.evidenceSha256() == null,
+            "Unverified attempt produced success evidence");
+        System.out.printf("%s %s%n", scenario, result.outcome());
+    }
+
+    private static int device(Connection seed, Scenario scenario) throws SQLException {
+        var query = """
+            SELECT TOP (1) e.Id FROM dbo.Equip e
+            CROSS APPLY (SELECT
+                CASE WHEN EXISTS (SELECT 1 FROM dbo.NodeEquip l JOIN dbo.MeasureScheme s ON s.NodeEquipId=l.Id
+                    WHERE l.EquipId=e.Id) THEN 1 ELSE 0 END HasScheme,
+                CASE WHEN EXISTS (SELECT 1 FROM dbo.NodeEquip l JOIN dbo.MeasureSchemeParam p ON p.NodeEquipId=l.Id
+                    WHERE l.EquipId=e.Id) THEN 1 ELSE 0 END HasParameter
+            ) dependencies
+            WHERE HasScheme=? AND HasParameter=?
+              AND (?=1 OR (SELECT COUNT(*) FROM dbo.NodeEquip l WHERE l.EquipId=e.Id)<=2)
+            ORDER BY e.Id
+            """;
+        int scheme = scenario == Scenario.SCHEME_BLOCKED ? 1 : 0;
+        int parameter = scenario == Scenario.PARAMETER_BLOCKED ? 1 : 0;
+        return Integer.parseInt(value(seed, query, scheme, parameter, scheme + parameter));
+    }
+
+    private static int destination(Connection seed, int device) throws SQLException {
+        return Integer.parseInt(value(seed, """
+            SELECT TOP (1) n.Id FROM dbo.Node n
+            WHERE NOT EXISTS (SELECT 1 FROM dbo.NodeEquip l WHERE l.NodeId=n.Id AND l.EquipId=?)
+            ORDER BY n.Id
+            """, device));
+    }
+
+    private static String protectedState(Connection connection, int device) throws SQLException {
+        return value(connection, """
+            SELECT CONVERT(varchar(64),HASHBYTES('SHA2_256',(
+                SELECT * FROM dbo.NodeEquip WHERE EquipId<>? ORDER BY Id FOR JSON PATH, INCLUDE_NULL_VALUES)),2)
+            + CONVERT(varchar(64),HASHBYTES('SHA2_256',(
+                SELECT * FROM dbo.MeasureScheme ORDER BY Id FOR JSON PATH, INCLUDE_NULL_VALUES)),2)
+            + CONVERT(varchar(64),HASHBYTES('SHA2_256',(
+                SELECT * FROM dbo.MeasureSchemeParam ORDER BY Id FOR JSON PATH, INCLUDE_NULL_VALUES)),2)
+            + CONVERT(varchar(64),HASHBYTES('SHA2_256',(
+                SELECT * FROM dbo.Node ORDER BY Id FOR JSON PATH, INCLUDE_NULL_VALUES)),2)
+            """, device);
+    }
+
+    private static Connection failDelete(Connection real, AtomicBoolean injected) {
+        return (Connection) Proxy.newProxyInstance(Connection.class.getClassLoader(), new Class<?>[]{Connection.class},
+            (proxy, method, args) -> {
+                if ("prepareStatement".equals(method.getName()) && args[0] instanceof String query
+                        && query.contains("DELETE dbo.NodeEquip")) {
+                    injected.set(true);
+                    throw new SQLException("Injected after destination insert");
+                }
+                try {
+                    return method.invoke(real, args);
+                } catch (InvocationTargetException failure) {
+                    throw failure.getCause();
+                }
+            });
+    }
+
+    private static boolean approved(Connection connection, String trigger) throws SQLException {
+        return value(connection, """
+            SELECT CASE WHEN DB_NAME()=? AND SUSER_SNAME()=? AND IS_SRVROLEMEMBER('sysadmin')=0
+                AND IS_MEMBER('db_owner')=0
+                AND HAS_PERMS_BY_NAME('dbo.NodeEquip','OBJECT','INSERT')=1
+                AND HAS_PERMS_BY_NAME('dbo.NodeEquip','OBJECT','DELETE')=1
+                AND HAS_PERMS_BY_NAME('dbo.NodeEquip','OBJECT','UPDATE')=0
+                AND NOT EXISTS (SELECT 1 FROM (VALUES ('dbo.Equip'),('dbo.Node'),('dbo.MeasureScheme'),
+                    ('dbo.MeasureSchemeParam')) protected(name)
+                    WHERE HAS_PERMS_BY_NAME(protected.name,'OBJECT','INSERT')<>0
+                       OR HAS_PERMS_BY_NAME(protected.name,'OBJECT','UPDATE')<>0
+                       OR HAS_PERMS_BY_NAME(protected.name,'OBJECT','DELETE')<>0)
+                AND
+            """ + MARKER + "THEN 1 ELSE 0 END", DATABASE, USER).equals("1")
+            && value(connection, TRIGGERS).equals(trigger);
+    }
+
+    private static Connection open(String user, String password, int timeout) throws SQLException {
+        var source = new SQLServerDataSource();
+        source.setServerName("127.0.0.1");
+        source.setPortNumber(1433);
+        source.setDatabaseName(DATABASE);
+        source.setUser(user);
+        source.setPassword(password);
+        source.setEncrypt("true");
+        source.setTrustServerCertificate(true);
+        source.setSSLProtocol("TLSv1.2");
+        source.setConnectRetryCount(0);
+        source.setLoginTimeout(timeout);
+        source.setSocketTimeout(timeout * 1000);
+        return source.getConnection();
+    }
+
+    private static String value(Connection connection, String query, Object... values) throws SQLException {
+        try (var statement = connection.prepareStatement(query)) {
+            statement.setQueryTimeout(15);
+            for (int i = 0; i < values.length; i++) statement.setObject(i + 1, values[i]);
+            try (var rows = statement.executeQuery()) {
+                ensure(rows.next(), "Fixture query did not produce a result");
+                var result = rows.getString(1);
+                ensure(result != null && !rows.next(), "Unexpected fixture query shape");
+                return result;
+            }
+        }
+    }
+
+    private static void ensure(boolean condition, String reason) {
+        if (!condition) throw new IllegalStateException(reason);
+    }
+}
