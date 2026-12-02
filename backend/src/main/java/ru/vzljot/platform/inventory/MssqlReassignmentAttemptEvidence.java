@@ -3,9 +3,11 @@ package ru.vzljot.platform.inventory;
 import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import ru.vzljot.platform.common.Sha256;
 import ru.vzljot.platform.inventory.ReassignmentAttemptJournal.Binding;
 import ru.vzljot.platform.inventory.ReassignmentPreviewService.ExpectedLink;
@@ -14,6 +16,8 @@ import ru.vzljot.platform.inventory.ReassignmentWriteGateway.Disposition;
 import ru.vzljot.platform.inventory.ReassignmentWriteGateway.ReviewEvidence;
 
 final class MssqlReassignmentAttemptEvidence implements ReassignmentAttemptEvidence {
+    private static final Comparator<ExpectedLink> LINK_ORDER = Comparator.comparingInt(ExpectedLink::sourceLinkId)
+        .thenComparingInt(ExpectedLink::sourceNodeId);
     private final UUID installation;
     private final String approvalHash;
     private final JournalReader journal;
@@ -41,15 +45,25 @@ final class MssqlReassignmentAttemptEvidence implements ReassignmentAttemptEvide
         try {
             var binding = journal.read(attempt, seconds(attempt)).orElse(null);
             if (binding == null || binding.transactionId() <= 0) return Optional.empty();
-            var receipt = source.receipt(attempt, binding.transactionId(), seconds(attempt)).orElse(null);
-            if (receipt == null) {
+            var receipt = source.receipt(attempt, binding.transactionId(), seconds(attempt));
+            if (receipt.state() == ReceiptState.UNPROVEN_ABSENT && receipt.link() == null) {
                 var event = source.terminal(binding.transactionId(), attempt.attemptId(), seconds(attempt)).orElse(null);
                 if (event == null || event.outcome() != TerminalOutcome.ROLLBACK
                         || !ReassignmentCommandEvidence.digestValid(event.recordSha256())) return Optional.empty();
                 return evidence(attempt, binding, "XE_ROLLBACK", event.recordSha256(), Disposition.NOT_APPLIED, List.of());
             }
+            if (receipt.state() == ReceiptState.SETTLED_ABSENT && receipt.link() == null) {
+                var before = attempt.plan().currentLinks().stream().sorted(LINK_ORDER).toList();
+                var actual = source.links(attempt.plan().sourceDeviceId(), seconds(attempt));
+                if (!before.equals(actual.stream().sorted(LINK_ORDER).toList())) return Optional.empty();
+                var fingerprint = before.stream().map(link -> link.sourceLinkId() + ":" + link.sourceNodeId())
+                    .collect(Collectors.joining(","));
+                return evidence(attempt, binding, "SETTLED_ABSENCE", Sha256.hex(fingerprint),
+                    Disposition.NOT_APPLIED, List.of());
+            }
             var expected = binding.precommitLink();
-            if (!receipt.equals(expected) || !ReassignmentCommandEvidence.readbackMatches(attempt.plan(), List.of(receipt))) {
+            if (receipt.state() != ReceiptState.COMMITTED || receipt.link() == null || !receipt.link().equals(expected)
+                    || !ReassignmentCommandEvidence.readbackMatches(attempt.plan(), List.of(receipt.link()))) {
                 return Optional.empty();
             }
             var actual = source.links(attempt.plan().sourceDeviceId(), seconds(attempt));
@@ -86,12 +100,14 @@ final class MssqlReassignmentAttemptEvidence implements ReassignmentAttemptEvide
     }
 
     interface Source {
-        /** An empty receipt permits checking signed rollback evidence. Errors leave the attempt unresolved. */
-        Optional<ExpectedLink> receipt(Attempt attempt, long transactionId, int timeoutSeconds) throws SQLException;
+        /** Errors leave the attempt unresolved. */
+        ReceiptObservation receipt(Attempt attempt, long transactionId, int timeoutSeconds) throws SQLException;
         Optional<Terminal> terminal(long transactionId, UUID attemptId, int timeoutSeconds) throws SQLException;
         List<ExpectedLink> links(int sourceDeviceId, int timeoutSeconds) throws SQLException;
     }
 
     enum TerminalOutcome { COMMIT, ROLLBACK }
     record Terminal(TerminalOutcome outcome, String recordSha256) {}
+    enum ReceiptState { COMMITTED, SETTLED_ABSENT, UNPROVEN_ABSENT }
+    record ReceiptObservation(ReceiptState state, ExpectedLink link) {}
 }

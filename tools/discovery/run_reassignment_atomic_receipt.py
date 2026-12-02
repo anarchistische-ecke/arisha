@@ -9,6 +9,7 @@ import subprocess
 import time
 
 from reassignment_recovery_capture import SESSION_OPTIONS
+from run_reassignment_jdbc_rehearsal import LINEAGE_SQL, provision_lineage
 from run_reassignment_recovery_restart import fixture, wait_ready
 from run_verification_rehearsal import IMAGE, SQLCMD, docker, require, sql
 
@@ -105,22 +106,22 @@ def rehearse(output):
             outcome = execute(LEDGER, f"""
 EXECUTE AS LOGIN='{READER}';
 BEGIN TRY
-    EXEC dbo.ReadAttemptReceipt '{epoch}', '{ATTEMPTS[case]}', '{command}', '{contract}', {tx}, {device};
+    EXEC dbo.ReadAttemptReceipt '{SOURCE}', '{LEDGER}', '{source_fork}', '{ledger_fork}', '{epoch}', '{ATTEMPTS[case]}', '{command}', '{contract}', {tx}, {device};
 END TRY
 BEGIN CATCH
-    IF ERROR_NUMBER() IN (51046,51047,51048) SELECT ERROR_NUMBER();
+    IF ERROR_NUMBER() IN (51046,51047,51048,51049) SELECT ERROR_NUMBER();
     ELSE THROW;
 END CATCH;
 REVERT;
 """, 'receipt').split()
             if outcome == ['51047']:
                 return {'state': 'IN_FLIGHT', 'linkId': None}
-            if outcome in (['51046'], ['51048']):
+            if outcome in (['51046'], ['51048'], ['51049']):
                 return {'state': 'REFUSED', 'linkId': None}
-            if not outcome:
+            if outcome == ['SETTLED_ABSENT', 'NULL', 'NULL']:
                 return {'state': 'ABSENT', 'linkId': None}
-            if len(outcome) == 2 and outcome[1] == '201':
-                return {'state': 'COMMITTED', 'linkId': int(outcome[0])}
+            if len(outcome) == 3 and outcome[0] == 'COMMITTED' and outcome[2] == '201':
+                return {'state': 'COMMITTED', 'linkId': int(outcome[1])}
             raise ValueError('Unexpected receipt procedure output')
 
         def boot():
@@ -142,6 +143,9 @@ REVERT;
 """, 'role-check').endswith('DENIED')
 
         provision(execute)
+        source_fork, ledger_fork = provision_lineage(name, output, SOURCE, LEDGER, (READER,))
+        backup = '/var/opt/mssql/data/arisha-receipt-before-attempt.bak'
+        execute('master', f"BACKUP DATABASE [{LEDGER}] TO DISK=N'{backup}' WITH COPY_ONLY,CHECKSUM;", 'backup')
         restrictions = {
             'readerWriteDenied': denied(READER, 'UPDATE dbo.AttemptReceipt SET SourceLinkId=999'),
             'writerReadDenied': denied(WRITER, 'SELECT SourceLinkId FROM dbo.AttemptReceipt'),
@@ -227,7 +231,17 @@ GROUP BY r.transaction_id;
             'restrictions': restrictions,
             'unfencedWriteDenied': unfenced, 'identityMismatchesRefused': refused,
             'receiptProcedureSha256': hashlib.sha256(LEDGER_SQL.read_bytes()).hexdigest(),
+            'lineageProcedureSha256': hashlib.sha256(LINEAGE_SQL.read_bytes()).hexdigest(),
+            'absenceProof': 'SETTLED_ABSENT',
         }
+        execute('master', f"""
+ALTER DATABASE [{LEDGER}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
+RESTORE DATABASE [{LEDGER}] FROM DISK=N'{backup}' WITH REPLACE,RECOVERY,CHECKSUM;
+ALTER DATABASE [{LEDGER}] SET MULTI_USER;
+""", 'restore-old-ledger')
+        evidence['restoredLedgerRefused'] = observe('committed', committed)['state'] == 'REFUSED'
+        if not evidence['restoredLedgerRefused']:
+            raise ValueError('Restored ledger yielded an absence observation')
         (output/'evidence.json').write_text(json.dumps(evidence, indent=2) + '\n')
         validate(evidence)
         return evidence

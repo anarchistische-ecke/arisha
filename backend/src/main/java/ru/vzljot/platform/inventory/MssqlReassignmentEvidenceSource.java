@@ -9,6 +9,8 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import ru.vzljot.platform.inventory.MssqlReassignmentAttemptEvidence.Source;
+import ru.vzljot.platform.inventory.MssqlReassignmentAttemptEvidence.ReceiptObservation;
+import ru.vzljot.platform.inventory.MssqlReassignmentAttemptEvidence.ReceiptState;
 import ru.vzljot.platform.inventory.MssqlReassignmentAttemptEvidence.Terminal;
 import ru.vzljot.platform.inventory.MssqlReassignmentAttemptEvidence.TerminalOutcome;
 import ru.vzljot.platform.inventory.ReassignmentPreviewService.ExpectedLink;
@@ -34,10 +36,10 @@ final class MssqlReassignmentEvidenceSource implements Source {
         ledgerEpoch = reader.ledgerEpoch();
         lineage = reader.lineage();
         receiptSql = MssqlReassignmentAtomicReceipt.configured(reader.ledgerDatabase(), ledgerEpoch, writer.writerDatabase())
-            ? checkedSql() + "EXEC [" + reader.ledgerDatabase() + "].dbo.ReadAttemptReceipt ?, ?, ?, ?, ?, ?;" : null;
+            ? SOURCE_CHECK + "EXEC [" + reader.ledgerDatabase() + "].dbo.ReadAttemptReceipt ?, ?, ?, ?, ?, ?, ?, ?, ?, ?;" : null;
     }
 
-    @Override public Optional<ExpectedLink> receipt(Attempt attempt, long transactionId, int timeoutSeconds)
+    @Override public ReceiptObservation receipt(Attempt attempt, long transactionId, int timeoutSeconds)
             throws SQLException {
         if (receiptSql == null) throw new SQLException("Atomic receipt read is unavailable.");
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(timeoutSeconds);
@@ -53,11 +55,15 @@ final class MssqlReassignmentEvidenceSource implements Source {
             query.setLong(11, transactionId);
             query.setInt(12, attempt.plan().sourceDeviceId());
             try (var rows = query.executeQuery()) {
-                if (!rows.next()) return Optional.empty();
-                int link = rows.getInt("SourceLinkId");
-                int node = rows.getInt("SourceNodeId");
-                if (link <= 0 || node <= 0 || rows.next()) throw new SQLException("Unexpected atomic receipt result.");
-                return Optional.of(new ExpectedLink(link, node));
+                if (!rows.next()) throw new SQLException("Missing atomic receipt observation.");
+                var state = ReceiptState.valueOf(rows.getString("ReceiptState"));
+                var link = rows.getObject("SourceLinkId", Integer.class);
+                var node = rows.getObject("SourceNodeId", Integer.class);
+                if (rows.next() || (state == ReceiptState.COMMITTED
+                        ? link == null || node == null || link <= 0 || node <= 0 : link != null || node != null)) {
+                    throw new SQLException("Unexpected atomic receipt result.");
+                }
+                return new ReceiptObservation(state, link == null ? null : new ExpectedLink(link, node));
             }
         }
     }

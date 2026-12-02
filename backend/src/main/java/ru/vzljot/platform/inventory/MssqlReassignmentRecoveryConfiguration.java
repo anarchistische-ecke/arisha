@@ -33,7 +33,7 @@ class MssqlReassignmentRecoveryConfiguration {
                 || !recovery.lineage().configured()
                 || !ReassignmentCommandEvidence.digestValid(recovery.qualificationSha256())) return null;
         try {
-            return Sha256.hex(String.join("|", "ARISHA-REASSIGNMENT-READER-3", recovery.installationId().toString(),
+            return Sha256.hex(String.join("|", "ARISHA-REASSIGNMENT-READER-4", recovery.installationId().toString(),
                 ReassignmentWritePermit.writerIdentity(writer), user, recovery.qualificationSha256(),
                 recovery.ledgerDatabase(), recovery.ledgerEpoch().toString(),
                 recovery.sourceFork().toString(), recovery.ledgerFork().toString()));

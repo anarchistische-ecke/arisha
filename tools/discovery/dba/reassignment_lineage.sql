@@ -4,7 +4,8 @@
 USE [master];
 GO
 CREATE OR ALTER PROCEDURE dbo.AssertArishaReassignmentLineage
-    @source_name sysname, @ledger_name sysname, @source_fork uniqueidentifier, @ledger_fork uniqueidentifier
+    @source_name sysname, @ledger_name sysname, @source_fork uniqueidentifier, @ledger_fork uniqueidentifier,
+    @absence_qualified bit = NULL OUTPUT
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -14,6 +15,7 @@ BEGIN
         OR @source_fork IS NULL OR @ledger_fork IS NULL OR @source_fork = @ledger_fork
         THROW 51049, 'Expected distinct reassignment recovery fork IDs.', 1;
 
+    SET @absence_qualified = 0;
     IF (
         SELECT COUNT(*)
         FROM sys.databases d
@@ -26,5 +28,15 @@ BEGIN
           )
     ) <> 2
         THROW 51049, 'Reassignment database lineage or durability differs from its approval.', 1;
+
+    IF CONVERT(int, SERVERPROPERTY('IsHadrEnabled')) = 0
+        AND CONVERT(int, SERVERPROPERTY('IsClustered')) = 0
+        AND (
+            SELECT COUNT(*) FROM sys.databases d
+            JOIN sys.database_mirroring m ON d.database_id=m.database_id
+            WHERE d.database_id IN (DB_ID(@source_name),DB_ID(@ledger_name))
+              AND d.group_database_id IS NULL AND m.mirroring_guid IS NULL
+        ) = 2
+        SET @absence_qualified = 1;
 END;
 GO
