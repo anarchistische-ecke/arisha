@@ -693,10 +693,36 @@ Source `69bf09a` passed Java 21 gate
 `20261202T230307Z-bigwork-verify-37619deb1b63` with 530 backend tests and
 no skipped database suites, PostgreSQL runtime-role checks, 233
 discovery tests, 379 operator tests, 53 Sheet-tool tests, 161 frontend
-tests and 28 Chromium workflows. The receipt reader still needs to be
-wired into recovery. Installed qualification must cover durable
-commit settings, backup and restore, failover continuity and the
-permissions required by the SQL Server topology.
+tests and 28 Chromium workflows.
+
+Arisha can now resolve a committed attempt through the atomic receipt
+when the Extended Events commit record is missing. The reader verifies
+the ledger epoch, attempt, command, contract, SQL transaction and device.
+The exact receipt link must match the PostgreSQL precommit entry and
+current writable-source readback. A missing receipt permits checking a
+signed rollback but otherwise leaves the command in review. The SQL
+rehearsal refused mismatches and a still-active attempt across the
+hard-stop exercise. A separate restricted JDBC run over validated TLS
+resolved a commit with no commit event and a rollback with a signed
+event. Evidence is at
+`artifacts/verification/arisha-reassignment-receipt-reader-20261202T231300Z/evidence.json`
+and `artifacts/verification/arisha-reassignment-receipt-tls-20261202T231345Z/evidence.json`.
+
+A disposable restore from a backup taken before an attempt removed the
+receipt while preserving the database ID, database GUID and ledger epoch.
+The recovery fork GUID changed. A signed procedure returned the source
+and ledger recovery fork GUIDs to a restricted caller even though direct
+access to those GUIDs was unavailable. Evidence is at
+`artifacts/verification/arisha-receipt-restore-lineage-20261202T231437Z/evidence.json`
+and `artifacts/verification/arisha-receipt-fork-permission-20261202T231703Z/evidence.json`.
+Installed qualification still needs durable commit settings, backup and
+restore, failover continuity and topology-specific permissions.
+
+Source `c28d359` passed Java 21 gate
+`20261202T231408Z-bigwork-verify-caad70e76211` with 534 backend tests and
+no skipped database suites, PostgreSQL runtime-role checks, 233 discovery
+tests, 379 operator tests, 53 Sheet-tool tests, 161 frontend tests and
+28 Chromium workflows.
 
 The Reports workspace now previews the next three TGK01 schedule dates
 and previous complete reporting months. The API restricts access to

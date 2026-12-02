@@ -289,6 +289,24 @@ with failure after the receipt write rolled back both the receipt and
 the attachment change. Lost acknowledgement and lost readback still
 left committed receipts. Evidence is at
 `artifacts/verification/arisha-reassignment-jdbc-atomic-20261202T230233Z/evidence.json`.
-The recovery provider currently reads the signed Extended Events outcome.
-Using the atomic receipt to resolve the command requires a corresponding
-reader and qualified database continuity.
+Grant the recovery login `EXECUTE` on `dbo.ReadAttemptReceipt` in the
+receipt database. The procedure checks the approved epoch, takes a shared
+lock on the attempt and verifies the command, contract, transaction and
+device. Arisha requires the exact receipt link to match both the precommit
+journal and the writable source readback. A missing receipt falls back to
+the signed rollback record. Other missing, mismatched and unavailable
+evidence leaves the command in review. The disposable SQL rehearsal
+exercised the procedure across a hard stop, and the restricted JDBC test
+resolved the commit without a commit event over certificate-validated TLS.
+Evidence is at
+`artifacts/verification/arisha-reassignment-receipt-reader-20261202T231300Z/evidence.json`
+and `artifacts/verification/arisha-reassignment-receipt-tls-20261202T231345Z/evidence.json`.
+
+The restore rehearsal showed that restoring a backup taken before the
+attempt can remove the receipt while retaining the configured epoch and
+database identity. The SQL Server recovery fork changed in the rehearsal.
+A separate signed-module probe exposed the two reviewed recovery fork
+GUIDs without granting the recovery login direct database visibility.
+Evidence and runnable probes are under
+`artifacts/verification/arisha-receipt-restore-lineage-20261202T231437Z/`
+and `artifacts/verification/arisha-receipt-fork-permission-20261202T231703Z/`.
