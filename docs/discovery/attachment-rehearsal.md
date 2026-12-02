@@ -103,3 +103,21 @@ The disposable setup denies execution of those procedures to the dedicated
 fixture identity. Existing users keep their grants. The qualification accepts
 the database's built-in catalog visibility and requires inherited vendor
 execution grants to be ineffective for the writer.
+
+## Production registration
+
+The production gateway requires the existing FULL inventory permit plus
+`VZLJOT_REASSIGN_WRITE_ENABLED`. Staff confirmation has a separate
+`VZLJOT_REASSIGN_CONFIRMATION_ENABLED` switch. Both default to false.
+
+The read-only write permit is installed under `/app/inventory-permit` and
+pinned by `VZLJOT_REASSIGN_WRITE_PERMIT_SHA256`. It uses
+`version` = `reassignment-write-permit-v1`, `decision` =
+`APPROVE_DEVICE_REASSIGNMENT_WRITE`, and `fixtureOnly` = false. The permit binds
+the installation ID and inventory policy, dedicated writer and trust-store
+identity, qualified source metadata, exact running image, and installed
+qualification and recovery evidence. The writer uses validated TLS with the
+configured trust store. The gateway exposes a contract when one installed
+attempt-evidence provider supports the permit's recovery evidence. The
+application package still needs an installed evidence provider and approved
+source evidence before confirmation can be enabled.

@@ -254,12 +254,14 @@ class RollbackRoundTripTest(unittest.TestCase):
         self.assertFalse(self.calls);self.assertFalse(self.workflows)
 
     def test_production_resources_external_workers_duplicate_environment_and_extra_mounts_refused(self):
-        for mutation in ('production', 'outbox', 'sql', 'duplicate', 'mount', 'root'):
+        for mutation in ('production', 'outbox', 'sql', 'duplicate', 'mount', 'root', 'reassign_write', 'reassign_confirmation'):
             original = copy.deepcopy(self.app);original_name = self.name
             with self.subTest(mutation=mutation):
                 if mutation == 'production': self.name = 'production-app'
                 if mutation == 'outbox': self.app['Config']['Env'].append('OUTBOX_DISPATCH_ENABLED=true')
                 if mutation == 'sql': self.app['Config']['Env'] = [v.replace('VZLJOT_SQL_ENABLED=false', 'VZLJOT_SQL_ENABLED=true') for v in self.app['Config']['Env']]
+                if mutation == 'reassign_write': self.app['Config']['Env'].append('VZLJOT_REASSIGN_WRITE_ENABLED=true')
+                if mutation == 'reassign_confirmation': self.app['Config']['Env'].append('VZLJOT_REASSIGN_CONFIRMATION_ENABLED=true')
                 if mutation == 'duplicate': self.app['Config']['Env'].append('POSTGRES_USER=owner')
                 if mutation == 'mount': self.app['Mounts'].append({'Type': 'bind', 'Source': '/private'})
                 if mutation == 'root': self.app['Config']['User'] = '0'

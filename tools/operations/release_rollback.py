@@ -270,7 +270,8 @@ def application_environment(data, name):
         'SPRING_CONFIG_ADDITIONAL_LOCATION': 'file:/app/artifacts/' + PROPERTY_FILE}
     require(all(env.get(key) == value for key, value in expected.items()),
             'Application is not the guarded restore-only configuration')
-    for key in ('VZLJOT_PILOT_AUTO_REFRESH_ENABLED', 'OUTBOX_DISPATCH_ENABLED', 'MIGRATION_ONLY'):
+    for key in ('VZLJOT_PILOT_AUTO_REFRESH_ENABLED', 'OUTBOX_DISPATCH_ENABLED', 'MIGRATION_ONLY',
+                'VZLJOT_REASSIGN_WRITE_ENABLED', 'VZLJOT_REASSIGN_CONFIRMATION_ENABLED'):
         require(env.get(key, 'false') == 'false', 'Restore has an enabled external or migration worker')
         env[key] = 'false'
     env['SECURE_COOKIE'] = 'true'

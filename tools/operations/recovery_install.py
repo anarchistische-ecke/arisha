@@ -28,7 +28,7 @@ from compose_runtime import compose, RELEASE_OVERLAY
 PROJECT = 'vzljot-operations'
 DISABLED = ('VZLJOT_SQL_ENABLED', 'VZLJOT_INVENTORY_ENABLED', 'VZLJOT_INVENTORY_SCHEDULE_ENABLED',
             'VZLJOT_PILOT_ENABLED', 'VZLJOT_PILOT_AUTO_REFRESH_ENABLED', 'OUTBOX_DISPATCH_ENABLED',
-            'BOOTSTRAP_ADMIN_ENABLED')
+            'BOOTSTRAP_ADMIN_ENABLED', 'VZLJOT_REASSIGN_WRITE_ENABLED', 'VZLJOT_REASSIGN_CONFIRMATION_ENABLED')
 TAG_PREFIX = 'vzljot-recovery-job-'
 SCHEDULES = {'backup': '30 3 * * *', 'collect': '* * * * *',
              'monitor': '* * * * *', 'hash': '3 5 * * *', 'status': '* * * * *'}

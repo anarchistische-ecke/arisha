@@ -70,6 +70,7 @@ def main():
                POSTGRES_USER='vzljot_verify', POSTGRES_PASSWORD=password,
                SPRING_PROFILES_ACTIVE='verification', VZLJOT_READ_ENABLED='false', VZLJOT_SQL_ENABLED='false', VZLJOT_PILOT_ENABLED='false', GOOGLE_SHEETS_ENABLED='false',
                SHEET_SHADOW_ENABLED='false', SHEET_SHADOW_RESOLUTION_ENABLED='false', TGK01_COMPARISON_ENABLED='false',
+               VZLJOT_REASSIGN_WRITE_ENABLED='false', VZLJOT_REASSIGN_CONFIRMATION_ENABLED='false',
                BOOTSTRAP_ADMIN_ENABLED='false', E2E_USERNAME='verification_admin', E2E_PASSWORD=browser_password,
                E2E_OUTPUT_DIRECTORY=str(directory / 'browser-results'))
     app = None

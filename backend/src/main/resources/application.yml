@@ -54,6 +54,18 @@ app:
     intake-token-sha256: ${SHEET_SHADOW_INTAKE_TOKEN_SHA256:}
   reassignment:
     source-review-enabled: ${VZLJOT_REASSIGN_SOURCE_REVIEW_ENABLED:false}
+    confirmation-enabled: ${VZLJOT_REASSIGN_CONFIRMATION_ENABLED:false}
+    write:
+      enabled: ${VZLJOT_REASSIGN_WRITE_ENABLED:false}
+      permit-file: ${VZLJOT_REASSIGN_WRITE_PERMIT_FILE:}
+      permit-sha256: ${VZLJOT_REASSIGN_WRITE_PERMIT_SHA256:}
+      writer-host: ${VZLJOT_REASSIGN_WRITE_HOST:}
+      writer-port: ${VZLJOT_REASSIGN_WRITE_PORT:1433}
+      writer-database: ${VZLJOT_REASSIGN_WRITE_DATABASE:}
+      writer-username: ${VZLJOT_REASSIGN_WRITE_USER:}
+      writer-password: ${VZLJOT_REASSIGN_WRITE_PASSWORD:}
+      writer-trust-store: ${VZLJOT_REASSIGN_WRITE_TRUST_STORE:}
+      writer-trust-store-password: ${VZLJOT_REASSIGN_WRITE_TRUST_STORE_PASSWORD:}
   inventory:
     production:
       enabled: ${VZLJOT_INVENTORY_ENABLED:false}
