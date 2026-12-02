@@ -57,5 +57,5 @@ evidence contains counts, verification flags and the application query hash.
 review also requires the inventory permit for the same installation and
 approval for the source principal to read the query's columns, including
 `MeasureSchemeParam.NodeEquipId`. This check supplies preview evidence.
-Production reassignment remains disabled pending adapter approval and
-command reconciliation.
+The application records command reconciliation and publication using verified source evidence.
+Production reassignment requires installed adapter qualification and acceptance.
