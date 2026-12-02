@@ -134,6 +134,22 @@ class MssqlReassignmentWriteGatewayTest {
         assertThat(registered("production", true, true, properties)).isTrue();
     }
 
+    @Test void writeApprovalRequiresAnIndependentReceiptDatabaseAndEpoch() throws Exception {
+        beans.registerSingleton("recovery", recovery);
+        var properties = writeApproval();
+        var config = receiptConfiguration();
+        for (String invalid : List.of("", properties.writerDatabase().toUpperCase(java.util.Locale.ROOT),
+                "master", "fixture]; SELECT 1")) {
+            var recoveryConfig = new ReassignmentRecoveryProperties(config.installationId(), config.username(),
+                config.password(), config.qualificationSha256(), invalid, config.ledgerEpoch());
+            assertThat(gateway(properties, recoveryConfig).approvedContract(INSTALLATION)).isEmpty();
+        }
+        var noEpoch = new ReassignmentRecoveryProperties(config.installationId(), config.username(),
+            config.password(), config.qualificationSha256(), config.ledgerDatabase(), null);
+        assertThat(gateway(properties, noEpoch).approvedContract(INSTALLATION)).isEmpty();
+        assertThat(gateway(properties, config).approvedContract(INSTALLATION)).contains(properties.permitSha256());
+    }
+
     private boolean registered(String profile, boolean inventoryEnabled, boolean writerEnabled,
             ReassignmentWriteProperties properties) {
         try (var context = new AnnotationConfigApplicationContext()) {
@@ -147,6 +163,7 @@ class MssqlReassignmentWriteGatewayTest {
             context.registerBean(ObjectMapper.class, () -> json);
             context.registerBean(Clock.class, () -> clock);
             context.registerBean(ReassignmentAttemptJournal.class, () -> mock(ReassignmentAttemptJournal.class));
+            context.registerBean(ReassignmentRecoveryProperties.class, MssqlReassignmentWriteGatewayTest::receiptConfiguration);
             context.register(MssqlReassignmentWriteGateway.class);
             context.refresh();
             return !context.getBeansOfType(ReassignmentWriteGateway.class).isEmpty();
@@ -160,8 +177,19 @@ class MssqlReassignmentWriteGatewayTest {
     }
 
     private MssqlReassignmentWriteGateway gateway(ReassignmentWriteProperties properties) {
+        return gateway(properties, receiptConfiguration());
+    }
+
+    private MssqlReassignmentWriteGateway gateway(ReassignmentWriteProperties properties,
+            ReassignmentRecoveryProperties recoveryConfig) {
         return new MssqlReassignmentWriteGateway(properties, inventoryProperties, inventory, reader,
-            json, beans.getBeanProvider(ReassignmentAttemptEvidence.class), mock(ReassignmentAttemptJournal.class), clock);
+            json, beans.getBeanProvider(ReassignmentAttemptEvidence.class), mock(ReassignmentAttemptJournal.class),
+            recoveryConfig, clock);
+    }
+
+    private static ReassignmentRecoveryProperties receiptConfiguration() {
+        return new ReassignmentRecoveryProperties(INSTALLATION, "fixture-recovery", "synthetic", "b".repeat(64),
+            "FixtureReceiptLedger", UUID.fromString("11111111-1111-1111-1111-111111111111"));
     }
 
     private ReassignmentWritePermit permit(ReassignmentWriteProperties properties) {

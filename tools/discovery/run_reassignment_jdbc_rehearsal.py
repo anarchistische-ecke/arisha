@@ -20,6 +20,9 @@ from run_verification_rehearsal import (
 ROOT = Path(__file__).resolve().parents[2]
 TARGET = ROOT / 'backend/target'
 CLASS = 'ru.vzljot.platform.inventory.MssqlReassignmentRehearsal'
+LEDGER = 'ArishaJdbcReceipt'
+LEDGER_EPOCH = '11111111-1111-1111-1111-111111111111'
+LEDGER_SQL = Path(__file__).with_name('dba')/'reassignment_atomic_receipt.sql'
 JAVA_IMAGE = 'sha256:51ab5e3302e7141ce665ca3ea85e8b5cd648eafbc3c0c90dd79d6537684e4555'
 EXPECTED = {
     'QUALIFICATION': 'APPROVED',
@@ -38,6 +41,7 @@ EXPECTED = {
     'MARKER_FAULT': 'UNCERTAIN',
     'BOUND_JOURNAL_FAULT': 'UNCERTAIN',
     'PRECOMMIT_JOURNAL_FAULT': 'UNCERTAIN',
+    'RECEIPT_STORE_FAULT': 'UNCERTAIN',
     'DEADLINE_EXPIRED': 'UNCERTAIN',
 }
 WRITER = 'arisha_reassignment_jdbc'
@@ -48,6 +52,7 @@ EXPECTED_TERMINALS = {
     'LOST_READBACK': 'Commit',
     'LOST_COMMIT_ACK': 'Commit',
     'PRECOMMIT_JOURNAL_FAULT': 'Rollback',
+    'RECEIPT_STORE_FAULT': 'Rollback',
 }
 
 
@@ -110,6 +115,17 @@ SELECT LOWER(CONVERT(varchar(64),HASHBYTES('SHA2_256',(
     return digest
 
 
+def provision_ledger(clone, output):
+    require(sql(clone, 'master', f'CREATE DATABASE [{LEDGER}];'), 'Cannot create the disposable receipt database')
+    script = LEDGER_SQL.read_text().replace('$(LedgerDatabase)', LEDGER).replace('$(LedgerEpoch)', LEDGER_EPOCH)
+    require(sql(clone, LEDGER, script), 'Cannot install the disposable receipt procedures', output/'ledger.log')
+    require(sql(clone, LEDGER, f"""
+CREATE USER [{WRITER}] FOR LOGIN [{WRITER}];
+GRANT EXECUTE ON dbo.FenceAttempt TO [{WRITER}];
+GRANT EXECUTE ON dbo.StoreReceipt TO [{WRITER}];
+"""), 'Cannot provision the disposable receipt writer', output/'ledger-grants.log')
+
+
 def wait_for_restore(clone):
     deadline = time.monotonic() + 75
     while time.monotonic() < deadline:
@@ -127,7 +143,8 @@ FROM sys.databases WHERE name=N'{SOURCE_DATABASE}' AND state_desc=N'ONLINE' AND 
 def rehearse(output, driver):
     package = Path('ru/vzljot/platform/inventory')
     application_classes = TARGET / 'classes'
-    names = ('MssqlReassignmentStatements', 'MssqlReassignmentTransaction', 'MssqlReassignmentSourceQualification')
+    names = ('MssqlReassignmentStatements', 'MssqlReassignmentTransaction', 'MssqlReassignmentSourceQualification',
+             'MssqlReassignmentAtomicReceipt')
     required = [application_classes / package / (name + '.class') for name in names]
     harness_dir = TARGET / 'test-classes' / package
     harness = harness_dir / 'MssqlReassignmentRehearsal.class'
@@ -160,6 +177,7 @@ def rehearse(output, driver):
             wait_for_restore(clone)
             prepare_database(clone, output)
             trigger = provision(clone, password)
+            provision_ledger(clone, output)
             database_id = int(require(sql(clone, CLONE_DATABASE, 'SET NOCOUNT ON; SELECT DB_ID();'),
                                       'Cannot identify the disposable source database'))
             start_capture(clone, database_id, WRITER, output)
@@ -199,6 +217,7 @@ def rehearse(output, driver):
         'javaImage': JAVA_IMAGE,
         'classHashes': class_hashes,
         'qualificationSqlHashes': sql_hashes,
+        'receiptProcedureSha256': hashlib.sha256(LEDGER_SQL.read_bytes()).hexdigest(),
         'scenarios': scenarios,
         'terminalEvidence': capture,
     }

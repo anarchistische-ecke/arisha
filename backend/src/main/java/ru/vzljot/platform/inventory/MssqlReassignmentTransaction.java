@@ -22,12 +22,14 @@ final class MssqlReassignmentTransaction {
     private final ConnectionSource source;
     private final ContractGuard contract;
     private final Journal journal;
+    private final Receipt receipt;
     private final Clock clock;
 
-    MssqlReassignmentTransaction(ConnectionSource source, ContractGuard contract, Journal journal, Clock clock) {
+    MssqlReassignmentTransaction(ConnectionSource source, ContractGuard contract, Journal journal, Receipt receipt, Clock clock) {
         this.source = source;
         this.contract = contract;
         this.journal = journal;
+        this.receipt = receipt;
         this.clock = clock;
     }
 
@@ -107,6 +109,7 @@ final class MssqlReassignmentTransaction {
                 }
                 sql.tagAttempt(attempt.attemptId());
                 long transactionId = sql.attemptTransactionId(attempt.attemptId());
+                receipt.fence(connection, attempt, transactionId, budget.seconds());
                 journal.bound(attempt, transactionId, budget.seconds());
 
                 var destinationLink = retained.isEmpty()
@@ -123,6 +126,7 @@ final class MssqlReassignmentTransaction {
                     throw new SQLException("Source transaction identity changed before commit.");
                 }
                 journal.precommit(attempt, transactionId, destinationLink, budget.seconds());
+                receipt.store(connection, attempt, transactionId, destinationLink, budget.seconds());
                 connection.setNetworkTimeout(Runnable::run, budget.seconds() * 1000);
                 committing = true;
                 connection.commit();
@@ -183,6 +187,12 @@ final class MssqlReassignmentTransaction {
 
         /** Retains the exact locked readback before the source commit. */
         void precommit(Attempt attempt, long transactionId, ExpectedLink link, int timeoutSeconds);
+    }
+
+    interface Receipt {
+        void fence(Connection connection, Attempt attempt, long transactionId, int timeoutSeconds) throws SQLException;
+        void store(Connection connection, Attempt attempt, long transactionId, ExpectedLink link, int timeoutSeconds)
+            throws SQLException;
     }
 
     private static final class Budget {

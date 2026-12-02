@@ -28,10 +28,13 @@ class MssqlReassignmentRecoveryConfiguration {
                 || !user.equals(user.strip()) || user.contains("|") || user.chars().anyMatch(Character::isISOControl)
                 || user.equalsIgnoreCase(writer.writerUsername()) || user.equalsIgnoreCase(inventoryReader.username())
                 || recovery.password() == null || recovery.password().isBlank()
+                || !MssqlReassignmentAtomicReceipt.configured(recovery.ledgerDatabase(), recovery.ledgerEpoch(),
+                    writer.writerDatabase())
                 || !ReassignmentCommandEvidence.digestValid(recovery.qualificationSha256())) return null;
         try {
-            return Sha256.hex(String.join("|", "ARISHA-REASSIGNMENT-READER-1", recovery.installationId().toString(),
-                ReassignmentWritePermit.writerIdentity(writer), user, recovery.qualificationSha256()));
+            return Sha256.hex(String.join("|", "ARISHA-REASSIGNMENT-READER-2", recovery.installationId().toString(),
+                ReassignmentWritePermit.writerIdentity(writer), user, recovery.qualificationSha256(),
+                recovery.ledgerDatabase(), recovery.ledgerEpoch().toString()));
         } catch (IOException | RuntimeException unavailable) {
             return null;
         }

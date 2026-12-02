@@ -30,13 +30,15 @@ public final class MssqlReassignmentRehearsal {
             FROM sys.triggers t WHERE t.parent_id=OBJECT_ID('dbo.NodeEquip') ORDER BY t.name FOR JSON PATH
         )),2))
         """;
+    private static final String RECEIPT_DATABASE = "ArishaJdbcReceipt";
+    private static final UUID RECEIPT_EPOCH = UUID.fromString("11111111-1111-1111-1111-111111111111");
     private static final Clock CLOCK = Clock.systemUTC();
     private static final UUID INSTALLATION = UUID.randomUUID();
 
     private enum Scenario {
         ADD_COMMIT, REUSE_COMMIT, SCHEME_BLOCKED, PARAMETER_BLOCKED, STALE_PLAN,
         CONTRACT_CHANGED, POST_INSERT_ROLLBACK, LOST_READBACK, DEADLINE_EXPIRED,
-        LOST_COMMIT_ACK, MARKER_FAULT, BOUND_JOURNAL_FAULT, PRECOMMIT_JOURNAL_FAULT
+        LOST_COMMIT_ACK, MARKER_FAULT, BOUND_JOURNAL_FAULT, PRECOMMIT_JOURNAL_FAULT, RECEIPT_STORE_FAULT
     }
 
     public static void main(String[] args) throws Exception {
@@ -92,7 +94,7 @@ public final class MssqlReassignmentRehearsal {
             var connection = open(USER, password, timeout);
             return open == 1 ? probe.wrap(connection) : connection;
         }, (connection, request, timeout) -> MssqlReassignmentSourceQualification.inspect(connection, timeout)
-            .matches(DATABASE, USER, request.contractSha256()), probe, CLOCK);
+            .matches(DATABASE, USER, request.contractSha256()), probe, probe, CLOCK);
         var result = transaction.execute(attempt);
         var after = sql.links(device, false);
         ensure(unrelated.equals(protectedState(seed, device)), "A protected fixture relation changed in " + scenario);
@@ -100,19 +102,31 @@ public final class MssqlReassignmentRehearsal {
         var expected = switch (scenario) {
             case ADD_COMMIT, REUSE_COMMIT -> Outcome.APPLIED;
             case POST_INSERT_ROLLBACK, LOST_READBACK, DEADLINE_EXPIRED, LOST_COMMIT_ACK, MARKER_FAULT,
-                BOUND_JOURNAL_FAULT, PRECOMMIT_JOURNAL_FAULT -> Outcome.UNCERTAIN;
+                BOUND_JOURNAL_FAULT, PRECOMMIT_JOURNAL_FAULT, RECEIPT_STORE_FAULT -> Outcome.UNCERTAIN;
             default -> Outcome.STALE;
         };
         ensure(result.outcome() == expected, scenario + ": expected " + expected + ", received " + result.outcome());
         if (scenario == Scenario.POST_INSERT_ROLLBACK || scenario == Scenario.LOST_COMMIT_ACK
                 || scenario == Scenario.MARKER_FAULT || scenario == Scenario.BOUND_JOURNAL_FAULT
-                || scenario == Scenario.PRECOMMIT_JOURNAL_FAULT) {
+                || scenario == Scenario.PRECOMMIT_JOURNAL_FAULT || scenario == Scenario.RECEIPT_STORE_FAULT) {
             ensure(probe.failureInjected, "Fixture did not reach the injected failure in " + scenario);
         }
         if (scenario == Scenario.DEADLINE_EXPIRED) ensure(opens.get() == 0, "Expired attempt opened a connection");
         if (scenario == Scenario.LOST_READBACK) ensure(opens.get() == 2, "Fixture did not reach the injected readback failure");
 
-        if (expected == Outcome.APPLIED || scenario == Scenario.LOST_READBACK || scenario == Scenario.LOST_COMMIT_ACK) {
+        boolean committed = expected == Outcome.APPLIED || scenario == Scenario.LOST_READBACK
+            || scenario == Scenario.LOST_COMMIT_ACK;
+        long receiptCount = Long.parseLong(value(seed,
+            "SELECT count(*) FROM [ArishaJdbcReceipt].dbo.AttemptReceipt WHERE AttemptId=?", attempt.attemptId().toString()));
+        ensure(receiptCount == (committed ? 1 : 0), "Unexpected receipt count in " + scenario);
+        if (committed) {
+            var match = value(seed, """
+                SELECT count(*) FROM [ArishaJdbcReceipt].dbo.AttemptReceipt
+                WHERE AttemptId=? AND EpochId=? AND CommandId=? AND ContractSha256=? AND SourceTransactionId=?
+                  AND SourceDeviceId=? AND SourceLinkId=? AND SourceNodeId=?
+                """, attempt.attemptId().toString(), RECEIPT_EPOCH.toString(), attempt.commandId().toString(),
+                attempt.contractSha256(), probe.transactionId, device, after.getFirst().sourceLinkId(), destination);
+            ensure(match.equals("1"), "Committed receipt identity differs in " + scenario);
             ensure(after.size() == 1 && after.getFirst().sourceNodeId() == destination
                 && after.equals(probe.beforeCommit), "Committed attachment identity differs");
             if (scenario == Scenario.REUSE_COMMIT) ensure(before.contains(after.getFirst()), "Retained link identity changed");
@@ -126,7 +140,7 @@ public final class MssqlReassignmentRehearsal {
             "Unverified attempt produced success evidence");
         boolean mutated = switch (scenario) {
             case ADD_COMMIT, REUSE_COMMIT, POST_INSERT_ROLLBACK, LOST_READBACK, LOST_COMMIT_ACK,
-                PRECOMMIT_JOURNAL_FAULT -> true;
+                PRECOMMIT_JOURNAL_FAULT, RECEIPT_STORE_FAULT -> true;
             default -> false;
         };
         boolean dmlObserved = probe.transactionId > 0;
@@ -175,12 +189,15 @@ public final class MssqlReassignmentRehearsal {
             """, device);
     }
 
-    private static final class MutationProbe implements MssqlReassignmentTransaction.Journal {
+    private static final class MutationProbe implements MssqlReassignmentTransaction.Journal, MssqlReassignmentTransaction.Receipt {
         private final Scenario scenario;
         private final int device;
         private final String expectedMarker;
         private long transactionId;
+        private final MssqlReassignmentAtomicReceipt receipt = new MssqlReassignmentAtomicReceipt(RECEIPT_DATABASE, RECEIPT_EPOCH);
+        private long fencedTx;
         private long boundTx;
+        private boolean stored;
         private boolean failureInjected;
         private ExpectedLink preparedLink;
         private List<ExpectedLink> beforeCommit = List.of();
@@ -192,8 +209,28 @@ public final class MssqlReassignmentRehearsal {
         }
 
         @Override
+        public void fence(Connection connection, Attempt attempt, long tx, int timeoutSeconds) throws SQLException {
+            ensure(fencedTx == 0 && boundTx == 0 && transactionId == 0, "Fence must precede journal and DML");
+            receipt.fence(connection, attempt, tx, timeoutSeconds);
+            fencedTx = tx;
+        }
+
+        @Override
+        public void store(Connection connection, Attempt attempt, long tx, ExpectedLink link, int timeoutSeconds)
+                throws SQLException {
+            ensure(!stored && tx == fencedTx && tx == boundTx && link.equals(preparedLink),
+                "Receipt must follow exact journal verification");
+            receipt.store(connection, attempt, tx, link, timeoutSeconds);
+            stored = true;
+            if (scenario == Scenario.RECEIPT_STORE_FAULT) {
+                failureInjected = true;
+                throw new SQLException("Injected after receipt insert");
+            }
+        }
+
+        @Override
         public void bound(Attempt attempt, long tx, int timeoutSeconds) {
-            ensure(boundTx == 0 && tx > 0, "Invalid or duplicate journal binding");
+            ensure(boundTx == 0 && tx > 0 && tx == fencedTx, "Invalid or duplicate journal binding");
             ensure(attempt.attemptId().toString().replace("-", "").equalsIgnoreCase(expectedMarker), "Journal attempt mismatch");
             ensure(transactionId == 0, "Journal bound after observed DML");
             if (scenario == Scenario.BOUND_JOURNAL_FAULT) {
@@ -232,6 +269,7 @@ public final class MssqlReassignmentRehearsal {
                     }
                     boolean committing = "commit".equals(method.getName());
                     if (committing) {
+                        ensure(stored, "Receipt was not stored before source commit");
                         beforeCommit = new MssqlReassignmentStatements(real, () -> 10).links(device, true);
                         ensure(preparedLink != null && beforeCommit.equals(List.of(preparedLink)),
                             "Prepared link differs from independent locked readback");

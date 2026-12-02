@@ -71,6 +71,8 @@ app:
       username: ${VZLJOT_REASSIGN_RECOVERY_USER:}
       password: ${VZLJOT_REASSIGN_RECOVERY_PASSWORD:}
       qualification-sha256: ${VZLJOT_REASSIGN_RECOVERY_QUALIFICATION_SHA256:}
+      ledger-database: ${VZLJOT_REASSIGN_RECOVERY_LEDGER_DATABASE:}
+      ledger-epoch: ${VZLJOT_REASSIGN_RECOVERY_LEDGER_EPOCH:}
   inventory:
     production:
       enabled: ${VZLJOT_INVENTORY_ENABLED:false}

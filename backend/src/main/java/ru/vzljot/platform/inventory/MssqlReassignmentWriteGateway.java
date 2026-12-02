@@ -20,13 +20,17 @@ class MssqlReassignmentWriteGateway implements ReassignmentWriteGateway {
     private final ObjectProvider<ReassignmentAttemptEvidence> evidence;
     private final MssqlReassignmentTransaction transaction;
     private final Clock clock;
+    private final boolean atomicReceiptConfigured;
 
     MssqlReassignmentWriteGateway(ReassignmentWriteProperties properties, InventoryProductionProperties inventoryProperties,
             InventoryProductionPermit inventory, VzljotSqlProperties reader, ObjectMapper json,
-            ObjectProvider<ReassignmentAttemptEvidence> evidence, ReassignmentAttemptJournal journal, Clock clock) {
+            ObjectProvider<ReassignmentAttemptEvidence> evidence, ReassignmentAttemptJournal journal,
+            ReassignmentRecoveryProperties recovery, Clock clock) {
         this.permits = new ReassignmentWritePermit(properties, inventoryProperties, inventory, reader, json);
         this.evidence = evidence;
         this.clock = clock;
+        atomicReceiptConfigured = MssqlReassignmentAtomicReceipt.configured(recovery.ledgerDatabase(),
+            recovery.ledgerEpoch(), properties.writerDatabase());
         var connection = new MssqlReassignmentWriteConnection(properties);
         transaction = new MssqlReassignmentTransaction(connection::open, (source, attempt, timeout) -> {
             var installation = attempt.plan().installationId();
@@ -40,10 +44,11 @@ class MssqlReassignmentWriteGateway implements ReassignmentWriteGateway {
                 && inspector(installation, review) != null
                 && MssqlReassignmentSourceQualification.inspect(source, timeout)
                     .matches(properties.writerDatabase(), properties.writerUsername(), review.metadataSha256());
-        }, journal, clock);
+        }, journal, new MssqlReassignmentAtomicReceipt(recovery.ledgerDatabase(), recovery.ledgerEpoch()), clock);
     }
 
     @Override public Optional<String> approvedContract(UUID installationId) {
+        if (!atomicReceiptConfigured) return Optional.empty();
         try {
             var review = permits.authorize(installationId);
             return inspector(installationId, review) == null ? Optional.empty() : Optional.of(review.contractSha256());
