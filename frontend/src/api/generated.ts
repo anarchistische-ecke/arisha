@@ -3662,6 +3662,15 @@ export interface components {
             reviewedAt: string | null;
             /** Format: uuid */
             changeEventId: string | null;
+            publication: components["schemas"]["DeviceReassignmentPublication"] | null;
+        };
+        DeviceReassignmentPublication: {
+            /** @enum {string} */
+            state: "PENDING" | "DIFFERENT" | "PUBLISHED";
+            /** Format: int64 */
+            generation: number | null;
+            /** Format: date-time */
+            observedAt: string | null;
         };
         RecentDeviceReassignmentCommands: {
             items: components["schemas"]["DeviceReassignmentReceipt"][];

@@ -583,6 +583,11 @@ includes an approved plan hash. After a network error, submitting the same
 visible preview reuses its request key with a fresh proof. Staff can reopen
 their recent commands and refresh their status from the device card.
 The inspector updates attachment details when the inventory snapshot refreshes.
+A successful source write also creates a publication record. The owner can
+see whether the FULL snapshot is pending, disagrees with the confirmed
+link, or has published it. Only a capture that started after source
+verification and contains exactly the confirmed link can mark it published.
+The observation, attachment intervals and snapshot pointer commit together.
 
 Administrators open **Проверка переназначений** under integration status.
 `GET /administration/reassignment-command-reviews` lists unresolved attempts.

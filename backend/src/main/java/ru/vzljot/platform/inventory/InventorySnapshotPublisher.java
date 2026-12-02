@@ -26,9 +26,12 @@ public class InventorySnapshotPublisher {
     private final Clock clock;
     private final InventoryPublicationOwnership ownership;
     private final InventoryRefreshAttempts attempts;
+    private final ReassignmentPublications reassignmentPublications;
     InventorySnapshotPublisher(JdbcTemplate jdbc,ObjectMapper json,HistoryWriter history,
-            InventoryRefreshState state,Clock clock,InventoryPublicationOwnership ownership,InventoryRefreshAttempts attempts) {
+            InventoryRefreshState state,Clock clock,InventoryPublicationOwnership ownership,InventoryRefreshAttempts attempts,
+            ReassignmentPublications reassignmentPublications) {
         this.jdbc=jdbc; this.json=json; this.history=history; this.state=state; this.clock=clock; this.ownership=ownership;this.attempts=attempts;
+        this.reassignmentPublications=reassignmentPublications;
     }
     public record Result(long generation,String contentHash,Instant observedAt) {}
     private record Entity(String type,UUID id) {}
@@ -121,6 +124,7 @@ public class InventorySnapshotPublisher {
                 s.name(),date(s.start()),date(s.end()),s.excluded(),hash(s),payload(s),stamp,stamp);
         var events=recordChanges(installation,before,observed,previousSuccess==null?null:previousSuccess.toInstant());
         intervals(installation,snapshot,observed,previousSuccess==null?null:previousSuccess.toInstant(),events);
+        reassignmentPublications.observe(installation,attempt.generation()+1,snapshot.captureStartedAt(),observed);
         // Capture times are deliberately excluded: reordered/unchanged captures have the same content hash.
         var contentHash=hash(List.of(InventorySnapshot.MAPPING,snapshot.schemaFingerprint(),snapshot.addresses(),snapshot.nodes(),
                 snapshot.devices(),snapshot.attachments(),snapshot.schemes()));

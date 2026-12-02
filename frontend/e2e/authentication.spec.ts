@@ -285,7 +285,7 @@ test.describe.serial('real backend authentication', () => {
     const seen: { key: string | undefined; proof: string }[] = []
     const receipt = {
       id: receiptId, deviceId: id, previewSha256, reauthenticatedAt: '2026-12-01T12:00:00Z',
-      confirmedAt: '2026-12-01T12:00:01Z', state: 'PENDING', outcome: null, finishedAt: null, reviewedAt: null, changeEventId: null,
+      confirmedAt: '2026-12-01T12:00:01Z', state: 'PENDING', outcome: null, finishedAt: null, reviewedAt: null, changeEventId: null, publication: null,
     }
     await page.route(`**/api/v1/devices/${id}/reassignment-confirm`, async route => {
       const data = route.request().postDataJSON()
@@ -296,12 +296,19 @@ test.describe.serial('real backend authentication', () => {
       if (seen.length === 1) await route.abort()
       else await route.fulfill({ status: 201, json: receipt })
     })
-    await page.route(`**/api/v1/devices/${id}/reassignment-commands/${receiptId}`, route => route.fulfill({
-      json: { ...receipt, state: 'SUCCEEDED', outcome: 'APPLIED', finishedAt: '2026-12-01T12:00:02Z',
-        changeEventId: 'd34de6a8-a93f-4fb2-be15-0bf35a7d873c' },
-    }))
+    const succeeded = { ...receipt, state: 'SUCCEEDED', outcome: 'APPLIED', finishedAt: '2026-12-01T12:00:02Z',
+      changeEventId: 'd34de6a8-a93f-4fb2-be15-0bf35a7d873c' }
+    let observations = 0
+    await page.route(`**/api/v1/devices/${id}/reassignment-commands/${receiptId}`, route => {
+      observations++
+      return route.fulfill({ json: { ...succeeded, publication: observations === 1
+        ? { state: 'PENDING', generation: null, observedAt: null }
+        : { state: 'DIFFERENT', generation: 4, observedAt: '2026-12-01T12:00:03Z' } } })
+    })
     await page.route(`**/api/v1/devices/${id}/reassignment-commands`, route => route.fulfill({
-      json: { items: [{ ...receipt, state: 'SUCCEEDED', outcome: 'APPLIED', finishedAt: '2026-12-01T12:00:02Z' }] },
+      json: { items: [{ ...succeeded, publication: {
+        state: 'PUBLISHED', generation: 5, observedAt: '2026-12-01T12:00:05Z',
+      } }] },
     }))
     await preview.getByRole('button', { name: 'Сформировать предварительный просмотр' }).click()
     const passwordInput = preview.getByLabel('Текущий пароль')
@@ -318,6 +325,9 @@ test.describe.serial('real backend authentication', () => {
     expect(seen[1].proof).not.toBe(seen[0].proof)
     await preview.getByRole('button', { name: 'Обновить статус' }).click()
     await expect(preview.getByText(/Переназначение проверено во Взлёт/)).toBeVisible()
+    await expect(preview.getByText('Ожидается публикация привязки в реестре.')).toBeVisible()
+    await preview.getByRole('button', { name: 'Обновить статус' }).click()
+    await expect(preview.getByText(/Свежий снимок реестра расходится/)).toBeVisible()
     expect(await (await page.request.get('/api/v1/devices/' + id)).json()).toEqual(before)
     const device = page.getByRole('dialog', { name: 'Карточка прибора' })
     const disclosure = device.getByText('Предпросмотр переназначения', { exact: true })
@@ -326,6 +336,7 @@ test.describe.serial('real backend authentication', () => {
     await disclosure.click()
     await preview.getByText('Мои команды переназначения', { exact: true }).click()
     await expect(preview.getByText(receiptId, { exact: true })).toBeVisible()
+    await expect(preview.getByText(/Подтверждённая привязка опубликована в реестре/)).toBeVisible()
     await expect(preview.getByText(/Переназначение проверено во Взлёт/)).toBeVisible()
   })
 

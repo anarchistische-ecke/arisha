@@ -85,6 +85,11 @@ WHERE EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='publi
   AND table_name='device_reassignment_command' AND column_name='reviewed_at') \gexec
 SELECT 'REVOKE UPDATE, DELETE, TRUNCATE ON public.device_reassignment_command_review FROM vzljot_runtime'
 WHERE to_regclass('public.device_reassignment_command_review') IS NOT NULL \gexec
+SELECT 'REVOKE UPDATE, DELETE, TRUNCATE ON public.device_reassignment_publication FROM vzljot_runtime'
+WHERE to_regclass('public.device_reassignment_publication') IS NOT NULL \gexec
+SELECT 'GRANT UPDATE (state, snapshot_generation, capture_started_at, observed_at)
+ON public.device_reassignment_publication TO vzljot_runtime'
+WHERE to_regclass('public.device_reassignment_publication') IS NOT NULL \gexec
 -- Runtime must never rewrite migration history.
 SELECT 'REVOKE ALL ON public.flyway_schema_history FROM vzljot_runtime'
 WHERE to_regclass('public.flyway_schema_history') IS NOT NULL \gexec

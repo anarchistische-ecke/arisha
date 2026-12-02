@@ -164,6 +164,8 @@ class ReassignmentCommandIntegrationTest {
         });
         worker.runOnce();
         var completed = mvc.perform(get(location).with(owner)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.publication.state").value("PENDING"))
+            .andExpect(jsonPath("$.publication.generation").doesNotExist())
             .andExpect(jsonPath("$.state").value("SUCCEEDED")).andExpect(jsonPath("$.outcome").value("APPLIED"))
             .andExpect(jsonPath("$.finishedAt").isString()).andExpect(jsonPath("$.changeEventId").isString())
             .andReturn().getResponse();
@@ -233,6 +235,7 @@ class ReassignmentCommandIntegrationTest {
         verify(authority, times(1)).applyAndVerify(any());
         mvc.perform(get(next.getHeader("Location")).with(other)).andExpect(status().isOk())
             .andExpect(jsonPath("$.state").value("FAILED")).andExpect(jsonPath("$.outcome").value("REVIEWED_NOT_APPLIED"))
+            .andExpect(jsonPath("$.publication").doesNotExist())
             .andExpect(jsonPath("$.reviewedAt").isString()).andExpect(jsonPath("$.changeEventId").doesNotExist());
         mvc.perform(get(REVIEW_PATH).with(admin)).andExpect(status().isOk())
             .andExpect(jsonPath("$[?(@.commandId=='" + commandId + "')]").isEmpty());
@@ -296,7 +299,8 @@ class ReassignmentCommandIntegrationTest {
         String event = json.readTree(resolved.getContentAsByteArray()).path("changeEventId").asText();
         mvc.perform(get(confirmed.getHeader("Location")).with(owner)).andExpect(status().isOk())
             .andExpect(jsonPath("$.state").value("SUCCEEDED")).andExpect(jsonPath("$.reviewedAt").isString())
-            .andExpect(jsonPath("$.changeEventId").value(event));
+            .andExpect(jsonPath("$.changeEventId").value(event))
+            .andExpect(jsonPath("$.publication.state").value("PENDING"));
         assertThat(jdbc.queryForObject("""
             SELECT count(*) FROM change_event WHERE id=?::uuid AND event_type='DEVICE_REASSIGNED'
               AND entity_id=? AND precision='OBSERVATION_ONLY' AND observed_after IS NOT NULL

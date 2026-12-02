@@ -19,7 +19,8 @@ def main(container):
 
     subprocess.run(['docker', 'exec', container, 'createdb', '-U', 'vzljot_verify', DATABASE], check=True)
     sql('''
-        CREATE TABLE public.change_event (id uuid PRIMARY KEY);
+        CREATE TABLE public.change_event (id uuid PRIMARY KEY,entity_type text,entity_id uuid,event_type text,
+            source text,observed_at timestamptz,after_values jsonb);
         CREATE TABLE public.outbox_event (id integer PRIMARY KEY, published_at timestamptz);
         CREATE TABLE public.flyway_schema_history (id integer PRIMARY KEY);
         INSERT INTO public.change_event VALUES ('00000000-0000-0000-0000-000000000001');
@@ -40,7 +41,8 @@ def main(container):
         CREATE TABLE public.sheet_shadow_resolution (id integer PRIMARY KEY);
         CREATE TABLE public.sheet_shadow_detected_resolution (id integer PRIMARY KEY);
         CREATE TABLE public.app_user (id uuid PRIMARY KEY);
-        CREATE TABLE public.vz_device_ref (id uuid PRIMARY KEY);
+        CREATE TABLE public.vz_device_ref (id uuid PRIMARY KEY,installation_id uuid,external_device_id integer);
+        CREATE TABLE public.vzljot_installation (id uuid PRIMARY KEY);
         INSERT INTO public.app_user VALUES ('00000000-0000-0000-0000-000000000001');
         CREATE FUNCTION public.reject_change_event_mutation()
         RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'Immutable'; END; $$;
@@ -52,7 +54,7 @@ def main(container):
                  'V32__bulk_verification_confirmations.sql', 'V33__bulk_verification_commands.sql',
                  'V34__bulk_verification_command_reviews.sql',
                  'V35__device_reassignment_commands.sql', 'V36__device_reassignment_lifecycle.sql',
-                 'V37__device_reassignment_command_reviews.sql'):
+                 'V37__device_reassignment_command_reviews.sql', 'V38__device_reassignment_publications.sql'):
         sql((migrations / name).read_text(), 'vzljot_migrator')
     sql((ROOT / 'deploy/sql/postgres-roles.sql').read_text())
     for table in ('uute_baseline_import', 'uute_baseline_import_row', 'uute_operational_command',
@@ -154,12 +156,17 @@ def main(container):
         'UPDATE public.device_reassignment_command_review SET reason=reason WHERE false',
         'DELETE FROM public.device_reassignment_command_review WHERE false',
         'TRUNCATE public.device_reassignment_command_review',
+        'UPDATE public.device_reassignment_publication SET source_link_id=source_link_id WHERE false',
+        'DELETE FROM public.device_reassignment_publication WHERE false',
+        'TRUNCATE public.device_reassignment_publication',
     ):
         sql(statement, 'vzljot_runtime', expected=False)
     sql('UPDATE public.bulk_verification_command SET state=state,reviewed_at=reviewed_at WHERE false', 'vzljot_runtime')
     sql('UPDATE public.device_reassignment_command SET state=state,attempt_id=attempt_id,'
         'started_at=started_at,lease_until=lease_until,finished_at=finished_at,outcome=outcome,'
         'evidence_sha256=evidence_sha256,change_event_id=change_event_id,reviewed_at=reviewed_at WHERE false', 'vzljot_runtime')
+    sql('UPDATE public.device_reassignment_publication SET state=state,snapshot_generation=snapshot_generation,'
+        'capture_started_at=capture_started_at,observed_at=observed_at WHERE false', 'vzljot_runtime')
     sql('UPDATE public.report_run SET state=state WHERE false', 'vzljot_runtime')
     sql('UPDATE public.report_run_artifact SET expired_at=now() WHERE false', 'vzljot_runtime')
     print('Runtime can append audit rows and maintain outbox; audit mutation and schema operations denied.')

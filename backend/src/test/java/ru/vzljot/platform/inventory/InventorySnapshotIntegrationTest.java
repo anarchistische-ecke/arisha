@@ -2,6 +2,7 @@ package ru.vzljot.platform.inventory;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
+import java.sql.Timestamp;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -132,6 +133,99 @@ class InventorySnapshotIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT last_error FROM inventory_snapshot_state WHERE installation_id=?",String.class,installation)).isEqualTo("INVENTORY_REFRESH_FAILED");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM vz_node_equip_ref WHERE installation_id=?",Integer.class,installation)).isEqualTo(1);
     }
+    @Test void reassignmentPublicationRequiresAFreshExactCaptureAndRollsBackWithTheSnapshot() {
+        refresh(1,"Device");
+        now=now.plusSeconds(1);
+        var olderCapture=state.begin(installation);
+        var captureStartedAt=now;
+        now=now.plusSeconds(1);
+        var command=verifiedReassignment(2);
+        now=now.plusSeconds(1);
+        var matching=source(2,"Device");
+        publisher.publish(olderCapture,new InventorySnapshot(captureStartedAt,now,matching.schemaFingerprint(),
+            matching.addresses(),matching.nodes(),matching.devices(),matching.attachments(),matching.schemes()));
+        assertThat(publication(command).get("state")).isEqualTo("PENDING");
+
+        now=now.plusSeconds(10);
+        var disagreement=service.refreshFixture(installation,()->{
+            var snapshot=source(2,"Device");
+            return new InventorySnapshot(now,now,snapshot.schemaFingerprint(),snapshot.addresses(),snapshot.nodes(),
+                snapshot.devices(),List.of(new InventorySnapshot.Attachment(2,1,1),
+                    new InventorySnapshot.Attachment(3,2,1)),snapshot.schemes());
+        });
+        var mismatch=publication(command);
+        assertThat(mismatch.get("state")).isEqualTo("DIFFERENT");
+        assertThat(mismatch.get("snapshot_generation")).isEqualTo(disagreement.generation());
+
+        jdbc.execute("CREATE FUNCTION reject_reassignment_snapshot() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'fixture failure'; END $$");
+        jdbc.execute("CREATE TRIGGER reject_reassignment_snapshot BEFORE UPDATE OF generation ON inventory_snapshot_state "
+            + "FOR EACH ROW EXECUTE FUNCTION reject_reassignment_snapshot()");
+        try {
+            assertThatThrownBy(()->refresh(2,"Device")).isInstanceOfSatisfying(ApiException.class,
+                error->assertThat(error.code()).isEqualTo("INVENTORY_REFRESH_FAILED"));
+        } finally {
+            jdbc.execute("DROP TRIGGER reject_reassignment_snapshot ON inventory_snapshot_state");
+            jdbc.execute("DROP FUNCTION reject_reassignment_snapshot()");
+        }
+        assertThat(generation()).isEqualTo(disagreement.generation());
+        assertThat(publication(command)).isEqualTo(mismatch);
+        assertThat(jdbc.queryForList("""
+            SELECT source_node_equip_id FROM device_attachment_interval WHERE valid_to IS NULL ORDER BY source_node_equip_id
+            """,Integer.class)).containsExactly(2,3);
+
+        now=now.plusSeconds(15);
+        var published=refresh(2,"Device");
+        var evidence=publication(command);
+        assertThat(evidence.get("state")).isEqualTo("PUBLISHED");
+        assertThat(evidence.get("snapshot_generation")).isEqualTo(published.generation());
+        assertThat(evidence.get("observed_at")).isEqualTo(Timestamp.from(published.observedAt()));
+        assertThat(jdbc.queryForList("SELECT source_node_equip_id FROM device_attachment_interval WHERE valid_to IS NULL",Integer.class))
+            .containsExactly(2);
+        refresh(4,"Device");
+        assertThat(publication(command)).isEqualTo(evidence);
+    }
+
+    private UUID verifiedReassignment(int link) {
+        var command=UUID.randomUUID();
+        var owner=UUID.randomUUID();
+        var event=UUID.randomUUID();
+        var device=InventorySnapshotPublisher.id(installation,"device",1);
+        var verified=Timestamp.from(now);
+        var confirmed=Timestamp.from(now.minusSeconds(3));
+        jdbc.update("""
+            INSERT INTO app_user(id,username,display_name,password_hash,password_changed_at,created_at,updated_at)
+            VALUES (?,?,?,?,?,?,?)
+            """,owner,owner.toString(),"Publication fixture","unused test hash",confirmed,confirmed,confirmed);
+        jdbc.update("""
+            INSERT INTO device_reassignment_command
+                (id,owner_id,device_id,request_key,request_sha256,plan_sha256,contract_sha256,plan_json,reauthenticated_at,confirmed_at)
+            VALUES (?,?,?,'publication-fixture',repeat('a',64),repeat('b',64),repeat('c',64),'{"version":1}',?,?)
+            """,command,owner,device,confirmed,confirmed);
+        jdbc.update("""
+            UPDATE device_reassignment_command SET state='EXECUTING',attempt_id=?,started_at=?,lease_until=? WHERE id=?
+            """,UUID.randomUUID(),confirmed,Timestamp.from(now.plusSeconds(30)),command);
+        jdbc.update("""
+            INSERT INTO change_event(id,entity_type,entity_id,event_type,source,actor_user_id,occurred_at,precision,observed_at)
+            VALUES (?,'DEVICE',?,'DEVICE_REASSIGNED','APPLICATION',?,?,'EXACT',?)
+            """,event,device,owner,verified,verified);
+        jdbc.update("""
+            UPDATE device_reassignment_command SET state='SUCCEEDED',outcome='APPLIED',finished_at=?,
+                evidence_sha256=repeat('d',64),change_event_id=? WHERE id=?
+            """,verified,event,command);
+        jdbc.update("""
+            INSERT INTO device_reassignment_publication
+                (command_id,change_event_id,installation_id,source_device_id,source_node_id,source_link_id,verified_at)
+            VALUES (?,?,?,1,1,?,?)
+            """,command,event,installation,link,verified);
+        return command;
+    }
+
+    private Map<String,Object> publication(UUID command) {
+        return jdbc.queryForMap("""
+            SELECT state,snapshot_generation,observed_at FROM device_reassignment_publication WHERE command_id=?
+            """,command);
+    }
+
     @Test void sourceFailureRetainsLastGoodSnapshotAndRecoversWithoutDuplicateEvents() {
         var first=refresh(1,"Original");int events=count("change_event");
         assertThatThrownBy(()->service.refreshFixture(installation,()->{throw new IllegalStateException("private source value");}))

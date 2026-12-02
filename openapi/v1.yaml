@@ -4659,7 +4659,7 @@ components:
         changeEventId: { type: [string, 'null'], format: uuid }
     DeviceReassignmentReceipt:
       type: object
-      required: [id, deviceId, previewSha256, reauthenticatedAt, confirmedAt, state, outcome, finishedAt, reviewedAt, changeEventId]
+      required: [id, deviceId, previewSha256, reauthenticatedAt, confirmedAt, state, outcome, finishedAt, reviewedAt, changeEventId, publication]
       properties:
         id: { type: string, format: uuid }
         deviceId: { type: string, format: uuid }
@@ -4673,6 +4673,17 @@ components:
         finishedAt: { type: [string, 'null'], format: date-time }
         reviewedAt: { type: [string, 'null'], format: date-time }
         changeEventId: { type: [string, 'null'], format: uuid }
+        publication:
+          oneOf:
+            - $ref: '#/components/schemas/DeviceReassignmentPublication'
+            - type: 'null'
+    DeviceReassignmentPublication:
+      type: object
+      required: [state, generation, observedAt]
+      properties:
+        state: { type: string, enum: [PENDING, DIFFERENT, PUBLISHED] }
+        generation: { type: [integer, 'null'], format: int64 }
+        observedAt: { type: [string, 'null'], format: date-time }
     RecentDeviceReassignmentCommands:
       type: object
       required: [items]

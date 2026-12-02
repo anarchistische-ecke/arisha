@@ -19,10 +19,12 @@ import tools.jackson.databind.ObjectMapper;
 class ReassignmentCommandEvidence {
     private final ObjectMapper json;
     private final HistoryWriter history;
+    private final ReassignmentPublications publications;
 
-    ReassignmentCommandEvidence(ObjectMapper json, HistoryWriter history) {
+    ReassignmentCommandEvidence(ObjectMapper json, HistoryWriter history, ReassignmentPublications publications) {
         this.json = json;
         this.history = history;
+        this.publications = publications;
     }
 
     CommandPlan plan(Claim claim) {
@@ -66,10 +68,12 @@ class ReassignmentCommandEvidence {
         metadata.put("sourceEvidenceSha256", hash);
         if (reviewer != null) metadata.put("reviewerId", reviewer);
 
-        return history.record(new HistoryWriter.Change("DEVICE", claim.device(), "DEVICE_REASSIGNED",
+        var event = history.record(new HistoryWriter.Change("DEVICE", claim.device(), "DEVICE_REASSIGNED",
             "APPLICATION", claim.owner(), now, reviewer == null ? "EXACT" : "OBSERVATION_ONLY",
             reviewer == null ? null : claim.startedAt(), now, attachmentState(plan.currentLinks()), attachmentState(links), metadata,
             Map.of("commandId", claim.id())));
+        publications.enqueue(claim.id(), event, plan, links.getFirst(), now);
+        return event;
     }
 
     private static Map<String, ?> attachmentState(List<ExpectedLink> links) {

@@ -33,9 +33,12 @@ class ReassignmentCommands {
             c.reviewed_at,COALESCE(r.change_event_id,c.change_event_id) AS change_event_id,
             CASE r.disposition WHEN 'APPLIED' THEN 'SUCCEEDED' WHEN 'NOT_APPLIED' THEN 'FAILED' ELSE c.state END AS state,
             CASE r.disposition WHEN 'APPLIED' THEN 'APPLIED' WHEN 'NOT_APPLIED' THEN 'REVIEWED_NOT_APPLIED'
-                ELSE c.outcome END AS outcome
+                ELSE c.outcome END AS outcome,
+            p.state AS publication_state,p.snapshot_generation,p.observed_at AS publication_observed_at
         FROM device_reassignment_command c
         LEFT JOIN device_reassignment_command_review r ON r.command_id=c.id AND r.reviewed_at=c.reviewed_at
+        LEFT JOIN device_reassignment_publication p ON p.command_id=c.id
+            AND p.change_event_id=COALESCE(r.change_event_id,c.change_event_id)
         """;
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
@@ -110,7 +113,7 @@ class ReassignmentCommands {
 
         var now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         var approved = proofs.consume(actor, "device.reassign:" + input.previewSha256(), input.reauthenticationProof(), now);
-        var receipt = new Receipt(UUID.randomUUID(), deviceId, input.previewSha256(), approved, now, "PENDING", null, null, null, null);
+        var receipt = new Receipt(UUID.randomUUID(), deviceId, input.previewSha256(), approved, now, "PENDING", null, null, null, null, null);
         int inserted = jdbc.update("""
             INSERT INTO device_reassignment_command
                 (id,owner_id,device_id,request_key,request_sha256,plan_sha256,contract_sha256,plan_json,
@@ -154,11 +157,15 @@ class ReassignmentCommands {
     private static Stored stored(ResultSet rs, int row) throws SQLException {
         var finished = rs.getTimestamp("finished_at");
         var reviewed = rs.getTimestamp("reviewed_at");
+        var publicationState = rs.getString("publication_state");
+        var publicationTime = rs.getTimestamp("publication_observed_at");
+        var publication = publicationState == null ? null : new Publication(publicationState,
+            rs.getObject("snapshot_generation", Long.class), publicationTime == null ? null : publicationTime.toInstant());
         return new Stored(rs.getString("request_sha256"), new Receipt(rs.getObject("id", UUID.class),
             rs.getObject("device_id", UUID.class), rs.getString("plan_sha256"), rs.getTimestamp("reauthenticated_at").toInstant(),
             rs.getTimestamp("confirmed_at").toInstant(), rs.getString("state"), rs.getString("outcome"),
             finished == null ? null : finished.toInstant(), reviewed == null ? null : reviewed.toInstant(),
-            rs.getObject("change_event_id", UUID.class)));
+            rs.getObject("change_event_id", UUID.class), publication));
     }
 
     private static ApiException disabled() {
@@ -174,7 +181,10 @@ class ReassignmentCommands {
     record Request(UUID destinationId, Instant effectiveAt, String reason, String previewSha256, String reauthenticationProof) {}
     @JsonInclude(JsonInclude.Include.ALWAYS)
     record Receipt(UUID id, UUID deviceId, String previewSha256, Instant reauthenticatedAt, Instant confirmedAt,
-                   String state, String outcome, Instant finishedAt, Instant reviewedAt, UUID changeEventId) {}
+                   String state, String outcome, Instant finishedAt, Instant reviewedAt, UUID changeEventId,
+                   Publication publication) {}
+    @JsonInclude(JsonInclude.Include.ALWAYS)
+    record Publication(String state, Long generation, Instant observedAt) {}
     record Recent(List<Receipt> items) {}
     private record Stored(String requestHash, Receipt receipt) {}
 }

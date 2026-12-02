@@ -14,9 +14,15 @@ type Props = {
 const stateText: Record<Receipt['state'], string> = {
   PENDING: 'Команда поставлена в очередь.',
   EXECUTING: 'Команда выполняется.',
-  SUCCEEDED: 'Переназначение проверено во Взлёт. Привязки в реестре обновляются по снимку.',
+  SUCCEEDED: 'Переназначение проверено во Взлёт.',
   FAILED: 'Команда завершилась без переназначения. Сформируйте новый предпросмотр.',
   NEEDS_REVIEW: 'Результат требует проверки администратором.',
+}
+
+const publicationText: Record<NonNullable<Receipt['publication']>['state'], string> = {
+  PENDING: 'Ожидается публикация привязки в реестре.',
+  DIFFERENT: 'Свежий снимок реестра расходится с подтверждённой привязкой.',
+  PUBLISHED: 'Подтверждённая привязка опубликована в реестре.',
 }
 
 function problemDetail(error: unknown, fallback: string) {
@@ -89,7 +95,8 @@ export default function DeviceReassignmentConfirmation({ preview, previewSha256,
   return <>
     {receipt ? <>
       <ReassignmentReceiptDetails receipt={receipt} announce />
-      {(receipt.state === 'PENDING' || receipt.state === 'EXECUTING' || receipt.state === 'NEEDS_REVIEW') &&
+      {(receipt.state === 'PENDING' || receipt.state === 'EXECUTING' || receipt.state === 'NEEDS_REVIEW' ||
+        (receipt.publication && receipt.publication.state !== 'PUBLISHED')) &&
         <button type="button" className="secondary" disabled={busy} onClick={() => refresh(receipt.id)}>
           Обновить статус
         </button>}
@@ -114,6 +121,10 @@ export default function DeviceReassignmentConfirmation({ preview, previewSha256,
 export function ReassignmentReceiptDetails({ receipt, announce = false }: { receipt: Receipt; announce?: boolean }) {
   return <>
     <p role={announce ? 'status' : undefined}>{stateText[receipt.state]}</p>
+    {receipt.publication && <p role={announce ? 'status' : undefined}>
+      {publicationText[receipt.publication.state]}
+      {receipt.publication.observedAt && <> {healthTime(receipt.publication.observedAt)}.</>}
+    </p>}
     <dl>
       <div><dt>Команда</dt><dd>{receipt.id}</dd></div>
       <div><dt>Подтверждено</dt><dd>{healthTime(receipt.confirmedAt)}</dd></div>
