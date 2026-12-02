@@ -197,19 +197,23 @@ Set `VZLJOT_REASSIGN_RECOVERY_INSTALLATION_ID`,
 `VZLJOT_REASSIGN_RECOVERY_QUALIFICATION_SHA256`,
 `VZLJOT_REASSIGN_RECOVERY_LEDGER_DATABASE` and
 `VZLJOT_REASSIGN_RECOVERY_LEDGER_EPOCH` from the installed qualification.
+Also set `VZLJOT_REASSIGN_RECOVERY_SOURCE_FORK` and
+`VZLJOT_REASSIGN_RECOVERY_LEDGER_FORK` to the reviewed recovery fork UUIDs.
 The recovery login is separate from the inventory and
 writer logins. It uses the writer's pinned SQL host, port, database and
 TLS trust store. The write permit's `recoveryEvidenceSha256` is the
 lowercase SHA-256 of the UTF-8 fields below, joined by a single `|`
 without a trailing newline.
 
-1. The literal `ARISHA-REASSIGNMENT-READER-2`.
+1. The literal `ARISHA-REASSIGNMENT-READER-3`.
 2. The canonical installation UUID.
 3. The writer identity SHA-256 from the write permit.
 4. The exact recovery login.
 5. The installed recovery qualification SHA-256.
 6. The exact Arisha receipt database name.
 7. The canonical receipt epoch UUID.
+8. The canonical source recovery fork UUID.
+9. The canonical ledger recovery fork UUID.
 
 Before enabling production writes, qualify retention across engine
 restarts and failover, reader grants and query latency against the
@@ -310,3 +314,24 @@ GUIDs without granting the recovery login direct database visibility.
 Evidence and runnable probes are under
 `artifacts/verification/arisha-receipt-restore-lineage-20261202T231437Z/`
 and `artifacts/verification/arisha-receipt-fork-permission-20261202T231703Z/`.
+
+Install `tools/discovery/dba/reassignment_lineage.sql` in master with the
+exact source and ledger database names. Sign it using a certificate whose
+login has `VIEW ANY DATABASE`. Map the writer and recovery logins to
+users in master and grant those users `EXECUTE` on
+`dbo.AssertArishaReassignmentLineage`. The procedure checks both approved
+forks and requires both databases to be online and writable with delayed
+durability disabled. The writer checks it before binding the attempt and
+again before storing the receipt. Recovery checks it before evidence
+queries and while the source readback locks are held. If a database is
+restored or the fork changes after failover, the previous approval
+requires requalification before new writes or automated evidence checks.
+
+The signed guard refused an older ledger restore and forced delayed
+durability independently on either database. The restricted JDBC writer
+rehearsal confirmed that either fork mismatch stopped the attempt before
+the PostgreSQL binding or attachment mutation. Matching forks also passed
+the independent TLS reader check. Evidence is at
+`artifacts/verification/arisha-lineage-guard-restore-20261202T232537Z/evidence.json`,
+`artifacts/verification/arisha-reassignment-jdbc-lineage-20261202T232537Z/evidence.json`
+and `artifacts/verification/arisha-reassignment-lineage-tls-20261202T232555Z/evidence.json`.

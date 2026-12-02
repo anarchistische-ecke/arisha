@@ -724,6 +724,22 @@ no skipped database suites, PostgreSQL runtime-role checks, 233 discovery
 tests, 379 operator tests, 53 Sheet-tool tests, 161 frontend tests and
 28 Chromium workflows.
 
+Source `76f0c4c` binds both recovery fork UUIDs to the reassignment
+approval. The signed guard requires the exact source and ledger database
+names, matching recovery forks, writable online databases and disabled
+delayed durability. The disposable restore was refused by the guard.
+The JDBC writer passed 20 scenarios including refusal of each changed
+fork before binding or write. The matching TLS reader still resolved
+the expected commit and rollback. Evidence is at
+`artifacts/verification/arisha-lineage-guard-restore-20261202T232537Z/evidence.json`,
+`artifacts/verification/arisha-reassignment-jdbc-lineage-20261202T232537Z/evidence.json`
+and `artifacts/verification/arisha-reassignment-lineage-tls-20261202T232555Z/evidence.json`.
+Gate `20261202T232641Z-bigwork-verify-6239fc15d81a` passed 536 backend
+tests with no skipped database suites, PostgreSQL runtime-role checks,
+233 discovery tests, 379 operator tests, 53 Sheet-tool tests,
+161 frontend tests and 28 Chromium workflows. The installed topology,
+failover continuity, recovery procedure and approval remain open.
+
 The Reports workspace now previews the next three TGK01 schedule dates
 and previous complete reporting months. The API restricts access to
 staff with scheduling permission and applies the selected time zone.
