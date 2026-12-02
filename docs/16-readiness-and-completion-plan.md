@@ -583,6 +583,18 @@ Production reassignment remains disabled. Installed source identity, schema
 and grants, installed attempt-specific recovery evidence and operational
 acceptance still require qualification.
 
+The disposable SQL Server 2022 recovery probe correlated Extended Events
+with the transaction ID, session marker, database and restricted writer.
+Five scenarios distinguished an outer commit from an explicit rollback,
+disconnect rollback, savepoint rollback followed by commit, and nested
+commit followed by disconnect. A separate connection verified exactly the
+two committed synthetic rows. All 195 discovery tests passed, including
+15 tests for terminal-event correlation. Evidence is at
+`artifacts/verification/arisha-reassignment-recovery-xe-20261202T182004Z/evidence.json`.
+The next qualification is to bind the marker to the reassignment JDBC
+attempt and verify the installed reader's access, crash and failover
+behavior, retention and exact link readback.
+
 The Reports workspace now previews the next three TGK01 schedule dates
 and previous complete reporting months. The API restricts access to
 staff with scheduling permission and applies the selected time zone.

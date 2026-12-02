@@ -121,3 +121,34 @@ configured trust store. The gateway exposes a contract when one installed
 attempt-evidence provider supports the permit's recovery evidence. The
 application package still needs an installed evidence provider and approved
 source evidence before confirmation can be enabled.
+
+## Transaction outcome capture rehearsal
+
+Run the probe on an isolated copy of the retained SQL Server instance.
+The probe creates a separate synthetic database on the copy.
+
+```sh
+python3 tools/discovery/run_reassignment_recovery_rehearsal.py \
+  artifacts/verification/vzljot-reassignment-recovery-xe-new
+```
+
+The SQL Server 2022 engine (16.0.4195.2) captured
+`sqlserver.sql_transaction` events in an Extended Events file while Common
+Criteria Compliance was disabled. The probe writer could insert synthetic
+rows and lacked `VIEW SERVER PERFORMANCE STATE`. An administrator collected
+the file and matched each terminal event on `CURRENT_TRANSACTION_ID()`,
+the session's 16-byte `CONTEXT_INFO` marker, database ID and writer principal.
+The file contained a distinct outer commit, explicit rollback and rollback
+on client disconnect. A savepoint rollback followed by outer commit still
+reported a commit. A nested commit followed by disconnect reported only the
+outer rollback. A separate connection found exactly the two committed rows,
+and the capture reported zero dropped events and buffers.
+
+Evidence is retained in
+`artifacts/verification/arisha-reassignment-recovery-xe-20261202T182004Z/evidence.json`.
+Missing, duplicate, or conflicting terminal events leave the disposition
+unknown. An installed provider still needs to bind the marker to the exact
+JDBC attempt before vendor mutation, qualify event retention across engine
+restarts and failover, and retrieve evidence through a separately managed
+reader that exposes only the required records. Review of a committed
+attachment change still requires the exact committed link readback.
