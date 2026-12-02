@@ -236,3 +236,34 @@ unless authoritative attempt evidence is recovered. This fixture covers
 a single instance and the deliberately buffered configuration.
 Evidence is at
 `artifacts/verification/arisha-reassignment-restart-20261202T191752Z/evidence.json`.
+
+### Atomic receipt rehearsal
+
+```sh
+python3 tools/discovery/run_reassignment_atomic_receipt.py \
+  artifacts/verification/vzljot-reassignment-atomic-receipt-new
+```
+
+The disposable SQL Server fixture uses one synthetic attachment database
+and a separate receipt database. A restricted writer locks the attempt
+UUID with a transaction-owned application lock in the receipt database.
+The same transaction inserts the destination attachment, deletes the
+superseded attachment and inserts the exact replacement link ID in the
+receipt database. The procedure refuses an insert without the attempt lock.
+A separate reader returns in-flight if it cannot acquire that same lock.
+Once it acquires the lock, it reads the committed receipt if one exists.
+
+After a hard stop and restart, both the committed replacement and its
+receipt survived. The interrupted attempt had logged writes in both
+databases, and recovery rolled back both. Explicit rollback also
+preserved the original attachment. The writer could not directly read
+the receipt table and the reader could not directly write it. Evidence is at
+`artifacts/verification/arisha-reassignment-atomic-receipt-20261202T192316Z/evidence.json`.
+
+To use receipt absence as evidence in Arisha, the writer must acquire
+the source attempt lock before persisting the PostgreSQL binding, and the
+active lease must prevent reuse of a settled attempt. The installed
+approval must bind both databases. Recovery must establish their continuity
+across restore and failover before using absence to resolve a command.
+Verify the installed availability group requirements for cross-database
+transactions. [SQL Server availability group transaction documentation](https://learn.microsoft.com/en-us/sql/database-engine/availability-groups/windows/transactions-always-on-availability-and-database-mirroring)

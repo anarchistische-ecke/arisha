@@ -669,6 +669,23 @@ reserved for review. Installed qualification must demonstrate how an
 operator can recover attempt-specific evidence after capture loss,
 including crash and failover, before enabling production reassignment.
 
+A disposable SQL Server 2022 test verified an atomic receipt in a separate
+Arisha-owned database on the same instance. The attachment replacement and
+receipt committed together. An explicit rollback preserved the previous
+attachment and left no receipt. During another attempt the reader reported
+the transaction as in flight. The engine hard-stop rolled back the
+replacement and receipt together, and the original attachment survived.
+The reader account was denied receipt writes, the writer account was
+denied direct receipt reads and an unfenced receipt write was refused.
+All 233 discovery tests passed. Evidence is at
+`artifacts/verification/arisha-reassignment-atomic-receipt-20261202T192316Z/evidence.json`.
+
+The atomic receipt is a candidate for resolving capture loss. The
+application still needs to bind it to the PostgreSQL lease and installed
+source contract. Production qualification must cover the dedicated
+database's backup and restore, continuity across failover and the
+permissions required by the installed SQL Server topology.
+
 The Reports workspace now previews the next three TGK01 schedule dates
 and previous complete reporting months. The API restricts access to
 staff with scheduling permission and applies the selected time zone.
