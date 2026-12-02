@@ -211,3 +211,28 @@ Before enabling production writes, qualify retention across engine
 restarts and failover, reader grants and query latency against the
 installed source, exact attachment readback and trigger behavior when
 the writer sets the session marker.
+
+### Hard-stop recovery rehearsal
+
+```sh
+python3 tools/discovery/run_reassignment_recovery_restart.py \
+  artifacts/verification/vzljot-reassignment-restart-new
+```
+
+The runner starts a network-isolated SQL Server 2022 container with an
+empty database and synthetic attachments. It flushes one commit and one
+rollback to the event file, commits another insert with capture still
+buffered, and verifies a fourth transaction has logged an insert and
+remains active. It hard-stops the container, confirms exit status 137,
+restarts it and calls the same certificate-signed procedure again. The
+capture uses `STARTUP_STATE=ON`, `NO_EVENT_LOSS`, and infinite dispatch
+latency to reproduce the buffer-loss window.
+
+The signed reader returned identical digests for the two flushed
+outcomes. The committed but unflushed row survived without a matching
+event. The interrupted row disappeared during database recovery and
+its terminal event was also absent. Keep these attempts in review
+unless authoritative attempt evidence is recovered. This fixture covers
+a single instance and the deliberately buffered configuration.
+Evidence is at
+`artifacts/verification/arisha-reassignment-restart-20261202T191752Z/evidence.json`.

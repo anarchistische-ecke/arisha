@@ -656,6 +656,19 @@ tests, 379 operator tests, 53 Sheet-tool tests, 161 frontend tests and
 reviewed installed reader and capture settings, retention across
 restart and failover, installed source acceptance and exact readback.
 
+A disposable SQL Server 2022 hard-stop rehearsal verified the signed
+reader after restart. Capture restarted automatically and both flushed
+terminal records retained their exact digests. A committed row whose
+capture had been left in memory survived without a matching event.
+The interrupted insert was rolled back and had no terminal event.
+This run deliberately used infinite dispatch latency to exercise the
+buffer-loss window under `NO_EVENT_LOSS`. Evidence is at
+`artifacts/verification/arisha-reassignment-restart-20261202T191752Z/evidence.json`.
+All 221 discovery tests passed. A missing event leaves the command
+reserved for review. Installed qualification must demonstrate how an
+operator can recover attempt-specific evidence after capture loss,
+including crash and failover, before enabling production reassignment.
+
 The Reports workspace now previews the next three TGK01 schedule dates
 and previous complete reporting months. The API restricts access to
 staff with scheduling permission and applies the selected time zone.

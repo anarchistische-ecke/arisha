@@ -10,8 +10,9 @@ def _query(clone, statement):
     return sql(clone, 'master', SESSION_OPTIONS + statement)
 
 
-def start_capture(clone, database_id, principal, output):
+def start_capture(clone, database_id, principal, output, *, restart_probe=False):
     principal_literal = principal.replace("'", "''")
+    settings = 'INFINITE, STARTUP_STATE=ON' if restart_probe else '1 SECONDS'
     require(_query(clone, f"""
 CREATE EVENT SESSION [arisha_recovery_probe] ON SERVER
  ADD EVENT sqlserver.sql_transaction(
@@ -19,7 +20,7 @@ CREATE EVENT SESSION [arisha_recovery_probe] ON SERVER
   WHERE ([sqlserver].[database_id]=({int(database_id)}) AND [transaction_type]=(1)
          AND [sqlserver].[server_principal_name]=N'{principal_literal}'))
  ADD TARGET package0.event_file(SET filename=N'{EVENT_FILE}.xel', max_file_size=(5), max_rollover_files=(2))
- WITH (MAX_DISPATCH_LATENCY=1 SECONDS, EVENT_RETENTION_MODE=NO_EVENT_LOSS);
+ WITH (MAX_DISPATCH_LATENCY={settings}, EVENT_RETENTION_MODE=NO_EVENT_LOSS);
 ALTER EVENT SESSION [arisha_recovery_probe] ON SERVER STATE=START;
 """), 'Cannot start transaction capture', output/'capture.log')
 
