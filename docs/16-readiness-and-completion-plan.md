@@ -548,6 +548,22 @@ and zero skips, PostgreSQL runtime-role checks, 180 discovery tests,
 379 operator tests, 53 Sheet reader and reconciliation tests,
 161 frontend tests and 28 Chromium workflows.
 
+The JDBC candidate now checks the SQL Server database and original login,
+the dedicated account's required and extra grants, and a digest of the
+attachment-related schema and trigger definitions. It checks the contract
+on the write connection before access to device rows and again after
+locking the plan. The retained SQL Server restore accepted the restricted
+identity and refused a missing grant, an extra column write grant and a
+changed trigger. The same qualifier guarded all nine transaction cases.
+The restore contained seven vendor procedure grants through the public role.
+The disposable setup denied their use by the writer without modifying other
+principals. Evidence is at `artifacts/verification/arisha-reassignment-qualification-20261202T121722Z/evidence.json`.
+
+Source `83c736d` passed Java 21 gate `20261202T121820Z-bigwork-verify-98916a6db1fc` with 515 backend tests
+and zero skips, PostgreSQL runtime-role checks, 180 discovery tests,
+379 operator tests, 53 Sheet reader and reconciliation tests,
+161 frontend tests and 28 Chromium workflows.
+
 Production reassignment remains disabled. Installed source identity, schema
 and grants, production adapter registration, attempt-specific inspection
 evidence and operational acceptance still require qualification.
