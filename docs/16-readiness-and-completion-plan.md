@@ -625,14 +625,36 @@ through a certificate-signed procedure. The calling login had no
 `VIEW SERVER PERFORMANCE STATE` grant, direct file access was denied, and
 a wrong marker returned zero results. Evidence is at
 `artifacts/verification/arisha-reassignment-reader-permission-20261202T184659Z/evidence.json`.
-The installed reader and provider still need implementation and
-qualification, including crash, failover, retention and exact readback.
 
 Source `3e049b7` passed Java 21 gate
 `20261202T184739Z-bigwork-verify-3ef25818f4d5` with 523 backend tests and no
 skipped database suites, PostgreSQL runtime-role checks, 205 discovery
 tests, 379 operator tests, 53 Sheet-tool tests, 161 frontend tests and
 28 Chromium workflows.
+
+The production-profile recovery provider now reads the durable journal
+and calls a certificate-signed SQL Server procedure using a dedicated
+login. An exact terminal rollback can settle the attempt as not applied.
+A commit requires both the exact journaled link and matching attachment
+readback from the writable source database. Partial, missing or
+conflicting evidence leaves the command in review. The disposable
+procedure test returned independent commit and rollback record digests
+and denied direct access to the Extended Events file. Evidence is at
+`artifacts/verification/arisha-reassignment-signed-reader-20261202T185938Z/evidence.json`.
+The actual JDBC provider also produced both dispositions over
+certificate-validated TLS on a loopback SQL Server fixture. The JDBC
+probe used synthetic journal records. PostgreSQL integration tests
+covered reading back the V39 journal entries by attempt and contract.
+The TLS evidence is at
+`artifacts/verification/arisha-reassignment-recovery-tls-20261202T190843Z/evidence.json`.
+
+Source `e3d5cdf` passed Java 21 gate
+`20261202T190056Z-bigwork-verify-e9a83682f7ee` with 529 backend tests and no
+skipped database suites, PostgreSQL runtime-role checks, 205 discovery
+tests, 379 operator tests, 53 Sheet-tool tests, 161 frontend tests and
+28 Chromium workflows. Production activation still requires a
+reviewed installed reader and capture settings, retention across
+restart and failover, installed source acceptance and exact readback.
 
 The Reports workspace now previews the next three TGK01 schedule dates
 and previous complete reporting months. The API restricts access to

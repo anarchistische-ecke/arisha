@@ -175,8 +175,39 @@ file and received no result for a wrong marker.
 The probe and result are under
 `artifacts/verification/arisha-reassignment-reader-permission-20261202T184659Z/`.
 
-The installed provider still needs event retention across engine
-restarts and failover, a separately managed reader limited to the
-approved source and attempt, and a deadline-bound exact attachment
-readback. Qualification must also cover installed trigger behavior when
+### Recovery reader
+
+The DBA template at `tools/discovery/dba/reassignment_recovery_outcome.sql`
+installs `master.dbo.ArishaReassignmentOutcome` for one reviewed source
+database, writer login and dedicated Extended Events file pattern.
+Install and sign it in master. The signature's certificate login receives
+`VIEW SERVER PERFORMANCE STATE`. The application recovery login receives
+`EXECUTE` on the procedure in master and column-level `SELECT` on
+`dbo.NodeEquip (Id, NodeId, EquipId)` in the writer database. The SQL Server
+probe verified that the caller could obtain commit and rollback outcomes
+while direct file access was denied. Its evidence is under
+`artifacts/verification/arisha-reassignment-signed-reader-20261202T185938Z/`.
+The actual Java provider also verified commit, rollback, a wrong marker
+and independent attachment readback over certificate-validated TLS
+against a loopback fixture. Results and fixture sources are at
+`artifacts/verification/arisha-reassignment-recovery-tls-20261202T190843Z/`.
+
+Set `VZLJOT_REASSIGN_RECOVERY_INSTALLATION_ID`,
+`VZLJOT_REASSIGN_RECOVERY_USER`, `VZLJOT_REASSIGN_RECOVERY_PASSWORD`, and
+`VZLJOT_REASSIGN_RECOVERY_QUALIFICATION_SHA256` from the installed
+qualification. The recovery login is separate from the inventory and
+writer logins. It uses the writer's pinned SQL host, port, database and
+TLS trust store. The write permit's `recoveryEvidenceSha256` is the
+lowercase SHA-256 of the UTF-8 fields below, joined by a single `|`
+without a trailing newline.
+
+1. The literal `ARISHA-REASSIGNMENT-READER-1`.
+2. The canonical installation UUID.
+3. The writer identity SHA-256 from the write permit.
+4. The exact recovery login.
+5. The installed recovery qualification SHA-256.
+
+Before enabling production writes, qualify retention across engine
+restarts and failover, reader grants and query latency against the
+installed source, exact attachment readback and trigger behavior when
 the writer sets the session marker.
