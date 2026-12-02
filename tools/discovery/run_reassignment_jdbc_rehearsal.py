@@ -23,6 +23,7 @@ CLASS = 'ru.vzljot.platform.inventory.MssqlReassignmentRehearsal'
 LEDGER = 'ArishaJdbcReceipt'
 LEDGER_EPOCH = '11111111-1111-1111-1111-111111111111'
 LEDGER_SQL = Path(__file__).with_name('dba')/'reassignment_atomic_receipt.sql'
+LINEAGE_SQL = Path(__file__).with_name('dba')/'reassignment_lineage.sql'
 JAVA_IMAGE = 'sha256:51ab5e3302e7141ce665ca3ea85e8b5cd648eafbc3c0c90dd79d6537684e4555'
 EXPECTED = {
     'QUALIFICATION': 'APPROVED',
@@ -42,6 +43,8 @@ EXPECTED = {
     'BOUND_JOURNAL_FAULT': 'UNCERTAIN',
     'PRECOMMIT_JOURNAL_FAULT': 'UNCERTAIN',
     'RECEIPT_STORE_FAULT': 'UNCERTAIN',
+    'SOURCE_FORK_DRIFT': 'UNCERTAIN',
+    'LEDGER_FORK_DRIFT': 'UNCERTAIN',
     'DEADLINE_EXPIRED': 'UNCERTAIN',
 }
 WRITER = 'arisha_reassignment_jdbc'
@@ -126,6 +129,31 @@ GRANT EXECUTE ON dbo.StoreReceipt TO [{WRITER}];
 """), 'Cannot provision the disposable receipt writer', output/'ledger-grants.log')
 
 
+def provision_lineage(clone, output, source, ledger, logins):
+    script = LINEAGE_SQL.read_text().replace('$(SourceDatabase)', source).replace('$(LedgerDatabase)', ledger)
+    require(sql(clone, 'master', script), 'Cannot install the lineage procedure', output/'lineage.log')
+    key = secrets.token_hex(24) + 'aA7!'
+    grants = '\n'.join(f"""
+IF DATABASE_PRINCIPAL_ID(N'{login}') IS NULL CREATE USER [{login}] FOR LOGIN [{login}];
+GRANT EXECUTE ON dbo.AssertArishaReassignmentLineage TO [{login}];""" for login in logins)
+    require(sql(clone, 'master', f"""
+CREATE CERTIFICATE ArishaLineageFixture ENCRYPTION BY PASSWORD='{key}' WITH SUBJECT='Disposable lineage';
+CREATE LOGIN ArishaLineageFixtureLogin FROM CERTIFICATE ArishaLineageFixture;
+GRANT VIEW ANY DATABASE TO ArishaLineageFixtureLogin;
+ADD SIGNATURE TO OBJECT::dbo.AssertArishaReassignmentLineage BY CERTIFICATE ArishaLineageFixture WITH PASSWORD='{key}';
+{grants}
+"""), 'Cannot authorize the disposable lineage procedure')
+    forks = require(sql(clone, 'master', f"""
+SET NOCOUNT ON;
+SELECT CONVERT(varchar(36),source.recovery_fork_guid),CONVERT(varchar(36),ledger.recovery_fork_guid)
+FROM sys.database_recovery_status source CROSS JOIN sys.database_recovery_status ledger
+WHERE source.database_id=DB_ID(N'{source}') AND ledger.database_id=DB_ID(N'{ledger}');
+"""), 'Cannot identify disposable recovery forks').split()
+    if len(forks) != 2 or not all(re.fullmatch('[a-fA-F0-9-]{36}', fork) for fork in forks):
+        raise ValueError('Could not establish two disposable recovery forks')
+    return forks
+
+
 def wait_for_restore(clone):
     deadline = time.monotonic() + 75
     while time.monotonic() < deadline:
@@ -144,7 +172,7 @@ def rehearse(output, driver):
     package = Path('ru/vzljot/platform/inventory')
     application_classes = TARGET / 'classes'
     names = ('MssqlReassignmentStatements', 'MssqlReassignmentTransaction', 'MssqlReassignmentSourceQualification',
-             'MssqlReassignmentAtomicReceipt')
+             'MssqlReassignmentAtomicReceipt', 'MssqlReassignmentLineage')
     required = [application_classes / package / (name + '.class') for name in names]
     harness_dir = TARGET / 'test-classes' / package
     harness = harness_dir / 'MssqlReassignmentRehearsal.class'
@@ -178,6 +206,7 @@ def rehearse(output, driver):
             prepare_database(clone, output)
             trigger = provision(clone, password)
             provision_ledger(clone, output)
+            source_fork, ledger_fork = provision_lineage(clone, output, CLONE_DATABASE, LEDGER, (WRITER,))
             database_id = int(require(sql(clone, CLONE_DATABASE, 'SET NOCOUNT ON; SELECT DB_ID();'),
                                       'Cannot identify the disposable source database'))
             start_capture(clone, database_id, WRITER, output)
@@ -189,7 +218,8 @@ def rehearse(output, driver):
                 'Cannot create isolated Java rehearsal client')
             try:
                 require(docker('cp', str(bundle), client + ':/'), 'Cannot copy the rehearsal bundle')
-                result = docker('start', '-a', '-i', client, input=f'{administrator}\n{password}\n{trigger}\n',
+                result = docker('start', '-a', '-i', client,
+                                input=f'{administrator}\n{password}\n{trigger}\n{source_fork}\n{ledger_fork}\n',
                                 timeout=240)
                 require(result, 'Java reassignment rehearsal failed', output / 'jdbc-failure.log')
             finally:
@@ -218,6 +248,7 @@ def rehearse(output, driver):
         'classHashes': class_hashes,
         'qualificationSqlHashes': sql_hashes,
         'receiptProcedureSha256': hashlib.sha256(LEDGER_SQL.read_bytes()).hexdigest(),
+        'lineageProcedureSha256': hashlib.sha256(LINEAGE_SQL.read_bytes()).hexdigest(),
         'scenarios': scenarios,
         'terminalEvidence': capture,
     }

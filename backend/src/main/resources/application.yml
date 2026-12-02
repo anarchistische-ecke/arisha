@@ -73,6 +73,8 @@ app:
       qualification-sha256: ${VZLJOT_REASSIGN_RECOVERY_QUALIFICATION_SHA256:}
       ledger-database: ${VZLJOT_REASSIGN_RECOVERY_LEDGER_DATABASE:}
       ledger-epoch: ${VZLJOT_REASSIGN_RECOVERY_LEDGER_EPOCH:}
+      source-fork: ${VZLJOT_REASSIGN_RECOVERY_SOURCE_FORK:}
+      ledger-fork: ${VZLJOT_REASSIGN_RECOVERY_LEDGER_FORK:}
   inventory:
     production:
       enabled: ${VZLJOT_INVENTORY_ENABLED:false}

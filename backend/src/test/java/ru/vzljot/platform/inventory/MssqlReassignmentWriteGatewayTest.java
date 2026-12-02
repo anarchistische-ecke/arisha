@@ -141,13 +141,52 @@ class MssqlReassignmentWriteGatewayTest {
         for (String invalid : List.of("", properties.writerDatabase().toUpperCase(java.util.Locale.ROOT),
                 "master", "fixture]; SELECT 1")) {
             var recoveryConfig = new ReassignmentRecoveryProperties(config.installationId(), config.username(),
-                config.password(), config.qualificationSha256(), invalid, config.ledgerEpoch());
+                config.password(), config.qualificationSha256(), invalid, config.ledgerEpoch(), config.sourceFork(), config.ledgerFork());
             assertThat(gateway(properties, recoveryConfig).approvedContract(INSTALLATION)).isEmpty();
         }
         var noEpoch = new ReassignmentRecoveryProperties(config.installationId(), config.username(),
-            config.password(), config.qualificationSha256(), config.ledgerDatabase(), null);
+            config.password(), config.qualificationSha256(), config.ledgerDatabase(), null, config.sourceFork(), config.ledgerFork());
         assertThat(gateway(properties, noEpoch).approvedContract(INSTALLATION)).isEmpty();
         assertThat(gateway(properties, config).approvedContract(INSTALLATION)).contains(properties.permitSha256());
+    }
+
+    @Test void missingSourceOrLedgerForkDisablesApprovalEvenWhenProviderSupports() throws Exception {
+        beans.registerSingleton("recovery", recovery);
+        var properties = writeApproval();
+        var config = receiptConfiguration();
+        var noSource = new ReassignmentRecoveryProperties(config.installationId(), config.username(),
+            config.password(), config.qualificationSha256(), config.ledgerDatabase(), config.ledgerEpoch(),
+            null, config.ledgerFork());
+        assertThat(gateway(properties, noSource).approvedContract(INSTALLATION)).isEmpty();
+        var noLedger = new ReassignmentRecoveryProperties(config.installationId(), config.username(),
+            config.password(), config.qualificationSha256(), config.ledgerDatabase(), config.ledgerEpoch(),
+            config.sourceFork(), null);
+        assertThat(gateway(properties, noLedger).approvedContract(INSTALLATION)).isEmpty();
+    }
+
+    @Test void approvalHashChangesWithEachForkIndependentlyAndIsNullWhenEitherMissing() throws Exception {
+        var writer = writeApproval();
+        var base = receiptConfiguration();
+
+        var hash = MssqlReassignmentRecoveryConfiguration.approvalHash(writer, base, reader);
+        assertThat(hash).isNotNull();
+        var otherSource = new ReassignmentRecoveryProperties(base.installationId(), base.username(),
+            base.password(), base.qualificationSha256(), base.ledgerDatabase(), base.ledgerEpoch(),
+            UUID.randomUUID(), base.ledgerFork());
+        var otherLedger = new ReassignmentRecoveryProperties(base.installationId(), base.username(),
+            base.password(), base.qualificationSha256(), base.ledgerDatabase(), base.ledgerEpoch(),
+            base.sourceFork(), UUID.randomUUID());
+        assertThat(MssqlReassignmentRecoveryConfiguration.approvalHash(writer, otherSource, reader)).isNotEqualTo(hash);
+        assertThat(MssqlReassignmentRecoveryConfiguration.approvalHash(writer, otherLedger, reader)).isNotEqualTo(hash);
+
+        var noSource = new ReassignmentRecoveryProperties(base.installationId(), base.username(),
+            base.password(), base.qualificationSha256(), base.ledgerDatabase(), base.ledgerEpoch(),
+            null, base.ledgerFork());
+        var noLedger = new ReassignmentRecoveryProperties(base.installationId(), base.username(),
+            base.password(), base.qualificationSha256(), base.ledgerDatabase(), base.ledgerEpoch(),
+            base.sourceFork(), null);
+        assertThat(MssqlReassignmentRecoveryConfiguration.approvalHash(writer, noSource, reader)).isNull();
+        assertThat(MssqlReassignmentRecoveryConfiguration.approvalHash(writer, noLedger, reader)).isNull();
     }
 
     private boolean registered(String profile, boolean inventoryEnabled, boolean writerEnabled,
@@ -189,7 +228,8 @@ class MssqlReassignmentWriteGatewayTest {
 
     private static ReassignmentRecoveryProperties receiptConfiguration() {
         return new ReassignmentRecoveryProperties(INSTALLATION, "fixture-recovery", "synthetic", "b".repeat(64),
-            "FixtureReceiptLedger", UUID.fromString("11111111-1111-1111-1111-111111111111"));
+            "FixtureReceiptLedger", UUID.fromString("11111111-1111-1111-1111-111111111111"),
+            UUID.fromString("22222222-2222-2222-2222-222222222222"), UUID.fromString("33333333-3333-3333-3333-333333333333"));
     }
 
     private ReassignmentWritePermit permit(ReassignmentWriteProperties properties) {

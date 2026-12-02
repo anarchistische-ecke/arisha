@@ -30,7 +30,7 @@ class MssqlReassignmentWriteGateway implements ReassignmentWriteGateway {
         this.evidence = evidence;
         this.clock = clock;
         atomicReceiptConfigured = MssqlReassignmentAtomicReceipt.configured(recovery.ledgerDatabase(),
-            recovery.ledgerEpoch(), properties.writerDatabase());
+            recovery.ledgerEpoch(), properties.writerDatabase()) && recovery.lineage().configured();
         var connection = new MssqlReassignmentWriteConnection(properties);
         transaction = new MssqlReassignmentTransaction(connection::open, (source, attempt, timeout) -> {
             var installation = attempt.plan().installationId();
@@ -44,7 +44,8 @@ class MssqlReassignmentWriteGateway implements ReassignmentWriteGateway {
                 && inspector(installation, review) != null
                 && MssqlReassignmentSourceQualification.inspect(source, timeout)
                     .matches(properties.writerDatabase(), properties.writerUsername(), review.metadataSha256());
-        }, journal, new MssqlReassignmentAtomicReceipt(recovery.ledgerDatabase(), recovery.ledgerEpoch()), clock);
+        }, journal, new MssqlReassignmentAtomicReceipt(properties.writerDatabase(), recovery.ledgerDatabase(), recovery.ledgerEpoch(),
+            recovery.lineage()), clock);
     }
 
     @Override public Optional<String> approvedContract(UUID installationId) {

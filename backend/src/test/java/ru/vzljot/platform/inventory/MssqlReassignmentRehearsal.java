@@ -38,7 +38,8 @@ public final class MssqlReassignmentRehearsal {
     private enum Scenario {
         ADD_COMMIT, REUSE_COMMIT, SCHEME_BLOCKED, PARAMETER_BLOCKED, STALE_PLAN,
         CONTRACT_CHANGED, POST_INSERT_ROLLBACK, LOST_READBACK, DEADLINE_EXPIRED,
-        LOST_COMMIT_ACK, MARKER_FAULT, BOUND_JOURNAL_FAULT, PRECOMMIT_JOURNAL_FAULT, RECEIPT_STORE_FAULT
+        LOST_COMMIT_ACK, MARKER_FAULT, BOUND_JOURNAL_FAULT, PRECOMMIT_JOURNAL_FAULT, RECEIPT_STORE_FAULT,
+        SOURCE_FORK_DRIFT, LEDGER_FORK_DRIFT
     }
 
     public static void main(String[] args) throws Exception {
@@ -50,6 +51,7 @@ public final class MssqlReassignmentRehearsal {
                 "Expected a marked disposable restore");
             var originalTrigger = value(seed, TRIGGERS);
             ensure(originalTrigger.equals(input.readLine()), "Fixture trigger fingerprint changed");
+            var lineage = new MssqlReassignmentLineage(UUID.fromString(input.readLine()), UUID.fromString(input.readLine()));
             var metadata = MssqlReassignmentSourceQualification.inspect(seed, 15);
             ensure(metadata.complete(), "Fixture metadata is incomplete");
             String approvedHash = metadata.metadataSha256();
@@ -59,7 +61,7 @@ public final class MssqlReassignmentRehearsal {
             System.out.println("QUALIFIED_METADATA " + approvedHash);
             for (var scenario : Scenario.values()) {
                 try {
-                    rehearse(seed, password, approvedHash, scenario);
+                    rehearse(seed, password, approvedHash, scenario, lineage);
                 } catch (SQLException failure) {
                     // Permit diagnosis without exposing credentials, row values or database identities.
                     throw new SQLException("Fixture query failed in " + scenario + " with SQL state " + failure.getSQLState());
@@ -68,7 +70,8 @@ public final class MssqlReassignmentRehearsal {
         }
     }
 
-    private static void rehearse(Connection seed, String password, String metadata, Scenario scenario) throws SQLException {
+    private static void rehearse(Connection seed, String password, String metadata, Scenario scenario,
+            MssqlReassignmentLineage installedLineage) throws SQLException {
         int device = device(seed, scenario);
         var sql = new MssqlReassignmentStatements(seed, () -> 10);
         if (scenario != Scenario.SCHEME_BLOCKED && scenario != Scenario.PARAMETER_BLOCKED) {
@@ -87,7 +90,9 @@ public final class MssqlReassignmentRehearsal {
             scenario == Scenario.DEADLINE_EXPIRED ? Instant.EPOCH : CLOCK.instant().plusSeconds(90), plan);
 
         var opens = new AtomicInteger();
-        var probe = new MutationProbe(scenario, device, attempt.attemptId());
+        var sourceFork = scenario == Scenario.SOURCE_FORK_DRIFT ? UUID.randomUUID() : installedLineage.sourceFork();
+        var ledgerFork = scenario == Scenario.LEDGER_FORK_DRIFT ? UUID.randomUUID() : installedLineage.ledgerFork();
+        var probe = new MutationProbe(scenario, device, attempt.attemptId(), new MssqlReassignmentLineage(sourceFork, ledgerFork));
         var transaction = new MssqlReassignmentTransaction(timeout -> {
             int open = opens.incrementAndGet();
             if (scenario == Scenario.LOST_READBACK && open == 2) throw new SQLException("Injected readback failure");
@@ -102,7 +107,8 @@ public final class MssqlReassignmentRehearsal {
         var expected = switch (scenario) {
             case ADD_COMMIT, REUSE_COMMIT -> Outcome.APPLIED;
             case POST_INSERT_ROLLBACK, LOST_READBACK, DEADLINE_EXPIRED, LOST_COMMIT_ACK, MARKER_FAULT,
-                BOUND_JOURNAL_FAULT, PRECOMMIT_JOURNAL_FAULT, RECEIPT_STORE_FAULT -> Outcome.UNCERTAIN;
+                BOUND_JOURNAL_FAULT, PRECOMMIT_JOURNAL_FAULT, RECEIPT_STORE_FAULT, SOURCE_FORK_DRIFT,
+                LEDGER_FORK_DRIFT -> Outcome.UNCERTAIN;
             default -> Outcome.STALE;
         };
         ensure(result.outcome() == expected, scenario + ": expected " + expected + ", received " + result.outcome());
@@ -112,6 +118,9 @@ public final class MssqlReassignmentRehearsal {
             ensure(probe.failureInjected, "Fixture did not reach the injected failure in " + scenario);
         }
         if (scenario == Scenario.DEADLINE_EXPIRED) ensure(opens.get() == 0, "Expired attempt opened a connection");
+        if (scenario == Scenario.SOURCE_FORK_DRIFT || scenario == Scenario.LEDGER_FORK_DRIFT) {
+            ensure(probe.lineageRefused && probe.boundTx == 0, "Changed lineage did not stop the source binding");
+        }
         if (scenario == Scenario.LOST_READBACK) ensure(opens.get() == 2, "Fixture did not reach the injected readback failure");
 
         boolean committed = expected == Outcome.APPLIED || scenario == Scenario.LOST_READBACK
@@ -194,7 +203,8 @@ public final class MssqlReassignmentRehearsal {
         private final int device;
         private final String expectedMarker;
         private long transactionId;
-        private final MssqlReassignmentAtomicReceipt receipt = new MssqlReassignmentAtomicReceipt(RECEIPT_DATABASE, RECEIPT_EPOCH);
+        private final MssqlReassignmentAtomicReceipt receipt;
+        private boolean lineageRefused;
         private long fencedTx;
         private long boundTx;
         private boolean stored;
@@ -202,16 +212,22 @@ public final class MssqlReassignmentRehearsal {
         private ExpectedLink preparedLink;
         private List<ExpectedLink> beforeCommit = List.of();
 
-        private MutationProbe(Scenario scenario, int device, UUID attemptId) {
+        private MutationProbe(Scenario scenario, int device, UUID attemptId, MssqlReassignmentLineage lineage) {
             this.scenario = scenario;
             this.device = device;
             this.expectedMarker = attemptId.toString().replace("-", "");
+            this.receipt = new MssqlReassignmentAtomicReceipt(DATABASE, RECEIPT_DATABASE, RECEIPT_EPOCH, lineage);
         }
 
         @Override
         public void fence(Connection connection, Attempt attempt, long tx, int timeoutSeconds) throws SQLException {
             ensure(fencedTx == 0 && boundTx == 0 && transactionId == 0, "Fence must precede journal and DML");
-            receipt.fence(connection, attempt, tx, timeoutSeconds);
+            try {
+                receipt.fence(connection, attempt, tx, timeoutSeconds);
+            } catch (SQLException failure) {
+                lineageRefused = failure.getErrorCode() == 51049;
+                throw failure;
+            }
             fencedTx = tx;
         }
 
