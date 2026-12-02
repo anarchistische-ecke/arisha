@@ -76,6 +76,10 @@ SELECT 'REVOKE UPDATE, DELETE, TRUNCATE ON public.bulk_verification_command_revi
 WHERE to_regclass('public.bulk_verification_command_review') IS NOT NULL \gexec
 SELECT 'REVOKE UPDATE, DELETE, TRUNCATE ON public.device_reassignment_command FROM vzljot_runtime'
 WHERE to_regclass('public.device_reassignment_command') IS NOT NULL \gexec
+SELECT 'GRANT UPDATE (state, attempt_id, started_at, lease_until, finished_at, outcome, evidence_sha256, change_event_id)
+ON public.device_reassignment_command TO vzljot_runtime'
+WHERE EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public'
+  AND table_name='device_reassignment_command' AND column_name='state') \gexec
 -- Runtime must never rewrite migration history.
 SELECT 'REVOKE ALL ON public.flyway_schema_history FROM vzljot_runtime'
 WHERE to_regclass('public.flyway_schema_history') IS NOT NULL \gexec

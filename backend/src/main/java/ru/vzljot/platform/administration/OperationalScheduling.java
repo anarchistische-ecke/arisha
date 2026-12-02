@@ -22,6 +22,9 @@ class OperationalScheduling {
     @Bean
     ThreadPoolTaskScheduler verificationCommandScheduler() { return scheduler("verification-command-"); }
 
+    @Bean
+    ThreadPoolTaskScheduler reassignmentCommandScheduler() { return scheduler("reassignment-command-"); }
+
     private static ThreadPoolTaskScheduler scheduler(String prefix) {
         var scheduler = new ThreadPoolTaskScheduler();
         scheduler.setPoolSize(1);

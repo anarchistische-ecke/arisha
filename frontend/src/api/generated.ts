@@ -3574,7 +3574,13 @@ export interface components {
             /** Format: date-time */
             confirmedAt: string;
             /** @enum {string} */
-            state: "PENDING";
+            state: "PENDING" | "EXECUTING" | "SUCCEEDED" | "FAILED" | "NEEDS_REVIEW";
+            /** @enum {string|null} */
+            outcome: "APPLIED" | "PLAN_INVALID" | "AUTHORIZATION_REVOKED" | "WRITE_CONTRACT_CHANGED" | "LOCAL_STALE" | "SOURCE_STALE" | "SOURCE_UNCERTAIN" | "LEASE_EXPIRED" | null;
+            /** Format: date-time */
+            finishedAt: string | null;
+            /** Format: uuid */
+            changeEventId: string | null;
         };
         DeviceReassignmentPreview: {
             /** Format: uuid */

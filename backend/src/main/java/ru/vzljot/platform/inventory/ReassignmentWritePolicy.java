@@ -9,26 +9,28 @@ import org.springframework.stereotype.Component;
 @Component
 class ReassignmentWritePolicy {
     private final boolean enabled;
-    private final ObjectProvider<Authority> authorities;
+    private final ObjectProvider<ReassignmentWriteGateway> authorities;
 
     ReassignmentWritePolicy(@Value("${app.reassignment.confirmation-enabled:false}") boolean enabled,
-            ObjectProvider<Authority> authorities) {
+            ObjectProvider<ReassignmentWriteGateway> authorities) {
         this.enabled = enabled;
         this.authorities = authorities;
     }
 
+    ReassignmentWriteGateway gateway() {
+        return enabled ? authorities.getIfUnique() : null;
+    }
+
     boolean configured() {
-        return enabled && authorities.getIfUnique() != null;
+        return gateway() != null;
     }
 
     Optional<String> contract(UUID installationId) {
-        var authority = enabled ? authorities.getIfUnique() : null;
-        return authority == null ? Optional.empty()
-            : authority.approvedContract(installationId).filter(hash -> hash.matches("[0-9a-f]{64}"));
+        var gateway = gateway();
+        return gateway == null ? Optional.empty() : contract(gateway, installationId);
     }
 
-    /** Implemented with the installed reassignment adapter and its reviewed write contract. */
-    interface Authority {
-        Optional<String> approvedContract(UUID installationId);
+    static Optional<String> contract(ReassignmentWriteGateway gateway, UUID installationId) {
+        return gateway.approvedContract(installationId).filter(hash -> hash.matches("[0-9a-f]{64}"));
     }
 }

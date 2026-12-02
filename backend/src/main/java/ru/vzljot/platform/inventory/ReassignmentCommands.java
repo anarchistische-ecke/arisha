@@ -1,5 +1,6 @@
 package ru.vzljot.platform.inventory;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -27,7 +28,9 @@ import tools.jackson.databind.ObjectMapper;
 @Service
 @PreAuthorize("hasAuthority('device.reassign')")
 class ReassignmentCommands {
-    private static final String FIELDS = "id,device_id,request_sha256,plan_sha256,reauthenticated_at,confirmed_at";
+    private static final String FIELDS = """
+        id,device_id,request_sha256,plan_sha256,reauthenticated_at,confirmed_at,state,outcome,finished_at,change_event_id
+        """;
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
     private final ReassignmentPreviewService previews;
@@ -101,13 +104,13 @@ class ReassignmentCommands {
 
         var now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         var approved = proofs.consume(actor, "device.reassign:" + input.previewSha256(), input.reauthenticationProof(), now);
-        var receipt = new Receipt(UUID.randomUUID(), deviceId, input.previewSha256(), approved, now, "PENDING");
+        var receipt = new Receipt(UUID.randomUUID(), deviceId, input.previewSha256(), approved, now, "PENDING", null, null, null);
         int inserted = jdbc.update("""
             INSERT INTO device_reassignment_command
                 (id,owner_id,device_id,request_key,request_sha256,plan_sha256,contract_sha256,plan_json,
                  reauthenticated_at,confirmed_at)
             VALUES (?,?,?,?,?,?,?,?,?,?)
-            ON CONFLICT (device_id) DO NOTHING
+            ON CONFLICT (device_id) WHERE state IN ('PENDING','EXECUTING','NEEDS_REVIEW') DO NOTHING
             """, receipt.id(), actor.userId(), deviceId, key, requestHash, input.previewSha256(),
             prepared.contractSha256(), json.writeValueAsString(prepared.plan()), Timestamp.from(approved), Timestamp.from(now));
         if (inserted == 0) throw new ApiException(HttpStatus.CONFLICT, "REASSIGNMENT_DEVICE_HAS_ACTIVE_COMMAND",
@@ -134,9 +137,11 @@ class ReassignmentCommands {
     }
 
     private static Stored stored(ResultSet rs, int row) throws SQLException {
+        var finished = rs.getTimestamp("finished_at");
         return new Stored(rs.getString("request_sha256"), new Receipt(rs.getObject("id", UUID.class),
             rs.getObject("device_id", UUID.class), rs.getString("plan_sha256"), rs.getTimestamp("reauthenticated_at").toInstant(),
-            rs.getTimestamp("confirmed_at").toInstant(), "PENDING"));
+            rs.getTimestamp("confirmed_at").toInstant(), rs.getString("state"), rs.getString("outcome"),
+            finished == null ? null : finished.toInstant(), rs.getObject("change_event_id", UUID.class)));
     }
 
     private static ApiException disabled() {
@@ -150,6 +155,8 @@ class ReassignmentCommands {
     }
 
     record Request(UUID destinationId, Instant effectiveAt, String reason, String previewSha256, String reauthenticationProof) {}
-    record Receipt(UUID id, UUID deviceId, String previewSha256, Instant reauthenticatedAt, Instant confirmedAt, String state) {}
+    @JsonInclude(JsonInclude.Include.ALWAYS)
+    record Receipt(UUID id, UUID deviceId, String previewSha256, Instant reauthenticatedAt, Instant confirmedAt,
+                   String state, String outcome, Instant finishedAt, UUID changeEventId) {}
     private record Stored(String requestHash, Receipt receipt) {}
 }

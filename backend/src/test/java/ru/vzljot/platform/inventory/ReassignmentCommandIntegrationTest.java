@@ -2,6 +2,9 @@ package ru.vzljot.platform.inventory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -43,7 +46,7 @@ import ru.vzljot.platform.identity.RoleCode;
 import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest(properties = {"app.exports.worker-enabled=false", "app.bootstrap-admin.enabled=false",
-    "app.reassignment.confirmation-enabled=true",
+    "app.reassignment.confirmation-enabled=true", "app.reassignment.command-poll-ms=3600000",
     "spring.flyway.locations=classpath:db/migration,classpath:db/devmigration"})
 @EnabledIfEnvironmentVariable(named = "TEST_POSTGRES_URL", matches = ".+")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -60,7 +63,8 @@ class ReassignmentCommandIntegrationTest {
     @Autowired PasswordEncoder passwords;
     @Autowired WebApplicationContext context;
     @MockitoBean ReassignmentDependencySource source;
-    @MockitoBean ReassignmentWritePolicy.Authority authority;
+    @Autowired ReassignmentCommandWorker worker;
+    @MockitoBean ReassignmentWriteGateway authority;
 
     @DynamicPropertySource static void properties(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.url", () -> System.getenv("TEST_POSTGRES_URL") + "?currentSchema=" + SCHEMA);
@@ -129,8 +133,8 @@ class ReassignmentCommandIntegrationTest {
         mvc.perform(confirm(other, "other", new ReassignmentCommands.Request(DESTINATION, effective, reason, hash, secondProof)))
             .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("REASSIGNMENT_DEVICE_HAS_ACTIVE_COMMAND"));
         assertThat(consumed(secondProof)).isFalse();
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM device_reassignment_command", Integer.class)).isEqualTo(1);
-        String payload = jdbc.queryForObject("SELECT plan_json FROM device_reassignment_command", String.class);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM device_reassignment_command WHERE device_id=?", Integer.class, DEVICE)).isEqualTo(1);
+        String payload = jdbc.queryForObject("SELECT plan_json FROM device_reassignment_command WHERE device_id=?", String.class, DEVICE);
         assertThat(Sha256.hex(payload)).isEqualTo(hash);
         assertThat(payload).doesNotContain(proof);
         assertThatThrownBy(() -> jdbc.update("UPDATE device_reassignment_command SET plan_json='{}'"))
@@ -138,6 +142,87 @@ class ReassignmentCommandIntegrationTest {
         assertThat(jdbc.queryForList("""
             SELECT external_node_equip_id FROM vz_node_equip_ref WHERE device_id=? AND active ORDER BY external_node_equip_id
             """, Integer.class, DEVICE)).containsExactly(902, 904);
+
+        var storedLink = new ReassignmentPreviewService.ExpectedLink(902, 501);
+        when(authority.applyAndVerify(any())).thenAnswer(invocation -> {
+            ReassignmentWriteGateway.Attempt attempt = invocation.getArgument(0);
+            assertThat(attempt.contractSha256()).isEqualTo("a".repeat(64));
+            assertThat(attempt.plan().currentLinks()).containsExactly(storedLink,
+                new ReassignmentPreviewService.ExpectedLink(904, 502));
+            return new ReassignmentWriteGateway.Result(ReassignmentWriteGateway.Outcome.APPLIED,
+                List.of(storedLink), "b".repeat(64));
+        });
+        worker.runOnce();
+        var completed = mvc.perform(get(location).with(owner)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.state").value("SUCCEEDED")).andExpect(jsonPath("$.outcome").value("APPLIED"))
+            .andExpect(jsonPath("$.finishedAt").isString()).andExpect(jsonPath("$.changeEventId").isString())
+            .andReturn().getResponse();
+        var event = UUID.fromString(json.readTree(completed.getContentAsByteArray()).path("changeEventId").asText());
+        assertThat(jdbc.queryForObject("""
+            SELECT jsonb_array_length(after_values) FROM change_event
+            WHERE id=? AND event_type='DEVICE_REASSIGNED' AND entity_id=?
+              AND metadata->>'sourceEvidenceSha256'=?
+            """, Integer.class, event, DEVICE, "b".repeat(64))).isEqualTo(1);
+        assertThat(jdbc.queryForObject("""
+            SELECT count(*) FROM outbox_event WHERE event_type='DEVICE_REASSIGNED' AND payload->>'changeEventId'=?
+            """, Integer.class, event.toString())).isEqualTo(1);
+        mvc.perform(confirm(owner, "one", new ReassignmentCommands.Request(DESTINATION, effective, reason, hash, null)))
+            .andExpect(status().isCreated()).andExpect(content().bytes(completed.getContentAsByteArray()));
+
+        var next = mvc.perform(confirm(other, "other",
+                new ReassignmentCommands.Request(DESTINATION, effective, reason, hash, secondProof)))
+            .andExpect(status().isCreated()).andReturn().getResponse();
+        jdbc.update("""
+            UPDATE device_reassignment_command
+            SET state='EXECUTING',attempt_id=?,started_at=confirmed_at,lease_until=confirmed_at + interval '1 microsecond'
+            WHERE state='PENDING' AND device_id=?
+            """, UUID.randomUUID(), DEVICE);
+        worker.runOnce();
+        worker.runOnce();
+        verify(authority, times(1)).applyAndVerify(any());
+        mvc.perform(get(next.getHeader("Location")).with(other)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.state").value("NEEDS_REVIEW")).andExpect(jsonPath("$.outcome").value("LEASE_EXPIRED"))
+            .andExpect(jsonPath("$.changeEventId").doesNotExist());
+        var blockedProof = proof(mvc, owner, hash);
+        mvc.perform(confirm(owner, "blocked", new ReassignmentCommands.Request(DESTINATION, effective, reason, hash, blockedProof)))
+            .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("REASSIGNMENT_DEVICE_HAS_ACTIVE_COMMAND"));
+        assertThat(consumed(blockedProof)).isFalse();
+    }
+
+    @Test void rejectsAnAppliedResultWithoutTheApprovedDestination() throws Exception {
+        var mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        var owner = actor("reassignment-invalid-readback");
+        var device = UUID.fromString("50000000-0000-0000-0000-000000000004");
+        var path = "/api/v1/devices/" + device;
+        var effective = Instant.parse("2026-12-01T12:30:00Z");
+        var reason = "Reviewed first destination";
+        when(authority.approvedContract(INSTALLATION)).thenReturn(Optional.of("a".repeat(64)));
+        when(source.inspect(INSTALLATION, 1104, 501)).thenReturn(
+            new ReassignmentDependencySource.Evidence(true, List.of(), Instant.parse("2026-12-01T12:00:00Z")));
+        var preview = mvc.perform(post(path + "/reassignment-preview").with(owner).with(csrf())
+                .contentType("application/json").content(json.writeValueAsString(
+                    new ReassignmentPreviewService.Request(DESTINATION, effective, reason))))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.confirmationAvailable").value(true))
+            .andReturn().getResponse();
+        var hash = json.readTree(preview.getContentAsByteArray()).path("previewSha256").asText();
+        var request = new ReassignmentCommands.Request(DESTINATION, effective, reason, hash, proof(mvc, owner, hash));
+        var confirmed = mvc.perform(post(path + "/reassignment-confirm").with(owner).with(csrf())
+                .header("Idempotency-Key", "wrong-readback").contentType("application/json")
+                .content(json.writeValueAsString(request)))
+            .andExpect(status().isCreated()).andReturn().getResponse();
+        when(authority.applyAndVerify(any())).thenReturn(
+            new ReassignmentWriteGateway.Result(ReassignmentWriteGateway.Outcome.APPLIED,
+                List.of(new ReassignmentPreviewService.ExpectedLink(990, 502)), "b".repeat(64)));
+
+        worker.runOnce();
+        worker.runOnce();
+        verify(authority, times(1)).applyAndVerify(any());
+        mvc.perform(get(confirmed.getHeader("Location")).with(owner)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.state").value("NEEDS_REVIEW")).andExpect(jsonPath("$.outcome").value("SOURCE_UNCERTAIN"))
+            .andExpect(jsonPath("$.changeEventId").doesNotExist());
+        assertThat(jdbc.queryForObject("""
+            SELECT count(*) FROM change_event WHERE event_type='DEVICE_REASSIGNED' AND entity_id=?
+            """, Integer.class, device)).isZero();
     }
 
     private MockHttpServletRequestBuilder confirm(RequestPostProcessor actor,

@@ -564,12 +564,21 @@ an `Idempotency-Key`, the same destination, effective time and reason, and
 the preview SHA-256. Issue the one-use session proof for
 `device.reassign:{previewSha256}`. The service rechecks the source, local plan
 and contract, then commits the proof consumption with a pending receipt.
-A retry with the same key and intent returns the original receipt. A changed
-intent or an already reserved device returns `409`. Read the owner's receipt
-at `GET /devices/{id}/reassignment-commands/{receipt}`.
+A retry with the same key and intent returns the same receipt ID and its current
+state. A changed intent or an already reserved device returns `409`. Read the
+owner's receipt at `GET /devices/{id}/reassignment-commands/{receipt}`.
+
+The worker claims a pending command for one attempt and rechecks the account,
+local plan and approved contract before calling the adapter. The receipt reports
+`PENDING`, `EXECUTING`, `SUCCEEDED`, `FAILED` or `NEEDS_REVIEW`. Verified
+source readback of exactly one destination link allows the worker to record
+`SUCCEEDED` with the history event ID. The receipt includes a terminal outcome
+and completion time. An uncertain source result or an expired attempt moves to
+`NEEDS_REVIEW` and retains the device reservation.
 
 The active runtime keeps confirmation disabled. The device inspector shows
-the preview. Execution and command reconciliation remain pending.
+the preview. The installed write adapter and administrator reconciliation
+still require implementation and operational acceptance.
 
 There is no optimistic UI update for Vzljot-owned state.
 

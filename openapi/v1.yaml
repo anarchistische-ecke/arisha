@@ -4573,14 +4573,19 @@ components:
         addressPath: { type: [string, 'null'] }
     DeviceReassignmentReceipt:
       type: object
-      required: [id, deviceId, previewSha256, reauthenticatedAt, confirmedAt, state]
+      required: [id, deviceId, previewSha256, reauthenticatedAt, confirmedAt, state, outcome, finishedAt, changeEventId]
       properties:
         id: { type: string, format: uuid }
         deviceId: { type: string, format: uuid }
         previewSha256: { type: string, pattern: '^[a-f0-9]{64}$' }
         reauthenticatedAt: { type: string, format: date-time }
         confirmedAt: { type: string, format: date-time }
-        state: { type: string, enum: [PENDING] }
+        state: { type: string, enum: [PENDING, EXECUTING, SUCCEEDED, FAILED, NEEDS_REVIEW] }
+        outcome:
+          type: [string, 'null']
+          enum: [APPLIED, PLAN_INVALID, AUTHORIZATION_REVOKED, WRITE_CONTRACT_CHANGED, LOCAL_STALE, SOURCE_STALE, SOURCE_UNCERTAIN, LEASE_EXPIRED, null]
+        finishedAt: { type: [string, 'null'], format: date-time }
+        changeEventId: { type: [string, 'null'], format: uuid }
     DeviceReassignmentPreview:
       type: object
       required: [deviceId, externalDeviceId, deviceObservedAt, destination, effectiveAt, reason,
