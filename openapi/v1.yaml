@@ -2380,6 +2380,24 @@ paths:
         '409': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
+  /devices/{id}/reassignment-commands:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      operationId: getRecentDeviceReassignmentCommands
+      description: The current owner's 20 most recent commands for the device, newest first.
+      responses:
+        '200':
+          description: Recent device reassignment commands belonging to the current user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecentDeviceReassignmentCommands'
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
   /devices/{id}/reassignment-commands/{receipt}:
     parameters:
       - name: id
@@ -4586,6 +4604,14 @@ components:
           enum: [APPLIED, PLAN_INVALID, AUTHORIZATION_REVOKED, WRITE_CONTRACT_CHANGED, LOCAL_STALE, SOURCE_STALE, SOURCE_UNCERTAIN, LEASE_EXPIRED, null]
         finishedAt: { type: [string, 'null'], format: date-time }
         changeEventId: { type: [string, 'null'], format: uuid }
+    RecentDeviceReassignmentCommands:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 20
+          items: { $ref: '#/components/schemas/DeviceReassignmentReceipt' }
     DeviceReassignmentPreview:
       type: object
       required: [deviceId, externalDeviceId, deviceObservedAt, destination, effectiveAt, reason,

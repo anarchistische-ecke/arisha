@@ -566,7 +566,9 @@ the preview SHA-256. Issue the one-use session proof for
 and contract, then commits the proof consumption with a pending receipt.
 A retry with the same key and intent returns the same receipt ID and its current
 state. A changed intent or an already reserved device returns `409`. Read the
-owner's receipt at `GET /devices/{id}/reassignment-commands/{receipt}`.
+owner's receipt at `GET /devices/{id}/reassignment-commands/{receipt}`, or
+read their 20 most recent commands for the device at
+`GET /devices/{id}/reassignment-commands`.
 
 The worker claims a pending command for one attempt and rechecks the account,
 local plan and approved contract before calling the adapter. The receipt reports
@@ -576,9 +578,14 @@ source readback of exactly one destination link allows the worker to record
 and completion time. An uncertain source result or an expired attempt moves to
 `NEEDS_REVIEW` and retains the device reservation.
 
-The active runtime keeps confirmation disabled. The device inspector shows
-the preview. The installed write adapter and administrator reconciliation
-still require implementation and operational acceptance.
+The device inspector offers password confirmation when the reviewed preview
+includes an approved plan hash. After a network error, submitting the same
+visible preview reuses its request key with a fresh proof. Staff can reopen
+their recent commands and refresh their status from the device card.
+The inspector updates attachment details when the inventory snapshot refreshes.
+
+The active runtime keeps confirmation disabled pending an approved installed
+adapter and administrator reconciliation.
 
 There is no optimistic UI update for Vzljot-owned state.
 

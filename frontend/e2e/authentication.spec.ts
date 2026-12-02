@@ -12,6 +12,28 @@ async function login(page: Page, value = password) {
   await page.getByRole('button', { name: 'Войти', exact: true }).click()
 }
 
+async function openReassignmentPreview(page: Page) {
+  await page.keyboard.press('Control+k')
+  const search = page.getByRole('textbox', { name: 'Глобальный поиск', exact: true })
+  await search.fill('1102')
+  await page.getByRole('region', { name: 'Результаты глобального поиска' })
+    .getByRole('region', { name: 'Приборы', exact: true }).getByRole('button').click()
+  const device = page.getByRole('dialog', { name: 'Карточка прибора' })
+  await device.getByText('Предпросмотр переназначения', { exact: true }).click()
+  const preview = device.getByRole('region', { name: 'Переназначение прибора' })
+  return preview
+}
+
+async function fillReassignmentPreview(preview: Awaited<ReturnType<typeof openReassignmentPreview>>) {
+  await preview.getByLabel('Поиск проверенного УУТЭ').fill('Казакова')
+  await preview.getByRole('button', { name: 'Найти УУТЭ' }).click()
+  const destination = preview.getByRole('combobox', { name: 'УУТЭ назначения', exact: true })
+  await expect(destination.locator('option')).toHaveCount(2)
+  await destination.selectOption('70000000-0000-0000-0000-000000000001')
+  await preview.getByLabel('Действует с (местное время)', { exact: true }).fill('2026-12-01T15:00')
+  await preview.getByLabel('Причина переназначения').fill('Проверено размещение прибора')
+}
+
 test.describe.serial('real backend authentication', () => {
   test('opens public status from login and treats absent history as unknown', async ({ page }) => {
     await page.goto('/')
@@ -216,21 +238,8 @@ test.describe.serial('real backend authentication', () => {
     await expect(page.getByRole('heading', { name: 'Обзор', exact: true })).toBeVisible()
     const id = '50000000-0000-0000-0000-000000000002'
     const before = await (await page.request.get('/api/v1/devices/' + id)).json()
-    await page.keyboard.press('Control+k')
-    const search = page.getByRole('textbox', { name: 'Глобальный поиск', exact: true })
-    await search.fill('1102')
-    await page.getByRole('region', { name: 'Результаты глобального поиска' })
-      .getByRole('region', { name: 'Приборы', exact: true }).getByRole('button').click()
-    const device = page.getByRole('dialog', { name: 'Карточка прибора' })
-    await device.getByText('Предпросмотр переназначения', { exact: true }).click()
-    const preview = device.getByRole('region', { name: 'Переназначение прибора' })
-    await preview.getByLabel('Поиск проверенного УУТЭ').fill('Казакова')
-    await preview.getByRole('button', { name: 'Найти УУТЭ' }).click()
-    const destination = preview.getByRole('combobox', { name: 'УУТЭ назначения', exact: true })
-    await expect(destination.locator('option')).toHaveCount(2)
-    await destination.selectOption('70000000-0000-0000-0000-000000000001')
-    await preview.getByLabel('Действует с (местное время)', { exact: true }).fill('2026-12-01T15:00')
-    await preview.getByLabel('Причина переназначения').fill('Проверено размещение прибора')
+    const preview = await openReassignmentPreview(page)
+    await fillReassignmentPreview(preview)
     await preview.getByRole('button', { name: 'Сформировать предварительный просмотр' }).click()
     await expect(preview.getByRole('status')).toHaveText('Перед переназначением требуется проверка зависимостей во Взлёт.')
     await expect(preview.getByText('Сохраняемая привязка NodeEquip 902.')).toBeVisible()
@@ -255,6 +264,69 @@ test.describe.serial('real backend authentication', () => {
     await expect(preview.getByRole('status')).toHaveText('Удаление прежней привязки заблокировано параметром схемы.')
     await expect(preview.getByText('Параметры схем во Взлёт ссылаются на NodeEquip 904.')).toBeVisible()
     expect(await (await page.request.get('/api/v1/devices/' + id)).json()).toEqual(before)
+  })
+
+  test('retries a lost reassignment confirmation and reopens the owner receipt', async ({ page }) => {
+    await login(page, password + '-changed')
+    await expect(page.getByRole('heading', { name: 'Обзор', exact: true })).toBeVisible()
+    const id = '50000000-0000-0000-0000-000000000002'
+    const before = await (await page.request.get('/api/v1/devices/' + id)).json()
+    const preview = await openReassignmentPreview(page)
+    await fillReassignmentPreview(preview)
+    const previewSha256 = 'a'.repeat(64)
+    await page.route(`**/api/v1/devices/${id}/reassignment-preview`, async route => {
+      const response = await route.fetch()
+      const evidence = await response.json()
+      await route.fulfill({ response, json: { ...evidence, state: 'SOURCE_DEPENDENCIES_CHECKED',
+        parameterEvidence: 'SOURCE_VERIFIED', sourceCheckedAt: '2026-12-01T12:00:00Z',
+        confirmationAvailable: true, previewSha256 } })
+    })
+    const receiptId = 'f710ce2e-5661-4e51-9a4c-d81f2aef69cc'
+    const seen: { key: string | undefined; proof: string }[] = []
+    const receipt = {
+      id: receiptId, deviceId: id, previewSha256, reauthenticatedAt: '2026-12-01T12:00:00Z',
+      confirmedAt: '2026-12-01T12:00:01Z', state: 'PENDING', outcome: null, finishedAt: null, changeEventId: null,
+    }
+    await page.route(`**/api/v1/devices/${id}/reassignment-confirm`, async route => {
+      const data = route.request().postDataJSON()
+      expect(data).toMatchObject({ previewSha256, destinationId: '70000000-0000-0000-0000-000000000001',
+        reason: 'Проверено размещение прибора' })
+      expect(data).not.toHaveProperty('password')
+      seen.push({ key: route.request().headers()['idempotency-key'], proof: data.reauthenticationProof })
+      if (seen.length === 1) await route.abort()
+      else await route.fulfill({ status: 201, json: receipt })
+    })
+    await page.route(`**/api/v1/devices/${id}/reassignment-commands/${receiptId}`, route => route.fulfill({
+      json: { ...receipt, state: 'SUCCEEDED', outcome: 'APPLIED', finishedAt: '2026-12-01T12:00:02Z',
+        changeEventId: 'd34de6a8-a93f-4fb2-be15-0bf35a7d873c' },
+    }))
+    await page.route(`**/api/v1/devices/${id}/reassignment-commands`, route => route.fulfill({
+      json: { items: [{ ...receipt, state: 'SUCCEEDED', outcome: 'APPLIED', finishedAt: '2026-12-01T12:00:02Z' }] },
+    }))
+    await preview.getByRole('button', { name: 'Сформировать предварительный просмотр' }).click()
+    const passwordInput = preview.getByLabel('Текущий пароль')
+    await passwordInput.fill(password + '-changed')
+    await preview.getByRole('button', { name: 'Подтвердить и поставить в очередь' }).click()
+    await expect(preview.getByRole('alert')).toContainText('Ответ на подтверждение не получен')
+    await expect(passwordInput).toHaveValue('')
+    await passwordInput.fill(password + '-changed')
+    await preview.getByRole('button', { name: 'Повторить подтверждение' }).click()
+    await expect(preview.getByText('Команда поставлена в очередь.')).toBeVisible()
+    expect(seen).toHaveLength(2)
+    expect(seen[0].key).toBeTruthy()
+    expect(seen[1].key).toBe(seen[0].key)
+    expect(seen[1].proof).not.toBe(seen[0].proof)
+    await preview.getByRole('button', { name: 'Обновить статус' }).click()
+    await expect(preview.getByText(/Переназначение проверено во Взлёт/)).toBeVisible()
+    expect(await (await page.request.get('/api/v1/devices/' + id)).json()).toEqual(before)
+    const device = page.getByRole('dialog', { name: 'Карточка прибора' })
+    const disclosure = device.getByText('Предпросмотр переназначения', { exact: true })
+    await disclosure.click()
+    await expect(passwordInput).toHaveCount(0)
+    await disclosure.click()
+    await preview.getByText('Мои команды переназначения', { exact: true }).click()
+    await expect(preview.getByText(receiptId, { exact: true })).toBeVisible()
+    await expect(preview.getByText(/Переназначение проверено во Взлёт/)).toBeVisible()
   })
 
   test('navigates both registries by cell and returns from modal details with selection intact', async ({ page }, testInfo) => {

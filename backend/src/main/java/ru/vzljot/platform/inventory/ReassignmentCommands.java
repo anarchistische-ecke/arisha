@@ -129,6 +129,15 @@ class ReassignmentCommands {
         return saved.receipt();
     }
 
+    public Recent recent(AuthenticatedUser actor, UUID deviceId) {
+        if (actor == null) throw new ApiException(HttpStatus.UNAUTHORIZED, "AUTHENTICATION_REQUIRED", "Требуется вход в систему.");
+        var receipts = jdbc.query("SELECT " + FIELDS + """
+            FROM device_reassignment_command WHERE owner_id=? AND device_id=?
+            ORDER BY confirmed_at DESC,id DESC LIMIT 20
+            """, ReassignmentCommands::stored, actor.userId(), deviceId);
+        return new Recent(receipts.stream().map(Stored::receipt).toList());
+    }
+
     public Receipt get(AuthenticatedUser actor, UUID deviceId, UUID receiptId) {
         if (actor == null) throw new ApiException(HttpStatus.UNAUTHORIZED, "AUTHENTICATION_REQUIRED", "Требуется вход в систему.");
         return jdbc.query("SELECT " + FIELDS + " FROM device_reassignment_command WHERE id=? AND device_id=? AND owner_id=?",
@@ -158,5 +167,6 @@ class ReassignmentCommands {
     @JsonInclude(JsonInclude.Include.ALWAYS)
     record Receipt(UUID id, UUID deviceId, String previewSha256, Instant reauthenticatedAt, Instant confirmedAt,
                    String state, String outcome, Instant finishedAt, UUID changeEventId) {}
+    record Recent(List<Receipt> items) {}
     private record Stored(String requestHash, Receipt receipt) {}
 }

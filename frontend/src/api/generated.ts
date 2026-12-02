@@ -1661,6 +1661,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/devices/{id}/reassignment-commands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** @description The current owner's 20 most recent commands for the device, newest first. */
+        get: operations["getRecentDeviceReassignmentCommands"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/devices/{id}/reassignment-commands/{receipt}": {
         parameters: {
             query?: never;
@@ -3581,6 +3600,9 @@ export interface components {
             finishedAt: string | null;
             /** Format: uuid */
             changeEventId: string | null;
+        };
+        RecentDeviceReassignmentCommands: {
+            items: components["schemas"]["DeviceReassignmentReceipt"][];
         };
         DeviceReassignmentPreview: {
             /** Format: uuid */
@@ -6945,6 +6967,30 @@ export interface operations {
             409: components["responses"]["Problem"];
             422: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
+        };
+    };
+    getRecentDeviceReassignmentCommands: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recent device reassignment commands belonging to the current user */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecentDeviceReassignmentCommands"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
         };
     };
     getDeviceReassignmentReceipt: {

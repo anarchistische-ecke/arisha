@@ -122,6 +122,12 @@ class ReassignmentCommandIntegrationTest {
         String location = result.getHeader("Location");
         mvc.perform(get(location).with(owner)).andExpect(status().isOk()).andExpect(content().bytes(result.getContentAsByteArray()));
         mvc.perform(get(location).with(other)).andExpect(status().isNotFound());
+        String recent = DEVICE_PATH + "/reassignment-commands";
+        mvc.perform(get(recent)).andExpect(status().isUnauthorized());
+        mvc.perform(get(recent).with(owner)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.items.length()").value(1)).andExpect(jsonPath("$.items[0].state").value("PENDING"));
+        mvc.perform(get(recent).with(other)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.items").isEmpty());
         when(authority.approvedContract(INSTALLATION)).thenReturn(Optional.empty());
         mvc.perform(confirm(owner, "one", new ReassignmentCommands.Request(DESTINATION, effective, reason, hash, null)))
             .andExpect(status().isCreated()).andExpect(content().bytes(result.getContentAsByteArray()));
@@ -158,6 +164,9 @@ class ReassignmentCommandIntegrationTest {
             .andExpect(jsonPath("$.finishedAt").isString()).andExpect(jsonPath("$.changeEventId").isString())
             .andReturn().getResponse();
         var event = UUID.fromString(json.readTree(completed.getContentAsByteArray()).path("changeEventId").asText());
+        mvc.perform(get(recent).with(owner)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.items[0].changeEventId").value(event.toString()))
+            .andExpect(jsonPath("$.items[0].state").value("SUCCEEDED"));
         assertThat(jdbc.queryForObject("""
             SELECT jsonb_array_length(after_values) FROM change_event
             WHERE id=? AND event_type='DEVICE_REASSIGNED' AND entity_id=?

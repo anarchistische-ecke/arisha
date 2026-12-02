@@ -40,6 +40,11 @@ class ReassignmentPreviewController {
             .cacheControl(CacheControl.noStore()).body(receipt);
     }
 
+    @GetMapping("/api/v1/devices/{id}/reassignment-commands")
+    ResponseEntity<ReassignmentCommands.Recent> recent(@AuthenticationPrincipal AuthenticatedUser actor, @PathVariable UUID id) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(commands.recent(actor, id));
+    }
+
     @GetMapping("/api/v1/devices/{id}/reassignment-commands/{receipt}")
     ResponseEntity<ReassignmentCommands.Receipt> receipt(@AuthenticationPrincipal AuthenticatedUser actor,
             @PathVariable UUID id, @PathVariable UUID receipt) {

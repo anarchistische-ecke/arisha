@@ -3,6 +3,8 @@ import { api, type UutePage } from '../api/client'
 import type { components } from '../api/generated'
 import { healthTime } from './integrationHealthModel'
 import { useInventoryPage } from './useInventoryPage'
+import DeviceReassignmentConfirmation from './DeviceReassignmentConfirmation'
+import DeviceReassignmentRecent from './DeviceReassignmentRecent'
 
 type Preview = components['schemas']['DeviceReassignmentPreview']
 
@@ -27,6 +29,10 @@ export default function DeviceReassignmentPreview({ deviceId }: { deviceId: stri
   const [preview, setPreview] = useState<Preview | null>(null)
   const [problem, setProblem] = useState('')
   const [working, setWorking] = useState(false)
+  const [confirming, setConfirming] = useState(false)
+  const [recentOpen, setRecentOpen] = useState(false)
+  const [recentRevision, setRecentRevision] = useState(0)
+  const busy = working || confirming
   const request = useRef<AbortController | null>(null)
   const filters = new URLSearchParams({ reviewState: 'REVIEWED', limit: '20' })
   if (query) filters.set('q', query)
@@ -42,6 +48,7 @@ export default function DeviceReassignmentPreview({ deviceId }: { deviceId: stri
 
   function find(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (busy) return
     clearSelection()
     if (search.trim() === query) results.reset()
     else setQuery(search.trim())
@@ -49,7 +56,7 @@ export default function DeviceReassignmentPreview({ deviceId }: { deviceId: stri
 
   async function prepare(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (request.current || !destination || !effective || !reason.trim()) return
+    if (request.current || confirming || !destination || !effective || !reason.trim()) return
     const requestedTime = new Date(effective)
     if (Number.isNaN(requestedTime.valueOf())) {
       setProblem('Укажите дату и время.')
@@ -82,23 +89,23 @@ export default function DeviceReassignmentPreview({ deviceId }: { deviceId: stri
     <h3 id={heading}>Переназначение прибора</h3>
     <form onSubmit={find}>
       <label>Поиск проверенного УУТЭ
-        <input value={search} maxLength={200} disabled={working} onChange={event => setSearch(event.target.value)} />
+        <input value={search} maxLength={200} disabled={busy} onChange={event => setSearch(event.target.value)} />
       </label>
-      <button type="submit" className="secondary" disabled={working}>Найти УУТЭ</button>
+      <button type="submit" className="secondary" disabled={busy}>Найти УУТЭ</button>
     </form>
     {results.loading && <p role="status">Ищем проверенные УУТЭ…</p>}
     {results.error && <p className="alert error" role="alert">{results.error}{' '}
-      <button type="button" className="secondary" onClick={results.retry}>Повторить поиск</button></p>}
+      <button type="button" className="secondary" disabled={busy} onClick={results.retry}>Повторить поиск</button></p>}
     {results.data?.items.length === 0 && <p>Проверенные УУТЭ не найдены.</p>}
     {(results.page > 1 || results.data?.nextCursor) && <nav className="reading-pagination" aria-label="Страницы проверенных УУТЭ">
-      <button type="button" className="secondary" disabled={results.page === 1 || results.loading || working}
+      <button type="button" className="secondary" disabled={results.page === 1 || results.loading || busy}
         onClick={() => { clearSelection(); results.previous() }}>Предыдущая</button>
       <span>Страница {results.page}</span>
-      <button type="button" className="secondary" disabled={!results.data?.nextCursor || working}
+      <button type="button" className="secondary" disabled={!results.data?.nextCursor || busy}
         onClick={() => { clearSelection(); results.next() }}>Следующая</button>
     </nav>}
     <form onSubmit={event => void prepare(event)}>
-      <fieldset disabled={working || results.loading}>
+      <fieldset disabled={busy || results.loading}>
         <label>УУТЭ назначения
           <select required value={destination} onChange={event => { setDestination(event.target.value); setPreview(null) }}>
             <option value="">Выберите УУТЭ</option>
@@ -144,7 +151,15 @@ export default function DeviceReassignmentPreview({ deviceId }: { deviceId: stri
       {preview.sourceCheckedAt && <p>Источник проверен {healthTime(preview.sourceCheckedAt)}.</p>}
       {preview.parameterEvidence === 'SOURCE_UNAVAILABLE' && <p>Сейчас недоступна проверка источника Взлёт.</p>}
       {preview.parameterEvidence === 'NOT_IN_SNAPSHOT' && <p>Для проверки параметров схем нужен источник Взлёт.</p>}
-      <p>Применение переназначения отключено.</p>
+      {preview.confirmationAvailable && preview.previewSha256?.match(/^[0-9a-f]{64}$/)
+        ? <DeviceReassignmentConfirmation key={preview.previewSha256} preview={preview}
+          previewSha256={preview.previewSha256} onBusy={setConfirming}
+          onConfirmed={() => setRecentRevision(value => value + 1)} />
+        : <p>Применение переназначения отключено.</p>}
     </div>}
+    <details onToggle={event => setRecentOpen(event.currentTarget.open)}>
+      <summary>Мои команды переназначения</summary>
+      {recentOpen && <DeviceReassignmentRecent key={recentRevision} deviceId={deviceId} />}
+    </details>
   </section>
 }
