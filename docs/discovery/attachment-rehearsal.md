@@ -193,19 +193,23 @@ against a loopback fixture. Results and fixture sources are at
 `artifacts/verification/arisha-reassignment-recovery-tls-20261202T190843Z/`.
 
 Set `VZLJOT_REASSIGN_RECOVERY_INSTALLATION_ID`,
-`VZLJOT_REASSIGN_RECOVERY_USER`, `VZLJOT_REASSIGN_RECOVERY_PASSWORD`, and
-`VZLJOT_REASSIGN_RECOVERY_QUALIFICATION_SHA256` from the installed
-qualification. The recovery login is separate from the inventory and
+`VZLJOT_REASSIGN_RECOVERY_USER`, `VZLJOT_REASSIGN_RECOVERY_PASSWORD`,
+`VZLJOT_REASSIGN_RECOVERY_QUALIFICATION_SHA256`,
+`VZLJOT_REASSIGN_RECOVERY_LEDGER_DATABASE` and
+`VZLJOT_REASSIGN_RECOVERY_LEDGER_EPOCH` from the installed qualification.
+The recovery login is separate from the inventory and
 writer logins. It uses the writer's pinned SQL host, port, database and
 TLS trust store. The write permit's `recoveryEvidenceSha256` is the
 lowercase SHA-256 of the UTF-8 fields below, joined by a single `|`
 without a trailing newline.
 
-1. The literal `ARISHA-REASSIGNMENT-READER-1`.
+1. The literal `ARISHA-REASSIGNMENT-READER-2`.
 2. The canonical installation UUID.
 3. The writer identity SHA-256 from the write permit.
 4. The exact recovery login.
 5. The installed recovery qualification SHA-256.
+6. The exact Arisha receipt database name.
+7. The canonical receipt epoch UUID.
 
 Before enabling production writes, qualify retention across engine
 restarts and failover, reader grants and query latency against the
@@ -267,3 +271,24 @@ approval must bind both databases. Recovery must establish their continuity
 across restore and failover before using absence to resolve a command.
 Verify the installed availability group requirements for cross-database
 transactions. [SQL Server availability group transaction documentation](https://learn.microsoft.com/en-us/sql/database-engine/availability-groups/windows/transactions-always-on-availability-and-database-mirroring)
+
+The JDBC writer now enforces the same ordering. It calls
+`dbo.FenceAttempt` on its source connection before it records the binding
+in PostgreSQL. After PostgreSQL records the exact precommit attachment,
+the same SQL Server transaction calls `dbo.StoreReceipt` before commit.
+Install these procedures into the dedicated database using
+`tools/discovery/dba/reassignment_atomic_receipt.sql`. The writer receives
+`EXECUTE` on the two procedures and connects to the ledger as a mapped
+user. The approval hash binds the ledger database and its epoch. Verify
+the installed database settings for durable commits and test backup,
+restore and failover for both databases before issuing write approval.
+
+The restricted JDBC rehearsal verified all receipt fields, including
+attempt, command, contract, SQL transaction and exact link. The case
+with failure after the receipt write rolled back both the receipt and
+the attachment change. Lost acknowledgement and lost readback still
+left committed receipts. Evidence is at
+`artifacts/verification/arisha-reassignment-jdbc-atomic-20261202T230233Z/evidence.json`.
+The recovery provider currently reads the signed Extended Events outcome.
+Using the atomic receipt to resolve the command requires a corresponding
+reader and qualified database continuity.

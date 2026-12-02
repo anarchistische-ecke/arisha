@@ -680,11 +680,23 @@ denied direct receipt reads and an unfenced receipt write was refused.
 All 233 discovery tests passed. Evidence is at
 `artifacts/verification/arisha-reassignment-atomic-receipt-20261202T192316Z/evidence.json`.
 
-The atomic receipt is a candidate for resolving capture loss. The
-application still needs to bind it to the PostgreSQL lease and installed
-source contract. Production qualification must cover the dedicated
-database's backup and restore, continuity across failover and the
-permissions required by the installed SQL Server topology.
+The JDBC writer now acquires the receipt lock before the PostgreSQL
+lease binding and stores the exact attachment receipt in the same SQL
+Server transaction before commit. The local write approval binds the
+receipt database and its configured epoch. The expanded JDBC rehearsal
+passed 18 scenarios and verified every committed receipt field. An
+injected fault after the receipt insert rolled back both databases.
+Evidence is at
+`artifacts/verification/arisha-reassignment-jdbc-atomic-20261202T230233Z/evidence.json`.
+
+Source `69bf09a` passed Java 21 gate
+`20261202T230307Z-bigwork-verify-37619deb1b63` with 530 backend tests and
+no skipped database suites, PostgreSQL runtime-role checks, 233
+discovery tests, 379 operator tests, 53 Sheet-tool tests, 161 frontend
+tests and 28 Chromium workflows. The receipt reader still needs to be
+wired into recovery. Installed qualification must cover durable
+commit settings, backup and restore, failover continuity and the
+permissions required by the SQL Server topology.
 
 The Reports workspace now previews the next three TGK01 schedule dates
 and previous complete reporting months. The API restricts access to
