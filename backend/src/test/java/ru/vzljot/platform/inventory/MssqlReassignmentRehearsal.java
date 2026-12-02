@@ -48,13 +48,16 @@ public final class MssqlReassignmentRehearsal {
                 "Expected a marked disposable restore");
             var originalTrigger = value(seed, TRIGGERS);
             ensure(originalTrigger.equals(input.readLine()), "Fixture trigger fingerprint changed");
-            // Verify the configured read-only contract check through the actual restricted login.
+            var metadata = MssqlReassignmentSourceQualification.inspect(seed, 15);
+            ensure(metadata.complete(), "Fixture metadata is incomplete");
+            String approvedHash = metadata.metadataSha256();
             try (var restricted = open(USER, password, 20)) {
-                ensure(approved(restricted, originalTrigger), "Fixture identity or grants failed");
+                verifyQualification(seed, restricted, approvedHash);
             }
+            System.out.println("QUALIFIED_METADATA " + approvedHash);
             for (var scenario : Scenario.values()) {
                 try {
-                    rehearse(seed, password, originalTrigger, scenario);
+                    rehearse(seed, password, approvedHash, scenario);
                 } catch (SQLException failure) {
                     // Permit diagnosis without exposing credentials, row values or database identities.
                     throw new SQLException("Fixture query failed in " + scenario + " with SQL state " + failure.getSQLState());
@@ -63,7 +66,7 @@ public final class MssqlReassignmentRehearsal {
         }
     }
 
-    private static void rehearse(Connection seed, String password, String trigger, Scenario scenario) throws SQLException {
+    private static void rehearse(Connection seed, String password, String metadata, Scenario scenario) throws SQLException {
         int device = device(seed, scenario);
         var sql = new MssqlReassignmentStatements(seed, () -> 10);
         if (scenario != Scenario.SCHEME_BLOCKED && scenario != Scenario.PARAMETER_BLOCKED) {
@@ -74,7 +77,7 @@ public final class MssqlReassignmentRehearsal {
         if (scenario == Scenario.REUSE_COMMIT) sql.insert(device, destination);
         var before = sql.links(device, false);
         var unrelated = protectedState(seed, device);
-        var contractSha256 = scenario == Scenario.CONTRACT_CHANGED ? "0".repeat(64) : trigger;
+        var contractSha256 = scenario == Scenario.CONTRACT_CHANGED ? "0".repeat(64) : metadata;
         var plan = new CommandPlan(1, INSTALLATION, UUID.randomUUID(), device, CLOCK.instant(), UUID.randomUUID(), 1,
             UUID.randomUUID(), destination, CLOCK.instant(), "Disposable source rehearsal",
             scenario == Scenario.STALE_PLAN ? List.of(new ExpectedLink(Integer.MAX_VALUE, destination)) : before);
@@ -88,7 +91,8 @@ public final class MssqlReassignmentRehearsal {
             if (scenario == Scenario.LOST_READBACK && open == 2) throw new SQLException("Injected readback failure");
             var connection = open(USER, password, timeout);
             return scenario == Scenario.POST_INSERT_ROLLBACK ? failDelete(connection, failedDelete) : connection;
-        }, (connection, request, timeout) -> approved(connection, request.contractSha256()), CLOCK);
+        }, (connection, request, timeout) -> MssqlReassignmentSourceQualification.inspect(connection, timeout)
+            .matches(DATABASE, USER, request.contractSha256()), CLOCK);
         var result = transaction.execute(attempt);
         var after = sql.links(device, false);
         ensure(unrelated.equals(protectedState(seed, device)), "A protected fixture relation changed in " + scenario);
@@ -172,21 +176,48 @@ public final class MssqlReassignmentRehearsal {
             });
     }
 
-    private static boolean approved(Connection connection, String trigger) throws SQLException {
-        return value(connection, """
-            SELECT CASE WHEN DB_NAME()=? AND SUSER_SNAME()=? AND IS_SRVROLEMEMBER('sysadmin')=0
-                AND IS_MEMBER('db_owner')=0
-                AND HAS_PERMS_BY_NAME('dbo.NodeEquip','OBJECT','INSERT')=1
-                AND HAS_PERMS_BY_NAME('dbo.NodeEquip','OBJECT','DELETE')=1
-                AND HAS_PERMS_BY_NAME('dbo.NodeEquip','OBJECT','UPDATE')=0
-                AND NOT EXISTS (SELECT 1 FROM (VALUES ('dbo.Equip'),('dbo.Node'),('dbo.MeasureScheme'),
-                    ('dbo.MeasureSchemeParam')) protected(name)
-                    WHERE HAS_PERMS_BY_NAME(protected.name,'OBJECT','INSERT')<>0
-                       OR HAS_PERMS_BY_NAME(protected.name,'OBJECT','UPDATE')<>0
-                       OR HAS_PERMS_BY_NAME(protected.name,'OBJECT','DELETE')<>0)
-                AND
-            """ + MARKER + "THEN 1 ELSE 0 END", DATABASE, USER).equals("1")
-            && value(connection, TRIGGERS).equals(trigger);
+    private static void verifyQualification(Connection seed, Connection restricted, String metadata) throws SQLException {
+        var current = MssqlReassignmentSourceQualification.inspect(restricted, 15);
+        ensure(current.matches(DATABASE, USER, metadata), "Fixture qualification failed: complete=" + current.complete()
+            + " grantsMatch=" + current.grantsMatch() + " metadataMatch=" + current.metadataSha256().equals(metadata));
+        ensure(!current.matches("wrong-database", USER, metadata) && !current.matches(DATABASE, "wrong-user", metadata),
+            "Qualification accepted a different identity");
+        System.out.println("QUALIFICATION APPROVED");
+
+        execute(seed, "GRANT UPDATE ON OBJECT::dbo.NodeEquip (NodeId) TO [arisha_reassignment_jdbc]");
+        try {
+            ensure(!MssqlReassignmentSourceQualification.inspect(restricted, 15).grantsMatch(), "Broader grant was accepted");
+        } finally {
+            execute(seed, "REVOKE UPDATE ON OBJECT::dbo.NodeEquip (NodeId) FROM [arisha_reassignment_jdbc]");
+        }
+        System.out.println("EXTRA_GRANT REFUSED");
+
+        execute(seed, "REVOKE DELETE ON OBJECT::dbo.NodeEquip FROM [arisha_reassignment_jdbc]");
+        try {
+            ensure(!MssqlReassignmentSourceQualification.inspect(restricted, 15).grantsMatch(), "Missing grant was accepted");
+        } finally {
+            execute(seed, "GRANT DELETE ON OBJECT::dbo.NodeEquip TO [arisha_reassignment_jdbc]");
+        }
+        System.out.println("MISSING_GRANT REFUSED");
+
+        execute(seed, "CREATE TRIGGER dbo.ArishaQualificationDrift ON dbo.NodeEquip AFTER UPDATE AS SET NOCOUNT ON;");
+        try {
+            var changed = MssqlReassignmentSourceQualification.inspect(restricted, 15);
+            ensure(changed.complete() && changed.grantsMatch() && !changed.matches(DATABASE, USER, metadata),
+                "Changed metadata was accepted");
+        } finally {
+            execute(seed, "DROP TRIGGER dbo.ArishaQualificationDrift");
+        }
+        ensure(MssqlReassignmentSourceQualification.inspect(restricted, 15).matches(DATABASE, USER, metadata),
+            "Qualification was not restored after fixture cleanup");
+        System.out.println("TRIGGER_DRIFT REFUSED");
+    }
+
+    private static void execute(Connection connection, String sql) throws SQLException {
+        try (var statement = connection.createStatement()) {
+            statement.setQueryTimeout(15);
+            statement.execute(sql);
+        }
     }
 
     private static Connection open(String user, String password, int timeout) throws SQLException {

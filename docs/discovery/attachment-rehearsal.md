@@ -89,3 +89,17 @@ Production registration still requires the reviewed installed source,
 effective grants, approved trigger and schema metadata, and a trusted
 write connection. Attempt-specific inspection requires authoritative
 evidence from the installed source for uncertain outcomes.
+
+The Java source qualification uses the active write connection. It compares
+the database and original login with the expected values, checks the dedicated
+login's effective permissions, and fingerprints the five attachment-related
+tables and their keys, foreign keys and trigger definitions. It requires database
+metadata visibility to detect hidden definitions and broader grants. The
+rehearsal exercises a matching source, missing and extra write grants, and
+a changed trigger. The approved metadata hash is fixture evidence.
+
+The retained database exposes vendor procedures through its public role.
+The disposable setup denies execution of those procedures to the dedicated
+fixture identity. Existing users keep their grants. The qualification accepts
+the database's built-in catalog visibility and requires inherited vendor
+execution grants to be ineffective for the writer.
