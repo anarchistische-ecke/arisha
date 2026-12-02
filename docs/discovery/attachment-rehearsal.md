@@ -205,7 +205,7 @@ TLS trust store. The write permit's `recoveryEvidenceSha256` is the
 lowercase SHA-256 of the UTF-8 fields below, joined by a single `|`
 without a trailing newline.
 
-1. The literal `ARISHA-REASSIGNMENT-READER-3`.
+1. The literal `ARISHA-REASSIGNMENT-READER-4`.
 2. The canonical installation UUID.
 3. The writer identity SHA-256 from the write permit.
 4. The exact recovery login.
@@ -297,9 +297,13 @@ Grant the recovery login `EXECUTE` on `dbo.ReadAttemptReceipt` in the
 receipt database. The procedure checks the approved epoch, takes a shared
 lock on the attempt and verifies the command, contract, transaction and
 device. Arisha requires the exact receipt link to match both the precommit
-journal and the writable source readback. A missing receipt falls back to
-the signed rollback record. Other missing, mismatched and unavailable
-evidence leaves the command in review. The disposable SQL rehearsal
+journal and the writable source readback. When the receipt is missing,
+the procedure checks both approved recovery forks while it holds the
+attempt lock. On a qualified standalone instance, Arisha can offer
+“not applied” if the exact original attachments are still present.
+Other topologies require a signed rollback record when a receipt is
+missing. Mismatched and unavailable evidence leaves the command in
+review. The disposable SQL rehearsal
 exercised the procedure across a hard stop, and the restricted JDBC test
 resolved the commit without a commit event over certificate-validated TLS.
 Evidence is at
@@ -335,3 +339,16 @@ the independent TLS reader check. Evidence is at
 `artifacts/verification/arisha-lineage-guard-restore-20261202T232537Z/evidence.json`,
 `artifacts/verification/arisha-reassignment-jdbc-lineage-20261202T232537Z/evidence.json`
 and `artifacts/verification/arisha-reassignment-lineage-tls-20261202T232555Z/evidence.json`.
+
+The settlement rehearsal uses the installed receipt procedure on a
+disposable standalone instance. It refused an active attempt, observed
+settled absence after explicit rollback and after a hard stop, and
+refused the old ledger restore. The restricted TLS rehearsal then
+verified that Arisha can recover both a confirmed commit and a settled
+“not applied” outcome with zero matching Extended Events records.
+Evidence is at
+`artifacts/verification/arisha-reassignment-settled-absence-20261202T233606Z/evidence.json`
+and `artifacts/verification/arisha-reassignment-settled-tls-20261202T233630Z/evidence.json`.
+Installed qualification must establish that storage rollback procedures
+preserve the approved recovery lineage or revoke the approval before
+restarting the writer or reader.

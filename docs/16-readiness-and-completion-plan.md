@@ -740,6 +740,25 @@ tests with no skipped database suites, PostgreSQL runtime-role checks,
 161 frontend tests and 28 Chromium workflows. The installed topology,
 failover continuity, recovery procedure and approval remain open.
 
+On a qualified standalone SQL Server, Arisha can also recover “not
+applied” when the receipt and Extended Events record are absent. The
+receipt procedure obtains the attempt lock and verifies both recovery
+forks and durable commit settings. Arisha requires an existing
+PostgreSQL binding and an exact readback of the original attachments.
+Other topologies retain the signed rollback requirement. The hard-stop
+fixture returned settled absence after interruption and refused an old
+ledger restore. The restricted TLS fixture recovered the rollback with
+no matching Extended Events record. Evidence is at
+`artifacts/verification/arisha-reassignment-settled-absence-20261202T233606Z/evidence.json`
+and `artifacts/verification/arisha-reassignment-settled-tls-20261202T233630Z/evidence.json`.
+
+Source `ab9d27b` passed the 20-scenario writer rehearsal
+`artifacts/verification/arisha-reassignment-jdbc-settlement-20261202T233708Z/evidence.json`.
+Gate `20261202T233718Z-bigwork-verify-214c324aac44` passed 539 backend tests
+with no skipped database suites, PostgreSQL runtime-role checks, 233
+discovery tests, 379 operator tests, 53 Sheet-tool tests, 161 frontend
+tests and 28 Chromium workflows.
+
 The Reports workspace now previews the next three TGK01 schedule dates
 and previous complete reporting months. The API restricts access to
 staff with scheduling permission and applies the selected time zone.
