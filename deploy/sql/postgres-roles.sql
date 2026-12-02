@@ -90,6 +90,8 @@ WHERE to_regclass('public.device_reassignment_publication') IS NOT NULL \gexec
 SELECT 'GRANT UPDATE (state, snapshot_generation, capture_started_at, observed_at)
 ON public.device_reassignment_publication TO vzljot_runtime'
 WHERE to_regclass('public.device_reassignment_publication') IS NOT NULL \gexec
+SELECT 'REVOKE UPDATE, DELETE, TRUNCATE ON public.device_reassignment_attempt_journal FROM vzljot_runtime'
+WHERE to_regclass('public.device_reassignment_attempt_journal') IS NOT NULL \gexec
 -- Runtime must never rewrite migration history.
 SELECT 'REVOKE ALL ON public.flyway_schema_history FROM vzljot_runtime'
 WHERE to_regclass('public.flyway_schema_history') IS NOT NULL \gexec

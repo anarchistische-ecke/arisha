@@ -36,7 +36,7 @@ public final class MssqlReassignmentRehearsal {
     private enum Scenario {
         ADD_COMMIT, REUSE_COMMIT, SCHEME_BLOCKED, PARAMETER_BLOCKED, STALE_PLAN,
         CONTRACT_CHANGED, POST_INSERT_ROLLBACK, LOST_READBACK, DEADLINE_EXPIRED,
-        LOST_COMMIT_ACK, MARKER_FAULT
+        LOST_COMMIT_ACK, MARKER_FAULT, BOUND_JOURNAL_FAULT, PRECOMMIT_JOURNAL_FAULT
     }
 
     public static void main(String[] args) throws Exception {
@@ -92,19 +92,21 @@ public final class MssqlReassignmentRehearsal {
             var connection = open(USER, password, timeout);
             return open == 1 ? probe.wrap(connection) : connection;
         }, (connection, request, timeout) -> MssqlReassignmentSourceQualification.inspect(connection, timeout)
-            .matches(DATABASE, USER, request.contractSha256()), CLOCK);
+            .matches(DATABASE, USER, request.contractSha256()), probe, CLOCK);
         var result = transaction.execute(attempt);
         var after = sql.links(device, false);
         ensure(unrelated.equals(protectedState(seed, device)), "A protected fixture relation changed in " + scenario);
 
         var expected = switch (scenario) {
             case ADD_COMMIT, REUSE_COMMIT -> Outcome.APPLIED;
-            case POST_INSERT_ROLLBACK, LOST_READBACK, DEADLINE_EXPIRED, LOST_COMMIT_ACK, MARKER_FAULT -> Outcome.UNCERTAIN;
+            case POST_INSERT_ROLLBACK, LOST_READBACK, DEADLINE_EXPIRED, LOST_COMMIT_ACK, MARKER_FAULT,
+                BOUND_JOURNAL_FAULT, PRECOMMIT_JOURNAL_FAULT -> Outcome.UNCERTAIN;
             default -> Outcome.STALE;
         };
         ensure(result.outcome() == expected, scenario + ": expected " + expected + ", received " + result.outcome());
         if (scenario == Scenario.POST_INSERT_ROLLBACK || scenario == Scenario.LOST_COMMIT_ACK
-                || scenario == Scenario.MARKER_FAULT) {
+                || scenario == Scenario.MARKER_FAULT || scenario == Scenario.BOUND_JOURNAL_FAULT
+                || scenario == Scenario.PRECOMMIT_JOURNAL_FAULT) {
             ensure(probe.failureInjected, "Fixture did not reach the injected failure in " + scenario);
         }
         if (scenario == Scenario.DEADLINE_EXPIRED) ensure(opens.get() == 0, "Expired attempt opened a connection");
@@ -123,10 +125,13 @@ public final class MssqlReassignmentRehearsal {
         if (expected != Outcome.APPLIED) ensure(result.readback().isEmpty() && result.evidenceSha256() == null,
             "Unverified attempt produced success evidence");
         boolean mutated = switch (scenario) {
-            case ADD_COMMIT, REUSE_COMMIT, POST_INSERT_ROLLBACK, LOST_READBACK, LOST_COMMIT_ACK -> true;
+            case ADD_COMMIT, REUSE_COMMIT, POST_INSERT_ROLLBACK, LOST_READBACK, LOST_COMMIT_ACK,
+                PRECOMMIT_JOURNAL_FAULT -> true;
             default -> false;
         };
-        ensure((probe.transactionId > 0) == mutated, "Unexpected DML observation in " + scenario);
+        boolean dmlObserved = probe.transactionId > 0;
+        ensure(dmlObserved == mutated,
+            "Unexpected DML observation in " + scenario);
         if (mutated) System.out.printf("TX_%s %d:%s%n", scenario, probe.transactionId, probe.expectedMarker);
         System.out.printf("%s %s%n", scenario, result.outcome());
     }
@@ -170,18 +175,44 @@ public final class MssqlReassignmentRehearsal {
             """, device);
     }
 
-    private static final class MutationProbe {
+    private static final class MutationProbe implements MssqlReassignmentTransaction.Journal {
         private final Scenario scenario;
         private final int device;
         private final String expectedMarker;
         private long transactionId;
+        private long boundTx;
         private boolean failureInjected;
+        private ExpectedLink preparedLink;
         private List<ExpectedLink> beforeCommit = List.of();
 
         private MutationProbe(Scenario scenario, int device, UUID attemptId) {
             this.scenario = scenario;
             this.device = device;
             this.expectedMarker = attemptId.toString().replace("-", "");
+        }
+
+        @Override
+        public void bound(Attempt attempt, long tx, int timeoutSeconds) {
+            ensure(boundTx == 0 && tx > 0, "Invalid or duplicate journal binding");
+            ensure(attempt.attemptId().toString().replace("-", "").equalsIgnoreCase(expectedMarker), "Journal attempt mismatch");
+            ensure(transactionId == 0, "Journal bound after observed DML");
+            if (scenario == Scenario.BOUND_JOURNAL_FAULT) {
+                failureInjected = true;
+                throw new IllegalStateException("Injected journal bound fault");
+            }
+            boundTx = tx;
+        }
+
+        @Override
+        public void precommit(Attempt attempt, long tx, ExpectedLink link, int timeoutSeconds) {
+            ensure(boundTx == tx && preparedLink == null, "Journal precommit on unbound or prepared transaction");
+            ensure(transactionId == tx, "Journal precommit on unexpected DML transaction");
+            ensure(attempt.attemptId().toString().replace("-", "").equalsIgnoreCase(expectedMarker), "Journal attempt mismatch");
+            if (scenario == Scenario.PRECOMMIT_JOURNAL_FAULT) {
+                failureInjected = true;
+                throw new IllegalStateException("Injected journal precommit fault");
+            }
+            preparedLink = link;
         }
 
         private Connection wrap(Connection real) {
@@ -200,7 +231,11 @@ public final class MssqlReassignmentRehearsal {
                         }
                     }
                     boolean committing = "commit".equals(method.getName());
-                    if (committing) beforeCommit = new MssqlReassignmentStatements(real, () -> 10).links(device, true);
+                    if (committing) {
+                        beforeCommit = new MssqlReassignmentStatements(real, () -> 10).links(device, true);
+                        ensure(preparedLink != null && beforeCommit.equals(List.of(preparedLink)),
+                            "Prepared link differs from independent locked readback");
+                    }
                     try {
                         var result = method.invoke(real, args);
                         if (committing && scenario == Scenario.LOST_COMMIT_ACK) {
@@ -222,6 +257,7 @@ public final class MssqlReassignmentRehearsal {
             long observedId = Long.parseLong(coordinate[0]);
             ensure(observedId > 0 && expectedMarker.equalsIgnoreCase(coordinate[1]), "Invalid attempt coordinate");
             ensure(transactionId == 0 || transactionId == observedId, "Transaction changed before attachment mutation");
+            ensure(boundTx == observedId, "DML transaction does not match journal binding");
             transactionId = observedId;
         }
     }

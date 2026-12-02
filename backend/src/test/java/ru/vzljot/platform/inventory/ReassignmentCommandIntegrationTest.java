@@ -33,6 +33,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -63,6 +65,8 @@ class ReassignmentCommandIntegrationTest {
     private static final String PASSWORD = "reassignment test fixture password";
 
     @Autowired JdbcTemplate jdbc;
+    @Autowired ReassignmentAttemptJournal journal;
+    @Autowired PlatformTransactionManager transactionManager;
     @Autowired ObjectMapper json;
     @Autowired PasswordEncoder passwords;
     @Autowired WebApplicationContext context;
@@ -79,6 +83,96 @@ class ReassignmentCommandIntegrationTest {
     }
 
     @AfterAll void cleanup() { jdbc.execute("DROP SCHEMA " + SCHEMA + " CASCADE"); }
+
+    @Test void journalsExactLinkAndRejectsInvalidAppends() {
+        var attempt = journalCommand("journal-live", UUID.fromString("50000000-0000-0000-0000-000000000003"));
+        var link = new ReassignmentPreviewService.ExpectedLink(9001, 501);
+        assertThatThrownBy(() -> journal.bound(attempt, 42, 5)).isInstanceOf(DataAccessException.class);
+        claimJournalCommand(attempt, 0, 120);
+
+        var wrongAttempt = new ReassignmentWriteGateway.Attempt(attempt.commandId(), UUID.randomUUID(),
+            attempt.contractSha256(), attempt.deadline(), null);
+        var wrongContract = new ReassignmentWriteGateway.Attempt(attempt.commandId(), attempt.attemptId(),
+            "e".repeat(64), attempt.deadline(), null);
+        assertThatThrownBy(() -> journal.bound(wrongAttempt, 42, 5)).isInstanceOf(DataAccessException.class);
+        assertThatThrownBy(() -> journal.bound(wrongContract, 42, 5)).isInstanceOf(DataAccessException.class);
+        assertThatThrownBy(() -> journal.precommit(attempt, 42, link, 5)).isInstanceOf(DataAccessException.class);
+
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            journal.bound(attempt, 42, 5);
+            status.setRollbackOnly();
+        });
+        assertThatThrownBy(() -> journal.bound(attempt, 42, 5)).isInstanceOf(DataAccessException.class);
+        assertThatThrownBy(() -> journal.precommit(attempt, 43, link, 5)).isInstanceOf(DataAccessException.class);
+        assertThatThrownBy(() -> journal.precommit(attempt, 42, new ReassignmentPreviewService.ExpectedLink(9001, 502), 5))
+            .isInstanceOf(DataAccessException.class);
+        journal.precommit(attempt, 42, link, 5);
+        assertThatThrownBy(() -> journal.precommit(attempt, 42, link, 5)).isInstanceOf(DataAccessException.class);
+
+        var records = jdbc.queryForList("""
+            SELECT j.command_id, j.attempt_id, j.phase, j.contract_sha256, j.source_transaction_id, j.source_link_id,
+                j.source_node_id, j.recorded_at >= c.started_at AND j.recorded_at < c.lease_until AS within_lease
+            FROM device_reassignment_attempt_journal j
+            JOIN device_reassignment_command c ON c.id=j.command_id
+            WHERE j.command_id=? ORDER BY j.phase
+            """, attempt.commandId());
+        assertThat(records).hasSize(2).allSatisfy(row -> {
+            assertThat(row).containsEntry("command_id", attempt.commandId())
+                .containsEntry("attempt_id", attempt.attemptId()).containsEntry("contract_sha256", attempt.contractSha256())
+                .containsEntry("source_transaction_id", 42L).containsEntry("within_lease", true);
+        });
+        assertThat(records.getFirst()).containsEntry("phase", "BOUND")
+            .containsEntry("source_link_id", null).containsEntry("source_node_id", null);
+        assertThat(records.getLast()).containsEntry("phase", "PRECOMMIT")
+            .containsEntry("source_link_id", 9001).containsEntry("source_node_id", 501);
+        assertThatThrownBy(() -> jdbc.update(
+            "UPDATE device_reassignment_attempt_journal SET source_node_id=1 WHERE command_id=?", attempt.commandId()))
+            .isInstanceOf(DataAccessException.class);
+        assertThatThrownBy(() -> jdbc.update(
+            "DELETE FROM device_reassignment_attempt_journal WHERE command_id=?", attempt.commandId()))
+            .isInstanceOf(DataAccessException.class);
+        finishJournalCommand(attempt);
+    }
+
+    @Test void refusesExpiredAndSettledJournalAppends() {
+        var attempt = journalCommand("journal-expired", UUID.fromString("50000000-0000-0000-0000-000000000004"));
+        claimJournalCommand(attempt, -30, -10);
+        assertThatThrownBy(() -> journal.bound(attempt, 42, 5)).isInstanceOf(DataAccessException.class);
+        finishJournalCommand(attempt);
+        assertThatThrownBy(() -> journal.bound(attempt, 42, 5)).isInstanceOf(DataAccessException.class);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM device_reassignment_attempt_journal WHERE command_id=?",
+            Integer.class, attempt.commandId())).isZero();
+    }
+
+    private ReassignmentWriteGateway.Attempt journalCommand(String name, UUID device) {
+        actor(name);
+        var owner = jdbc.queryForObject("SELECT id FROM app_user WHERE username=?", UUID.class, name);
+        var id = UUID.randomUUID();
+        String contract = "a".repeat(64);
+        String plan = "{\"sourceDestinationNodeId\":501}";
+        jdbc.update("""
+            INSERT INTO device_reassignment_command
+                (id, owner_id, device_id, request_key, request_sha256, plan_sha256, contract_sha256, plan_json,
+                 reauthenticated_at, confirmed_at)
+            VALUES (?,?,?,?,?,?,?,?,now()-interval '60 seconds',now()-interval '60 seconds')
+            """, id, owner, device, name, Sha256.hex(name), Sha256.hex(plan), contract, plan);
+        return new ReassignmentWriteGateway.Attempt(id, UUID.randomUUID(), contract, Instant.now().plusSeconds(120), null);
+    }
+
+    private void claimJournalCommand(ReassignmentWriteGateway.Attempt attempt, int startSeconds, int leaseSeconds) {
+        assertThat(jdbc.update("""
+            UPDATE device_reassignment_command SET state='EXECUTING', attempt_id=?,
+                started_at=now()+make_interval(secs=>?), lease_until=now()+make_interval(secs=>?)
+            WHERE id=?
+            """, attempt.attemptId(), startSeconds, leaseSeconds, attempt.commandId())).isEqualTo(1);
+    }
+
+    private void finishJournalCommand(ReassignmentWriteGateway.Attempt attempt) {
+        assertThat(jdbc.update("""
+            UPDATE device_reassignment_command SET state='FAILED', outcome='SOURCE_STALE',
+                finished_at=least(now(),lease_until-interval '1 second') WHERE id=?
+            """, attempt.commandId())).isEqualTo(1);
+    }
 
     @Test void bindsConfirmationToFreshPreviewAndCommitsProofWithItsOnlyReceipt() throws Exception {
         var mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
@@ -187,11 +281,17 @@ class ReassignmentCommandIntegrationTest {
         var next = mvc.perform(confirm(other, "other",
                 new ReassignmentCommands.Request(DESTINATION, effective, reason, hash, secondProof)))
             .andExpect(status().isCreated()).andReturn().getResponse();
-        jdbc.update("""
+        var expiredCommand = UUID.fromString(json.readTree(next.getContentAsByteArray()).path("id").asText());
+        assertThat(jdbc.update("""
             UPDATE device_reassignment_command
             SET state='EXECUTING',attempt_id=?,started_at=confirmed_at,lease_until=confirmed_at + interval '1 microsecond'
-            WHERE state='PENDING' AND device_id=?
-            """, UUID.randomUUID(), DEVICE);
+            WHERE state='PENDING' AND id=?
+            """, UUID.randomUUID(), expiredCommand)).isEqualTo(1);
+        for (int check = 0; check < 200; check++) {
+            if (leaseExpired(expiredCommand)) break;
+            Thread.sleep(25);
+        }
+        assertThat(leaseExpired(expiredCommand)).as("PostgreSQL command lease expired").isTrue();
         worker.runOnce();
         worker.runOnce();
         verify(authority, times(1)).applyAndVerify(any());
@@ -344,6 +444,12 @@ class ReassignmentCommandIntegrationTest {
     private boolean consumed(String proof) {
         return jdbc.queryForObject("SELECT consumed_at IS NOT NULL FROM reauthentication_proof WHERE proof_hash=?",
             Boolean.class, Sha256.hex(proof));
+    }
+
+    private boolean leaseExpired(UUID command) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+            SELECT lease_until <= statement_timestamp() FROM device_reassignment_command WHERE id=?
+            """, Boolean.class, command));
     }
 
     private RequestPostProcessor actor(String username) {

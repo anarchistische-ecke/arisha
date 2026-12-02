@@ -21,11 +21,13 @@ final class MssqlReassignmentTransaction {
     private static final Comparator<ExpectedLink> LINK_ORDER = Comparator.comparingInt(ExpectedLink::sourceLinkId);
     private final ConnectionSource source;
     private final ContractGuard contract;
+    private final Journal journal;
     private final Clock clock;
 
-    MssqlReassignmentTransaction(ConnectionSource source, ContractGuard contract, Clock clock) {
+    MssqlReassignmentTransaction(ConnectionSource source, ContractGuard contract, Journal journal, Clock clock) {
         this.source = source;
         this.contract = contract;
+        this.journal = journal;
         this.clock = clock;
     }
 
@@ -104,6 +106,8 @@ final class MssqlReassignmentTransaction {
                     return null;
                 }
                 sql.tagAttempt(attempt.attemptId());
+                long transactionId = sql.attemptTransactionId(attempt.attemptId());
+                journal.bound(attempt, transactionId, budget.seconds());
 
                 var destinationLink = retained.isEmpty()
                     ? new ExpectedLink(sql.insert(device, destination), destination) : retained.getFirst();
@@ -115,6 +119,10 @@ final class MssqlReassignmentTransaction {
                 var verified = sql.links(device, true);
                 if (!verified.equals(List.of(destinationLink))) throw new SQLException("Source attachment verification failed.");
 
+                if (sql.attemptTransactionId(attempt.attemptId()) != transactionId) {
+                    throw new SQLException("Source transaction identity changed before commit.");
+                }
+                journal.precommit(attempt, transactionId, destinationLink, budget.seconds());
                 connection.setNetworkTimeout(Runnable::run, budget.seconds() * 1000);
                 committing = true;
                 connection.commit();
@@ -167,6 +175,14 @@ final class MssqlReassignmentTransaction {
     interface ContractGuard {
         /** Checks installed source identity, reviewed metadata and effective source grants within this transaction. */
         boolean approved(Connection connection, Attempt attempt, int timeoutSeconds) throws SQLException;
+    }
+
+    interface Journal {
+        /** Retains the transaction coordinate before mutation. Returns only after durable commit. */
+        void bound(Attempt attempt, long transactionId, int timeoutSeconds);
+
+        /** Retains the exact locked readback before the source commit. */
+        void precommit(Attempt attempt, long transactionId, ExpectedLink link, int timeoutSeconds);
     }
 
     private static final class Budget {

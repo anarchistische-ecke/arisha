@@ -38,6 +38,8 @@ final class MssqlReassignmentStatements {
                     + "SELECT @@ROWCOUNT";
     private static final String TAG_ATTEMPT_SQL =
             "DECLARE @attempt binary(16) = ?; SET CONTEXT_INFO @attempt;";
+    private static final String ATTEMPT_TRANSACTION_SQL =
+            "SELECT CURRENT_TRANSACTION_ID() WHERE @@TRANCOUNT = 1 AND SUBSTRING(CONTEXT_INFO(), 1, 16) = ?";
 
     private final Connection connection;
     private final IntSupplier timeout;
@@ -155,14 +157,30 @@ final class MssqlReassignmentStatements {
     }
 
     void tagAttempt(UUID attemptId) throws SQLException {
-        byte[] bytes = ByteBuffer.allocate(16)
-                .putLong(attemptId.getMostSignificantBits())
-                .putLong(attemptId.getLeastSignificantBits())
-                .array();
         try (PreparedStatement statement = prepare(TAG_ATTEMPT_SQL)) {
-            statement.setBytes(1, bytes);
+            statement.setBytes(1, attemptBytes(attemptId));
             statement.execute();
         }
+    }
+
+    long attemptTransactionId(UUID attemptId) throws SQLException {
+        try (PreparedStatement statement = prepare(ATTEMPT_TRANSACTION_SQL)) {
+            statement.setBytes(1, attemptBytes(attemptId));
+            try (ResultSet result = statement.executeQuery()) {
+                if (result.next()) {
+                    long id = result.getLong(1);
+                    if (id > 0 && !result.next()) return id;
+                }
+                throw new SQLException("An active source transaction could not be bound to this attempt.");
+            }
+        }
+    }
+
+    private static byte[] attemptBytes(UUID attemptId) {
+        return ByteBuffer.allocate(16)
+            .putLong(attemptId.getMostSignificantBits())
+            .putLong(attemptId.getLeastSignificantBits())
+            .array();
     }
 
     private PreparedStatement prepare(String sql) throws SQLException {

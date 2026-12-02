@@ -146,6 +146,7 @@ class MssqlReassignmentWriteGatewayTest {
             context.registerBean(VzljotSqlProperties.class, () -> reader);
             context.registerBean(ObjectMapper.class, () -> json);
             context.registerBean(Clock.class, () -> clock);
+            context.registerBean(ReassignmentAttemptJournal.class, () -> mock(ReassignmentAttemptJournal.class));
             context.register(MssqlReassignmentWriteGateway.class);
             context.refresh();
             return !context.getBeansOfType(ReassignmentWriteGateway.class).isEmpty();
@@ -160,7 +161,7 @@ class MssqlReassignmentWriteGatewayTest {
 
     private MssqlReassignmentWriteGateway gateway(ReassignmentWriteProperties properties) {
         return new MssqlReassignmentWriteGateway(properties, inventoryProperties, inventory, reader,
-            json, beans.getBeanProvider(ReassignmentAttemptEvidence.class), clock);
+            json, beans.getBeanProvider(ReassignmentAttemptEvidence.class), mock(ReassignmentAttemptJournal.class), clock);
     }
 
     private ReassignmentWritePermit permit(ReassignmentWriteProperties properties) {

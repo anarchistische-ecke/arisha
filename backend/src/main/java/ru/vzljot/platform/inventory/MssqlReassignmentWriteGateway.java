@@ -23,7 +23,7 @@ class MssqlReassignmentWriteGateway implements ReassignmentWriteGateway {
 
     MssqlReassignmentWriteGateway(ReassignmentWriteProperties properties, InventoryProductionProperties inventoryProperties,
             InventoryProductionPermit inventory, VzljotSqlProperties reader, ObjectMapper json,
-            ObjectProvider<ReassignmentAttemptEvidence> evidence, Clock clock) {
+            ObjectProvider<ReassignmentAttemptEvidence> evidence, ReassignmentAttemptJournal journal, Clock clock) {
         this.permits = new ReassignmentWritePermit(properties, inventoryProperties, inventory, reader, json);
         this.evidence = evidence;
         this.clock = clock;
@@ -40,7 +40,7 @@ class MssqlReassignmentWriteGateway implements ReassignmentWriteGateway {
                 && inspector(installation, review) != null
                 && MssqlReassignmentSourceQualification.inspect(source, timeout)
                     .matches(properties.writerDatabase(), properties.writerUsername(), review.metadataSha256());
-        }, clock);
+        }, journal, clock);
     }
 
     @Override public Optional<String> approvedContract(UUID installationId) {

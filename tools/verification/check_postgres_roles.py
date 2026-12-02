@@ -54,7 +54,8 @@ def main(container):
                  'V32__bulk_verification_confirmations.sql', 'V33__bulk_verification_commands.sql',
                  'V34__bulk_verification_command_reviews.sql',
                  'V35__device_reassignment_commands.sql', 'V36__device_reassignment_lifecycle.sql',
-                 'V37__device_reassignment_command_reviews.sql', 'V38__device_reassignment_publications.sql'):
+                 'V37__device_reassignment_command_reviews.sql', 'V38__device_reassignment_publications.sql',
+                 'V39__device_reassignment_attempt_journal.sql'):
         sql((migrations / name).read_text(), 'vzljot_migrator')
     sql((ROOT / 'deploy/sql/postgres-roles.sql').read_text())
     for table in ('uute_baseline_import', 'uute_baseline_import_row', 'uute_operational_command',
@@ -159,6 +160,9 @@ def main(container):
         'UPDATE public.device_reassignment_publication SET source_link_id=source_link_id WHERE false',
         'DELETE FROM public.device_reassignment_publication WHERE false',
         'TRUNCATE public.device_reassignment_publication',
+        'UPDATE public.device_reassignment_attempt_journal SET source_transaction_id=source_transaction_id WHERE false',
+        'DELETE FROM public.device_reassignment_attempt_journal WHERE false',
+        'TRUNCATE public.device_reassignment_attempt_journal',
     ):
         sql(statement, 'vzljot_runtime', expected=False)
     sql('UPDATE public.bulk_verification_command SET state=state,reviewed_at=reviewed_at WHERE false', 'vzljot_runtime')
@@ -167,6 +171,26 @@ def main(container):
         'evidence_sha256=evidence_sha256,change_event_id=change_event_id,reviewed_at=reviewed_at WHERE false', 'vzljot_runtime')
     sql('UPDATE public.device_reassignment_publication SET state=state,snapshot_generation=snapshot_generation,'
         'capture_started_at=capture_started_at,observed_at=observed_at WHERE false', 'vzljot_runtime')
+    sql("""
+        INSERT INTO public.vz_device_ref(id) VALUES ('00000000-0000-0000-0000-000000000090');
+        INSERT INTO public.device_reassignment_command
+            (id,owner_id,device_id,request_key,request_sha256,plan_sha256,contract_sha256,plan_json,
+             reauthenticated_at,confirmed_at)
+        VALUES ('00000000-0000-0000-0000-000000000091','00000000-0000-0000-0000-000000000001',
+                '00000000-0000-0000-0000-000000000090','journal-role-test',repeat('a',64),repeat('b',64),
+                repeat('c',64),'{"sourceDestinationNodeId":12}',now(),now());
+        UPDATE public.device_reassignment_command
+        SET state='EXECUTING',attempt_id='00000000-0000-0000-0000-000000000092',
+            started_at=now(),lease_until=now()+interval '2 minutes'
+        WHERE id='00000000-0000-0000-0000-000000000091';
+        INSERT INTO public.device_reassignment_attempt_journal
+            (command_id,attempt_id,phase,contract_sha256,source_transaction_id,source_link_id,source_node_id)
+        VALUES ('00000000-0000-0000-0000-000000000091','00000000-0000-0000-0000-000000000092','BOUND',
+                repeat('c',64),30,NULL,NULL),
+               ('00000000-0000-0000-0000-000000000091','00000000-0000-0000-0000-000000000092','PRECOMMIT',
+                repeat('c',64),30,21,12);
+        SELECT source_transaction_id FROM public.device_reassignment_attempt_journal;
+    """, 'vzljot_runtime')
     sql('UPDATE public.report_run SET state=state WHERE false', 'vzljot_runtime')
     sql('UPDATE public.report_run_artifact SET expired_at=now() WHERE false', 'vzljot_runtime')
     print('Runtime can append audit rows and maintain outbox; audit mutation and schema operations denied.')
