@@ -771,6 +771,11 @@ All 240 discovery tests passed. Evidence is at
 `artifacts/verification/arisha-installed-preflight-20261202T234845Z/evidence.json`.
 The installed-source runs and owner approval remain open.
 
+The standard release preflight now requires reassignment writes and staff
+confirmation to be disabled in both rendered Compose and the running container.
+The apply runner rechecks this before using a retained preparation. Read-only
+source review remains available.
+
 The Reports workspace now previews the next three TGK01 schedule dates
 and previous complete reporting months. The API restricts access to
 staff with scheduling permission and applies the selected time zone.

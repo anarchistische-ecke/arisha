@@ -135,6 +135,13 @@ class ReleasePreparationTest(unittest.TestCase):
         self.assertEqual(0o600, (self.output / 'preparation.json').stat().st_mode & 0o777)
         self.assertNotIn('SYNTHETIC PRIVATE KEY', (self.output / 'preparation.json').read_text())
 
+    def test_old_producer_with_reassignment_enabled_is_refused(self):
+        self.graph['services']['app']['environment']['VZLJOT_REASSIGN_CONFIRMATION_ENABLED'] = 'true'
+        self.preflight['currentGraphSha256'] = prepare.preflight.digest(self.graph)
+        self.exercise()
+        with self.assertRaisesRegex(ValueError, 'Production release lane'):
+            self.validate()
+
     def test_missing_cleanup_wrong_image_scope_point_checksum_role_or_probe_flags_refuse_success(self):
         mutations = [lambda r,u:r.update(resources_removed=False), lambda r,u:r['image_validation'].update(scope='EXACT_BACKUP_IMAGE'),
             lambda r,u:r.update(encrypted_archive_sha256='f'*64), lambda r,u:r.update(role_boundary_checks='SKIPPED'),

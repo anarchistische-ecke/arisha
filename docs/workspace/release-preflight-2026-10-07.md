@@ -34,6 +34,10 @@ entrypoint and arguments must match the rendered deployment. This refuses a
 configuration that would silently enable a source flag on the next restart.
 Runtime/migration responsibilities, secure cookies, explicit source/pilot flags,
 private environment permissions and disabled bootstrap/outbox delivery are checked.
+The normal release path requires reassignment writes and staff confirmation to
+be disabled in both rendered Compose and the running container. The apply
+runner rechecks the rendered flags even for preparations produced before this
+guard. Read-only reassignment source review is allowed.
 
 Candidate rendering replaces only app/migration images, pins current dependency
 IDs and sets pull policy to never. Feature flags, credentials, ports, mounts and

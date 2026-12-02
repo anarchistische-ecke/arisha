@@ -97,7 +97,24 @@ class ReleasePreflightTest(unittest.TestCase):
     def prepare(self, **kwargs):
         return preflight.prepare(self.root, self.candidate, self.fallback, self.output, **kwargs)
 
+    def test_rendered_reassignment_flags_refuse_preflight_before_runtime_inspection(self):
+        environment = self.graph['services']['app']['environment']
+        for key in ('VZLJOT_REASSIGN_WRITE_ENABLED', 'VZLJOT_REASSIGN_CONFIRMATION_ENABLED'):
+            for index, value in enumerate(('true', '0', 'FALSE', '', None)):
+                with self.subTest(key=key, value=value):
+                    self.output = self.output.with_name(f'{key}-{index}')
+                    environment[key] = value
+                    with self.assertRaisesRegex(ValueError, 'Production release lane'):
+                        self.prepare()
+                    preflight.running.assert_not_called()
+                    self.assertFalse(self.output.exists())
+            del environment[key]
+
     def test_verified_current_fallback_and_candidate_create_private_non_deployment_record(self):
+        self.graph['services']['app']['environment'].update(
+            VZLJOT_REASSIGN_WRITE_ENABLED='false',
+            VZLJOT_REASSIGN_CONFIRMATION_ENABLED='false',
+            VZLJOT_REASSIGN_SOURCE_REVIEW_ENABLED='true')
         result = self.prepare();plan = json.loads((self.output / 'preflight.json').read_text())
         self.assertEqual('INPUTS_VERIFIED_NOT_DEPLOYED', result['status'])
         self.assertFalse(result['deploymentPerformed']);self.assertFalse(result['sourceAccessChanged'])
@@ -347,13 +364,15 @@ class ReleaseRuntimeTest(unittest.TestCase):
             result = preflight.running(Path('/synthetic/root'), expected)
             self.assertNotIn('SYNTHETIC PRIVATE VALUE', json.dumps(result))
             self.assertIn('configuredEnvironmentSha256', result['app'])
-        for mutation in ('source', 'user', 'arguments'):
+        for mutation in ('source', 'user', 'arguments', 'reassignment'):
             def changed(command, **kwargs):
                 raw = application(command, **kwargs)
                 if command[:2] != ['docker', 'compose'] and command[-1].startswith('a'):
                     value = json.loads(raw);config = value[0]['Config']
                     if mutation == 'source': config['Env'][0] = 'VZLJOT_SQL_ENABLED=true'
                     if mutation == 'user': config['User'] = '0'
+                    if mutation == 'reassignment':
+                        config['Env'].append('VZLJOT_REASSIGN_WRITE_ENABLED=true')
                     if mutation == 'arguments': config['Cmd'] = ['--app.vzljot-sql.enabled=true']
                     return json.dumps(value)
                 return raw

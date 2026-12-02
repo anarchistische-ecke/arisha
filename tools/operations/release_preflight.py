@@ -28,6 +28,12 @@ from compose_runtime import PROJECT, compose
 
 
 
+def require_reassignment_disabled(environment):
+    for key in ('VZLJOT_REASSIGN_WRITE_ENABLED', 'VZLJOT_REASSIGN_CONFIRMATION_ENABLED'):
+        if environment.get(key, 'false') != 'false':
+            raise ValueError('Production release lane requires reassignment writes and confirmations disabled')
+
+
 def canonical(value):
     return json.dumps(value, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode()
 
@@ -143,6 +149,7 @@ def running(root, expected_environment=None):
                 key, separator, value = entry.partition('=')
                 if not separator or key in values: raise ValueError('Unexpected application container environment')
                 values[key] = value
+            require_reassignment_disabled(values)
             if any(key in values if value is None else values.get(key) != str(value)
                    for key, value in expected_environment.items()):
                 raise ValueError('Rendered application environment differs from running container')
@@ -188,6 +195,7 @@ def prepare(root, candidate, fallback, output, decisions=None):
     if initial_graph.get('name') != PROJECT or set(initial_graph.get('services', {})) != {'postgres', 'app', 'migrate', 'proxy'}:
         raise ValueError('Unexpected current Compose graph')
     current_environment = initial_graph['services']['app']['environment']
+    require_reassignment_disabled(current_environment)
     initial_runtime = running(root, current_environment)
     retained = {'candidate': release(root, candidate, candidate=True), 'fallback': release(root, fallback)}
     candidate = Path(retained['candidate']['directory']);fallback = Path(retained['fallback']['directory'])

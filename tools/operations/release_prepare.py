@@ -231,6 +231,7 @@ def validate_prepared(root, output, collect_schema=current_schema, now=lambda: d
     require(schema.validate(plan['productionSchema']) == collect_schema(root), 'Production schema changed after release preparation')
     require(schema.validate(plan['candidateSchema']) == plan['proofs']['upgrade']['schemaAfter'], 'Prepared candidate contract changed')
     graph = preflight.render(root)
+    preflight.require_reassignment_disabled(graph['services']['app']['environment'])
     require(preflight.configuration_files(root) == initial['configurationFiles']
             and preflight.digest(graph) == initial['currentGraphSha256']
             and preflight.running(root, graph['services']['app']['environment']) == initial['runtime']
