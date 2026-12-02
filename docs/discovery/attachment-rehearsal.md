@@ -352,3 +352,43 @@ and `artifacts/verification/arisha-reassignment-settled-tls-20261202T233630Z/evi
 Installed qualification must establish that storage rollback procedures
 preserve the approved recovery lineage or revoke the approval before
 restarting the writer or reader.
+
+### Installed login preflight
+
+Run the DBA preflight once as the intended writer, with
+`PreflightRole=WRITER`, and once as the intended recovery login, with
+`PreflightRole=RECOVERY`. Use the same reviewed SQL Server endpoint,
+source and ledger database names, ledger epoch and recovery forks.
+Supply the role's actual login as `ExpectedLogin`. Supply SQL-escaped
+literal contents for reviewed names and use a ledger name accepted
+by Arisha's configuration. Use the approved certificate and the
+login's private credential mechanism. [Microsoft sqlcmd documentation](https://learn.microsoft.com/en-us/sql/tools/sqlcmd/sqlcmd-utility)
+
+```sh
+sqlcmd -S "$endpoint" -d "$source_db" -U "$login" -N -b -l 5 -t 10 -y 0 -w 65535 \
+  -i tools/discovery/dba/reassignment_installed_preflight.sql \
+  -v PreflightRole="$role" ExpectedLogin="$login" \
+     SourceDatabase="$source_db" LedgerDatabase="$ledger_db" \
+     SourceFork="$source_fork" LedgerFork="$ledger_fork" LedgerEpoch="$ledger_epoch" \
+  > "$record"
+
+python3 tools/discovery/verify_reassignment_installed_preflight.py \
+  --writer writer.json --recovery recovery.json > paired.json
+```
+
+The writer probes the attempt fence in a transaction and rolls it back.
+The recovery login checks its attachment column grants and exercises
+the signed event query with a fresh marker. Both executions verify
+lineage and ledger permissions. The pair verifier requires the same
+source identity, ledger identity, forks, epoch and absence mode with
+distinct logins. Its report includes the SHA-256 of both raw records.
+
+Use the paired report in the installed qualification alongside the
+writer schema and effective-grant result, reviewed recovery procedure
+and topology-specific restore and failover evidence. Issuing the
+write permit is a separate approval decision. A disposable rehearsal
+accepted both scoped logins and rejected the wrong login, direct table
+and column-level ledger access, and an extra recovery attachment
+update grant. It verified that the two preflights left both tables
+empty. Evidence and the fixture runner are under
+`artifacts/verification/arisha-installed-preflight-20261202T234845Z/`.

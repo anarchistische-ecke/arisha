@@ -759,6 +759,18 @@ with no skipped database suites, PostgreSQL runtime-role checks, 233
 discovery tests, 379 operator tests, 53 Sheet-tool tests, 161 frontend
 tests and 28 Chromium workflows.
 
+The installed-login preflight now exercises the approved lineage and
+role-specific receipt permissions without changing attachments or
+storing receipts. The writer takes and releases a fresh attempt fence.
+The recovery login probes the signed event query and checks its attachment
+grants. A separate verifier pairs records only when the source, ledger,
+forks, epoch and absence mode match, then records both input hashes.
+The disposable SQL Server test refused the wrong login, direct
+receipt table and column access, and an extra recovery update grant.
+All 240 discovery tests passed. Evidence is at
+`artifacts/verification/arisha-installed-preflight-20261202T234845Z/evidence.json`.
+The installed-source runs and owner approval remain open.
+
 The Reports workspace now previews the next three TGK01 schedule dates
 and previous complete reporting months. The API restricts access to
 staff with scheduling permission and applies the selected time zone.
