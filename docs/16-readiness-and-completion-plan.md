@@ -591,9 +591,25 @@ commit followed by disconnect. A separate connection verified exactly the
 two committed synthetic rows. All 195 discovery tests passed, including
 15 tests for terminal-event correlation. Evidence is at
 `artifacts/verification/arisha-reassignment-recovery-xe-20261202T182004Z/evidence.json`.
-The next qualification is to bind the marker to the reassignment JDBC
-attempt and verify the installed reader's access, crash and failover
-behavior, retention and exact link readback.
+
+The JDBC writer now binds the session marker to the exact reassignment
+attempt before vendor mutation. The restricted JDBC rehearsal passed 15
+scenarios against the disposable restore. Extended Events found the
+expected terminal record for each of the five attempts that reached
+mutation. Cases with a lost acknowledgement or failed readback had
+committed, and the case with an injected failure after insertion rolled
+back. A marker failure preserved the original links. The independent
+readback matched the exact precommit link identity in the committed
+cases. Evidence is at
+`artifacts/verification/arisha-reassignment-jdbc-xe-20261202T182555Z/evidence.json`.
+
+Source `84783d1` passed Java 21 gate
+`20261202T182654Z-bigwork-verify-02ab424add5e` with 521 backend tests and no
+skipped database suites, PostgreSQL runtime-role checks, 205 discovery
+tests, 379 operator tests, 53 Sheet-tool tests, 161 frontend tests and 28
+Chromium workflows. The next qualification is durable attempt evidence
+with a narrowly scoped reader, followed by installed crash, failover,
+retention and readback checks.
 
 The Reports workspace now previews the next three TGK01 schedule dates
 and previous complete reporting months. The API restricts access to

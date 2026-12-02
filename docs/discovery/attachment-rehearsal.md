@@ -147,8 +147,21 @@ and the capture reported zero dropped events and buffers.
 Evidence is retained in
 `artifacts/verification/arisha-reassignment-recovery-xe-20261202T182004Z/evidence.json`.
 Missing, duplicate, or conflicting terminal events leave the disposition
-unknown. An installed provider still needs to bind the marker to the exact
-JDBC attempt before vendor mutation, qualify event retention across engine
-restarts and failover, and retrieve evidence through a separately managed
-reader that exposes only the required records. Review of a committed
-attachment change still requires the exact committed link readback.
+unknown.
+
+The JDBC writer now sets the attempt's UUID as a binary session marker on
+its unpooled write connection, after both contract checks and before the
+first vendor mutation. The Java rehearsal reads the marker and transaction
+ID before each mutation. It holds those coordinates constant and checks the
+exact attachment link identity on a separate connection after commit.
+Extended Events distinguished a rollback after insertion from a real commit
+whose acknowledgement or readback failed. An injected marker failure left
+the original attachment set intact. The same JDBC runner command above
+produces these results and the captured terminal records. Evidence is retained
+in `artifacts/verification/arisha-reassignment-jdbc-xe-20261202T182555Z/evidence.json`.
+
+An installed provider still needs durable records of the SQL transaction ID
+and exact precommit link identity, event retention across engine restarts
+and failover, and a separately managed reader that exposes only the required
+records. Qualification must also cover installed trigger behavior when the
+writer sets the session marker.
