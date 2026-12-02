@@ -160,8 +160,23 @@ the original attachment set intact. The same JDBC runner command above
 produces these results and the captured terminal records. Evidence is retained
 in `artifacts/verification/arisha-reassignment-jdbc-xe-20261202T182555Z/evidence.json`.
 
-An installed provider still needs durable records of the SQL transaction ID
-and exact precommit link identity, event retention across engine restarts
-and failover, and a separately managed reader that exposes only the required
-records. Qualification must also cover installed trigger behavior when the
-writer sets the session marker.
+Migration V39 retains the SQL transaction ID and exact precommit link in
+separate committed PostgreSQL journal entries. The source writer must have
+both entries before commit. Failure to store the binding prevents
+mutation, and failure to store the locked link requires rollback.
+The expanded rehearsal verifies both paths and records the source
+rollback after the precommit failure in
+`artifacts/verification/arisha-reassignment-jdbc-journal-20261202T184204Z/evidence.json`.
+
+A disposable SQL Server probe verified a certificate-signed procedure
+that grants its caller access to one parameter-bound outcome query.
+The restricted caller was denied direct access to the Extended Events
+file and received no result for a wrong marker.
+The probe and result are under
+`artifacts/verification/arisha-reassignment-reader-permission-20261202T184659Z/`.
+
+The installed provider still needs event retention across engine
+restarts and failover, a separately managed reader limited to the
+approved source and attempt, and a deadline-bound exact attachment
+readback. Qualification must also cover installed trigger behavior when
+the writer sets the session marker.

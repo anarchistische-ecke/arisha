@@ -607,9 +607,32 @@ Source `84783d1` passed Java 21 gate
 `20261202T182654Z-bigwork-verify-02ab424add5e` with 521 backend tests and no
 skipped database suites, PostgreSQL runtime-role checks, 205 discovery
 tests, 379 operator tests, 53 Sheet-tool tests, 161 frontend tests and 28
-Chromium workflows. The next qualification is durable attempt evidence
-with a narrowly scoped reader, followed by installed crash, failover,
-retention and readback checks.
+Chromium workflows.
+
+Migration V39 adds an append-only PostgreSQL journal for reassignment.
+The writer retains the SQL Server transaction ID before attachment
+mutation and the exact locked link before source commit. PostgreSQL
+checks the active command lease, attempt, contract and destination. The
+runtime role can append and read entries. Tests verify independent
+commit of the journal, refusal of mismatched or expired attempts, and
+immutability. The restricted SQL Server rehearsal passed 17 scenarios.
+A binding failure stopped before mutation and a precommit journal
+failure rolled back the changed attachments. Evidence is at
+`artifacts/verification/arisha-reassignment-jdbc-journal-20261202T184204Z/evidence.json`.
+
+A disposable SQL Server probe returned a matching terminal outcome
+through a certificate-signed procedure. The calling login had no
+`VIEW SERVER PERFORMANCE STATE` grant, direct file access was denied, and
+a wrong marker returned zero results. Evidence is at
+`artifacts/verification/arisha-reassignment-reader-permission-20261202T184659Z/evidence.json`.
+The installed reader and provider still need implementation and
+qualification, including crash, failover, retention and exact readback.
+
+Source `3e049b7` passed Java 21 gate
+`20261202T184739Z-bigwork-verify-3ef25818f4d5` with 523 backend tests and no
+skipped database suites, PostgreSQL runtime-role checks, 205 discovery
+tests, 379 operator tests, 53 Sheet-tool tests, 161 frontend tests and
+28 Chromium workflows.
 
 The Reports workspace now previews the next three TGK01 schedule dates
 and previous complete reporting months. The API restricts access to
