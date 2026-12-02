@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Rehearse atomic reassignment receipts in two databases on a disposable SQL Server."""
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import secrets
@@ -9,7 +10,7 @@ import time
 
 from reassignment_recovery_capture import SESSION_OPTIONS
 from run_reassignment_recovery_restart import fixture, wait_ready
-from run_verification_rehearsal import IMAGE, SQLCMD, docker, read_json, require, sql
+from run_verification_rehearsal import IMAGE, SQLCMD, docker, require, sql
 
 SOURCE = 'ArishaReceiptSource'
 LEDGER = 'ArishaReceiptLedger'
@@ -17,6 +18,12 @@ WRITER = 'arisha_receipt_writer'
 READER = 'arisha_receipt_reader'
 ATTEMPTS = {name: f'a7010000-0000-0000-0000-{number:012x}' for number, name in enumerate(
     ('committed', 'rolledBack', 'interrupted'), 1)}
+EPOCH = '11111111-1111-1111-1111-111111111111'
+COMMAND = 'abc00000-0000-0000-0000-000000000001'
+CONTRACT = 'a' * 64
+LEDGER_SQL = Path(__file__).with_name('dba')/'reassignment_atomic_receipt.sql'
+DEVICES = dict(zip(ATTEMPTS, (1001, 1002, 1003)))
+
 
 
 def validate(evidence):
@@ -52,84 +59,31 @@ CREATE USER [{WRITER}] FOR LOGIN [{WRITER}];
 GRANT INSERT, DELETE ON dbo.NodeEquip TO [{WRITER}];
 GRANT SELECT ON dbo.NodeEquip (Id) TO [{WRITER}];
 """, 'source')
+    script = LEDGER_SQL.read_text().replace('$(LedgerDatabase)', LEDGER).replace('$(LedgerEpoch)', EPOCH)
+    execute(LEDGER, script, 'install-ledger')
     execute(LEDGER, f"""
-CREATE TABLE dbo.AttemptReceipt (AttemptId uniqueidentifier PRIMARY KEY, LinkId int NOT NULL CHECK(LinkId>0));
 CREATE USER [{WRITER}] FOR LOGIN [{WRITER}];
 CREATE USER [{READER}] FOR LOGIN [{READER}];
-GO
-CREATE PROCEDURE dbo.FenceAttempt @attempt uniqueidentifier
-AS
-BEGIN
-    SET NOCOUNT ON;
-    IF @attempt IS NULL OR @@TRANCOUNT <> 1 OR XACT_STATE() <> 1
-        THROW 51040, 'Expected one active writer transaction.', 1;
-    DECLARE @resource nvarchar(64) = CONCAT(N'ArishaReceipt:', CONVERT(nvarchar(36), @attempt));
-    DECLARE @lock int;
-    EXEC @lock=sys.sp_getapplock @Resource=@resource, @LockMode='Exclusive',
-        @LockOwner='Transaction', @LockTimeout=0, @DbPrincipal='public';
-    IF @lock < 0 THROW 51041, 'Could not fence the writer attempt.', 1;
-END;
-GO
-CREATE PROCEDURE dbo.StoreReceipt @attempt uniqueidentifier, @link int
-AS
-BEGIN
-    SET NOCOUNT ON;
-    DECLARE @resource nvarchar(64) = CONCAT(N'ArishaReceipt:', CONVERT(nvarchar(36), @attempt));
-    IF @attempt IS NULL OR @@TRANCOUNT <> 1 OR XACT_STATE() <> 1
-        OR ISNULL(APPLOCK_MODE('public', @resource, 'Transaction'),'NoLock') <> 'Exclusive'
-        THROW 51042, 'Expected the active attempt fence.', 1;
-    INSERT dbo.AttemptReceipt (AttemptId, LinkId) VALUES (@attempt, @link);
-END;
-GO
-CREATE PROCEDURE dbo.ObserveReceipt @attempt uniqueidentifier
-AS
-BEGIN
-    SET NOCOUNT ON;
-    IF @attempt IS NULL OR @@TRANCOUNT <> 0
-        THROW 51043, 'Expected a standalone reader request.', 1;
-    DECLARE @resource nvarchar(64) = CONCAT(N'ArishaReceipt:', CONVERT(nvarchar(36), @attempt));
-    DECLARE @lock int, @link int;
-    BEGIN TRY
-        BEGIN TRANSACTION;
-        EXEC @lock=sys.sp_getapplock @Resource=@resource, @LockMode='Exclusive',
-            @LockOwner='Transaction', @LockTimeout=0, @DbPrincipal='public';
-        IF @lock = -1
-        BEGIN
-            ROLLBACK TRANSACTION;
-            SELECT 'IN_FLIGHT' AS state, CAST(NULL AS int) AS linkId
-            FOR JSON PATH, INCLUDE_NULL_VALUES, WITHOUT_ARRAY_WRAPPER;
-            RETURN;
-        END;
-        IF @lock < 0 THROW 51044, 'Could not prove the attempt settled.', 1;
-        SELECT @link=LinkId FROM dbo.AttemptReceipt WHERE AttemptId=@attempt;
-        COMMIT TRANSACTION;
-        SELECT IIF(@link IS NULL,'ABSENT','COMMITTED') AS state, @link AS linkId
-        FOR JSON PATH, INCLUDE_NULL_VALUES, WITHOUT_ARRAY_WRAPPER;
-    END TRY
-    BEGIN CATCH
-        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
-        THROW;
-    END CATCH;
-END;
-GO
 GRANT EXECUTE ON dbo.FenceAttempt TO [{WRITER}];
 GRANT EXECUTE ON dbo.StoreReceipt TO [{WRITER}];
-GRANT EXECUTE ON dbo.ObserveReceipt TO [{READER}];
-""", 'ledger')
+GRANT EXECUTE ON dbo.ReadAttemptReceipt TO [{READER}];
+""", 'ledger-grants')
 
 
 def write_sequence(case, link, finish):
     previous_link = link + 800
-    device = link + 900
+    device = DEVICES[case]
     return f"""
 EXECUTE AS LOGIN='{WRITER}';
 SET XACT_ABORT ON;
 BEGIN TRANSACTION;
-EXEC [{LEDGER}].dbo.FenceAttempt '{ATTEMPTS[case]}';
+DECLARE @tx bigint = CURRENT_TRANSACTION_ID();
+EXEC [{LEDGER}].dbo.FenceAttempt '{EPOCH}', '{ATTEMPTS[case]}', @tx;
 INSERT dbo.NodeEquip VALUES ({link}, 201, {device});
 DELETE dbo.NodeEquip WHERE Id={previous_link};
 IF @@ROWCOUNT<>1 THROW 51045, 'Expected one superseded fixture attachment.', 1;
-EXEC [{LEDGER}].dbo.StoreReceipt '{ATTEMPTS[case]}', {link};
+EXEC [{LEDGER}].dbo.StoreReceipt '{EPOCH}', '{ATTEMPTS[case]}', '{COMMAND}', '{CONTRACT}', @tx, {device}, 201, {link};
+SELECT @tx;
 {finish}
 REVERT;
 """
@@ -146,12 +100,28 @@ def rehearse(output):
             log = output/(label + '.log') if retain_failure else None
             return require(query(database, statement), label + ' failed', log).strip()
 
-        def observe(case):
-            return read_json(query(LEDGER, f"""
+        def observe(case, tx, *, epoch=EPOCH, command=COMMAND, contract=CONTRACT, device=None):
+            device = DEVICES[case] if device is None else device
+            outcome = execute(LEDGER, f"""
 EXECUTE AS LOGIN='{READER}';
-EXEC dbo.ObserveReceipt '{ATTEMPTS[case]}';
+BEGIN TRY
+    EXEC dbo.ReadAttemptReceipt '{epoch}', '{ATTEMPTS[case]}', '{command}', '{contract}', {tx}, {device};
+END TRY
+BEGIN CATCH
+    IF ERROR_NUMBER() IN (51046,51047,51048) SELECT ERROR_NUMBER();
+    ELSE THROW;
+END CATCH;
 REVERT;
-"""), 'receipt', output)
+""", 'receipt').split()
+            if outcome == ['51047']:
+                return {'state': 'IN_FLIGHT', 'linkId': None}
+            if outcome in (['51046'], ['51048']):
+                return {'state': 'REFUSED', 'linkId': None}
+            if not outcome:
+                return {'state': 'ABSENT', 'linkId': None}
+            if len(outcome) == 2 and outcome[1] == '201':
+                return {'state': 'COMMITTED', 'linkId': int(outcome[0])}
+            raise ValueError('Unexpected receipt procedure output')
 
         def boot():
             return int(execute('master', """
@@ -173,26 +143,38 @@ REVERT;
 
         provision(execute)
         restrictions = {
-            'readerWriteDenied': denied(READER, 'INSERT dbo.AttemptReceipt VALUES(NEWID(),999)'),
-            'writerReadDenied': denied(WRITER, 'SELECT LinkId FROM dbo.AttemptReceipt'),
+            'readerWriteDenied': denied(READER, 'UPDATE dbo.AttemptReceipt SET SourceLinkId=999'),
+            'writerReadDenied': denied(WRITER, 'SELECT SourceLinkId FROM dbo.AttemptReceipt'),
         }
         unfenced = execute(LEDGER, f"""
 EXECUTE AS LOGIN='{WRITER}';
 BEGIN TRY
     BEGIN TRANSACTION;
-    EXEC dbo.StoreReceipt '{ATTEMPTS['committed']}', 999;
+    DECLARE @tx bigint = CURRENT_TRANSACTION_ID();
+    EXEC dbo.StoreReceipt '{EPOCH}', '{ATTEMPTS['committed']}', '{COMMAND}', '{CONTRACT}', @tx, 1001, 201, 999;
     ROLLBACK TRANSACTION;
 END TRY
 BEGIN CATCH
     IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
-    IF ERROR_NUMBER()=51042 SELECT N'DENIED';
+    IF ERROR_NUMBER()=51044 SELECT N'DENIED';
     ELSE THROW;
 END CATCH;
 REVERT;
 """, 'unfenced-receipt').endswith('DENIED')
-        execute(SOURCE, write_sequence('committed', 101, 'COMMIT TRANSACTION;'), 'commit')
-        execute(SOURCE, write_sequence('rolledBack', 102, 'ROLLBACK TRANSACTION;'), 'rollback')
-        before = {case: observe(case) for case in ('committed', 'rolledBack')}
+        coordinates = {case: int(execute(SOURCE, write_sequence(case, link, finish), case))
+                       for case, link, finish in (('committed', 101, 'COMMIT TRANSACTION;'),
+                                                  ('rolledBack', 102, 'ROLLBACK TRANSACTION;'))}
+        before = {case: observe(case, tx) for case, tx in coordinates.items()}
+        committed = coordinates['committed']
+        refused = {
+            'wrongEpoch': observe('committed', committed, epoch=COMMAND)['state'] == 'REFUSED',
+            'wrongCommand': observe('committed', committed, command=EPOCH)['state'] == 'REFUSED',
+            'wrongContract': observe('committed', committed, contract='b' * 64)['state'] == 'REFUSED',
+            'wrongTransaction': observe('committed', committed+1)['state'] == 'REFUSED',
+            'wrongDevice': observe('committed', committed, device=1002)['state'] == 'REFUSED',
+        }
+        if not all(refused.values()):
+            raise ValueError(f'The reader accepted a mismatched receipt: {refused}')
         before_boot = boot()
         active_command = [
             'docker', 'exec', name, 'sh', '-c', SQLCMD, 'sqlcmd',
@@ -206,21 +188,24 @@ REVERT;
                 logged = ''
                 while client.poll() is None and time.monotonic() < limit:
                     logged = execute('master', f"""
-SELECT COUNT(DISTINCT d.database_id)
+SELECT r.transaction_id, COUNT(DISTINCT d.database_id)
 FROM sys.dm_exec_requests r
 JOIN sys.dm_tran_database_transactions d ON d.transaction_id=r.transaction_id
 CROSS APPLY sys.dm_exec_sql_text(r.sql_handle) batch
 WHERE r.session_id<>@@SPID AND r.wait_type=N'WAITFOR'
   AND CHARINDEX(N'{ATTEMPTS['interrupted']}',batch.text)>0
   AND d.database_id IN (DB_ID(N'{SOURCE}'),DB_ID(N'{LEDGER}'))
-  AND d.database_transaction_log_record_count>0;
+  AND d.database_transaction_log_record_count>0
+GROUP BY r.transaction_id;
 """, 'pending-writes')
-                    if logged == '2':
+                    parts = logged.split()
+                    if len(parts) == 2 and parts[1] == '2':
+                        coordinates['interrupted'] = int(parts[0])
                         break
                     time.sleep(.1)
-                if logged != '2':
+                if 'interrupted' not in coordinates:
                     raise RuntimeError('The interrupted request did not log writes in both databases')
-                while_active = observe('interrupted')
+                while_active = observe('interrupted', coordinates['interrupted'])
                 require(docker('kill', '--signal', 'KILL', name), 'Cannot hard-stop the atomic receipt fixture')
             finally:
                 if client.poll() is None:
@@ -234,13 +219,14 @@ WHERE r.session_id<>@@SPID AND r.wait_type=N'WAITFOR'
             'scenario': 'DISPOSABLE_SAME_INSTANCE_CROSS_DATABASE_RECEIPT',
             'sqlServerImage': IMAGE, 'engineBootChanged': boot() > before_boot,
             'crashExitCode': crash_exit_code, 'whileActive': while_active,
-            'before': before, 'after': {case: observe(case) for case in ATTEMPTS},
+            'before': before, 'after': {case: observe(case, tx) for case, tx in coordinates.items()},
             'sourceLinksAfter': [int(value) for value in execute(SOURCE,
                 'SELECT Id FROM dbo.NodeEquip ORDER BY Id;', 'source-readback').split()],
             'receiptLinksAfter': [int(value) for value in execute(LEDGER,
-                'SELECT LinkId FROM dbo.AttemptReceipt ORDER BY LinkId;', 'ledger-readback').split()],
+                'SELECT SourceLinkId FROM dbo.AttemptReceipt ORDER BY SourceLinkId;', 'ledger-readback').split()],
             'restrictions': restrictions,
-            'unfencedWriteDenied': unfenced,
+            'unfencedWriteDenied': unfenced, 'identityMismatchesRefused': refused,
+            'receiptProcedureSha256': hashlib.sha256(LEDGER_SQL.read_bytes()).hexdigest(),
         }
         (output/'evidence.json').write_text(json.dumps(evidence, indent=2) + '\n')
         validate(evidence)

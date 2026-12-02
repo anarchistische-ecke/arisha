@@ -40,12 +40,45 @@ final class MssqlReassignmentAttemptEvidenceTest {
 
     private Source source(boolean rollback, ExpectedLink observed, String record) {
         return new Source() {
+            @Override public Optional<ExpectedLink> receipt(Attempt attempt, long transactionId, int timeoutSeconds) {
+                return Optional.empty();
+            }
             @Override public Optional<Terminal> terminal(long tx, UUID id, int t) {
                 return Optional.of(new Terminal(rollback ? TerminalOutcome.ROLLBACK : TerminalOutcome.COMMIT, record));
             }
             @Override public List<ExpectedLink> links(int sourceDeviceId, int t) {
                 linkReads.add(sourceDeviceId);
                 return List.of(observed);
+            }
+        };
+    }
+
+    private Source source(Optional<ExpectedLink> receipt, Source base) {
+        return new Source() {
+            @Override public Optional<ExpectedLink> receipt(Attempt attempt, long transactionId, int timeoutSeconds)
+                    throws SQLException {
+                return receipt;
+            }
+            @Override public Optional<Terminal> terminal(long tx, UUID id, int t) throws SQLException {
+                return base.terminal(tx, id, t);
+            }
+            @Override public List<ExpectedLink> links(int sourceDeviceId, int t) throws SQLException {
+                return base.links(sourceDeviceId, t);
+            }
+        };
+    }
+
+    private Source unreachableTerminal() {
+        return new Source() {
+            @Override public Optional<ExpectedLink> receipt(Attempt attempt, long transactionId, int timeoutSeconds) {
+                return Optional.empty();
+            }
+            @Override public Optional<Terminal> terminal(long tx, UUID id, int t) {
+                throw new AssertionError("terminal must not be called");
+            }
+            @Override public List<ExpectedLink> links(int sourceDeviceId, int t) {
+                linkReads.add(sourceDeviceId);
+                return List.of(LINK);
             }
         };
     }
@@ -68,6 +101,9 @@ final class MssqlReassignmentAttemptEvidenceTest {
         var a = attempt(NOW.plusSeconds(30));
         assertThat(evidence(Optional.empty(), source(false, LINK, RECORD)).inspect(a)).isEmpty();
         Source ambiguous = new Source() {
+            @Override public Optional<ExpectedLink> receipt(Attempt attempt, long transactionId, int timeoutSeconds) {
+                return Optional.empty();
+            }
             @Override public Optional<Terminal> terminal(long tx, UUID id, int t) { return Optional.empty(); }
             @Override public List<ExpectedLink> links(int s, int t) { return List.of(LINK); }
         };
@@ -86,18 +122,26 @@ final class MssqlReassignmentAttemptEvidenceTest {
 
     @Test void commitRequiresMatchingPrecommitAndExactObservedLink() {
         var a = attempt(NOW.plusSeconds(30));
-        assertThat(evidence(Optional.of(new Binding(1, null)), source(false, LINK, RECORD)).inspect(a)).isEmpty();
-        assertThat(evidence(Optional.of(new Binding(1, OTHER)), source(false, OTHER, RECORD)).inspect(a)).isEmpty();
-        assertThat(evidence(Optional.of(new Binding(1, LINK)), source(false, OTHER, RECORD)).inspect(a)).isEmpty();
-        var ok = evidence(Optional.of(new Binding(1, LINK)), source(false, LINK, RECORD)).inspect(a);
-        assertThat(ok.orElseThrow().disposition()).isEqualTo(Disposition.APPLIED);
-        assertThat(ok.orElseThrow().readback()).containsExactly(LINK);
+        var correct = source(Optional.of(LINK), unreachableTerminal());
+        assertThat(evidence(Optional.of(new Binding(1, null)), correct).inspect(a)).isEmpty();
+        assertThat(evidence(Optional.of(new Binding(1, OTHER)), correct).inspect(a)).isEmpty();
+        var changed = source(Optional.of(LINK), source(false, OTHER, RECORD));
+        assertThat(evidence(Optional.of(new Binding(1, LINK)), changed).inspect(a)).isEmpty();
+    }
+
+    @Test void signedCommitCannotSubstituteForMissingReceipt() {
+        var a = attempt(NOW.plusSeconds(30));
+        assertThat(evidence(Optional.of(new Binding(1, LINK)), source(false, LINK, RECORD)).inspect(a)).isEmpty();
+        assertThat(linkReads).isEmpty();
     }
 
     @Test void rejectsBadDigestAndSqlFailure() {
         var a = attempt(NOW.plusSeconds(30));
-        assertThat(evidence(Optional.of(new Binding(1, LINK)), source(false, LINK, "short")).inspect(a)).isEmpty();
+        assertThat(evidence(Optional.of(new Binding(1, LINK)), source(true, LINK, "short")).inspect(a)).isEmpty();
         Source failing = new Source() {
+            @Override public Optional<ExpectedLink> receipt(Attempt attempt, long transactionId, int timeoutSeconds) {
+                return Optional.empty();
+            }
             @Override public Optional<Terminal> terminal(long tx, UUID id, int t) throws SQLException {
                 throw new SQLException("boom");
             }
@@ -106,11 +150,46 @@ final class MssqlReassignmentAttemptEvidenceTest {
         assertThat(evidence(Optional.of(new Binding(1, LINK)), failing).inspect(a)).isEmpty();
     }
 
-    @Test void digestIsStableAndChangesWithFingerprint() {
+    @Test void appliedFromReceiptWithoutTerminal() {
         var a = attempt(NOW.plusSeconds(30));
-        var first = evidence(Optional.of(new Binding(1, LINK)), source(false, LINK, RECORD)).inspect(a).orElseThrow();
-        var again = evidence(Optional.of(new Binding(1, LINK)), source(false, LINK, RECORD)).inspect(a).orElseThrow();
-        var other = evidence(Optional.of(new Binding(1, LINK)), source(false, LINK, "c".repeat(64))).inspect(a).orElseThrow();
+        var out = evidence(Optional.of(new Binding(1, LINK)),
+            source(Optional.of(LINK), unreachableTerminal())).inspect(a).orElseThrow();
+        assertThat(out.disposition()).isEqualTo(Disposition.APPLIED);
+        assertThat(out.readback()).containsExactly(LINK);
+    }
+
+    @Test void receiptMismatchAndSqlFailureRemainUnknownWithoutTerminal() {
+        var a = attempt(NOW.plusSeconds(30));
+        assertThat(evidence(Optional.of(new Binding(1, LINK)),
+            source(Optional.of(OTHER), unreachableTerminal())).inspect(a)).isEmpty();
+        Source failing = new Source() {
+            @Override public Optional<ExpectedLink> receipt(Attempt attempt, long transactionId, int timeoutSeconds)
+                    throws SQLException {
+                throw new SQLException("boom");
+            }
+            @Override public Optional<Terminal> terminal(long tx, UUID id, int t) {
+                throw new AssertionError("terminal must not be called");
+            }
+            @Override public List<ExpectedLink> links(int s, int t) {
+                throw new AssertionError("links must not be called");
+            }
+        };
+        assertThat(evidence(Optional.of(new Binding(1, LINK)), failing).inspect(a)).isEmpty();
+        assertThat(linkReads).isEmpty();
+    }
+
+    @Test void receiptPresentRollbackDoesNotCertifyNotApplied() {
+        var a = attempt(NOW.plusSeconds(30));
+        var out = evidence(Optional.of(new Binding(1, LINK)),
+            source(Optional.of(LINK), source(true, LINK, RECORD))).inspect(a);
+        assertThat(out.orElseThrow().disposition()).isEqualTo(Disposition.APPLIED);
+    }
+
+    @Test void rollbackDigestVariesWithRecordHash() {
+        var a = attempt(NOW.plusSeconds(30));
+        var first = evidence(Optional.of(new Binding(9, null)), source(true, LINK, RECORD)).inspect(a).orElseThrow();
+        var again = evidence(Optional.of(new Binding(9, null)), source(true, LINK, RECORD)).inspect(a).orElseThrow();
+        var other = evidence(Optional.of(new Binding(9, null)), source(true, LINK, "c".repeat(64))).inspect(a).orElseThrow();
         assertThat(again.evidenceSha256()).isEqualTo(first.evidenceSha256());
         assertThat(other.evidenceSha256()).isNotEqualTo(first.evidenceSha256());
     }

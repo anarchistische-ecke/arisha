@@ -41,31 +41,32 @@ final class MssqlReassignmentAttemptEvidence implements ReassignmentAttemptEvide
         try {
             var binding = journal.read(attempt, seconds(attempt)).orElse(null);
             if (binding == null || binding.transactionId() <= 0) return Optional.empty();
-            var event = source.terminal(binding.transactionId(), attempt.attemptId(), seconds(attempt)).orElse(null);
-            if (event == null || event.outcome() == null
-                    || !ReassignmentCommandEvidence.digestValid(event.recordSha256())) return Optional.empty();
-            if (event.outcome() == TerminalOutcome.ROLLBACK) {
-                return evidence(attempt, binding, event, Disposition.NOT_APPLIED, List.of());
+            var receipt = source.receipt(attempt, binding.transactionId(), seconds(attempt)).orElse(null);
+            if (receipt == null) {
+                var event = source.terminal(binding.transactionId(), attempt.attemptId(), seconds(attempt)).orElse(null);
+                if (event == null || event.outcome() != TerminalOutcome.ROLLBACK
+                        || !ReassignmentCommandEvidence.digestValid(event.recordSha256())) return Optional.empty();
+                return evidence(attempt, binding, "XE_ROLLBACK", event.recordSha256(), Disposition.NOT_APPLIED, List.of());
             }
             var expected = binding.precommitLink();
-            if (expected == null || !ReassignmentCommandEvidence.readbackMatches(attempt.plan(), List.of(expected))) {
+            if (!receipt.equals(expected) || !ReassignmentCommandEvidence.readbackMatches(attempt.plan(), List.of(receipt))) {
                 return Optional.empty();
             }
             var actual = source.links(attempt.plan().sourceDeviceId(), seconds(attempt));
             return List.of(expected).equals(actual)
-                ? evidence(attempt, binding, event, Disposition.APPLIED, actual) : Optional.empty();
+                ? evidence(attempt, binding, "ATOMIC_RECEIPT", "-", Disposition.APPLIED, actual) : Optional.empty();
         } catch (SQLException | RuntimeException unavailable) {
             return Optional.empty();
         }
     }
 
-    private Optional<ReviewEvidence> evidence(Attempt attempt, Binding binding, Terminal event, Disposition disposition,
-            List<ExpectedLink> links) {
+    private Optional<ReviewEvidence> evidence(Attempt attempt, Binding binding, String origin, String recordHash,
+            Disposition disposition, List<ExpectedLink> links) {
         var link = binding.precommitLink();
-        var digest = Sha256.hex(String.join("|", "ARISHA-REASSIGNMENT-RECOVERY-1", approvalHash,
+        var digest = Sha256.hex(String.join("|", "ARISHA-REASSIGNMENT-RECOVERY-2", approvalHash,
             installation.toString(), attempt.commandId().toString(), attempt.attemptId().toString(),
             attempt.contractSha256(), Integer.toString(attempt.plan().sourceDeviceId()),
-            Long.toString(binding.transactionId()), event.outcome().name(), event.recordSha256(),
+            Long.toString(binding.transactionId()), origin, recordHash,
             link == null ? "-" : link.sourceLinkId() + ":" + link.sourceNodeId()));
         return clock.instant().isBefore(attempt.deadline())
             ? Optional.of(new ReviewEvidence(disposition, List.copyOf(links), digest)) : Optional.empty();
@@ -85,6 +86,8 @@ final class MssqlReassignmentAttemptEvidence implements ReassignmentAttemptEvide
     }
 
     interface Source {
+        /** An empty receipt permits checking signed rollback evidence. Errors leave the attempt unresolved. */
+        Optional<ExpectedLink> receipt(Attempt attempt, long transactionId, int timeoutSeconds) throws SQLException;
         Optional<Terminal> terminal(long transactionId, UUID attemptId, int timeoutSeconds) throws SQLException;
         List<ExpectedLink> links(int sourceDeviceId, int timeoutSeconds) throws SQLException;
     }

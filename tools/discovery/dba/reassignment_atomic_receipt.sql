@@ -59,5 +59,42 @@ BEGIN
     VALUES (@attempt, @epoch, @command, @contract, @transaction_id, @device, @node, @link);
 END;
 GO
+CREATE PROCEDURE dbo.ReadAttemptReceipt
+    @epoch uniqueidentifier, @attempt uniqueidentifier, @command uniqueidentifier, @contract varchar(64),
+    @transaction_id bigint, @device int
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF @@TRANCOUNT <> 0 OR @epoch IS NULL OR @attempt IS NULL OR @command IS NULL OR @contract IS NULL
+        OR @transaction_id IS NULL OR @transaction_id <= 0 OR @device IS NULL OR @device <= 0
+        OR ISNULL(CONVERT(nvarchar(16), DATABASEPROPERTYEX(DB_NAME(), 'Updateability')), '') <> 'READ_WRITE'
+        THROW 51046, 'Expected a standalone receipt read on the writable ledger.', 1;
+    DECLARE @resource nvarchar(64) = CONCAT(N'ArishaReceipt:', CONVERT(nvarchar(36), @attempt));
+    DECLARE @lock int, @link int, @node int;
+    BEGIN TRY
+        BEGIN TRANSACTION;
+        IF NOT EXISTS (SELECT 1 FROM dbo.ReceiptEpoch WITH (HOLDLOCK) WHERE Singleton=1 AND EpochId=@epoch)
+            THROW 51046, 'Unexpected receipt epoch.', 1;
+        EXEC @lock=sys.sp_getapplock @Resource=@resource, @LockMode='Shared',
+            @LockOwner='Transaction', @LockTimeout=0, @DbPrincipal='public';
+        IF @lock < 0 THROW 51047, 'Could not prove the receipt attempt settled.', 1;
+
+        IF EXISTS (SELECT 1 FROM dbo.AttemptReceipt WITH (READCOMMITTEDLOCK) WHERE AttemptId=@attempt)
+        BEGIN
+            SELECT @link=SourceLinkId, @node=SourceNodeId
+            FROM dbo.AttemptReceipt WITH (READCOMMITTEDLOCK)
+            WHERE AttemptId=@attempt AND EpochId=@epoch AND CommandId=@command AND ContractSha256=@contract
+                AND SourceTransactionId=@transaction_id AND SourceDeviceId=@device;
+            IF @link IS NULL THROW 51048, 'Receipt does not match the reviewed attempt.', 1;
+        END;
+        COMMIT TRANSACTION;
+        SELECT @link AS SourceLinkId, @node AS SourceNodeId WHERE @link IS NOT NULL;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH;
+END;
+GO
 COMMIT TRANSACTION;
 GO
