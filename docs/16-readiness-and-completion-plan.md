@@ -213,6 +213,11 @@ The ten-connection pool bound and export overlap held. Generated resources
 were removed, and the live containers were unchanged. Evidence is at
 `artifacts/verification/arisha-v39-owner-gate-bb634ff/off-host-v39-qualified-release-summary.json`.
 
+The exact image also passed all twelve native FULL compatibility checks in
+226.12 seconds, including the saved V20 fallback and return to the candidate.
+Its isolated proof SHA-256 is
+`ab135c8dc5ec76822e59ef9a7088c7f58bff1b2b9ea2456c57dd26cb8fb52535`.
+
 The native FULL fixture now covers V39 and retains its authenticated issue
 workflow. On the target Linux host, the synthetic fixture passed candidate
 startup, restart, saved V20 fallback, and candidate return in 216.72 seconds.
