@@ -31,7 +31,7 @@ from isolated_upgrade import inspect, require_isolated
 from owned_process import install_termination_handler
 from restore_drill import PROXY_IMAGE
 from representative_fixture import fixture, statistics, seed_sql, START, VERSION, FINGERPRINT, USERS, device_id
-from representative_requests import Session, Oracle, warm_and_admit, run_interactive, reconcile_exports
+from representative_requests import Session, Oracle, exercise, summary, warm_and_admit, run_interactive, reconcile_exports
 from export_claim_gate import hold_export_claims
 
 
@@ -134,12 +134,14 @@ def execute(release,source_root,capture_directory,report_relative,reading_days=3
     offhost_options = (fixture_port, client_bridge_port, client_token_file)
     offhost = any(value is not None for value in offhost_options)
     token = None
+    run_exercise = exercise
     if offhost:
         require(all(value is not None for value in offhost_options)
                 and all(1024 <= port <= 65535 for port in (fixture_port, client_bridge_port))
                 and fixture_port != client_bridge_port, 'Off-host load requires two distinct loopback ports and a token file')
-        from representative_offhost import read_token, start_sessions
+        from representative_offhost import offhost_exercise, read_token, start_sessions
         token = read_token(client_token_file)
+        run_exercise = offhost_exercise
     image=saved_release(ROOT,release);volume=measured_source(source_root,capture_directory);data=fixture(volume,reading_days)
     oracle=Oracle(data)
     require(data['devices']>=999 and data['nodes']>=772 and data['addresses']>=50 and data['uutes']>=816,
@@ -168,11 +170,11 @@ def execute(release,source_root,capture_directory,report_relative,reading_days=3
             require(int(drill.sql('SELECT count(*) FROM vz_device_ref WHERE active'))==data['devices'],'Seeded device corpus differs')
             require(int(drill.sql('SELECT count(*) FROM vz_node_equip_ref WHERE active'))==len(data['links']),'Seeded relationship corpus differs')
             drill.app(image,env);drill.proxy();drill.login(password)
-            sessions = (start_sessions(drill, client_bridge_port, token, password) if offhost
+            sessions = (start_sessions(drill, client_bridge_port, token, password, data) if offhost
                         else [Session(drill,private,i,password) for i in range(1,USERS+1)])
             limits=reading_limits(sessions[0],oracle,drill)
             print(json.dumps({'check':'readingLimits','result':'PASS','supportedDays':limits['supportedDays'],'thirtyOneDayTargetMet':limits['thirtyOneDayTargetMet']}),flush=True)
-            jobs=warm_and_admit(sessions,oracle)
+            jobs=warm_and_admit(sessions,oracle,run_exercise=run_exercise)
             require(int(drill.sql("SELECT count(*) FROM inventory_export_job WHERE state='QUEUED'"))==USERS
                     and int(drill.sql("SELECT count(*) FROM reading_export_job WHERE state='QUEUED'"))==USERS,'Concurrent queued admission cardinality differs')
             print(json.dumps({'check':'concurrentAdmission','queuedInventory':USERS,'queuedReadings':USERS,'result':'PASS'}),flush=True)
@@ -183,9 +185,8 @@ def execute(release,source_root,capture_directory,report_relative,reading_days=3
                 cold_start=round(time.monotonic()-cold_start,2)
                 # The earlier warm-up belonged to the process with workers off.
                 # Warm this exact measured process while both queues remain held.
-                from representative_requests import exercise,summary
                 with ThreadPoolExecutor(max_workers=USERS) as pool:
-                    warm=list(pool.map(lambda index:exercise(sessions[index],index,0,oracle),range(USERS)))
+                    warm=list(pool.map(lambda index:run_exercise(sessions[index],index,0,oracle),range(USERS)))
                 warm_metrics={key:summary([value[key] for value in warm],5000 if key=='readings'+str(oracle.days)+'Days' else 2000) for key in warm[0]}
                 require(int(drill.sql("SELECT count(*) FROM inventory_export_job WHERE state='QUEUED'"))==USERS
                         and int(drill.sql("SELECT count(*) FROM reading_export_job WHERE state='QUEUED'"))==USERS,
@@ -199,7 +200,7 @@ def execute(release,source_root,capture_directory,report_relative,reading_days=3
             with ThreadPoolExecutor(max_workers=1) as pool:
                 monitor=pool.submit(observe_queues,drill,stop,samples)
                 try:
-                    interactive=run_interactive(sessions,oracle)
+                    interactive=run_interactive(sessions,oracle,run_exercise=run_exercise)
                     print(json.dumps({'check':'interactiveLoad','metrics':interactive}),flush=True)
                     verified=reconcile_exports(sessions,jobs,oracle,drill.sql,report)
                 finally:stop.set()
@@ -224,6 +225,7 @@ def execute(release,source_root,capture_directory,report_relative,reading_days=3
             'resourcesRemoved':True,'imageSha256':image,'release':str(release),'resourcePrefix':prefix,
             'schemaVersion':schema,
             'clientMode':'OFF_HOST_SSH_LOOPBACK' if offhost else 'SAME_HOST',
+            'interactiveOracleHost':'CLIENT' if offhost else 'SERVICE',
             'sourceVolume':volume,'fixture':{k:v for k,v in data.items() if k!='links'},'activeAttachments':len(data['links']),
             'concurrentAuthenticatedAccounts':USERS,'interactive':interactive,'readingLimits':limits,
             'warmup':warmup,

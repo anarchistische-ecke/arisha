@@ -84,8 +84,10 @@ loopback bridge through a reverse SSH forward. Use the same one-time, private
 token file at both ends. The Linux runner takes `--fixture-port`,
 `--client-bridge-port`, and `--client-token-file` together. Both SSH listeners
 bind to loopback. The client's HTTPS session checks the generated fixture CA
-and uses a new TLS connection for every request. SQL and workbook verification
-run on Linux. Only synthetic requests and responses cross the tunnel.
+and uses a new TLS connection for every request. The client also runs the
+interactive response oracle and sends route timings back to Linux. SQL and
+workbook verification run on Linux. Only synthetic fixture data and traffic
+cross the tunnel.
 
 The report records `OFF_HOST_SSH_LOOPBACK` for this configuration. The request
 counts, export overlap check, deadlines, and p95 targets are the same in

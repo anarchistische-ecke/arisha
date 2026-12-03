@@ -178,12 +178,12 @@ def exercise(session,index,repeat,oracle):
     return timings
 
 
-def warm_and_admit(sessions,oracle):
+def warm_and_admit(sessions, oracle, *, run_exercise=exercise):
     # Validate every concurrent warm-up before starting admission. A failed
     # warm-up must surface its real assertion/HTTP error, not strand peers at
     # a barrier and replace the cause with BrokenBarrierError.
     with ThreadPoolExecutor(max_workers=USERS) as pool:
-        list(pool.map(lambda index:exercise(sessions[index],index,0,oracle),range(USERS)))
+        list(pool.map(lambda index:run_exercise(sessions[index],index,0,oracle),range(USERS)))
     barrier=threading.Barrier(USERS)
     def work(index):
         s=sessions[index];barrier.wait(timeout=60)
@@ -197,12 +197,12 @@ def warm_and_admit(sessions,oracle):
     with ThreadPoolExecutor(max_workers=USERS) as pool:return list(pool.map(work,range(USERS)))
 
 
-def run_interactive(sessions,oracle):
+def run_interactive(sessions, oracle, *, run_exercise=exercise):
     barrier=threading.Barrier(USERS)
     def work(index):
         barrier.wait(timeout=60);times=defaultdict(list)
         for repeat in range(10):
-            for key,value in exercise(sessions[index],index,repeat,oracle).items():times[key].append(value)
+            for key,value in run_exercise(sessions[index],index,repeat,oracle).items():times[key].append(value)
         return times
     started=time.time()
     with ThreadPoolExecutor(max_workers=USERS) as pool:results=list(pool.map(work,range(USERS)))

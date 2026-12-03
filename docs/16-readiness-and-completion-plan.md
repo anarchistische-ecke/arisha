@@ -158,6 +158,14 @@ skips, 446 operations tests and 28 Chromium workflows. The verified Linux
 builder saved this source as V39 image `5567b734…` for the split-host
 performance comparison.
 
+Image `5567b734…` passed the device-register target at 1,287.95 ms p95,
+down from 2,407.17 ms in the prior split-host run. All 50 workbooks and
+1,000 issue commands reconciled again. УУТЭ detail and its devices route
+still exceeded the 2,000 ms target at 2,591.85 and 3,049.52 ms respectively.
+The benchmark therefore remains open. The live V20 containers stayed in
+place. Evidence is at
+`artifacts/verification/arisha-v39-owner-gate-bb634ff/off-host-v39-query-summary.json`.
+
 The native FULL fixture now covers V39 and retains its authenticated issue
 workflow. On the target Linux host, the synthetic fixture passed candidate
 startup, restart, saved V20 fallback, and candidate return in 216.72 seconds.

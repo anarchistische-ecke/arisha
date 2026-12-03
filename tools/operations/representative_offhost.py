@@ -3,6 +3,7 @@
 
 import argparse
 import base64
+from copy import copy
 import hmac
 from http.client import HTTPConnection
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -16,13 +17,13 @@ from types import SimpleNamespace
 from urllib.parse import unquote
 
 from representative_fixture import USERS
-from representative_requests import Session
+from representative_requests import Oracle, Session, exercise
 from owned_process import install_termination_handler
 
 
 RUN_PATH = '/run'
 TOKEN_HEADER = 'X-Arisha-Load-Token'
-MAX_REQUEST = 128 * 1024
+MAX_REQUEST = 2 * 1024 * 1024
 MAX_RESPONSE = 16 * 1024 * 1024
 
 
@@ -88,8 +89,8 @@ def serve(port, token, execute):
     return LoadBridgeServer(('127.0.0.1', port), Handler)
 
 
-def exchange(port, token, message):
-    connection = HTTPConnection('127.0.0.1', port, timeout=75)
+def exchange(port, token, message, *, timeout=75):
+    connection = HTTPConnection('127.0.0.1', port, timeout=timeout)
     try:
         connection.request('POST', RUN_PATH, json.dumps(message), {TOKEN_HEADER: token})
         with connection.getresponse() as response:
@@ -129,6 +130,7 @@ class FixtureClients:
         self.directory = directory
         self.drill = SimpleNamespace(port=fixture_port, ca=directory / 'fixture-ca.crt')
         self.sessions = {}
+        self.oracles = {}
 
     def execute(self, message):
         action = message.get('action')
@@ -136,6 +138,8 @@ class FixtureClients:
             return self.initialize(message)
         if action == 'login':
             return self.login(message)
+        if action == 'exercise':
+            return self.run_exercise(message)
         validate_request(message)
         value, elapsed = self.sessions[message['number']].request(
             message['path'], message['method'], message['payload'], message['status'],
@@ -146,11 +150,18 @@ class FixtureClients:
 
     def initialize(self, message):
         ca = message.get('ca')
-        if set(message) != {'action', 'ca'} or not isinstance(ca, str) or not 0 < len(ca) < 16384:
-            raise ValueError('Invalid fixture CA')
+        fixture = message.get('fixture')
+        if (set(message) != {'action', 'ca', 'fixture'} or not isinstance(ca, str) or not 0 < len(ca) < 16384
+                or not isinstance(fixture, dict) or fixture.get('validationData') != 'SYNTHETIC'
+                or fixture.get('fixtureCanApproveSource') is not False):
+            raise ValueError('Invalid synthetic fixture or CA')
         ssl.PEM_cert_to_DER_cert(ca)
+        reads = Oracle(fixture)
+        issues = copy(reads)
+        issues.issues_enabled = True
         with self.drill.ca.open('x') as stream:
             stream.write(ca)
+        self.oracles = {False: reads, True: issues}
         return {'initialized': True}
 
     def login(self, message):
@@ -162,6 +173,15 @@ class FixtureClients:
             raise ValueError('Invalid synthetic fixture account')
         self.sessions[number] = Session(self.drill, self.directory, number, password)
         return {'authenticated': True}
+
+    def run_exercise(self, message):
+        number, repeat, issues = (message.get(key) for key in ('number', 'repeat', 'issues'))
+        if (set(message) != {'action', 'number', 'repeat', 'issues'} or message['action'] != 'exercise'
+                or type(number) is not int or number not in self.sessions
+                or type(repeat) is not int or not 0 <= repeat < 10
+                or type(issues) is not bool or issues not in self.oracles):
+            raise ValueError('Invalid off-host workload round')
+        return {'timings': exercise(self.sessions[number], number - 1, repeat, self.oracles[issues])}
 
 
 class OffHostSession:
@@ -177,9 +197,22 @@ class OffHostSession:
         value = base64.b64decode(result['value'], validate=True) if binary else result['value']
         return value, result['elapsedMs']
 
+    def exercise(self, repeat, issues):
+        # A workload round contains up to twenty HTTPS requests.
+        result = exchange(self.port, self.token, {'action': 'exercise', 'number': self.number,
+            'repeat': repeat, 'issues': issues}, timeout=20 * 65 + 5)
+        return result['timings']
 
-def start_sessions(drill, port, token, password):
-    if exchange(port, token, {'action': 'initialize', 'ca': drill.ca.read_text()}) != {'initialized': True}:
+
+def offhost_exercise(session, index, repeat, oracle):
+    if session.number != index + 1:
+        raise ValueError('Off-host account does not match workload index')
+    return session.exercise(repeat, oracle.issues_enabled)
+
+
+def start_sessions(drill, port, token, password, data):
+    message = {'action': 'initialize', 'ca': drill.ca.read_text(), 'fixture': data}
+    if exchange(port, token, message) != {'initialized': True}:
         raise RuntimeError('Off-host client did not initialize')
     return [OffHostSession(port, token, i, password) for i in range(1, USERS + 1)]
 

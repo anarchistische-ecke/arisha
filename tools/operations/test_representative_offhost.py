@@ -9,9 +9,11 @@ These tests exercise the real IPv4 loopback HTTP transport using a background
 """
 
 from contextlib import ExitStack
+from pathlib import Path
 import socket
 import threading
 import unittest
+from unittest.mock import patch
 
 from tools.operations import representative_offhost
 
@@ -195,6 +197,23 @@ class ValidateRequestTests(unittest.TestCase):
         for bad in ([], "x", 3):
             with self.assertRaises(ValueError):
                 representative_offhost.validate_request(self.sample(payload=bad))
+
+
+class OffHostExerciseTests(unittest.TestCase):
+    def test_round_dispatches_to_the_same_oracle_and_refuses_invalid_arguments(self):
+        client = representative_offhost.FixtureClients(Path("."), 8443)
+        account, oracle = object(), object()
+        client.sessions[4] = account
+        client.oracles[True] = oracle
+        message = {"action": "exercise", "number": 4, "repeat": 2, "issues": True}
+        with patch.object(representative_offhost, "exercise", return_value={"devices": 24.5}) as exercise:
+            self.assertEqual(client.run_exercise(message), {"timings": {"devices": 24.5}})
+            exercise.assert_called_once_with(account, 3, 2, oracle)
+            exercise.reset_mock()
+            for overrides in ({"repeat": True}, {"repeat": 10}, {"issues": 1}, {"number": 0}, {"extra": 0}):
+                with self.subTest(overrides=overrides), self.assertRaises(ValueError):
+                    client.run_exercise(message | overrides)
+            exercise.assert_not_called()
 
 
 if __name__ == "__main__":
