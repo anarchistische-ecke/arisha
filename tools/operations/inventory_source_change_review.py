@@ -5,11 +5,12 @@ from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
+import subprocess
 
 from inventory_image_upgrade import protected_sources
 from recovery_bundle import linux, local_engine, regular
 import release_preflight as preflight
-from release_prepare import recovery_point, restored_evidence
+from release_prepare import read, recovery_point, restored_evidence, timestamp
 from release_source import confined, sha
 
 
@@ -22,15 +23,9 @@ def subject_sources(root, subject, *, legacy):
     return protected_sources(files)
 
 
-def prepare(root, candidate, fallback, report, point_name, output,
-            now=lambda: datetime.now(timezone.utc)):
-    root = Path(root).resolve()
-    releases_root = root / 'artifacts/releases'
-    output = confined(root, output)
+def build_packet(root, candidate, fallback, report, point_name, *, now):
     report = confined(root, report)
-    if output == releases_root or not output.is_relative_to(releases_root) or output.exists():
-        raise ValueError('Choose a fresh inventory review directory under artifacts/releases')
-    if not report.is_relative_to(releases_root):
+    if not report.is_relative_to(root / 'artifacts/releases'):
         raise ValueError('Expected retained compatibility evidence under artifacts/releases')
     report_hash = sha(regular(report))
 
@@ -70,6 +65,17 @@ def prepare(root, candidate, fallback, report, point_name, output,
         'nativeActivationAllowed': False,
         'productionModified': False,
     }
+    return packet
+
+
+def prepare(root, candidate, fallback, report, point_name, output,
+            now=lambda: datetime.now(timezone.utc)):
+    root = Path(root).resolve()
+    releases_root = root / 'artifacts/releases'
+    output = confined(root, output)
+    if output == releases_root or not output.is_relative_to(releases_root) or output.exists():
+        raise ValueError('Choose a fresh inventory review directory under artifacts/releases')
+    packet = build_packet(root, candidate, fallback, report, point_name, now=now)
     output.mkdir(mode=0o700, parents=True)
     path = output / 'packet.json'
     try:
@@ -82,21 +88,62 @@ def prepare(root, candidate, fallback, report, point_name, output,
         path.unlink(missing_ok=True)
         output.rmdir()
         raise
-    return {'status': packet['status'], 'packetSha256': sha(path), 'changedProtectedFiles': len(changes)}
+    return {'status': packet['status'], 'packetSha256': sha(path),
+            'changedProtectedFiles': len(packet['protectedChanges'])}
+
+
+def verify(root, candidate, fallback, packet_path, now=lambda: datetime.now(timezone.utc)):
+    root = Path(root).resolve()
+    packet_path = confined(root, packet_path)
+    if not packet_path.is_relative_to(root / 'artifacts/releases'):
+        raise ValueError('Expected a retained review packet under artifacts/releases')
+    packet_hash = sha(regular(packet_path))
+    packet = read(packet_path)
+    if packet.get('version') != 'inventory-protected-source-review-v1' or packet.get('status') != 'OWNER_REVIEW_REQUIRED':
+        raise ValueError('Expected a pending protected source review packet')
+    proof = packet['isolatedCompatibility']
+    finished = timestamp(proof['finishedAtUtc'])
+    if finished > now():
+        raise ValueError('Review evidence claims a future completion time')
+    # Revalidate historical technical evidence at its recorded completion.
+    # A release still needs an independently fresh recovery exercise.
+    rebuilt = build_packet(root, candidate, fallback, proof['evidencePath'],
+                           proof['recoveryPoint']['archive'], now=lambda: finished)
+    if preflight.digest(rebuilt) != preflight.digest(packet):
+        raise ValueError('Review packet differs from the recomputed evidence')
+    if sha(regular(packet_path)) != packet_hash:
+        raise ValueError('Review packet changed during verification')
+    return {'status': 'OWNER_REVIEW_PACKET_VERIFIED', 'packetSha256': packet_hash,
+            'changedProtectedFiles': len(rebuilt['protectedChanges'])}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for argument in ('root', 'candidate', 'fallback', 'report', 'output'):
+    for argument in ('root', 'candidate', 'fallback'):
         parser.add_argument('--' + argument, type=Path, required=True)
-    parser.add_argument('--recovery-point', required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument('--output', type=Path)
+    mode.add_argument('--verify', type=Path)
+    parser.add_argument('--report', type=Path)
+    parser.add_argument('--recovery-point')
     args = parser.parse_args()
+    if args.output is not None and (args.report is None or args.recovery_point is None):
+        parser.error('--report and --recovery-point are required with --output')
+    if args.verify is not None and (args.report is not None or args.recovery_point is not None):
+        parser.error('--report and --recovery-point are only valid with --output')
     os.umask(0o077)
     linux()
     local_engine()
-    print(json.dumps(prepare(args.root, args.candidate, args.fallback, args.report,
-                             args.recovery_point, args.output)))
+    if args.output is not None:
+        result = prepare(args.root, args.candidate, args.fallback, args.report,
+                         args.recovery_point, args.output)
+    else:
+        result = verify(args.root, args.candidate, args.fallback, args.verify)
+    print(json.dumps(result))
 
 
 if __name__ == '__main__':
-    main()
+    try:
+        main()
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError, subprocess.SubprocessError):
+        raise SystemExit('Inventory source review failed. Inspect the retained private evidence.') from None

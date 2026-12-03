@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Tests for inventory protected source review packet preparation."""
+from datetime import datetime, timezone
 import hashlib
 import json
 from pathlib import Path
@@ -8,7 +9,7 @@ import unittest
 from unittest import mock
 
 from inventory_image_upgrade import ANCHORS, PREFIX
-from inventory_source_change_review import prepare
+from inventory_source_change_review import prepare, verify
 
 
 ANCHOR = sorted(ANCHORS)[0]
@@ -107,6 +108,15 @@ class InventorySourceChangeReviewTest(unittest.TestCase):
              mock.patch('inventory_source_change_review.restored_evidence', side_effect=proof or self._restored_evidence):
             return prepare(self.root, 'candidate', 'fallback', self.report, 'point-1', output)
 
+    def _verify(self, *, packet_path=None, candidate='candidate', fallback='fallback',
+                now=lambda: datetime.now(timezone.utc), proof=None):
+        packet_path = packet_path or (self.releases / 'review/packet.json')
+        with mock.patch('inventory_source_change_review.preflight.release', side_effect=self._preflight_release), \
+             mock.patch('inventory_source_change_review.preflight.source', side_effect=self._preflight_source), \
+             mock.patch('inventory_source_change_review.recovery_point', side_effect=self._recovery_point), \
+             mock.patch('inventory_source_change_review.restored_evidence', side_effect=proof or self._restored_evidence):
+            return verify(self.root, candidate, fallback, packet_path, now=now)
+
     def test_success_writes_packet(self):
         result = self._prepare()
         output = self.releases / 'review'
@@ -192,6 +202,44 @@ class InventorySourceChangeReviewTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self._prepare(output=self.root / 'outside/review')
         self.assertFalse((self.root / 'outside').exists())
+
+    def test_verify_replays_and_preserves_packet(self):
+        self._prepare()
+        packet_path = self.releases / 'review/packet.json'
+        original = packet_path.read_bytes()
+        result = self._verify()
+        self.assertEqual(result['status'], 'OWNER_REVIEW_PACKET_VERIFIED')
+        self.assertEqual(result['packetSha256'], _sha(original))
+        self.assertEqual(result['changedProtectedFiles'], 3)
+        self.assertEqual(packet_path.read_bytes(), original)
+
+    def test_verify_uses_recorded_completion_with_newer_clock(self):
+        self._prepare()
+        proof = mock.Mock(side_effect=self._restored_evidence)
+        result = self._verify(now=lambda: datetime(2099, 1, 1, tzinfo=timezone.utc), proof=proof)
+        self.assertEqual(result['status'], 'OWNER_REVIEW_PACKET_VERIFIED')
+        self.assertEqual(proof.call_args.kwargs['now'], datetime(2024, 1, 1, tzinfo=timezone.utc))
+
+    def test_verify_rejects_edited_contents(self):
+        self._prepare()
+        packet_path = self.releases / 'review/packet.json'
+        packet = json.loads(packet_path.read_text())
+        packet['protectedChanges'][0]['afterSha256'] = '0' * 64
+        packet_path.write_text(json.dumps(packet, indent=2) + '\n')
+        with self.assertRaises(ValueError):
+            self._verify()
+
+    def test_verify_rejects_substituted_candidate(self):
+        self._prepare()
+        self.candidate['imageId'] = 'sha256:' + 'e' * 64
+        with self.assertRaises(ValueError):
+            self._verify()
+
+    def test_verify_rejects_changed_report(self):
+        self._prepare()
+        self.report.write_text('{"substituted": true}\n')
+        with self.assertRaises(ValueError):
+            self._verify()
 
 
 if __name__ == '__main__':

@@ -145,6 +145,74 @@ class NativeHandoffReviewTest(unittest.TestCase):
         (self.root / self.release / 'image.tar').write_bytes(b'changed image')
         with self.assertRaises(ValueError): self.make()
 
+    def write_deployment_receipt(self):
+        release_path = self.root / self.release / 'release.json'
+        value = read(release_path)
+        value.update(status='BUILT_VERIFIED_NOT_DEPLOYED', source_commit='d' * 40)
+        self.write(release_path, value)
+        execution = {
+            'version': 'release-apply-v1',
+            'project': 'vzljot-operations',
+            'status': 'DEPLOYED_VERIFIED',
+            'stage': 'COMPLETE',
+            'productionModified': True,
+            'migrationContractVerified': True,
+            'finalImageId': self.image,
+            'candidate': {
+                'directory': self.release,
+                'sourceCommit': 'd' * 40,
+                'imageId': self.image,
+                'files': {
+                    'release.json': sha(release_path),
+                    'image.tar': sha(self.root / self.release / 'image.tar')}},
+            'runtime': {'app': {'imageId': self.image}}}
+        self.write(self.root / 'artifacts/releases/execution.json', execution)
+        return 'artifacts/releases/execution.json'
+
+    def test_built_release_requires_deployment_receipt_and_verifies_hashes(self):
+        receipt = self.write_deployment_receipt()
+        with self.assertRaises(ValueError):
+            self.make()
+        value = packet(self.root, self.current, self.previous, self.release, self.fingerprint,
+                       deployment_receipt=receipt)
+        self.assertEqual(value['sources']['deploymentReceipt'], receipt)
+        self.assertEqual(value['inputHashes'][receipt], sha(self.root / receipt))
+        revalidate(self.root, value)
+        self.assertFalse(value['runtimeActivationAllowed'])
+
+    def test_receipt_digest_change_is_rejected(self):
+        receipt = self.write_deployment_receipt()
+        value = packet(self.root, self.current, self.previous, self.release, self.fingerprint,
+                       deployment_receipt=receipt)
+        receipt_path = self.root / receipt
+        self.write(receipt_path, {**read(receipt_path), 'unrelatedMetadata': 'changed'})
+        rebuilt = packet(self.root, self.current, self.previous, self.release, self.fingerprint,
+                         deployment_receipt=receipt)
+        self.assertNotEqual(value['inputHashes'][receipt], rebuilt['inputHashes'][receipt])
+        with self.assertRaises(ValueError):
+            revalidate(self.root, value)
+
+    def test_rebuild_rejects_partial_deployment_and_mismatched_release_bindings(self):
+        receipt = self.write_deployment_receipt()
+        receipt_path = self.root / receipt
+        original = read(receipt_path)
+        for label, change in (
+                ('status', lambda v: v.update(status='DEPLOYED')),
+                ('stage', lambda v: v.update(stage='PARTIAL')),
+                ('migration', lambda v: v.update(migrationContractVerified=1)),
+                ('source', lambda v: v['candidate'].update(sourceCommit='c' * 40)),
+                ('directory', lambda v: v['candidate'].update(directory=self.previous)),
+                ('runtime', lambda v: v['runtime']['app'].update(imageId='sha256:' + 'c' * 64)),
+                ('manifest', lambda v: v['candidate']['files'].update({'release.json': 'c' * 64})),
+                ('archive', lambda v: v['candidate']['files'].update({'image.tar': 'c' * 64}))):
+            with self.subTest(field=label):
+                value = copy.deepcopy(original)
+                change(value)
+                self.write(receipt_path, value)
+                with self.assertRaises(ValueError):
+                    packet(self.root, self.current, self.previous, self.release, self.fingerprint,
+                           deployment_receipt=receipt)
+
     def test_revalidation_recomputes_policy_facts_gates_and_rejects_any_input_drift(self):
         original = self.make()
         # Canonically sorted serialization must preserve current/previous ordering.

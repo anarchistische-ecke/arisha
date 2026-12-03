@@ -62,6 +62,18 @@ transaction. The latter checks verified reassignment evidence against the
 published snapshot and records the result in PostgreSQL. The packet is at
 `artifacts/verification/arisha-native-owner-review-20261203/packet.json`.
 
+The Linux verifier independently rebuilt that packet from the retained releases
+and rehearsal and matched hash `59a5fc647b94ab24e7982f6f12068eea927344eda2f0f14a063c85afc8b639c1`.
+A separate fresh read-only capture completed at 08:31 UTC on the running V20
+image. It verified 40 addresses, 386 nodes, 2,247 devices, 2,269 attachments
+and 385 schemes. Compared with 4 November, one device and one scheme changed
+with no observed additions or disappearances. The V20 scope/date review packet
+binds the current capture to the exact saved image and its guarded deployment
+receipt. It supplies current source evidence for owner review. Both records
+remain pending. The V39 candidate still requires an authorized decision for
+its protected changes. Sanitized verification is in
+`artifacts/verification/arisha-native-review-revalidation-20261203/`.
+
 The native FULL fixture now covers V39 and retains its authenticated issue
 workflow. On the target Linux host, the synthetic fixture passed candidate
 startup, restart, saved V20 fallback, and candidate return in 216.72 seconds.

@@ -158,7 +158,27 @@ def capture(root, directory, expected_fingerprint):
     return paths, rows, facts, summary
 
 
-def packet(root, current, previous, release, fingerprint):
+def check_deployment_receipt(receipt, release, image, release_hashes):
+    require(receipt.get('version') == 'release-apply-v1'
+            and receipt.get('project') == 'vzljot-operations'
+            and receipt.get('status') == 'DEPLOYED_VERIFIED'
+            and receipt.get('stage') == 'COMPLETE'
+            and receipt.get('productionModified') is True
+            and receipt.get('migrationContractVerified') is True)
+    candidate = receipt.get('candidate')
+    runtime = receipt.get('runtime')
+    require(isinstance(candidate, dict) and isinstance(runtime, dict))
+    app = runtime.get('app')
+    files = candidate.get('files')
+    source = image.get('source_commit')
+    require(isinstance(source, str) and re.fullmatch('[a-f0-9]{40}', source) is not None
+            and candidate.get('directory') == str(release) and candidate.get('sourceCommit') == source
+            and isinstance(app, dict) and isinstance(files, dict))
+    require(receipt.get('finalImageId') == candidate.get('imageId') == app.get('imageId') == image['image_id']
+            and all(files.get(name) == value for name, value in release_hashes.items()))
+
+
+def packet(root, current, previous, release, fingerprint, deployment_receipt=None):
     hash_value(fingerprint)
     require(current != previous)
     paths, rows, facts, summary = capture(root, current, fingerprint)
@@ -166,26 +186,42 @@ def packet(root, current, previous, release, fingerprint):
     require(before_facts['captureCompletedAtUtc'] <= facts['captureStartedAtUtc'])
     release_path = local_file(root, Path(release) / 'release.json')
     image_path = local_file(root, Path(release) / 'image.tar')
+    release_hash = sha(release_path)
     image = read(release_path)
-    require(image.get('status') == 'DEPLOYED_VERIFIED')
+    require(sha(release_path) == release_hash)
     require(isinstance(image.get('image_id'), str) and re.fullmatch('sha256:[a-f0-9]{64}', image['image_id']) is not None)
     require(summary.get('imageId') == image['image_id'])
-    require(sha(image_path) == hash_value(image.get('image_archive_sha256')))
+    image_hash = sha(image_path)
+    require(image_hash == hash_value(image.get('image_archive_sha256')))
     # A successful PILOT restore and a saved archive establish identity/recovery
     # for PILOT only. They can never prove FULL ownership image compatibility.
     changes = {group: {'added': len(rows[group].keys() - before[group].keys()),
                        'noLongerObserved': len(before[group].keys() - rows[group].keys()),
                        'changed': sum(rows[group][key] != before[group][key] for key in rows[group].keys() & before[group].keys())}
                for group in GROUPS}
-    files = list(paths.values()) + list(before_paths.values()) + [release_path, image_path]
+    files = list(paths.values()) + list(before_paths.values())
     inputs = {str(path.relative_to(root)): sha(path) for path in files}
+    inputs[str(release_path.relative_to(root))] = release_hash
+    inputs[str(image_path.relative_to(root))] = image_hash
+    sources = {'current': str(current), 'previous': str(previous), 'release': str(release)}
+    if deployment_receipt is None:
+        require(image.get('status') == 'DEPLOYED_VERIFIED')
+    else:
+        require(image.get('status') in ('BUILT_VERIFIED_NOT_DEPLOYED', 'DEPLOYED_VERIFIED'))
+        receipt_path = local_file(root, deployment_receipt)
+        receipt_hash = sha(receipt_path)
+        receipt = read(receipt_path)
+        require(sha(receipt_path) == receipt_hash)
+        check_deployment_receipt(receipt, release, image, {'release.json': release_hash, 'image.tar': image_hash})
+        inputs[str(receipt_path.relative_to(root))] = receipt_hash
+        sources['deploymentReceipt'] = str(deployment_receipt)
     policy = {**POLICY, 'projectionFingerprint': fingerprint, 'applicationImageSha256': image['image_id'][7:]}
     if 'sourceIdentitySha256' in summary:
         source_identity = hash_value(summary['sourceIdentitySha256'])
         require(before_summary.get('sourceIdentitySha256') == source_identity)
         policy['sourceIdentitySha256'] = source_identity
-    require(len(inputs) == 8)
-    return {'version': VERSION, 'sources': {'current': str(current), 'previous': str(previous), 'release': str(release)},
+    require(len(inputs) == (8 if deployment_receipt is None else 9))
+    return {'version': VERSION, 'sources': sources,
             'inputHashes': inputs, 'policy': policy, 'policySha256': digest(policy),
             'current': facts, 'previousCaptureCompletedAtUtc': before_facts['captureCompletedAtUtc'],
             'changes': changes, 'imageRecoveryScope': 'PILOT_ONLY_FULL_COMPATIBILITY_UNPROVEN',
@@ -195,15 +231,13 @@ def packet(root, current, previous, release, fingerprint):
 
 def revalidate(root, value):
     require(value.get('version') == VERSION)
-    inputs = value.get('inputHashes')
-    require(isinstance(inputs, dict) and len(inputs) == 8)
-    for relative, expected in inputs.items():
-        require(sha(local_file(root, relative)) == hash_value(expected))
-    sources = value.get('sources', {})
-    require(set(sources) == {'current', 'previous', 'release'})
+    sources = value.get('sources')
+    base_sources = {'current', 'previous', 'release'}
+    require(isinstance(sources, dict) and set(sources) in (base_sources, base_sources | {'deploymentReceipt'}))
     # Recompute the whole packet, rather than accepting operator-edited policy,
     # aggregate facts or open-gate claims with unchanged input hashes.
-    expected = packet(root, sources['current'], sources['previous'], sources['release'], value.get('policy', {}).get('projectionFingerprint'))
+    expected = packet(root, sources['current'], sources['previous'], sources['release'],
+                      value.get('policy', {}).get('projectionFingerprint'), sources.get('deploymentReceipt'))
     require(value == expected)
 
 
@@ -228,8 +262,8 @@ def validate_decision(root, value, packet_hash, decision):
             'capabilityApproved': False, 'published': False, 'runtimeActivationAllowed': False}
 
 
-def prepare(root, current, previous, release, fingerprint, output):
-    value = packet(root, current, previous, release, fingerprint)
+def prepare(root, current, previous, release, fingerprint, output, deployment_receipt=None):
+    value = packet(root, current, previous, release, fingerprint, deployment_receipt)
     revalidate(root, value)
     require(not output.exists() and not output.is_symlink())
     require(output.resolve().is_relative_to((root / 'artifacts/discovery').resolve()))
@@ -261,6 +295,7 @@ def main():
     build = commands.add_parser('prepare')
     for name in ('current', 'previous', 'release', 'fingerprint', 'output'):
         build.add_argument('--' + name, required=True)
+    build.add_argument('--deployment-receipt')
     check = commands.add_parser('validate-review')
     check.add_argument('--packet', required=True)
     check.add_argument('--decision', required=True)
@@ -268,7 +303,8 @@ def main():
     require(sys.platform == 'linux')
     os.umask(0o077)
     if args.command == 'prepare':
-        report = prepare(ROOT, args.current, args.previous, args.release, args.fingerprint, ROOT / args.output)
+        report = prepare(ROOT, args.current, args.previous, args.release, args.fingerprint, ROOT / args.output,
+                         args.deployment_receipt)
     else:
         path = local_file(ROOT, args.packet)
         report = validate_decision(ROOT, read(path), sha(path), read(local_file(ROOT, args.decision)))

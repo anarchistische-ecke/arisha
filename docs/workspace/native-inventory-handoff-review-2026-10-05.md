@@ -88,6 +88,15 @@ python3 tools/discovery/inventory_handoff_review.py validate-review \
   --decision artifacts/discovery/native-handoff-review-20261005-v1/decision.json
 ```
 
+If the saved release manifest records `BUILT_VERIFIED_NOT_DEPLOYED` and a
+separate guarded application receipt records the deployment, include
+`--deployment-receipt artifacts/releases/<application>/execution.json` when
+preparing the packet. The completed receipt must bind the release directory,
+source commit, release manifest and image archive hashes, and the same final
+and runtime image observed by the current capture. Review validation rechecks
+those bindings and the exact receipt bytes. Keep the saved manifest and
+receipt as recorded by their respective commands.
+
 The owner-reviewed decision is a separate new file; the retained template and
 packet stay unchanged. CLI failures expose a fixed message without paths, source
 values or exception text. Absolute/escaping input paths, symlinked files or parent

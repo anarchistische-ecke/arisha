@@ -54,6 +54,21 @@ python3 tools/operations/inventory_source_change_review.py \
   --output artifacts/releases/<fresh-owner-review>
 ```
 
+Recheck the retained packet against the exact saved releases and rehearsal
+before owner review:
+
+```sh
+python3 tools/operations/inventory_source_change_review.py \
+  --root /path/to/private/staging \
+  --candidate artifacts/releases/<candidate> \
+  --fallback artifacts/releases/<saved-fallback> \
+  --verify artifacts/releases/<owner-review>/packet.json
+```
+
+Verification returns `OWNER_REVIEW_PACKET_VERIFIED` with the packet hash and
+protected-file count. It checks rehearsal timing as of the recorded completion.
+Release preparation still requires fresh exact-recovery evidence.
+
 The packet status remains `OWNER_REVIEW_REQUIRED`. A technical carry-forward
 requires unchanged protected source. The live release needs an authorized
 inventory decision, native FULL compatibility evidence, and separate exact
