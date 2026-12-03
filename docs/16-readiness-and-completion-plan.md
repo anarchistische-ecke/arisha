@@ -247,6 +247,15 @@ The live V20 readiness endpoint was UP. Sanitized evidence is at
 `artifacts/verification/arisha-v39-owner-gate-bb634ff/final-operator-handoff.json`
 and `artifacts/verification/arisha-v39-owner-gate-bb634ff/uute-proxy-pair-validation.json`.
 
+The 4 December precheck rebuilt the installed V20 permit from its three
+upgrade records and checked 65 pinned inputs. The final V39 native proof
+matched the live installation, projection and V20 fallback. The live FULL
+control was ACTIVE with valid audit and source records. The transfer precheck
+verified 22 candidate, fallback and proof files against the destination
+paths. Seven files already match and fifteen remain in private staging.
+See `artifacts/verification/arisha-v39-owner-gate-bb634ff/final-live-approval-chain.json`
+and `artifacts/verification/arisha-v39-owner-gate-bb634ff/final-release-transfer-precheck.json`.
+
 The native FULL fixture now covers V39 and retains its authenticated issue
 workflow. On the target Linux host, the synthetic fixture passed candidate
 startup, restart, saved V20 fallback, and candidate return in 216.72 seconds.
