@@ -287,6 +287,22 @@ The matching Linux exercise is retained at
 `artifacts/releases/sheets-outage-v39-20261204/exercise.py`. The copied-workbook
 exercise with an approved Google account and ordinary editor remains open.
 
+The 4 December Vzljot outage drill ran the exact staged V39 application on
+the development Docker host with disposable PostgreSQL and a synthetic SQL
+Server. The imported image configuration and all nine filesystem layer
+digests matched the staged image. The active FULL scheduler published through
+the real JDBC adapter using trusted TLS and a SELECT-only account. After the
+SQL Server was disconnected from its private network, application health
+reported `FULL_REFRESH_FAILED` in 65.82 seconds. HTTPS readiness stayed UP,
+the last good inventory and ownership epoch were retained, and source writes
+remained disabled. After reconnection the same process published generation 2
+in 14.70 seconds, picked up the source change and preserved the device ID.
+Cleanup passed and the live V20 service remained healthy. All 449 operations
+tests passed. Evidence is at
+`artifacts/verification/arisha-v39-owner-gate-bb634ff/vzljot-outage-v39.json`.
+The deployed vendor connection and its operational escalation timing still
+require an authorized exercise.
+
 The native FULL fixture now covers V39 and retains its authenticated issue
 workflow. On the target Linux host, the synthetic fixture passed candidate
 startup, restart, saved V20 fallback, and candidate return in 216.72 seconds.
