@@ -186,6 +186,24 @@ passed at 1,953.04 ms p95. УУТЭ detail was the only route above target at
 live and its readiness endpoint was UP. Evidence is at
 `artifacts/verification/arisha-v39-owner-gate-bb634ff/off-host-v39-client-oracle-summary.json`.
 
+The candidate Caddy rule negotiates gzip for successful JSON responses on the
+two УУТЭ detail reads. With application image `5567b734…` and the candidate
+proxy configuration, the isolated split-host benchmark passed all twenty
+routes. УУТЭ detail reached 1,912.48 ms p95. The test reconciled all 50
+workbooks, 1,000 issue commands and 250 replayed creates. The encoding probe
+verified decoded JSON parity and anonymous refusal. The dense detail
+response went from 186,719 to 22,904 bytes. Evidence is at
+`artifacts/verification/arisha-v39-owner-gate-bb634ff/off-host-v39-uute-encoding-summary.json`.
+
+The candidate LAN and public Caddy configurations and their rollback
+versions validated using the live proxy image in a network-isolated
+container. The separately managed public hostname imports the same encoding
+rule in the staged copy. The live configuration hashes were unchanged.
+The [source gate](../artifacts/verification/20261203T144100Z-bigwork-verify-d91339a74751/SUCCESS.txt)
+for `97e61eb` passed 542 backend tests with zero skips, 449 operations tests
+and 28 Chromium workflows. The original owner and exact-recovery cutover
+gates still apply to the release image.
+
 The native FULL fixture now covers V39 and retains its authenticated issue
 workflow. On the target Linux host, the synthetic fixture passed candidate
 startup, restart, saved V20 fallback, and candidate return in 216.72 seconds.
