@@ -2172,8 +2172,32 @@ scope/date review packet is ready at
 template remains deferred and grants no activation. Broader source/business and
 legacy-retirement approval, real alert delivery, reference/report parity, hosted
 CI protection and clean-host/reboot/browser/support acceptance remain open.
-The boot-time LAN bind race requires a host startup-ordering/reboot exercise;
-current manual proxy recovery does not certify cold boot.
+### Proxy LAN address at startup
+
+The proxy publishes ports 80 and 443 on `APP_BIND_IP`. When Docker restores
+containers at startup, the optional `vzljot-wait-bind@.service` checks that the
+specific IPv4 address is available locally before Docker starts. It polls the
+Linux interface table for up to 60 seconds. A timeout is logged by the unit and
+Docker can still start. [systemd dependency behavior](https://www.freedesktop.org/software/systemd/man/latest/systemd.unit)
+
+Install and enable the unit during approved host maintenance. Use the exact
+IPv4 address configured as `APP_BIND_IP`. The current homeserver uses
+`192.168.1.4`.
+
+```sh
+bind_ip=192.168.1.4
+sudo install -D -m 0644 tools/operations/wait_for_bind_address.py /usr/local/lib/vzljot/wait_for_bind_address.py
+sudo install -m 0644 deploy/systemd/vzljot-wait-bind@.service /etc/systemd/system/
+sudo systemctl enable "vzljot-wait-bind@${bind_ip}.service"
+```
+
+During the approved reboot, capture `systemd-analyze critical-chain docker.service`
+and the boot journal for the unit and Docker. Check that the proxy starts
+automatically on the published address and that trusted HTTPS reaches application
+readiness from the LAN and the public hostname. Record the normal database,
+monitor and backup status afterward. To remove the startup dependency, disable
+the exact unit instance with `sudo systemctl disable "vzljot-wait-bind@192.168.1.4.service"`.
+Cold-boot timing and staff browser trust still require the maintenance exercise.
 
 Manual Compose commands include `-f deploy/compose.release.json` last (after
 `compose.prod.yml` and `deploy/compose.homeserver.yml`) to retain the verified

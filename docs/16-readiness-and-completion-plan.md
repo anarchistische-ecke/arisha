@@ -109,6 +109,15 @@ across the exercise. Evidence is at
 The bundle and raw report remain on Linux. Installation, reboot, and staff
 browser trust on a clean replacement host remain open.
 
+The staged systemd unit checks the proxy's exact IPv4 address before Docker
+starts. An unprivileged probe in a disposable Linux network namespace waited
+until the address appeared and timed out when it stayed absent. The target host
+validated the unit with systemd and verified its Docker startup dependency in a
+scratch root. All 417 operations tests passed. Evidence is at
+`artifacts/verification/arisha-boot-bind-20261203/`. Live enablement and the
+cold-boot exercise remain pending. Follow the
+[homeserver startup procedure](../deploy/homeserver.md#proxy-lan-address-at-startup).
+
 The 30 November staging conflict review API lists flagged observations by
 workbook and event tab. It includes the exact captured Sheet values and the
 current application field value and version. Java 21 gate
