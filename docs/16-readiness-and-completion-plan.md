@@ -259,6 +259,18 @@ configuration stayed in place.
 See `artifacts/verification/arisha-v39-owner-gate-bb634ff/final-live-approval-chain.json`
 and `artifacts/verification/arisha-v39-owner-gate-bb634ff/final-release-transfer.json`.
 
+The 4 December artifact-volume failure exercise used the exact final V39
+image, trusted HTTPS, disposable PostgreSQL and an isolated Docker volume.
+With write permission withdrawn from each of the readings, inventory and
+TGK01 directories in turn, readiness and storage returned HTTP 503 while
+liveness stayed HTTP 200. Each directory recovered after its original
+permissions were restored. A previously generated inventory XLSX stayed
+downloadable with the same digest, and a new XLSX was published after recovery
+by the same running application instance. Anonymous inventory remained
+restricted. Generated resources were removed and live V20 readiness was UP.
+See `artifacts/verification/arisha-v39-owner-gate-bb634ff/artifact-volume-failure-v39.json`
+and `artifacts/verification/arisha-v39-owner-gate-bb634ff/artifact-volume-failure-v39-review.json`.
+
 The native FULL fixture now covers V39 and retains its authenticated issue
 workflow. On the target Linux host, the synthetic fixture passed candidate
 startup, restart, saved V20 fallback, and candidate return in 216.72 seconds.
