@@ -988,8 +988,15 @@ build and redacted run log against their declared hashes. A replay of the
 packaged-app and pinned-generator exercise verified those originals and matched
 17 files plus two expected errors. The evidence is at
 `artifacts/verification/tgk01-retained-evidence-20261203/comparison.json`. This was
-the disposable SQL Server cycle. Review of installed settings and two
-production-cycle results remains pending.
+the disposable SQL Server cycle. A modified snapshot was rejected before a
+result was written. Review of installed settings and two production-cycle
+results remains pending.
+
+Source `1b762b5` passed gate `20261203T081308Z-bigwork-verify-2b78e1fcd9b6`
+with 539 backend tests and zero skips, 245 discovery tests, 417 operations
+tests, 161 frontend tests and 28 Chromium workflows. The verified source
+bundle is at `artifacts/releases/arisha-1b762b5-source/source-manifest.json`.
+The staged candidate and its owner review retain the original image binding.
 
 The [staff and support guide](18-staff-and-support-guide.md) covers the current
 workflows, account and integration checks, escalation and handover evidence.
