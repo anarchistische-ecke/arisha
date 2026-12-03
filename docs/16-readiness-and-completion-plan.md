@@ -1,6 +1,6 @@
 # Project readiness and completion plan
 
-The current assessment is dated 3 December 2026, Moscow time. Historical assessments
+The current assessment is dated 4 December 2026, Moscow time. Historical assessments
 and implementation records remain in Git and the [deployment record](../deploy/homeserver.md).
 The [delivery plan](07-delivery-and-verification.md) defines acceptance; this
 summary does not substitute for owner or technical approval.
@@ -97,7 +97,7 @@ and native evidence are in `artifacts/verification/arisha-v39-owner-gate-bb634ff
 The rebuilt candidate's populated encrypted restore, migration, V20 fallback
 and V39 return passed in 1,825.06 seconds using the scheduled 3 December
 recovery point. Linux independently verified the restored data and image
-proof, resource cleanup, and the retained packet. The current protected-source
+proof, resource cleanup, and the retained packet. The earlier protected-source
 review packet is `artifacts/releases/inventory-protected-source-review-bb634ff/packet.json`
 in private Linux staging. Its SHA-256 is
 `99efdf59e652492ddfa6af47021fe50b38ab471a655d5001b3597beebb99a681`. The FULL
@@ -108,7 +108,7 @@ The [owner review procedure](workspace/native-image-upgrade-2026-11-06.md#review
 describes the decision record and guarded release handoff. The prior candidate
 packet remains historical evidence. The latest verified backup is still the
 compatibility point, so formal release preparation still needs its separate
-fresh recovery point. The current review summary is retained in
+fresh recovery point. The earlier review summary is retained in
 `artifacts/verification/arisha-v39-owner-gate-bb634ff/revalidated-owner-review.jsonl`.
 
 The V39 representative-load harness runs the same 25-account issue workload,
@@ -217,6 +217,35 @@ The exact image also passed all twelve native FULL compatibility checks in
 226.12 seconds, including the saved V20 fallback and return to the candidate.
 Its isolated proof SHA-256 is
 `ab135c8dc5ec76822e59ef9a7088c7f58bff1b2b9ea2456c57dd26cb8fb52535`.
+
+### Final V39 owner handoff
+
+The final image `893a600e…` passed the encrypted migration and fallback
+rehearsal in 1,741.42 seconds. Candidate restart, V20 fallback and return to
+V39 each preserved data in both retention checks and reconciled two
+workbooks. The exercise removed its generated resources and preserved the
+live container identities. Its report SHA-256 is
+`0efbdfdaa529bb9c10f96d0364ba2c963008c9d282e11bb12bcca47cee7cdc6e`.
+
+The final owner packet is retained in private Linux staging as
+`artifacts/releases/inventory-protected-source-review-97e61eb/packet.json`.
+Its verified SHA-256 is
+`d0c2ce13020c1e1b69e5f7050b25889520da55ce0a8178c6c83f1f2ee81f5153`.
+The packet covers sanitized Vzljot read-failure diagnostics and reconciliation
+of verified reassignment evidence inside the FULL publication transaction.
+The inventory owner's decision must bind this packet and the native FULL
+proof above. The 4 December Moscow check found no decision matching the
+final packet. The [owner review procedure](workspace/native-image-upgrade-2026-11-06.md#review-of-protected-source-changes)
+defines the record fields and the guarded preparation.
+
+The verified backup `20261203T003006.300700Z.tar.gz.age` remains the latest
+scheduled point and was used for the compatibility rehearsal. Formal release
+preparation requires separate fresh compatibility and exact recovery points,
+with exact recovery taken after compatibility. The proposed LAN and public
+proxy configurations are staged alongside their validated rollback copies.
+The live V20 readiness endpoint was UP. Sanitized evidence is at
+`artifacts/verification/arisha-v39-owner-gate-bb634ff/final-operator-handoff.json`
+and `artifacts/verification/arisha-v39-owner-gate-bb634ff/uute-proxy-pair-validation.json`.
 
 The native FULL fixture now covers V39 and retains its authenticated issue
 workflow. On the target Linux host, the synthetic fixture passed candidate
