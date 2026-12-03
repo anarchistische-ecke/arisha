@@ -227,7 +227,7 @@ workbooks. The exercise removed its generated resources and preserved the
 live container identities. Its report SHA-256 is
 `0efbdfdaa529bb9c10f96d0364ba2c963008c9d282e11bb12bcca47cee7cdc6e`.
 
-The final owner packet is retained in private Linux staging as
+The final owner packet is retained under the Linux release artifacts as
 `artifacts/releases/inventory-protected-source-review-97e61eb/packet.json`.
 Its verified SHA-256 is
 `d0c2ce13020c1e1b69e5f7050b25889520da55ce0a8178c6c83f1f2ee81f5153`.
@@ -250,11 +250,14 @@ and `artifacts/verification/arisha-v39-owner-gate-bb634ff/uute-proxy-pair-valida
 The 4 December precheck rebuilt the installed V20 permit from its three
 upgrade records and checked 65 pinned inputs. The final V39 native proof
 matched the live installation, projection and V20 fallback. The live FULL
-control was ACTIVE with valid audit and source records. The transfer precheck
-verified 22 candidate, fallback and proof files against the destination
-paths. Seven files already match and fifteen remain in private staging.
+control was ACTIVE with valid audit and source records. All 22 candidate,
+fallback and proof files have since been verified at their inactive release
+paths. The owner packet passed independent verification after transfer.
+The four validated LAN and public proxy candidate and rollback files are in
+`artifacts/releases/arisha-v39-proxy-97e61eb/`. The live containers and active
+configuration stayed in place.
 See `artifacts/verification/arisha-v39-owner-gate-bb634ff/final-live-approval-chain.json`
-and `artifacts/verification/arisha-v39-owner-gate-bb634ff/final-release-transfer-precheck.json`.
+and `artifacts/verification/arisha-v39-owner-gate-bb634ff/final-release-transfer.json`.
 
 The native FULL fixture now covers V39 and retains its authenticated issue
 workflow. On the target Linux host, the synthetic fixture passed candidate
