@@ -11,6 +11,18 @@ def source():
 
 
 class RepresentativeFixtureTest(unittest.TestCase):
+    def test_workload_selects_issues_for_v20_and_v39_and_preserves_earlier_schemas(self):
+        from representative_load_drill import issue_workload_for
+        for days in (7, 31):
+            for schema in (17, 18, 19, 20, 39):
+                with self.subTest(days=days, schema=schema):
+                    self.assertEqual(issue_workload_for(schema, days), schema in (20, 39))
+        self.assertFalse(issue_workload_for(16, 7))
+        with self.assertRaises(RuntimeError):
+            issue_workload_for(16, 31)
+        with self.assertRaises(RuntimeError):
+            issue_workload_for(99, 7)
+
     def test_measured_attachment_filters_match_the_actual_api_enum(self):
         from representative_requests import ATTACHMENT_STATES
         source=(Path(__file__).resolve().parents[2]/'backend/src/main/java/ru/vzljot/platform/inventory/AttachmentState.java').read_text()

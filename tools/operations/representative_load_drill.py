@@ -110,6 +110,12 @@ def observe_queues(drill,stop,samples):
         stop.wait(.5)
 
 
+def issue_workload_for(schema, reading_days):
+    require(schema in (16, 17, 18, 19, 20, 39), 'Representative load requires a reviewed schema')
+    require(reading_days != 31 or schema != 16, 'Thirty-one-day load requires the extended reading schema')
+    return schema in (20, 39)
+
+
 def generation_overlap(sql,interactive):
     begin,end=interactive['startedEpoch'],interactive['finishedEpoch']
     result={}
@@ -140,12 +146,11 @@ def execute(release,source_root,capture_directory,report_relative,reading_days=3
                 'VZLJOT_PILOT_START':START.isoformat(),'VZLJOT_PILOT_END':oracle.end.isoformat(),
                 'VZLJOT_PILOT_AUTO_REFRESH_ENABLED':'false','APP_EXPORTS_WORKER_ENABLED':'false'})
             configure(private,drill,env,image);drill.database(image)
-            if reading_days==31:
-                require(drill.schema in (17,18,19,20),
-                        'Thirty-one-day load requires a reviewed V17/V18/V19/V20 candidate')
+            schema = drill.schema
+            issues_enabled = issue_workload_for(schema, reading_days)
             password='Synthetic-Load-'+secrets.token_hex(16);password_hash=test_password_hash(password)
             drill.sql(identity_sql(str(uuid.uuid4()),password_hash));drill.sql(seed_sql(data,password_hash))
-            if drill.schema == 20:
+            if issues_enabled:
                 from representative_issue_load import seed as seed_issues
                 seed_issues(drill.sql)
             require(int(drill.sql('SELECT count(*) FROM vz_device_ref WHERE active'))==data['devices'],'Seeded device corpus differs')
@@ -176,7 +181,7 @@ def execute(release,source_root,capture_directory,report_relative,reading_days=3
                     'coldReadinessSeconds':cold_start,'routes':warm_metrics,'claimGate':claim_gate,
                     'bothQueuesHeldUntilWarmupComplete':True}
                 print(json.dumps({'check':'measuredProcessWarmup','metrics':warmup}),flush=True)
-            oracle.issues_enabled=drill.schema == 20
+            oracle.issues_enabled=issues_enabled
             samples=[]
             with ThreadPoolExecutor(max_workers=1) as pool:
                 monitor=pool.submit(observe_queues,drill,stop,samples)
@@ -204,6 +209,7 @@ def execute(release,source_root,capture_directory,report_relative,reading_days=3
         result={'status':'VERIFIED' if interactive['passed'] else 'PERFORMANCE_TARGET_FAILED','validationData':'SYNTHETIC',
             'productionModified':False,'vendorSourceAccessed':False,'liveMappingApproved':False,
             'resourcesRemoved':True,'imageSha256':image,'release':str(release),'resourcePrefix':prefix,
+            'schemaVersion':schema,
             'sourceVolume':volume,'fixture':{k:v for k,v in data.items() if k!='links'},'activeAttachments':len(data['links']),
             'concurrentAuthenticatedAccounts':USERS,'interactive':interactive,'readingLimits':limits,
             'warmup':warmup,
