@@ -31,6 +31,12 @@ passed on Linux. The Java 21 gate
 zero skips, 379 operator tests and 18 Chromium workflows. The host sender
 requires an approved production receiver and a live escalation exercise.
 
+The host monitor now recovers incident state from committed journal transitions
+after an interrupted status update. It preserves backup-hash warnings until the
+next hash check, repairs a partial final journal line, and blocks a new webhook
+subscription until pending transitions have been replayed. The regression checks
+cover an interrupted raise, an interrupted clear and a partial append.
+
 The 30 November staging conflict review API lists flagged observations by
 workbook and event tab. It includes the exact captured Sheet values and the
 current application field value and version. Java 21 gate

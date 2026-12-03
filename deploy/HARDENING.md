@@ -125,7 +125,11 @@ journal. The files contain only codes and timestamps. These are **local alerts**
 no remote notification destination or support escalation is configured yet.
 Inspect with `sudo journalctl -t vzljot-monitor` and `cat
 artifacts/operations/monitor-status.json` on the server. The scheduled run log is
-overwritten each minute.
+overwritten each minute. The status includes the event journal's committed byte
+offset. The next check replays complete transitions after that offset if an
+earlier run stopped before saving status. Keep the two files together during
+recovery. The monitor repairs an incomplete final line and rejects invalid
+journal cursors or complete malformed records.
 
 Production crontab includes these entries alongside the backup job:
 
@@ -147,7 +151,8 @@ Run the sender once with `--initialize` as the service account to create its
 checkpoint and include selected incidents already open. After that, run
 `python3 tools/operations/host_alert_delivery.py --config /private/host-alert.json`
 from the installation directory once per minute. Keep output in a private
-operator log. Exit status 75 means another monitor or sender held the lock.
+operator log. Exit status 75 means another monitor or sender held the lock, or
+initialization is waiting for the monitor to replay pending journal transitions.
 The sender retries unacknowledged transitions on later runs with the same
 idempotency key. The receiver must deduplicate and confirm durable receipt
 with HTTP 2xx. Confirm that the assigned recipient receives both incident

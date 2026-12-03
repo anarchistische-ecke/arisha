@@ -53,6 +53,73 @@ class MonitorTest(unittest.TestCase):
             self.assertEqual(2, len(events.read_text().splitlines()))
             self.assertEqual('OK', json.loads(status.read_text())['status'])
 
+    def test_failed_status_write_recovers_transition_from_journal(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            status, events = root / 'status.json', root / 'events.jsonl'
+            record(self.now, [], status, events, emit=False)
+            with patch.object(monitor, 'write_atomic', side_effect=OSError('fixture failure')):
+                with self.assertRaises(OSError):
+                    record(self.now, ['APP_DOWN'], status, events, emit=False)
+            self.assertEqual('OK', json.loads(status.read_text())['status'])
+            self.assertEqual(['CLEARED'], [e['kind'] for e in record(self.now, [], status, events, emit=False)])
+            kinds = [json.loads(line)['kind'] for line in events.read_text().splitlines()]
+            self.assertEqual(['RAISED', 'CLEARED'], kinds)
+            self.assertEqual([], record(self.now, [], status, events, emit=False))
+
+    def test_failed_status_write_recovers_clear_before_incident_reopens(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            status, events = root / 'status.json', root / 'events.jsonl'
+            record(self.now, ['APP_DOWN'], status, events, emit=False)
+            with patch.object(monitor, 'write_atomic', side_effect=OSError('fixture failure')):
+                with self.assertRaises(OSError):
+                    record(self.now, [], status, events, emit=False)
+            self.assertEqual(['APP_DOWN'], json.loads(status.read_text())['failures'])
+            self.assertEqual(['RAISED'], [e['kind'] for e in record(self.now, ['APP_DOWN'], status, events, emit=False)])
+            self.assertEqual(['RAISED', 'CLEARED', 'RAISED'],
+                             [json.loads(line)['kind'] for line in events.read_text().splitlines()])
+
+    def test_truncated_tail_is_repaired_and_cursor_is_stable(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            status, events = root / 'status.json', root / 'events.jsonl'
+            record(self.now, ['APP_DOWN'], status, events, emit=False)
+            with events.open('ab') as stream:
+                stream.write(b'{"kind": "CL')
+            self.assertEqual(['CLEARED'], [e['kind'] for e in record(self.now, [], status, events, emit=False)])
+            self.assertEqual(['RAISED', 'CLEARED'],
+                             [json.loads(line)['kind'] for line in events.read_text().splitlines()])
+            data = status.read_text()
+            self.assertEqual(len(events.read_bytes()), json.loads(data)['eventOffset'])
+            self.assertEqual([], record(self.now, [], status, events, emit=False))
+            self.assertEqual(data, status.read_text())
+
+    def test_invalid_cursor_is_refused(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            status, events = root / 'status.json', root / 'events.jsonl'
+            record(self.now, ['APP_DOWN'], status, events, emit=False)
+            state = json.loads(status.read_text())
+            state['eventOffset'] = len(events.read_bytes()) + 5
+            status.write_text(json.dumps(state))
+            before = events.read_text()
+            with self.assertRaises(ValueError):
+                record(self.now, [], status, events, emit=False)
+            self.assertEqual(before, events.read_text())
+
+    def test_interrupted_run_retains_hash_failure(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            status, events = root / 'status.json', root / 'events.jsonl'
+            with patch.object(monitor, 'write_atomic', side_effect=OSError('fixture failure')):
+                with self.assertRaises(OSError):
+                    record(self.now, ['BACKUP_HASH_MISMATCH'], status, events, emit=False)
+            self.assertEqual([], record(self.now, [], status, events, emit=False,
+                                        retained_failures={'BACKUP_HASH_MISMATCH', 'BACKUP_HASH_CHECK_FAILED'}))
+            self.assertEqual(['BACKUP_HASH_MISMATCH'], json.loads(status.read_text())['failures'])
+            self.assertEqual(['CLEARED'], [e['kind'] for e in record(self.now, [], status, events, emit=False)])
+
     def test_source_health_reports_only_fixed_aggregate_codes(self):
         self.assertEqual(['INVENTORY_OWNER_EPOCH_MISMATCH', 'INVENTORY_REFRESH_FAILED', 'PILOT_REFRESH_FAILED'],
                          assess_source_health(json.dumps({'pilot': {'error': True}, 'inventory': {

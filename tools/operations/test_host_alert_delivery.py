@@ -44,6 +44,15 @@ class HostAlertDeliveryTest(unittest.TestCase):
         self.assertEqual([call.args[1:3] for call in self.receiver.deliver.call_args_list],
                          [('APP_DOWN', 'OPENED'), ('APP_DOWN', 'RECOVERED')])
 
+    def test_mismatched_cursor_refuses_initialization_without_state(self):
+        self.append('RAISED', 'APP_DOWN')
+        self.status.write_text(json.dumps({'checkedAtUtc': self.when, 'failures': list(self.codes),
+                                           'eventOffset': 0}))
+        self.status.chmod(0o600)
+        with self.assertRaises(BlockingIOError):
+            initialize(self.state, self.events, self.status, 'scope', self.codes)
+        self.assertFalse(self.state.exists())
+
     def test_retry_reuses_id_and_log_replacement_is_refused(self):
         initialize(self.state, self.events, self.status, 'scope', self.codes)
         self.state.chmod(0o600)

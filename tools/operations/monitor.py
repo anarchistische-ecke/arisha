@@ -21,6 +21,8 @@ from inventory_activation import audited_sql
 STATUS = ROOT / 'artifacts/operations/monitor-status.json'
 EVENTS = ROOT / 'artifacts/operations/monitor-events.jsonl'
 BACKUPS = ROOT / 'backups/encrypted'
+MAX_EVENT_BYTES = 1024
+BACKUP_HASH_CODES = frozenset({'BACKUP_HASH_MISMATCH', 'BACKUP_HASH_CHECK_FAILED'})
 # Three minutes plus the one-minute cron cadence and two bounded 15-second
 # probes leaves headroom inside the five-minute detection target. This is an
 # operations warning, independent of the application's snapshot-age labels.
@@ -269,32 +271,83 @@ def write_atomic(path, data):
         stream.flush()
         os.fsync(stream.fileno())
     temporary.replace(path)
-
-
-def record(now, failures, status_path=STATUS, events_path=EVENTS, emit=True, deferred_checks=()):
+    directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
     try:
-        old = json.loads(status_path.read_text()).get('failures', [])
-    except (OSError, ValueError):
-        old = []
-    active, previous = set(failures), set(old)
-    deferred_codes = set().union(*(DEFERRED_CODES[check] for check in deferred_checks))
-    active.update(previous & deferred_codes)
-    events = ([{'kind': 'RAISED', 'code': code} for code in sorted(active - previous)]
-              + [{'kind': 'CLEARED', 'code': code} for code in sorted(previous - active)])
-    with events_path.open('a') as stream:
+        os.fsync(directory)
+    finally:
+        os.close(directory)
+
+
+def replay_events(stream, offset, active):
+    if type(offset) is not int or not 0 <= offset <= stream.seek(0, os.SEEK_END):
+        raise ValueError('Invalid monitor journal cursor')
+    if offset:
+        stream.seek(offset - 1)
+        if stream.read(1) != b'\n':
+            raise ValueError('Invalid monitor journal cursor')
+    stream.seek(offset)
+    while True:
+        start = stream.tell()
+        raw = stream.readline(MAX_EVENT_BYTES + 1)
+        if not raw:
+            return
+        if len(raw) > MAX_EVENT_BYTES:
+            raise ValueError('Monitor journal record exceeds size limit')
+        if not raw.endswith(b'\n'):
+            stream.truncate(start)
+            return
+        event = json.loads(raw)
+        if (not isinstance(event, dict) or set(event) != {'kind', 'code', 'atUtc'}
+                or event['kind'] not in ('RAISED', 'CLEARED')
+                or not isinstance(event['code'], str) or not isinstance(event['atUtc'], str)
+                or datetime.fromisoformat(event['atUtc'].replace('Z', '+00:00')).utcoffset() is None):
+            raise ValueError('Invalid monitor journal record')
+        if event['kind'] == 'RAISED':
+            active.add(event['code'])
+        else:
+            active.discard(event['code'])
+
+
+def record(now, failures, status_path=STATUS, events_path=EVENTS, emit=True, deferred_checks=(),
+           retained_failures=()):
+    try:
+        status = json.loads(status_path.read_text())
+    except (FileNotFoundError, ValueError):
+        status = {}
+    if not isinstance(status, dict):
+        raise ValueError('Invalid monitor status')
+    failures_in_status = status.get('failures', [])
+    if not isinstance(failures_in_status, list) or not all(isinstance(code, str) for code in failures_in_status):
+        raise ValueError('Invalid monitor status failures')
+
+    previous = set(failures_in_status)
+    with events_path.open('a+b') as stream:
+        # The journal is committed before status. Reapply any complete entries
+        # left by an interrupted status update before comparing observations.
+        replay_events(stream, status.get('eventOffset', 0), previous)
+        active = set(failures)
+        deferred_codes = set().union(*(DEFERRED_CODES[check] for check in deferred_checks))
+        active.update(previous & (deferred_codes | set(retained_failures)))
+        events = ([{'kind': 'RAISED', 'code': code} for code in sorted(active - previous)]
+                  + [{'kind': 'CLEARED', 'code': code} for code in sorted(previous - active)])
+        stream.seek(0, os.SEEK_END)
         for event in events:
             event['atUtc'] = now.isoformat()
-            stream.write(json.dumps(event, sort_keys=True) + '\n')
-            if emit:
-                priority = 'user.err' if event['kind'] == 'RAISED' else 'user.notice'
-                subprocess.run(['logger', '-p', priority, '-t', 'vzljot-monitor',
-                                event['kind'] + ' ' + event['code']], check=False)
+            stream.write((json.dumps(event, sort_keys=True) + '\n').encode())
         stream.flush()
         os.fsync(stream.fileno())
+        offset = stream.tell()
+
+    if emit:
+        for event in events:
+            priority = 'user.err' if event['kind'] == 'RAISED' else 'user.notice'
+            subprocess.run(['logger', '-p', priority, '-t', 'vzljot-monitor',
+                            event['kind'] + ' ' + event['code']], check=False)
     write_atomic(status_path, json.dumps({'checkedAtUtc': now.isoformat(),
                                           'status': 'ALERT' if active else 'DEFERRED' if deferred_checks else 'OK',
                                           'failures': sorted(active),
-                                          'deferredChecks': list(deferred_checks)}, indent=2) + '\n')
+                                          'deferredChecks': list(deferred_checks),
+                                          'eventOffset': offset}, indent=2) + '\n')
     return events
 
 
@@ -327,14 +380,8 @@ def main():
                     failures.append('BACKUP_HASH_MISMATCH')
             except (OSError, KeyError, ValueError):
                 failures.append('BACKUP_HASH_CHECK_FAILED')
-        if not args.check_backup_hash:
-            try:
-                previous = json.loads(STATUS.read_text()).get('failures', [])
-                failures.extend(code for code in previous if code in
-                                ('BACKUP_HASH_MISMATCH', 'BACKUP_HASH_CHECK_FAILED'))
-            except (OSError, ValueError):
-                pass
-        record(now, sorted(set(failures)), deferred_checks=result.deferred_checks)
+        retained = () if args.check_backup_hash else BACKUP_HASH_CODES
+        record(now, failures, deferred_checks=result.deferred_checks, retained_failures=retained)
         status = json.loads(STATUS.read_text())
         print(json.dumps({key: status[key] for key in ('status', 'failures', 'deferredChecks')}))
         return 1 if status['failures'] else 0

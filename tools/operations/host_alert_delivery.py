@@ -14,17 +14,15 @@ import time
 import uuid
 
 from host_alert_webhook import HostAlertWebhook
-from monitor import DEFERRED_CODES, EVENTS, STATUS
+from monitor import BACKUP_HASH_CODES, DEFERRED_CODES, EVENTS, MAX_EVENT_BYTES, STATUS
 
 
 KNOWN_CODES = frozenset().union(*DEFERRED_CODES.values(), {
     'BACKUP_UNVERIFIED', 'BACKUP_METADATA_INVALID', 'BACKUP_ARCHIVE_MISSING',
     'BACKUP_ARCHIVE_EMPTY', 'BACKUP_CHECKSUM_INVALID', 'BACKUP_STALE',
-    'BACKUP_CLOCK_INVALID', 'BACKUP_JOB_STALLED', 'BACKUP_HASH_MISMATCH',
-    'BACKUP_HASH_CHECK_FAILED', 'DISK_80_PERCENT', 'DISK_90_PERCENT',
-})
+    'BACKUP_CLOCK_INVALID', 'BACKUP_JOB_STALLED', 'DISK_80_PERCENT', 'DISK_90_PERCENT',
+}, BACKUP_HASH_CODES)
 TRANSITIONS = {'RAISED': 'OPENED', 'CLEARED': 'RECOVERED'}
-MAX_EVENT_BYTES = 1024
 
 
 def private_json(path):
@@ -93,6 +91,12 @@ def initialize(state_path, event_path, status_path, scope, codes):
             if not stat.S_ISREG(info.st_mode):
                 raise ValueError('Regular monitor log required')
             offset = info.st_size
+            if 'eventOffset' in status:
+                cursor = status['eventOffset']
+                if type(cursor) is not int or not 0 <= cursor <= offset:
+                    raise ValueError('Invalid monitor journal cursor')
+                if cursor < offset:
+                    raise BlockingIOError('Monitor journal has transitions pending status replay')
             if offset:
                 events.seek(offset - 1)
                 if events.read(1) != b'\n':
