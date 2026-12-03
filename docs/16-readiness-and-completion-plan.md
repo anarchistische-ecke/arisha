@@ -36,6 +36,27 @@ after an interrupted status update. It preserves backup-hash warnings until the
 next hash check, repairs a partial final journal line, and blocks a new webhook
 subscription until pending transitions have been replayed. The regression checks
 cover an interrupted raise, an interrupted clear and a partial append.
+Source `95f608f` passed gate `20261203T000439Z-bigwork-verify-310d4d77ea05`
+with 539 backend tests and zero skips, 387 operations tests, and 28 Chromium
+workflows. The HTTPS loopback exercise refused an untrusted certificate and
+retried an unacknowledged incident with the same ID before sending recovery.
+Evidence is at
+`artifacts/verification/arisha-host-alert-replay-20261203T000439Z/evidence.json`.
+
+A 3 December read-only check on the Linux host matched the running application
+to saved source `4d6faba` and image `2ddef97d…`. The monitor reported OK and
+the host alert sender had no checkpoint or cron entry. Native inventory is
+enabled. The approval comparison found two changes among 23 protected source
+files. The read connection adds sanitized failure diagnostics and the FULL
+inventory publisher now reconciles verified reassignment evidence in the
+publication transaction. The existing unchanged-source carry-forward path
+cannot authorize this candidate. Evidence is at
+`artifacts/verification/arisha-live-release-baseline-20261203T000553Z/approval-comparison.json`.
+
+The supported Linux builder saved and verified candidate image `6a3c8cf3…`
+from source `95f608f` in a separate staging directory on the target host.
+All ten packaged static asset hashes matched the full gate. The production
+application continued running its saved image.
 
 The 30 November staging conflict review API lists flagged observations by
 workbook and event tab. It includes the exact captured Sheet values and the
