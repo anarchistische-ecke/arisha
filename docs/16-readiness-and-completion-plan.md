@@ -144,6 +144,20 @@ failure. See
 `artifacts/verification/arisha-v39-owner-gate-bb634ff/off-host-v39-retry-summary.json`
 and the [split-host workload procedure](workspace/thirty-one-day-readings-2026-10-07.md#representative-linux-workload).
 
+The split-host V20 control also reconciled all 50 workbooks and all issue
+commands. The device register passed at 1,945.29 ms p95. УУТЭ detail and its
+devices endpoint missed the target at 2,292.47 and 2,595.72 ms. Evidence is at
+`artifacts/verification/arisha-v39-owner-gate-bb634ff/off-host-v20-control-summary.json`.
+
+The device register now shares one filtered relation between the page and its
+exact total. УУТЭ detail now reads the binding and active device rows in one
+statement. Regression tests cover exhausted cursors, filters with no matches
+and bindings with no active devices. Source `de7f528` passed gate
+`20261203T135543Z-bigwork-verify-35fa9ee31b20` with 542 backend tests and zero
+skips, 446 operations tests and 28 Chromium workflows. The verified Linux
+builder saved this source as V39 image `5567b734…` for the split-host
+performance comparison.
+
 The native FULL fixture now covers V39 and retains its authenticated issue
 workflow. On the target Linux host, the synthetic fixture passed candidate
 startup, restart, saved V20 fallback, and candidate return in 216.72 seconds.
