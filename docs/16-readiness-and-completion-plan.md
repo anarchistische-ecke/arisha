@@ -331,6 +331,16 @@ backend tests with zero skips, 379 operator tests, 53 Sheet-tool tests,
 passed on Linux. An approved copied-workbook exercise and an unattended
 two-way pilot remain open.
 
+The staging repair and decision projection tools now check the workbook
+protections and event log again after rebuilding the approved plan, before
+sending the batch. Regressions verified zero writes when an event arrived
+during repair comparison or protections were removed during decision planning.
+All 55 Python Sheet-tool tests passed on macOS and the target Linux host
+under an owner-only umask, along with ten Apps Script capture tests locally.
+Evidence is at `artifacts/verification/arisha-sheets-prewrite-20261203/`.
+The live copied-workbook test still requires an approved copy and ordinary
+editor access.
+
 The bulk verification preview API now accepts CSV and XLSX and compares
 each row with one read-only local inventory snapshot. It preserves serial
 leading zeroes, uses the pinned normalization and exact name tie-break,
