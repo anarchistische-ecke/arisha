@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 import re
+import stat
 import tempfile
 import unicodedata
 from uuid import UUID
@@ -270,20 +271,59 @@ def compare_bundle(manifest, reference, candidate):
         'unexpectedReferenceFiles': undeclared, 'items': items}
 
 
+def stream_evidence_hash(path):
+    initial = path.lstat()
+    if not stat.S_ISREG(initial.st_mode):
+        raise ValueError('Expected a regular retained evidence file')
+    flags = os.O_RDONLY | getattr(os, 'O_BINARY', 0) | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0)
+    with os.fdopen(os.open(path, flags), 'rb') as source:
+        before = os.fstat(source.fileno())
+        if not stat.S_ISREG(before.st_mode) or not os.path.samestat(initial, before):
+            raise ValueError('Evidence file identity changed before verification')
+        digest = hashlib.sha256()
+        total = 0
+        for chunk in iter(lambda: source.read(65536), b''):
+            total += len(chunk)
+            if total > before.st_size:
+                raise ValueError('Evidence grew during verification')
+            digest.update(chunk)
+        after = os.fstat(source.fileno())
+        if (total != before.st_size or (after.st_size, after.st_mtime_ns, after.st_ctime_ns)
+                != (before.st_size, before.st_mtime_ns, before.st_ctime_ns)):
+            raise ValueError('Evidence changed during verification')
+    return digest.hexdigest()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('cycle', type=Path)
     parser.add_argument('reference', type=Path)
     parser.add_argument('candidate', type=Path)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--source-snapshot', type=Path)
+    parser.add_argument('--reference-build', type=Path)
+    parser.add_argument('--reference-log', type=Path)
     args = parser.parse_args()
-    output = args.output.resolve()
-    if output.is_relative_to(args.reference.resolve()) or output in {args.cycle.resolve(), args.candidate.resolve()}:
-        parser.error('Output must be separate from the evidence inputs.')
+    evidence = {key: path for key, path in {
+        'sourceSnapshotSha256': args.source_snapshot,
+        'referenceBuildSha256': args.reference_build,
+        'referenceLogSha256': args.reference_log,
+    }.items() if path is not None}
+    if evidence and len(evidence) != 3:
+        parser.error('Supply --source-snapshot, --reference-build and --reference-log together.')
     try:
+        output = args.output.resolve()
+        input_paths = {path.resolve() for path in (args.cycle, args.candidate, *evidence.values())}
+        if output.is_relative_to(args.reference.resolve()) or output in input_paths:
+            parser.error('Output must be separate from the evidence inputs.')
         raw = read_bounded(args.cycle, MAX_MANIFEST)
         result = compare_bundle(json_object(raw), args.reference, args.candidate)
         result['cycleInputSha256'] = sha256(raw)
+        if evidence:
+            hashes = {key: stream_evidence_hash(path) for key, path in evidence.items()}
+            if any(digest != result['declaredContext'][key] for key, digest in hashes.items()):
+                raise ValueError('Retained evidence digest differs from its declaration')
+            result['retainedEvidenceSha256'] = hashes
         payload = json.dumps(result, ensure_ascii=False, indent=2) + '\n'
         output.parent.mkdir(parents=True, exist_ok=True)
         # The comparison is a new evidence artifact. Do not overwrite another result.

@@ -983,6 +983,14 @@ backend tests with zero skips, 169 discovery tests and 23 Chromium
 workflows. Verified installed settings and the two production cycles
 remain open.
 
+The cycle comparator can now verify the retained source snapshot, generator
+build and redacted run log against their declared hashes. A replay of the
+packaged-app and pinned-generator exercise verified those originals and matched
+17 files plus two expected errors. The evidence is at
+`artifacts/verification/tgk01-retained-evidence-20261203/comparison.json`. This was
+the disposable SQL Server cycle. Review of installed settings and two
+production-cycle results remains pending.
+
 The [staff and support guide](18-staff-and-support-guide.md) covers the current
 workflows, account and integration checks, escalation and handover evidence.
 The selected Java report reference builds from its pinned source with Java 21.

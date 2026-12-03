@@ -183,3 +183,78 @@ class Tgk01BundleTests(unittest.TestCase):
         self.assertEqual(result['cycleInputSha256'], digest(self.declaration.read_bytes()))
         self.assertEqual(stat.S_IMODE(output.stat().st_mode), 0o600)
         self.assertEqual(subprocess.run(command, capture_output=True).returncode, 2)
+
+    def command(self, *extra):
+        return [sys.executable, str(Path(__file__).with_name('compare_tgk01_bundle.py')),
+                str(self.declaration), str(self.reference), str(self.zip), '--output',
+                str(self.root/'comparison.json'), *map(str, extra)]
+
+    def write_evidence(self):
+        paths = {}
+        for key, name in (('sourceSnapshotSha256', 'snapshot.bin'),
+                          ('referenceBuildSha256', 'build.bin'),
+                          ('referenceLogSha256', 'log.bin')):
+            raw = (name + '-content').encode()
+            path = self.root/name
+            path.write_bytes(raw)
+            self.manifest['context'][key] = digest(raw)
+            paths[key] = path
+        self.build()
+        return paths
+
+    def test_command_streams_evidence_and_records_hashes(self):
+        paths = self.write_evidence()
+        command = self.command('--source-snapshot', paths['sourceSnapshotSha256'],
+                               '--reference-build', paths['referenceBuildSha256'],
+                               '--reference-log', paths['referenceLogSha256'])
+        success = subprocess.run(command, capture_output=True)
+        self.assertEqual(success.returncode, 0, success.stderr)
+        result = json.loads((self.root/'comparison.json').read_bytes())
+        self.assertEqual(result['retainedEvidenceSha256'], {
+            key: self.manifest['context'][key] for key in
+            ('sourceSnapshotSha256', 'referenceBuildSha256', 'referenceLogSha256')})
+        self.assertFalse(result['approved'])
+        self.assertFalse(result['sourceTrustVerified'])
+
+    def test_command_rejects_each_evidence_mismatch_without_output(self):
+        for key in ('sourceSnapshotSha256', 'referenceBuildSha256', 'referenceLogSha256'):
+            with self.subTest(key=key):
+                paths = self.write_evidence()
+                paths[key].write_bytes(b'changed original evidence')
+                command = self.command('--source-snapshot', paths['sourceSnapshotSha256'],
+                                       '--reference-build', paths['referenceBuildSha256'],
+                                       '--reference-log', paths['referenceLogSha256'])
+                result = subprocess.run(command, capture_output=True)
+                self.assertEqual(result.returncode, 2)
+                self.assertFalse((self.root/'comparison.json').exists())
+
+    def test_command_rejects_partial_evidence_flags(self):
+        paths = self.write_evidence()
+        result = subprocess.run(self.command('--source-snapshot', paths['sourceSnapshotSha256']),
+                                capture_output=True, timeout=5)
+        self.assertEqual(result.returncode, 2)
+        self.assertFalse((self.root/'comparison.json').exists())
+
+    def test_command_rejects_symlink_and_nonregular_evidence(self):
+        paths = self.write_evidence()
+        link = self.root/'log-link.bin'
+        link.symlink_to(paths['referenceLogSha256'])
+        directory = self.root/'log-directory'
+        directory.mkdir()
+        for bad_log in (link, directory):
+            with self.subTest(path=bad_log.name):
+                result = subprocess.run(self.command(
+                    '--source-snapshot', paths['sourceSnapshotSha256'],
+                    '--reference-build', paths['referenceBuildSha256'],
+                    '--reference-log', bad_log), capture_output=True, timeout=5)
+                self.assertEqual(result.returncode, 2)
+                self.assertFalse((self.root/'comparison.json').exists())
+
+    def test_command_without_evidence_keeps_previous_output(self):
+        self.build()
+        success = subprocess.run(self.command(), capture_output=True)
+        self.assertEqual(success.returncode, 0, success.stderr)
+        result = json.loads((self.root/'comparison.json').read_bytes())
+        self.assertNotIn('retainedEvidenceSha256', result)
+        self.assertFalse(result['approved'])
+        self.assertFalse(result['sourceTrustVerified'])

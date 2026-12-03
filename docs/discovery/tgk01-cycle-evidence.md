@@ -41,7 +41,10 @@ snapshot, log, input and comparison output outside that directory.
 ```sh
 python3 tools/discovery/compare_tgk01_bundle.py \
   /restricted/cycle/input.json /restricted/cycle/reference \
-  /restricted/cycle/arisha.zip --output /restricted/cycle/comparison.json
+  /restricted/cycle/arisha.zip --output /restricted/cycle/comparison.json \
+  --source-snapshot /restricted/cycle/source-snapshot.sql \
+  --reference-build /restricted/cycle/reference.jar \
+  --reference-log /restricted/cycle/reference.log
 ```
 
 Exit status 0 means every declared selection matched the expected bytes
@@ -52,7 +55,12 @@ new private result and preserves existing cycle reports. It
 compares the embedded manifest and individual file hashes before
 reporting a match.
 
-The source snapshot and reference build hashes are declarations from the
-evidence custodian. A successful comparison still requires review of
-those originals, coverage of the supported production combinations, and
-acceptance of each production cycle.
+Supply all three retained evidence files together. The comparison records their
+verified SHA-256 values under `retainedEvidenceSha256`. A missing, nonregular,
+or changed file stops comparison before it writes a result. Comparisons without
+these three flags still check the report outputs and declared hashes.
+
+For each production cycle, confirm that both generators read the retained
+snapshot, that the build and redacted log came from that run, and that the
+selection covers the supported production combinations. The digest check
+establishes byte integrity for the supplied evidence files.
