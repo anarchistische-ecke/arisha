@@ -91,6 +91,26 @@ class NativeFullResourceTest(unittest.TestCase):
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup)
         self.drill=full.Drill(Path(self.temp.name),Path(self.temp.name))
+    def test_database_accepts_only_reviewed_schema_versions(self):
+        for version, accepted in ((20, True), (39, True), (38, False), (40, False)):
+            def sql(query):
+                return str(version) if 'flyway_schema_history' in query else ''
+
+            migrated = {'State': {'Running': False, 'ExitCode': 0}}
+            with self.subTest(version=version), \
+                 patch.object(self.drill, 'create') as create, \
+                 patch.object(self.drill, 'sql', side_effect=sql), \
+                 patch.object(full, 'wait'), patch.object(full, 'run'), \
+                 patch.object(full, 'inspect', return_value=migrated):
+                if accepted:
+                    self.drill.database('0' * 64)
+                    self.assertEqual(self.drill.schema, version)
+                else:
+                    with self.assertRaisesRegex(RuntimeError, 'reviewed'):
+                        self.drill.database('0' * 64)
+                self.assertEqual(any(call.args[:2] == ('volume', self.drill.name + '-artifacts')
+                                     for call in create.call_args_list), accepted)
+
     def test_creation_intent_survives_acknowledgement_failure(self):
         name=self.drill.name+'-app'
         with patch.object(full,'run',side_effect=RuntimeError('acknowledgement lost')):

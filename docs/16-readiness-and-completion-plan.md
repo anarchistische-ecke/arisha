@@ -53,6 +53,25 @@ publication transaction. The existing unchanged-source carry-forward path
 cannot authorize this candidate. Evidence is at
 `artifacts/verification/arisha-live-release-baseline-20261203T000553Z/approval-comparison.json`.
 
+The Linux owner review packet binds both changed path hashes to the staged
+candidate, the running fallback's saved release, and the independently verified
+encrypted rollback report. It records `OWNER_REVIEW_REQUIRED`. The two protected
+changes are SQL read-failure categorization, which records phase and sanitized
+SQL state, and reassignment reconciliation within the FULL inventory publication
+transaction. The latter checks verified reassignment evidence against the
+published snapshot and records the result in PostgreSQL. The packet is at
+`artifacts/verification/arisha-native-owner-review-20261203/packet.json`.
+
+The native FULL fixture now covers V39 and retains its authenticated issue
+workflow. On the target Linux host, the synthetic fixture passed candidate
+startup, restart, saved V20 fallback, and candidate return in 216.72 seconds.
+The independent verifier checked all twelve native compatibility checks, the
+active installation binding, identical retained issue state, resource cleanup,
+and unchanged live service identities. All 397 operations tests passed.
+Evidence is at
+`artifacts/verification/arisha-native-owner-review-20261203/validated-native-full.json`.
+The native owner decision remains pending.
+
 The supported Linux builder saved and verified candidate image `6a3c8cf3…`
 from source `95f608f` in a separate staging directory on the target host.
 All ten packaged static asset hashes matched the full gate. The production

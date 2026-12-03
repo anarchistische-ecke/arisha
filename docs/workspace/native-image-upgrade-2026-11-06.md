@@ -35,6 +35,30 @@ review, after which new image, fallback and return preflights pass with unchange
 retained data and exactly four ownership events. This creates no production
 approval or activation.
 
+## Review of protected source changes
+
+When a candidate changes protected inventory files, use
+`tools/operations/inventory_source_change_review.py` on Linux with the staged
+candidate, saved fallback, and encrypted upgraded-database rehearsal. The
+packet pairs each changed path and its before/after hashes with both verified
+source commits and image identities. It also binds the validated recovery point,
+rehearsal report hash, schema contracts, and HTTPS trust root.
+
+```sh
+python3 tools/operations/inventory_source_change_review.py \
+  --root /path/to/private/staging \
+  --candidate artifacts/releases/<candidate> \
+  --fallback artifacts/releases/<saved-fallback> \
+  --report artifacts/releases/<compatibility-exercise>/restore-verification.json \
+  --recovery-point <encrypted-archive-name> \
+  --output artifacts/releases/<fresh-owner-review>
+```
+
+The packet status remains `OWNER_REVIEW_REQUIRED`. A technical carry-forward
+requires unchanged protected source. The live release needs an authorized
+inventory decision, native FULL compatibility evidence, and separate exact
+recovery from a distinct backup point.
+
 ## Combined candidate and retained data
 
 Saved Linux image `cf64de68…` has the same application JAR bytes as `359c34c2…`;

@@ -261,11 +261,11 @@ class Drill:
         run(['docker','rm','-v',migration])
         self.sql((ROOT/'deploy/sql/postgres-roles.sql').read_text())
         # V17 extends the reading period CHECK; V18/V19 add import/OPS evidence.
-        # V20 issue rows are additionally exercised through authenticated APIs.
-        # Refuse later unreviewed schemas rather than accepting any newer image.
+        # V20 and V39 retain the structured issue APIs and their source references.
+        # Keep this fixture bounded to reviewed schema versions.
         self.schema = int(self.sql("SELECT max(version::int) FROM flyway_schema_history WHERE success"))
-        require(self.schema in (16,17,18,19,20),
-                'Fresh candidate did not migrate through reviewed V16/V17/V18/V19/V20')
+        require(self.schema in (16,17,18,19,20,39),
+                'Fresh candidate did not reach a reviewed native fixture schema')
         # V20 adds issue data/evidence; seed via actual API and verify all rows
         # even while the older image has no issue endpoints.
         self.issue_fixture = None
@@ -460,7 +460,7 @@ def execute(candidate_release,rollback_release,obsolete_release,report_directory
             require(initial['policyHash']==policy,'Actual native policy hash differs from host guard')
             drill.transition('handoff',0,policy,password);drill.transition('pause',1,policy,password)
             drill.sql(retained_sql(installation,fingerprint))
-            if drill.schema == 20:
+            if drill.schema >= 20:
                 drill.issue_fixture=seed_issues(drill,NODE,DEVICE)
             # File replacement must be rejected by the actual running native permit guard.
             original=permit_file.read_bytes()
