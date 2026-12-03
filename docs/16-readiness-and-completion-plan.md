@@ -204,6 +204,15 @@ for `97e61eb` passed 542 backend tests with zero skips, 449 operations tests
 and 28 Chromium workflows. The original owner and exact-recovery cutover
 gates still apply to the release image.
 
+Linux built the full-gate source as V39 image `893a600e…` and repeated the
+split-host benchmark against that exact image and proxy configuration. All
+twenty routes passed. The device register reached 1,494.40 ms p95, УУТЭ
+detail 1,281.45 ms, and the УУТЭ devices endpoint 1,088.36 ms. The run
+reconciled all 50 workbooks, 1,000 issue commands and 250 replayed creates.
+The ten-connection pool bound and export overlap held. Generated resources
+were removed, and the live containers were unchanged. Evidence is at
+`artifacts/verification/arisha-v39-owner-gate-bb634ff/off-host-v39-qualified-release-summary.json`.
+
 The native FULL fixture now covers V39 and retains its authenticated issue
 workflow. On the target Linux host, the synthetic fixture passed candidate
 startup, restart, saved V20 fallback, and candidate return in 216.72 seconds.
