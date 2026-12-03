@@ -271,6 +271,22 @@ restricted. Generated resources were removed and live V20 readiness was UP.
 See `artifacts/verification/arisha-v39-owner-gate-bb634ff/artifact-volume-failure-v39.json`
 and `artifacts/verification/arisha-v39-owner-gate-bb634ff/artifact-volume-failure-v39-review.json`.
 
+The 4 December Google Sheets outage exercise ran the staged intake poller
+against a synthetic Sheets provider over trusted loopback HTTPS and the exact
+V39 image over Caddy HTTPS with disposable PostgreSQL. The provider returned
+HTTP 503 on all three page attempts. No page reached intake during the outage,
+and the checkpoint and observation ledger held at row 2. Once the provider
+recovered, the poller replayed row 2 and ingested row 3 once. A further poll
+replayed row 3 without adding observations. SQL confirmed that both ledger
+rows were attributed to the staging runner and that the UUTE binding and
+operational profile were unchanged. Anonymous intake returned HTTP 401, the
+generated resources were removed, and the same live V20 containers remained
+running with readiness UP. All 55 Sheet-tool tests passed.
+See `artifacts/verification/arisha-v39-owner-gate-bb634ff/sheets-outage-v39.json`.
+The matching Linux exercise is retained at
+`artifacts/releases/sheets-outage-v39-20261204/exercise.py`. The copied-workbook
+exercise with an approved Google account and ordinary editor remains open.
+
 The native FULL fixture now covers V39 and retains its authenticated issue
 workflow. On the target Linux host, the synthetic fixture passed candidate
 startup, restart, saved V20 fallback, and candidate return in 216.72 seconds.
