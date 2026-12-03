@@ -58,6 +58,19 @@ from source `95f608f` in a separate staging directory on the target host.
 All ten packaged static asset hashes matched the full gate. The production
 application continued running its saved image.
 
+The target-host rehearsal from the scheduled 3 December encrypted recovery
+point passed in 1,767.46 seconds. The candidate migrated the isolated
+PostgreSQL database from V20 to V39. Candidate restart, saved-image fallback,
+and candidate return each passed trusted HTTPS and the retention checks, with
+two verified workbooks per phase. The release preparation verifier independently
+rechecked the restored point, role boundary, image and archive identities,
+and phase evidence. Generated resources were removed, and the live service
+container identities matched across the exercise. The sanitized record is
+`artifacts/verification/arisha-linux-staged-release-20261203T0010Z/validated-restore.json`.
+The raw recovery report remains on Linux in the private staging directory.
+A separately timed exact recovery and an authorized inventory decision remain
+prerequisites for live release preparation.
+
 The 30 November staging conflict review API lists flagged observations by
 workbook and event tab. It includes the exact captured Sheet values and the
 current application field value and version. Java 21 gate
