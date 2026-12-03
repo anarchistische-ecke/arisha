@@ -177,6 +177,15 @@ Evidence is at
 `artifacts/verification/arisha-v39-owner-gate-bb634ff/uute-query-diagnostic.json`
 and `artifacts/verification/arisha-v39-owner-gate-bb634ff/off-host-v39-query-trace-timing.json`.
 
+The repeat with the response oracle on the client reconciled all 50
+workbooks, 1,000 issue commands and 250 creates replayed through their original
+idempotency keys. The ten-connection pool bound and export overlap held.
+The device register passed at 1,177.95 ms p95 and the УУТЭ devices endpoint
+passed at 1,953.04 ms p95. УУТЭ detail was the only route above target at
+2,144.95 ms p95. The test cleaned up its generated resources. V20 remained
+live and its readiness endpoint was UP. Evidence is at
+`artifacts/verification/arisha-v39-owner-gate-bb634ff/off-host-v39-client-oracle-summary.json`.
+
 The native FULL fixture now covers V39 and retains its authenticated issue
 workflow. On the target Linux host, the synthetic fixture passed candidate
 startup, restart, saved V20 fallback, and candidate return in 216.72 seconds.
