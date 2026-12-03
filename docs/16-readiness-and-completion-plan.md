@@ -1,6 +1,6 @@
 # Project readiness and completion plan
 
-The current assessment is dated 2 December 2026, Moscow time. Historical assessments
+The current assessment is dated 3 December 2026, Moscow time. Historical assessments
 and implementation records remain in Git and the [deployment record](../deploy/homeserver.md).
 The [delivery plan](07-delivery-and-verification.md) defines acceptance; this
 summary does not substitute for owner or technical approval.
@@ -68,8 +68,15 @@ and phase evidence. Generated resources were removed, and the live service
 container identities matched across the exercise. The sanitized record is
 `artifacts/verification/arisha-linux-staged-release-20261203T0010Z/validated-restore.json`.
 The raw recovery report remains on Linux in the private staging directory.
-A separately timed exact recovery and an authorized inventory decision remain
-prerequisites for live release preparation.
+A separate exact recovery of the saved production V20 image passed in
+379.12 seconds, using the same scheduled point. The backup was 6 hours
+39 minutes old at the start. The verifier confirmed unchanged Flyway history,
+the same HTTPS trust root as the upgrade rehearsal, PostgreSQL runtime-role
+boundaries, and two verified workbooks. Generated resources were removed, and
+the service container identities matched across the exercise. Evidence is at
+`artifacts/verification/arisha-linux-staged-release-20261203T0010Z/validated-exact-restore.json`.
+Formal live release preparation still requires a distinct exact-recovery point
+taken after the compatibility backup and an authorized inventory decision.
 
 The 30 November staging conflict review API lists flagged observations by
 workbook and event tab. It includes the exact captured Sheet values and the
