@@ -78,6 +78,18 @@ the service container identities matched across the exercise. Evidence is at
 Formal live release preparation still requires a distinct exact-recovery point
 taken after the compatibility backup and an authorized inventory decision.
 
+The 3 December Linux recovery bundle packages that V20 recovery point, the
+saved application and pinned PostgreSQL/Caddy images, age, and the full-gate
+tools from `95f608f`. Its archived launcher passed isolated bootstrap in
+594.39 seconds. Independent verification rehashed all 13 payload files and
+confirmed the loaded image identities, original HTTPS trust root, unchanged V20
+migration history, three retained artifacts, two verified workbooks, and
+disposable resource cleanup. The live service container identities matched
+across the exercise. Evidence is at
+`artifacts/verification/arisha-linux-staged-release-20261203T0010Z/validated-bundle-bootstrap.json`.
+The bundle and raw report remain on Linux. Installation, reboot, and staff
+browser trust on a clean replacement host remain open.
+
 The 30 November staging conflict review API lists flagged observations by
 workbook and event tab. It includes the exact captured Sheet values and the
 current application field value and version. Java 21 gate
