@@ -115,6 +115,19 @@ class StagingRepairTest(unittest.TestCase):
             self.run_apply(plan)
         self.assertEqual(self.copy.writes, 0)
 
+    def test_refuses_before_write_when_comparison_surfaces_new_event(self):
+        plan = self.plan()
+
+        def compare(sample):
+            comparison = self.copy.compare(sample)
+            self.copy.log.append(['00000000-0000-4000-8000-000000000009'])
+            return comparison
+
+        with self.assertRaisesRegex(ExportError, 'changed before repair'):
+            apply(self.copy.fetch, compare, self.copy.write, *self.target,
+                  plan, plan_digest(plan), POLICY)
+        self.assertEqual(self.copy.writes, 0)
+
     def test_uncertain_write_is_not_repeated_and_changed_trigger_log_refuses_success(self):
         plan = self.plan()
         no_write = Mock(return_value=False)

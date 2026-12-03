@@ -11,7 +11,7 @@ from read_staging_events import ExportError, read_token, request, write_private
 from read_staging_projection import MAX_TAB, UUID_PATTERN, tab_mapping
 from reconcile_staging_projection import (AUTH_TOKEN, MAX_BATCH_BYTES, application_compare, json_bytes, read_json,
                                           request_staging_application, scan_projection, staging_origin)
-from repair_staging_projection import DIGEST, event_state, plan_digest, protected_event_grid, projected_value, put_batch
+from repair_staging_projection import DIGEST, plan_digest, projected_value, protected_event_state, put_batch
 from staging_decision_cells import changes_for
 from staging_projection_summary import same_cell, summarize
 from staging_repair_batch import update_batch
@@ -84,24 +84,22 @@ def prepare(fetch, compare, receipt, config, workbook, tab, first, last, page_si
 def apply(fetch, build, receipt, write, config, workbook, tab, first, last, page_size, approved, digest, policy):
     if not DIGEST.fullmatch(digest) or not compare_digest(plan_digest(approved), digest):
         raise ExportError('The staging projection plan does not match the approved digest')
-    rows = protected_event_grid(fetch, config, workbook, policy)
-    event_tab = config['eventTabId']
-    live = event_state(fetch, workbook, event_tab, rows)
+    before = protected_event_state(fetch, config, workbook, policy)
+    _, initial_log = before
     decision = receipt()
     plan = build(decision)
     if not compare_digest(plan_digest(plan), digest) or not plan['changes']:
         raise ExportError('The staging decision plan is stale or already applied')
-    if (live[:2] != (decision['lastLogRow'], decision['lastEventId']) or receipt() != decision
-            or event_state(fetch, workbook, event_tab, rows) != live):
-        raise ExportError('The copied event log or application checkpoint changed. Run intake and replan.')
     batch = update_batch(tab, plan['changes'])
+    if (initial_log[:2] != (decision['lastLogRow'], decision['lastEventId']) or receipt() != decision
+            or protected_event_state(fetch, config, workbook, policy) != before):
+        raise ExportError('The copied event log or application checkpoint changed. Run intake and replan.')
     try:
         write(batch)
         row = find_row(fetch, config, workbook, tab, first, last, page_size, plan['recordId'])
         if (row['row'] != plan['row'] or row['version'] != plan['afterVersion']
                 or not verified_cell(plan['afterValue'], row['cells'][plan['fieldCode']])
-                or rows != protected_event_grid(fetch, config, workbook, policy)
-                or event_state(fetch, workbook, event_tab, rows) != live
+                or protected_event_state(fetch, config, workbook, policy) != before
                 or build(receipt())['changes']):
             raise ExportError('The projected cell, version or event log could not be verified')
     except (OSError, ValueError, KeyError, TypeError, RecursionError):

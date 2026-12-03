@@ -73,6 +73,19 @@ class DecisionProjectionTest(unittest.TestCase):
             self.run_apply(plan)
         self.assertEqual(self.copy.writes, 0)
 
+    def test_refuses_before_write_when_protection_removed_after_build(self):
+        plan = self.plan()
+
+        def build(decision):
+            built = self.plan(decision)
+            self.copy.metadata['sheets'][0]['protectedRanges'] = []
+            return built
+
+        with self.assertRaisesRegex(ExportError, 'workbook protections'):
+            apply(self.copy.fetch, build, lambda: copy.deepcopy(self.receipt), self.copy.write,
+                  *self.target, plan, plan_digest(plan), POLICY)
+        self.assertEqual(self.copy.writes, 0)
+
     def test_lost_acknowledgement_is_verified_without_a_second_write(self):
         plan = self.plan()
 

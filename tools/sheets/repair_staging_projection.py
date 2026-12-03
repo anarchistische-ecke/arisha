@@ -124,8 +124,9 @@ def event_state(fetch, workbook, event_tab, rows):
     return len(values), values[-1][0] if len(values) > 1 else None, sha256(json_bytes(values)).digest()
 
 
-def event_fingerprint(fetch, workbook, event_tab, rows):
-    return event_state(fetch, workbook, event_tab, rows)[2]
+def protected_event_state(fetch, config, workbook, policy):
+    rows = protected_event_grid(fetch, config, workbook, policy)
+    return rows, event_state(fetch, workbook, config['eventTabId'], rows)
 
 
 def put_batch(token, workbook, batch):
@@ -145,14 +146,15 @@ def put_batch(token, workbook, batch):
 def apply(fetch, compare, write, config, workbook, tab, first, last, page_size, approved_plan, approved_digest, policy):
     if not DIGEST.fullmatch(approved_digest) or not compare_digest(plan_digest(approved_plan), approved_digest):
         raise ExportError('The staging repair plan does not match the approved digest')
-    event_rows = protected_event_grid(fetch, config, workbook, policy)
-    event_tab = config['eventTabId']
-    before_log = event_fingerprint(fetch, workbook, event_tab, event_rows)
+    before = protected_event_state(fetch, config, workbook, policy)
     actual = prepare(fetch, compare, config, workbook, tab, first, last, page_size)
     if not compare_digest(plan_digest(actual), approved_digest) or not actual['changes']:
         raise ExportError('The staging repair plan is stale or empty')
+    batch = batch_for(actual)
+    if protected_event_state(fetch, config, workbook, policy) != before:
+        raise ExportError('The copied event log or grid changed before repair. Run intake and replan.')
     try:
-        write(batch_for(actual))
+        write(batch)
         samples, identities = scan_projection(fetch, config, workbook, tab, first, last, page_size)
         observed = {row['row']: row for sample in samples for row in sample['rows']}
         counts = Counter(identities.values())
@@ -162,8 +164,7 @@ def apply(fetch, compare, write, config, workbook, tab, first, last, page_size, 
                     or counts[row['recordId']] != 1
                     or not same_cell(change['value'], row['cells'][change['field']])):
                 raise ExportError('The staging repair could not be verified from fresh cell values')
-        if event_rows != protected_event_grid(fetch, config, workbook, policy) or not compare_digest(
-                before_log, event_fingerprint(fetch, workbook, event_tab, event_rows)):
+        if protected_event_state(fetch, config, workbook, policy) != before:
             raise ExportError('The staging event log changed during repair')
     except (ExportError, OSError, ValueError, RecursionError, KeyError, TypeError):
         raise ExportError('A write was attempted but verification failed. Compare the copied workbook before retrying.') from None

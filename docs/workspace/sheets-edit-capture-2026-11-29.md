@@ -538,9 +538,10 @@ python3 tools/sheets/repair_staging_projection.py apply "${scope[@]}" \
 ```
 
 The application comparison and protected-range audit must still agree
-with the plan. The command sends one batch limited to
-`userEnteredValue`, then reads back the binding, version and written values
-and checks the event-ID sequence. A lost write acknowledgement is handled
+with the plan. After rebuilding it, the command rechecks the protections
+and event log before sending one batch limited to `userEnteredValue`.
+It then reads back the binding, version and written values and checks
+the protections and event-ID sequence again. A lost write acknowledgement is handled
 by readback. If the outcome remains uncertain, inspect and replan from the
 copied workbook before another apply. Keep the repair manual until live
 copy verification, including a trigger-cycle check, passes.
@@ -583,10 +584,10 @@ python3 tools/sheets/project_staging_decision.py apply "${scope[@]}" \
   --exclusive-copy < /private/staging-google-copy-edit-token
 ```
 
-The command repeats the protections and freshness checks and sends the
-resolved field and changed row version in one atomic batch. It then
-verifies the row, the current application comparison and the event-ID
-sequence. The readback can confirm a batch whose acknowledgement was
+The command rechecks the application receipt, workbook protections and
+event log after rebuilding the plan. It sends the resolved field and row
+version in one atomic batch, then verifies the row, the current application
+comparison, the protections and the event-ID sequence. The readback can confirm a batch whose acknowledgement was
 lost. An already-projected decision yields an empty plan. Keep this as
 an explicit staging operation until the copied-workbook trigger, lag and
 concurrency exercises pass.
