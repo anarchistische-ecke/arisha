@@ -32,7 +32,8 @@ class ScheduledReportTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             directory = root / 'report'
-            directory.mkdir(mode=0o750)
+            directory.mkdir()
+            directory.chmod(0o750)
             build = Mock()
             with self.assertRaisesRegex(ExportError, 'must be owner-only'):
                 publish_scheduled_report(directory, build, json_bytes)
