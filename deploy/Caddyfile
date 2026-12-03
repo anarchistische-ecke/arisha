@@ -18,9 +18,25 @@
 	}
 }
 
+(uute_response_encoding) {
+	@uute_detail_read {
+		method GET
+		path_regexp ^/api/v1/uutes/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}(/devices)?$
+	}
+	encode @uute_detail_read {
+		gzip 1
+		minimum_length 4096
+		match {
+			status 200
+			header Content-Type application/json*
+		}
+	}
+}
+
 {$APP_HOSTNAME} {
 	tls internal
 	import service_status
+	import uute_response_encoding
 	reverse_proxy app:8080 {
 		# Spring prefers RFC Forwarded over X-Forwarded-For. Discard the client
 		# header and let Caddy generate X-Forwarded-For from the transport peer.

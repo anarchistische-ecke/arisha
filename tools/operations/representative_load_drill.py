@@ -129,7 +129,7 @@ def generation_overlap(sql,interactive):
 
 
 def execute(release,source_root,capture_directory,report_relative,reading_days=31,
-            *, fixture_port=None, client_bridge_port=None, client_token_file=None):
+            *, fixture_port=None, client_bridge_port=None, client_token_file=None, deployment_proxy=False):
     require(sys.platform.startswith('linux'),'Real image, capture and workbook evidence stays on Linux')
     offhost_options = (fixture_port, client_bridge_port, client_token_file)
     offhost = any(value is not None for value in offhost_options)
@@ -150,6 +150,8 @@ def execute(release,source_root,capture_directory,report_relative,reading_days=3
     require(report.is_relative_to(ROOT/'artifacts/releases') and '..' not in report.parts,'Invalid representative report path')
     for part in (report,*report.parents):require(not part.is_symlink(),'Representative report uses a symlink')
     report.mkdir(mode=0o700);drill=None;started=time.monotonic();stop=threading.Event()
+    proxy_configuration = (ROOT / 'deploy/Caddyfile').read_text() if deployment_proxy else None
+    proxy_evidence = None
     try:
         with tempfile.TemporaryDirectory(prefix='private-load-',dir=report) as temporary:
             private=Path(temporary);drill=HostDrill(private,report);prefix=drill.name
@@ -169,7 +171,12 @@ def execute(release,source_root,capture_directory,report_relative,reading_days=3
                 seed_issues(drill.sql)
             require(int(drill.sql('SELECT count(*) FROM vz_device_ref WHERE active'))==data['devices'],'Seeded device corpus differs')
             require(int(drill.sql('SELECT count(*) FROM vz_node_equip_ref WHERE active'))==len(data['links']),'Seeded relationship corpus differs')
-            drill.app(image,env);drill.proxy();drill.login(password)
+            drill.app(image,env);drill.proxy(proxy_configuration);drill.login(password)
+            if deployment_proxy:
+                from representative_proxy import verify_detail_encoding
+                proxy_evidence = {'configurationSha256': sha(private / 'Caddyfile'),
+                                  'encoding': verify_detail_encoding(drill)}
+                print(json.dumps({'check': 'deploymentProxyEncoding', **proxy_evidence}), flush=True)
             sessions = (start_sessions(drill, client_bridge_port, token, password, data) if offhost
                         else [Session(drill,private,i,password) for i in range(1,USERS+1)])
             limits=reading_limits(sessions[0],oracle,drill)
@@ -236,6 +243,7 @@ def execute(release,source_root,capture_directory,report_relative,reading_days=3
             'verifiedJobsSha256':sha(report/'verified-jobs.json'),'elapsedSeconds':round(time.monotonic()-started,2),
             'completedAtUtc':datetime.now(timezone.utc).isoformat()}
         if issue_evidence is not None:result['issues']=issue_evidence
+        if proxy_evidence is not None:result['deploymentProxy']=proxy_evidence
         json_write(report/'representative-load.json',result);print(json.dumps(result),flush=True)
         require(interactive['passed'],'Representative load exceeded readiness performance targets')
         return result
@@ -261,10 +269,11 @@ def main():
     parser.add_argument('--fixture-port', type=int)
     parser.add_argument('--client-bridge-port', type=int)
     parser.add_argument('--client-token-file', type=Path)
+    parser.add_argument('--deployment-proxy', action='store_true')
     args = parser.parse_args()
     execute(args.release, args.source_root, args.capture_directory, args.report_directory, args.reading_days,
             fixture_port=args.fixture_port, client_bridge_port=args.client_bridge_port,
-            client_token_file=args.client_token_file)
+            client_token_file=args.client_token_file, deployment_proxy=args.deployment_proxy)
 
 
 if __name__=='__main__':main()

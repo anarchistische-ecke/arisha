@@ -35,7 +35,7 @@ class Session:
 
     def request(self,path,method='GET',payload=None,status=200,key=None,binary=False):
         d=self.drill
-        args=['curl','--silent','--show-error','--noproxy','*','--max-time','60',
+        args=['curl','--silent','--show-error','--compressed','--noproxy','*','--max-time','60',
               '--cacert',str(d.ca),'--connect-to',f'{HOSTNAME}:{d.port}:127.0.0.1:{d.port}',
               '--cookie',str(self.cookies),'--cookie-jar',str(self.cookies),'--output',str(self.body),
               '--write-out','%{http_code} %{time_total}','--request',method]

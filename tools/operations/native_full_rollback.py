@@ -295,13 +295,14 @@ class Drill:
                 'Native image entrypoint/UID or synthetic loopback confinement differs')
         run(['docker','start',self.name+'-app'])
 
-    def proxy(self):
+    def proxy(self, configuration=None):
         config=self.root/'Caddyfile'
-        config.write_text(HOSTNAME+' {\n tls internal\n reverse_proxy app:8080\n}\n')
+        config.write_text(configuration if configuration is not None
+                          else HOSTNAME+' {\n tls internal\n reverse_proxy app:8080\n}\n')
         config.chmod(0o644)
         network=self.name+'-https'; volume=self.name+'-caddy'; proxy=self.name+'-proxy'
         self.create('network',network,[network]); self.create('volume',volume,[volume])
-        self.create('container',proxy,['--network',network,'-p',f'127.0.0.1:{self.port}:443',
+        self.create('container',proxy,['--network',network,'-p',f'127.0.0.1:{self.port}:443','-e',f'APP_HOSTNAME={HOSTNAME}',
             '-v',volume+':/data','-v',str(config)+':/etc/caddy/Caddyfile:ro',PROXY_IMAGE])
         run(['docker','network','connect',self.net,proxy]);run(['docker','start',proxy])
         def ca_ready():
