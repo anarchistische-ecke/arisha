@@ -77,6 +77,20 @@ deadlines are retained. Reading p95 remains 5,000 ms and other routes 2,000 ms.
 Every reading workbook must now reconcile 744 rows in the default workload,
 including source update time and all value/quality cells.
 
+For a split-host measurement, start `tools/operations/representative_offhost.py`
+on the client machine. Set `--fixture-forward-port` to the client's loopback
+forward to the Linux fixture proxy, and connect the Linux runner to the client's
+loopback bridge through a reverse SSH forward. Use the same one-time, private
+token file at both ends. The Linux runner takes `--fixture-port`,
+`--client-bridge-port`, and `--client-token-file` together. Both SSH listeners
+bind to loopback. The client's HTTPS session checks the generated fixture CA
+and uses a new TLS connection for every request. SQL and workbook verification
+run on Linux. Only synthetic requests and responses cross the tunnel.
+
+The report records `OFF_HOST_SSH_LOOPBACK` for this configuration. The request
+counts, export overlap check, deadlines, and p95 targets are the same in
+both configurations. The client's measured HTTPS time includes the forward.
+
 Ten representative fixture/oracle tests pass, including exact month/week SQL
 bounds, inconsistent periods, complete pagination and repeated/lost-page refusals,
 and historical migrated-capacity reporting. The earlier seven-day measurements

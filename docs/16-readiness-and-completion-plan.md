@@ -133,6 +133,17 @@ separate load generation from the service host while preserving the workload,
 deadlines and targets. Control evidence is at
 `artifacts/verification/arisha-v39-owner-gate-bb634ff/representative-v20-control.json`.
 
+The V39 run with the HTTPS clients on a separate Mac reconciled all 50
+workbooks, 1,000 issue commands and 250 replayed creates. Export generation
+overlapped the interactive workload, and the ten-connection pool bound held.
+The device register reached 2,407.17 ms p95 and УУТЭ detail reached 2,231.45 ms
+p95 against a 2,000 ms target. The other eighteen routes passed. The Linux
+service host showed 83.90% CPU pressure over a minute during the run, and its
+live container identities were unchanged. The result remains a performance
+failure. See
+`artifacts/verification/arisha-v39-owner-gate-bb634ff/off-host-v39-retry-summary.json`
+and the [split-host workload procedure](workspace/thirty-one-day-readings-2026-10-07.md#representative-linux-workload).
+
 The native FULL fixture now covers V39 and retains its authenticated issue
 workflow. On the target Linux host, the synthetic fixture passed candidate
 startup, restart, saved V20 fallback, and candidate return in 216.72 seconds.
