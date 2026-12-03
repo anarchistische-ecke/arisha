@@ -111,6 +111,16 @@ compatibility point, so formal release preparation still needs its separate
 fresh recovery point. The current review summary is retained in
 `artifacts/verification/arisha-v39-owner-gate-bb634ff/revalidated-owner-review.jsonl`.
 
+The V39 representative-load harness runs the same 25-account issue workload,
+31-day reading period, concurrent exports, and latency thresholds used for
+V20. The staged image's first run missed the device register target at
+2,167.69 ms p95 against 2,000 ms. The other nineteen measured routes passed.
+An inventory workbook hit the 60-second generation deadline, and the run
+reconciled one of twenty-five workbook pairs. The drill cleaned up its generated
+resources, and the live containers stayed in place. The failed run is retained
+in `artifacts/verification/arisha-v39-owner-gate-bb634ff/representative-v39-failure.json`.
+Representative V39 load remains a release-readiness gate.
+
 The native FULL fixture now covers V39 and retains its authenticated issue
 workflow. On the target Linux host, the synthetic fixture passed candidate
 startup, restart, saved V20 fallback, and candidate return in 216.72 seconds.
