@@ -128,8 +128,18 @@ def generation_overlap(sql,interactive):
     return result
 
 
-def execute(release,source_root,capture_directory,report_relative,reading_days=31):
+def execute(release,source_root,capture_directory,report_relative,reading_days=31,
+            *, fixture_port=None, client_bridge_port=None, client_token_file=None):
     require(sys.platform.startswith('linux'),'Real image, capture and workbook evidence stays on Linux')
+    offhost_options = (fixture_port, client_bridge_port, client_token_file)
+    offhost = any(value is not None for value in offhost_options)
+    token = None
+    if offhost:
+        require(all(value is not None for value in offhost_options)
+                and all(1024 <= port <= 65535 for port in (fixture_port, client_bridge_port))
+                and fixture_port != client_bridge_port, 'Off-host load requires two distinct loopback ports and a token file')
+        from representative_offhost import read_token, start_sessions
+        token = read_token(client_token_file)
     image=saved_release(ROOT,release);volume=measured_source(source_root,capture_directory);data=fixture(volume,reading_days)
     oracle=Oracle(data)
     require(data['devices']>=999 and data['nodes']>=772 and data['addresses']>=50 and data['uutes']>=816,
@@ -141,6 +151,8 @@ def execute(release,source_root,capture_directory,report_relative,reading_days=3
     try:
         with tempfile.TemporaryDirectory(prefix='private-load-',dir=report) as temporary:
             private=Path(temporary);drill=HostDrill(private,report);prefix=drill.name
+            if offhost:
+                drill.port = fixture_port
             sources,env=prepare(private,drill,image)
             env.update({'VZLJOT_PILOT_ENABLED':'true','VZLJOT_PILOT_DEVICE_IDS':'9401,9402,9403',
                 'VZLJOT_PILOT_START':START.isoformat(),'VZLJOT_PILOT_END':oracle.end.isoformat(),
@@ -156,7 +168,8 @@ def execute(release,source_root,capture_directory,report_relative,reading_days=3
             require(int(drill.sql('SELECT count(*) FROM vz_device_ref WHERE active'))==data['devices'],'Seeded device corpus differs')
             require(int(drill.sql('SELECT count(*) FROM vz_node_equip_ref WHERE active'))==len(data['links']),'Seeded relationship corpus differs')
             drill.app(image,env);drill.proxy();drill.login(password)
-            sessions=[Session(drill,private,i,password) for i in range(1,USERS+1)]
+            sessions = (start_sessions(drill, client_bridge_port, token, password) if offhost
+                        else [Session(drill,private,i,password) for i in range(1,USERS+1)])
             limits=reading_limits(sessions[0],oracle,drill)
             print(json.dumps({'check':'readingLimits','result':'PASS','supportedDays':limits['supportedDays'],'thirtyOneDayTargetMet':limits['thirtyOneDayTargetMet']}),flush=True)
             jobs=warm_and_admit(sessions,oracle)
@@ -210,6 +223,7 @@ def execute(release,source_root,capture_directory,report_relative,reading_days=3
             'productionModified':False,'vendorSourceAccessed':False,'liveMappingApproved':False,
             'resourcesRemoved':True,'imageSha256':image,'release':str(release),'resourcePrefix':prefix,
             'schemaVersion':schema,
+            'clientMode':'OFF_HOST_SSH_LOOPBACK' if offhost else 'SAME_HOST',
             'sourceVolume':volume,'fixture':{k:v for k,v in data.items() if k!='links'},'activeAttachments':len(data['links']),
             'concurrentAuthenticatedAccounts':USERS,'interactive':interactive,'readingLimits':limits,
             'warmup':warmup,
@@ -242,7 +256,13 @@ def main():
     parser.add_argument('--capture-directory',type=Path,required=True)
     parser.add_argument('--report-directory',type=Path,required=True)
     parser.add_argument('--reading-days',type=int,choices=(7,31),default=31,help='31-day readiness target; seven-day historical baseline')
-    args=parser.parse_args();execute(args.release,args.source_root,args.capture_directory,args.report_directory,args.reading_days)
+    parser.add_argument('--fixture-port', type=int)
+    parser.add_argument('--client-bridge-port', type=int)
+    parser.add_argument('--client-token-file', type=Path)
+    args = parser.parse_args()
+    execute(args.release, args.source_root, args.capture_directory, args.report_directory, args.reading_days,
+            fixture_port=args.fixture_port, client_bridge_port=args.client_bridge_port,
+            client_token_file=args.client_token_file)
 
 
 if __name__=='__main__':main()
