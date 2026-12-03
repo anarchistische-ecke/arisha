@@ -121,6 +121,18 @@ resources, and the live containers stayed in place. The failed run is retained
 in `artifacts/verification/arisha-v39-owner-gate-bb634ff/representative-v39-failure.json`.
 Representative V39 load remains a release-readiness gate.
 
+The V20 control used the same Linux host, retained source-volume capture,
+25 accounts and thresholds. It reproduced both failures. The device register
+reached 2,190.85 ms p95, and an inventory export reached the generation
+deadline after two workbook pairs were reconciled. The control reproduced the
+failure on the currently deployed image in isolation. During the interactive
+phase the two-core host had a load average of 28.84 and 93.09% CPU pressure over
+the preceding minute. The generated resources were removed. The live V20
+readiness endpoint remained UP. The next performance comparison needs to
+separate load generation from the service host while preserving the workload,
+deadlines and targets. Control evidence is at
+`artifacts/verification/arisha-v39-owner-gate-bb634ff/representative-v20-control.json`.
+
 The native FULL fixture now covers V39 and retains its authenticated issue
 workflow. On the target Linux host, the synthetic fixture passed candidate
 startup, restart, saved V20 fallback, and candidate return in 216.72 seconds.
