@@ -74,6 +74,14 @@ remain pending. The V39 candidate still requires an authorized decision for
 its protected changes. Sanitized verification is in
 `artifacts/verification/arisha-native-review-revalidation-20261203/`.
 
+The guarded release path can consume a separate protected-source owner decision
+bound to the exact changed-file packet and native FULL proof. A reviewed
+upgrade still carries the original source scope, installation and legacy
+retirement approval. The existing technical carry-forward record continues to
+reject protected changes. This path requires a candidate built from the
+verified operator source that includes the checker. A production decision has
+yet to be recorded.
+
 The native FULL fixture now covers V39 and retains its authenticated issue
 workflow. On the target Linux host, the synthetic fixture passed candidate
 startup, restart, saved V20 fallback, and candidate return in 216.72 seconds.

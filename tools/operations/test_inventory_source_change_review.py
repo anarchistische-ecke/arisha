@@ -9,13 +9,14 @@ import unittest
 from unittest import mock
 
 from inventory_image_upgrade import ANCHORS, PREFIX
-from inventory_source_change_review import prepare, verify
+from inventory_source_change_review import DECISION_VERSION, prepare, verify, verify_owner_decision
 
 
 ANCHOR = sorted(ANCHORS)[0]
 EXTRA_ADDED = PREFIX + 'inventory/InventoryProductionExtra.java'
 EXTRA_REMOVED = PREFIX + 'inventory/InventoryProductionRemoved.java'
 FRONTEND = 'frontend/src/App.js'
+BACKUP_NAME = '20260101T000000.000001Z.tar.gz.age'
 
 
 def _sha(data):
@@ -81,13 +82,13 @@ class InventorySourceChangeReviewTest(unittest.TestCase):
 
     def _recovery_point(self, root, name):
         self.assertEqual(root, self.root)
-        self.assertEqual(name, 'point-1')
+        self.assertEqual(name, BACKUP_NAME)
         return {'archive': name, 'sha256': 'c' * 64}
 
     def _restored_evidence(self, root, report, point, initial, *, upgrade, now):
         self.assertEqual(root, self.root)
         self.assertEqual(report, self.report)
-        self.assertEqual(point, {'archive': 'point-1', 'sha256': 'c' * 64})
+        self.assertEqual(point, {'archive': BACKUP_NAME, 'sha256': 'c' * 64})
         self.assertEqual(initial['releases']['candidate']['imageId'], self.candidate['imageId'])
         self.assertEqual(initial['releases']['fallback']['imageId'], self.fallback['imageId'])
         self.assertTrue(upgrade)
@@ -106,7 +107,7 @@ class InventorySourceChangeReviewTest(unittest.TestCase):
              mock.patch('inventory_source_change_review.preflight.source', side_effect=self._preflight_source), \
              mock.patch('inventory_source_change_review.recovery_point', side_effect=self._recovery_point), \
              mock.patch('inventory_source_change_review.restored_evidence', side_effect=proof or self._restored_evidence):
-            return prepare(self.root, 'candidate', 'fallback', self.report, 'point-1', output)
+            return prepare(self.root, 'candidate', 'fallback', self.report, BACKUP_NAME, output)
 
     def _verify(self, *, packet_path=None, candidate='candidate', fallback='fallback',
                 now=lambda: datetime.now(timezone.utc), proof=None):
@@ -116,6 +117,63 @@ class InventorySourceChangeReviewTest(unittest.TestCase):
              mock.patch('inventory_source_change_review.recovery_point', side_effect=self._recovery_point), \
              mock.patch('inventory_source_change_review.restored_evidence', side_effect=proof or self._restored_evidence):
             return verify(self.root, candidate, fallback, packet_path, now=now)
+
+    def _issue_owner_decision(self, **changes):
+        base = self.releases / 'review'
+        packet_path = base / 'packet.json'
+        native_path = base / 'native-compatibility.json'
+        native_path.write_text(json.dumps({'completedAtUtc': '2024-01-02T00:00:00Z'}))
+        decision_path = base / 'decision.json'
+        decision = {
+            'version': DECISION_VERSION,
+            'decision': 'APPROVE_PROTECTED_SOURCE_CHANGES',
+            'packetSha256': _sha(packet_path.read_bytes()),
+            'nativeCompatibilitySha256': _sha(native_path.read_bytes()),
+            'reviewer': 'Synthetic reviewer',
+            'reason': 'Reviewed synthetic protected source changes',
+            'decidedAtUtc': '2024-01-03T00:00:00Z',
+        }
+        decision_path.write_text(json.dumps(decision | changes))
+        return packet_path, decision_path, native_path
+
+    def _run_owner_decision(self, paths):
+        with mock.patch('inventory_source_change_review.preflight.release', side_effect=self._preflight_release), \
+             mock.patch('inventory_source_change_review.preflight.source', side_effect=self._preflight_source), \
+             mock.patch('inventory_source_change_review.recovery_point',
+                        side_effect=AssertionError('Historical decision must survive backup rotation')), \
+             mock.patch('inventory_source_change_review.restored_evidence', side_effect=self._restored_evidence):
+            return verify_owner_decision(self.root, 'candidate', 'fallback', *paths,
+                                         now=lambda: datetime(2024, 1, 4, tzinfo=timezone.utc))
+
+    def test_owner_decision_replays_bound_evidence_without_the_rotated_backup(self):
+        self._prepare()
+        packet, decision, native = paths = self._issue_owner_decision()
+        self.assertEqual(self._run_owner_decision(paths), {
+            'packetSha256': _sha(packet.read_bytes()),
+            'decisionSha256': _sha(decision.read_bytes()),
+            'nativeCompatibilitySha256': _sha(native.read_bytes()),
+            'changedProtectedFiles': 3,
+        })
+
+    def test_owner_decision_rejects_nonapproval_unbound_input_and_invalid_timing(self):
+        self._prepare()
+        for change in (
+                {'decision': 'DEFER'}, {'packetSha256': '0' * 64}, {'nativeCompatibilitySha256': '0' * 64},
+                {'reviewer': ' '}, {'reason': 'line\nfeed'}, {'decidedAtUtc': '2024-01-02T00:00:00'},
+                {'decidedAtUtc': '2024-01-01T12:00:00Z'}, {'decidedAtUtc': '2024-01-05T00:00:00Z'}):
+            with self.subTest(change=change), self.assertRaises((ValueError, TypeError)):
+                self._run_owner_decision(self._issue_owner_decision(**change))
+
+    def test_owner_decision_rejects_edits_to_bound_packet_or_proof(self):
+        self._prepare()
+        paths = self._issue_owner_decision()
+        for path in (paths[0], paths[2]):
+            with self.subTest(file=path.name):
+                original = path.read_bytes()
+                path.write_bytes(original + b' ')
+                with self.assertRaises(ValueError):
+                    self._run_owner_decision(paths)
+                path.write_bytes(original)
 
     def test_success_writes_packet(self):
         result = self._prepare()

@@ -13,6 +13,7 @@ from release_build import validate as validate_source, INPUTS
 
 VERSION='inventory-production-image-upgrade-v1'
 CHAIN_VERSION='inventory-production-image-upgrade-v2'
+REVIEWED_VERSION='inventory-production-image-upgrade-v3'
 ORIGINAL={'packet','decision','compatibility','retirement','candidate','rollback','permit'}
 PINNED=ORIGINAL-{'candidate','rollback'}
 PREVIOUS={'upgrade','compatibility','permit'}
@@ -39,12 +40,15 @@ def protected_sources(files):
 def record(root,path):
     value=read(local_file(root,path))
     version=value.get('version')
-    require(version in (VERSION,CHAIN_VERSION))
-    reference='original' if version==VERSION else 'previous'
-    keys,pinned=(ORIGINAL,PINNED) if version==VERSION else (PREVIOUS,PREVIOUS)
+    require(version in (VERSION,CHAIN_VERSION,REVIEWED_VERSION))
+    reference='original' if version==VERSION or version==REVIEWED_VERSION and 'original' in value else 'previous'
+    keys,pinned=(ORIGINAL,PINNED) if reference=='original' else (PREVIOUS,PREVIOUS)
     hashes=reference+'Sha256'
-    require(set(value)=={'version',reference,hashes,'candidateImageSha256',
-        'rollbackImageSha256','compatibilityEvidenceSha256','operator','recordedAtUtc','reason','scopeChanged'})
+    fields={'version',reference,hashes,'candidateImageSha256','rollbackImageSha256',
+            'compatibilityEvidenceSha256','operator','recordedAtUtc','reason','scopeChanged'}
+    if version==REVIEWED_VERSION:
+        fields.add('protectedReview')
+    require(set(value)==fields)
     require(value['scopeChanged'] is False)
     for key in ('operator','reason'):
         require(isinstance(value[key],str) and 0<len(value[key].strip())<=1000
@@ -59,6 +63,12 @@ def record(root,path):
             require(sha(local_file(root,path))==hash_value(value[hashes][key]))
     for key in ('candidateImageSha256','rollbackImageSha256','compatibilityEvidenceSha256'):
         hash_value(value[key])
+    if version==REVIEWED_VERSION:
+        review=value['protectedReview']
+        require(isinstance(review,dict) and set(review)=={'packet','packetSha256','decision','decisionSha256'})
+        require(len({local_file(root,review[key]) for key in ('packet','decision')})==2)
+        for key in ('packet','decision'):
+            require(sha(local_file(root,review[key]))==hash_value(review[key+'Sha256']))
     return value
 
 
@@ -73,7 +83,7 @@ def upgrade_steps(root,upgrade_path,compatibility_path):
         proof_file=local_file(root,compatibility_path)
         require(sha(proof_file)==value['compatibilityEvidenceSha256'])
         yield upgrade_path,compatibility_path,value,read(proof_file)
-        if value['version']==VERSION:
+        if 'original' in value:
             return
         upgrade_path=value['previous']['upgrade']
         compatibility_path=value['previous']['compatibility']
@@ -100,7 +110,7 @@ def prepare_upgrade(root,upgrade_path,compatibility_path,candidate,rollback,env_
     permit=original
     previous_candidate=old['candidate']
     for _,proof_path,value,evidence in reversed(steps):
-        reference=value['original'] if value['version']==VERSION else value['previous']
+        reference=value['original'] if 'original' in value else value['previous']
         retained=local_file(root,reference['permit'])
         require(retained.stat().st_mode & 0o222 == 0 and read(retained)==permit)
         next_candidate=evidence['candidateRelease']
@@ -112,7 +122,21 @@ def prepare_upgrade(root,upgrade_path,compatibility_path,candidate,rollback,env_
             permit['applicationImageSha256'],permit['compatibleRollbackImageSha256']))
         require(proof['installationId']==permit['installationId']
             and proof['projectionFingerprint']==permit['projectionFingerprint'])
-        require(verified_sources(next_candidate)==baseline)
+        proposed=verified_sources(next_candidate)
+        require((proposed!=baseline)==(value['version']==REVIEWED_VERSION))
+        if value['version']==REVIEWED_VERSION:
+            # Imported here because packet preparation also uses the release preflight.
+            from inventory_source_change_review import verify_owner_decision
+
+            review=value['protectedReview']
+            checked=verify_owner_decision(root,next_candidate,previous_candidate,
+                                          review['packet'],review['decision'],proof_path)
+            difference_count=sum(baseline.get(name)!=proposed.get(name) for name in baseline.keys() | proposed.keys())
+            require(checked=={'packetSha256':review['packetSha256'],
+                              'decisionSha256':review['decisionSha256'],
+                              'nativeCompatibilitySha256':value['compatibilityEvidenceSha256'],
+                              'changedProtectedFiles':difference_count})
+        baseline=proposed
         permit=permit | {'applicationImageSha256':proof['candidateImageSha256'],
             'compatibleRollbackImageSha256':proof['rollbackImageSha256'],
             'compatibilityEvidenceSha256':value['compatibilityEvidenceSha256']}
@@ -130,8 +154,12 @@ def dependencies(root,upgrade_path,compatibility_path):
     for index,(step_path,proof_path,value,proof) in enumerate(steps):
         paths.update((str(step_path),str(proof_path)))
         proofs.append(proof)
-        if value['version']==CHAIN_VERSION:
+        if 'previous' in value:
             paths.add(value['previous']['permit'])
+        if value['version']==REVIEWED_VERSION:
+            review=value['protectedReview']
+            packet=read(local_file(root,review['packet']))
+            paths.update((review['packet'],review['decision'],packet['isolatedCompatibility']['evidencePath']))
         if index:
             paths.update(str(Path(proof['candidateRelease'])/name)
                 for name in ('release.json','image.tar','source-manifest.json',*INPUTS))
@@ -142,6 +170,7 @@ def dependencies(root,upgrade_path,compatibility_path):
         paths.update(str(Path(directory)/name) for name in ('release.json','image.tar'))
     paths.update(str(Path(old['candidate'])/name) for name in ('source-manifest.json',*INPUTS))
     packet=read(local_file(root,old['packet']))
+    paths.update(packet['inputHashes'])
     for key in ('current','previous'):
         folder=root/packet['sources'][key]
         require(folder.is_dir() and folder.is_relative_to(root) and '..' not in folder.parts)

@@ -69,10 +69,28 @@ Verification returns `OWNER_REVIEW_PACKET_VERIFIED` with the packet hash and
 protected-file count. It checks rehearsal timing as of the recorded completion.
 Release preparation still requires fresh exact-recovery evidence.
 
-The packet status remains `OWNER_REVIEW_REQUIRED`. A technical carry-forward
-requires unchanged protected source. The live release needs an authorized
-inventory decision, native FULL compatibility evidence, and separate exact
-recovery from a distinct backup point.
+The packet status remains `OWNER_REVIEW_REQUIRED`. The operator retains the
+authorized owner's decision separately under `artifacts/releases`. The decision
+uses version `inventory-protected-source-decision-v1` and action
+`APPROVE_PROTECTED_SOURCE_CHANGES`. Its `packetSha256` and
+`nativeCompatibilitySha256` fields identify the exact packet and independent
+native FULL compatibility report. It also contains `reviewer`, `reason`, and
+an offset-aware `decidedAtUtc` after both rehearsals complete. The record uses
+the existing operator-installed approval trust model.
+
+To check the retained record, add `--decision artifacts/releases/<decision>.json`
+and `--native-compatibility artifacts/releases/<native-full-proof>.json` to the
+`--verify` command. The returned hashes can be used to bind the operator's
+`inventory-production-image-upgrade-v3` record. Keep the existing
+`original` or `previous` reference and add `protectedReview` with `packet`,
+`packetSha256`, `decision`, and `decisionSha256`. Pass the v3 record as
+`--upgrade` and the FULL report as `--compatibility` to permit preparation
+and release preflight. Preflight rechecks the protected source delta, original
+scope and source identity, installation, fallback, and native FULL evidence.
+Release execution pins the packet, decision and rehearsal report. The
+historical decision can be revalidated after its backup rotates. Live release
+preparation still performs fresh compatibility and exact recovery from
+distinct backup points.
 
 ## Combined candidate and retained data
 

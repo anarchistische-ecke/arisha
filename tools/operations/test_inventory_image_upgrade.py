@@ -74,6 +74,55 @@ class ImageUpgradeTest(unittest.TestCase):
             with self.subTest(mutation=mutation),self.assertRaises(ValueError):self.prepare()
         self.sources[self.candidate]=original;self.prepare()
 
+    def bind_protected_review(self, record, record_path):
+        proof_path = 'artifacts/releases/protected-restore.json'
+        packet_path = 'artifacts/releases/protected-packet.json'
+        decision_path = 'artifacts/releases/protected-decision.json'
+        self.old.fixture.write(self.root / proof_path, {'syntheticRestore': True})
+        self.old.fixture.write(self.root / packet_path, {'isolatedCompatibility': {'evidencePath': proof_path}})
+        self.old.fixture.write(self.root / decision_path, {'syntheticDecision': True})
+        record.update(version=upgrade.REVIEWED_VERSION, protectedReview={
+            'packet': packet_path, 'packetSha256': sha(self.root / packet_path),
+            'decision': decision_path, 'decisionSha256': sha(self.root / decision_path)})
+        self.old.fixture.write(self.root / record_path, record)
+        checked = {key: record['protectedReview'][key] for key in ('packetSha256', 'decisionSha256')}
+        checked.update(nativeCompatibilitySha256=record['compatibilityEvidenceSha256'], changedProtectedFiles=1)
+        return packet_path, decision_path, proof_path, checked
+
+    def test_v3_accepts_protected_source_change_and_preserves_original_scope(self):
+        packet, decision, _, checked = self.bind_protected_review(self.value, self.path)
+        with patch('inventory_source_change_review.verify_owner_decision', return_value=checked) as verify:
+            with self.assertRaises(ValueError):
+                self.prepare()
+            verify.assert_not_called()
+            self.sources[self.candidate][sorted(upgrade.ANCHORS)[0]] = 'f' * 64
+            result = self.prepare()
+            verify.assert_called_once_with(self.root, self.candidate, self.old.candidate, packet, decision, self.compat)
+        self.assertEqual(result, self.permit | {'applicationImageSha256': 'd' * 64,
+            'compatibleRollbackImageSha256': 'b' * 64, 'compatibilityEvidenceSha256': checked['nativeCompatibilitySha256']})
+
+    def test_v3_pins_chained_owner_packet_decision_and_rehearsal_into_release(self):
+        path, compatibility, candidate, record = self.second_upgrade()
+        packet, decision, report, checked = self.bind_protected_review(record, path)
+        self.sources[candidate][sorted(upgrade.ANCHORS)[0]] = 'f' * 64
+        for directory in (self.old.candidate, self.candidate):
+            for name in ('source-manifest.json', *upgrade.INPUTS):
+                (self.root / directory / name).write_bytes(b'SYNTHETIC PINNED SOURCE')
+        pins = upgrade.dependencies(self.root, path, compatibility)
+        for dependency in (packet, decision, report):
+            self.assertEqual(pins[dependency], sha(self.root / dependency))
+        with patch('inventory_source_change_review.verify_owner_decision', return_value=checked) as verify:
+            self.assertEqual(upgrade.prepare_upgrade(
+                self.root, path, compatibility, candidate, self.candidate, self.old.env, self.inspect
+            )['applicationImageSha256'], 'e' * 64)
+            verify.assert_called_once_with(self.root, candidate, self.candidate, packet, decision, compatibility)
+            verify.reset_mock()
+            self.old.fixture.write(self.root / decision, {'syntheticDecision': False})
+            with self.assertRaises(ValueError):
+                upgrade.prepare_upgrade(self.root, path, compatibility, candidate,
+                                        self.candidate, self.old.env, self.inspect)
+            verify.assert_not_called()
+
     def test_scope_source_image_proof_and_original_pins_cannot_be_substituted(self):
         original=copy.deepcopy(self.value)
         for key,value in [('scopeChanged',True),('candidateImageSha256','e'*64),
