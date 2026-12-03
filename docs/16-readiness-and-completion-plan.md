@@ -82,6 +82,35 @@ reject protected changes. This path requires a candidate built from the
 verified operator source that includes the checker. A production decision has
 yet to be recorded.
 
+Source `bb634ff` passed gate `20261203T084620Z-bigwork-verify-227377447606`
+with 539 backend tests and zero skips, 248 discovery tests, 427 operations
+tests and 28 Chromium workflows. The Linux builder verified ten packaged static
+assets and saved replacement V39 candidate `07fb9e5c…`. Its application JAR
+and static manifest match the earlier V39 candidate. The replacement passed all
+twelve isolated native FULL checks in 204.02 seconds with the saved V20
+fallback. The live container identities were unchanged. The retained V20
+permit is read-only and matches the running image. The Linux check rehashed
+eleven pinned files across its three upgrade records and matched all five
+referenced saved image identities to the loaded Docker images. Sanitized build
+and native evidence are in `artifacts/verification/arisha-v39-owner-gate-bb634ff/`.
+
+The rebuilt candidate's populated encrypted restore, migration, V20 fallback
+and V39 return passed in 1,825.06 seconds using the scheduled 3 December
+recovery point. Linux independently verified the restored data and image
+proof, resource cleanup, and the retained packet. The current protected-source
+review packet is `artifacts/releases/inventory-protected-source-review-bb634ff/packet.json`
+in private Linux staging. Its SHA-256 is
+`99efdf59e652492ddfa6af47021fe50b38ab471a655d5001b3597beebb99a681`. The FULL
+compatibility proof SHA-256 is
+`358e60175a471830774f82fcae8db0d1e6ab67822cecf5a1453a0a28d1a97bef`.
+The inventory owner's decision must bind both hashes for this build.
+The [owner review procedure](workspace/native-image-upgrade-2026-11-06.md#review-of-protected-source-changes)
+describes the decision record and guarded release handoff. The prior candidate
+packet remains historical evidence. The latest verified backup is still the
+compatibility point, so formal release preparation still needs its separate
+fresh recovery point. The current review summary is retained in
+`artifacts/verification/arisha-v39-owner-gate-bb634ff/revalidated-owner-review.jsonl`.
+
 The native FULL fixture now covers V39 and retains its authenticated issue
 workflow. On the target Linux host, the synthetic fixture passed candidate
 startup, restart, saved V20 fallback, and candidate return in 216.72 seconds.
