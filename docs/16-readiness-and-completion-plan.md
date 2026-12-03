@@ -166,6 +166,17 @@ The benchmark therefore remains open. The live V20 containers stayed in
 place. Evidence is at
 `artifacts/verification/arisha-v39-owner-gate-bb634ff/off-host-v39-query-summary.json`.
 
+The isolated V39 query probe found that the densest fixture binding returns
+544 devices. The combined detail query took 3.12 ms median and 24.07 ms at
+most after statistics collection. In a separate split-host trace, the dense
+responses were about 186 KB. The other УУТЭ responses stayed below 790 ms
+p95, while the dense responses took several seconds, including time after the
+first byte. The measured client now verifies interactive responses on the Mac
+and sends route timings back to Linux. SQL and workbook checks remain on Linux.
+Evidence is at
+`artifacts/verification/arisha-v39-owner-gate-bb634ff/uute-query-diagnostic.json`
+and `artifacts/verification/arisha-v39-owner-gate-bb634ff/off-host-v39-query-trace-timing.json`.
+
 The native FULL fixture now covers V39 and retains its authenticated issue
 workflow. On the target Linux host, the synthetic fixture passed candidate
 startup, restart, saved V20 fallback, and candidate return in 216.72 seconds.
