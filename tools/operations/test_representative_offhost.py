@@ -8,6 +8,8 @@ These tests exercise the real IPv4 loopback HTTP transport using a background
 * ``validate_request(message)`` -> raises ``ValueError`` for schema errors.
 """
 
+from contextlib import ExitStack
+import socket
 import threading
 import unittest
 
@@ -30,6 +32,12 @@ class ServerTestCase(unittest.TestCase):
 
 
 class TransportTests(ServerTestCase):
+    def test_listen_backlog_holds_worker_burst(self):
+        with representative_offhost.serve(0, "secret-token", lambda _: {"ok": True}) as server:
+            with ExitStack() as stack:
+                for _ in range(25):
+                    stack.enter_context(socket.create_connection(server.server_address, timeout=1))
+
     def test_successful_roundtrip(self):
         received = []
 

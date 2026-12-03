@@ -37,6 +37,9 @@ def read_token(path):
 
 
 def serve(port, token, execute):
+    class LoadBridgeServer(ThreadingHTTPServer):
+        request_queue_size = USERS * 4
+
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_):
             pass
@@ -82,7 +85,7 @@ def serve(port, token, execute):
                 return
             self.reply(200, result)
 
-    return ThreadingHTTPServer(('127.0.0.1', port), Handler)
+    return LoadBridgeServer(('127.0.0.1', port), Handler)
 
 
 def exchange(port, token, message):
