@@ -96,9 +96,10 @@ class InventoryService {
         var order = RegistryOrder.from(direction);
         var normalized = normalize(query);
         var state = AttachmentState.parse(attachmentState, attached);
-        var slice = repository.devices(normalized, blankToNull(type), attached, state, PageCursor.decode(cursor, order.scope("devices")), limit, order, verification);
-        var updatedAt = latest(slice.items().stream().map(DeviceSummary::sourceUpdatedAt).toList());
-        return new ApiPage<>(slice.items(), slice.nextCursor(), repository.deviceCount(normalized, blankToNull(type), attached, state, verification),
+        var page = repository.devices(normalized, blankToNull(type), attached, state,
+                PageCursor.decode(cursor, order.scope("devices")), limit, order, verification);
+        var updatedAt = latest(page.items().stream().map(DeviceSummary::sourceUpdatedAt).toList());
+        return new ApiPage<>(page.items(), page.nextCursor(), page.total(),
                 updatedAt, warnings.forSnapshot(updatedAt));
     }
 

@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.*;
@@ -76,6 +77,57 @@ class AttachmentFilterIntegrationTest {
         var conflict = service.devices(null, null, null, "MULTIPLE", null, 50, null, null).items().getFirst();
         assertThat(service.devices(conflict.serial(), conflict.type(), null, "MULTIPLE", null, 50, null, null).items()).containsExactly(conflict);
         assertThat(service.devices(conflict.serial(), conflict.type(), null, "SINGLE", null, 50, null, null).totalEstimate()).isZero();
+    }
+
+    @Test void exhaustedFilteredPageKeepsTotalInBothDirections() {
+        for (String direction : List.of("asc", "desc")) {
+            var matches = service.devices(null, null, null, "SINGLE", null, 50, null, direction);
+            assertThat(matches.items()).hasSize(2);
+            var last = matches.items().getLast();
+            var cursor = PageCursor.encode(last.name().toLowerCase(Locale.ROOT), last.id(),
+                    RegistryOrder.from(direction).scope("devices"));
+            var page = service.devices(null, null, null, "SINGLE", cursor, 50, null, direction);
+            assertThat(page.items()).isEmpty();
+            assertThat(page.nextCursor()).isNull();
+            assertThat(page.totalEstimate()).isEqualTo(2);
+
+            var multi = service.devices(null, null, null, "MULTIPLE", null, 50, null, direction)
+                    .items().getFirst();
+            var singleMatchCursor = PageCursor.encode(multi.name().toLowerCase(Locale.ROOT), multi.id(),
+                    RegistryOrder.from(direction).scope("devices"));
+            var afterMatch = service.devices(multi.serial(), multi.type(), null, "MULTIPLE",
+                    singleMatchCursor, 50, null, direction);
+            assertThat(afterMatch.items()).isEmpty();
+            assertThat(afterMatch.nextCursor()).isNull();
+            assertThat(afterMatch.totalEstimate()).isEqualTo(1);
+        }
+    }
+
+    @Test void noMatchingRowsReturnsZeroTotalAndNoItems() {
+        var page = service.devices("no-such-device-query-xyz", null, null, "SINGLE", null, 50, null, "asc");
+        assertThat(page.items()).isEmpty();
+        assertThat(page.nextCursor()).isNull();
+        assertThat(page.totalEstimate()).isZero();
+    }
+
+    @Test void uuteWithoutActiveDevicesRetainsDetailAndReturnsAnEmptyDevicePage() {
+        var id = jdbc.queryForObject("""
+                SELECT ub.id FROM uute_binding ub
+                JOIN vz_node_equip_ref ne ON ne.node_id = ub.node_id AND ne.active
+                JOIN vz_device_ref d ON d.id = ne.device_id AND d.active
+                ORDER BY ub.id LIMIT 1
+                """, UUID.class);
+        var before = service.uute(id);
+        assertThat(before.devices()).isNotEmpty();
+        assertThat(service.devicesForUute(id).items()).isEqualTo(before.devices());
+        jdbc.update("UPDATE vz_node_equip_ref SET active=false WHERE node_id=?", before.node().id());
+        var after = service.uute(id);
+        assertThat(after.devices()).isEmpty();
+        assertThat(after.id()).isEqualTo(before.id());
+        assertThat(after.node()).isEqualTo(before.node());
+        assertThat(after.meteringScheme()).isEqualTo(before.meteringScheme());
+        assertThat(after.reference()).isEqualTo(before.reference());
+        assertThat(service.devicesForUute(id).items()).isEmpty();
     }
 
     @Test void inactiveLinksDoNotCreateConflicts() {
