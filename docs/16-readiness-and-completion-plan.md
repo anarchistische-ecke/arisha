@@ -776,6 +776,23 @@ confirmation to be disabled in both rendered Compose and the running container.
 The apply runner rechecks this before using a retained preparation. Read-only
 source review remains available.
 
+Source `ad9cb8f` passed gate `20261202T235346Z-bigwork-verify-65f997942139`
+with 539 backend tests and zero skips, PostgreSQL runtime-role checks, 240
+discovery tests, 381 operations tests, 161 frontend tests and 28 Chromium
+workflows. The release builder validated the source bundle at
+`artifacts/releases/arisha-ad9cb8f-source/source-manifest.json`.
+
+A local Linux/amd64 image built from that source matched the packaged runtime
+contract and all ten static hashes from the full gate. In the synthetic
+PostgreSQL rehearsal, the migrator advanced V20 to V39. Candidate startup,
+restart, V20 image fallback and candidate return all reached readiness and
+preserved the seeded installation record. The restricted runtime could read the
+reassignment journal and lacked update and delete grants on it. The isolated
+containers and network were removed. Evidence is at
+`artifacts/verification/arisha-linux-image-20261202T235407Z/evidence.json`.
+Fresh encrypted recovery and compatibility checks on the target Linux host
+remain open for this source.
+
 The Reports workspace now previews the next three TGK01 schedule dates
 and previous complete reporting months. The API restricts access to
 staff with scheduling permission and applies the selected time zone.
