@@ -2297,3 +2297,13 @@ archive at installation was the pre-cutover V20 fallback point. The first
 scheduled archive captured from live V39 still needs verification.
 Evidence is in
 `artifacts/verification/arisha-v39-owner-gate-bb634ff/live-backup-restart-guard.json`.
+
+At 23:57 Moscow, the backup job also received the recovery-pointer fix from
+`d5cb8b7`. The job now commits the verified archive, checksum and latest
+pointer before pruning older recovery points. A synthetic Linux rehearsal
+using real age encryption verified that the previous archive still decrypted
+after a forced pointer failure, followed by a successful retry and retention
+of the newest archive. The 28 focused Linux backup and recovery checks passed.
+The installed code hash, unchanged container start times and schedule are
+recorded in
+`artifacts/verification/arisha-v39-owner-gate-bb634ff/live-backup-pointer-guard.json`.

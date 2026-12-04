@@ -68,6 +68,9 @@ cap (15,000,000,000 bytes)**. Older copies and their checksum files are deleted 
 failure leaves only an old last-known-good backup, that final copy is retained.
 Checksums are verified before retention removes anything; corrupt/incomplete
 sets cause failure instead of erasing previous recovery points.
+The job publishes the new verified recovery pointer atomically before pruning
+older archives. A failed pointer update leaves the previous archive available
+through the last successful pointer.
 
 The job checks space before stopping the app/proxy, reserving estimated staging
 space plus 1 GiB free. If the source exceeds the configured budget or space is
