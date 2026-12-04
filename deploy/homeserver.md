@@ -2340,3 +2340,15 @@ icon and updated public refresh description, and saved the amd64 image
 The build record is `BUILT_VERIFIED_NOT_DEPLOYED`. The running V39 app,
 proxy and PostgreSQL retained their container IDs and start times, and
 public readiness returned UP.
+
+The follow-up image passed all twelve native FULL compatibility checks in
+226.65 seconds. Candidate startup, restart, live V39 fallback and return to
+the candidate preserved the synthetic inventory state and issue history.
+The compatibility report matched the approved installation and projection,
+and all 23 protected inventory source files matched the live V39 release.
+The technical carry-forward check used the identical retained read-only copy
+of the live permit. It verified an inactive permit with only the candidate
+image, fallback image and compatibility proof changed. Live FULL remained
+ACTIVE at epoch 25, and the three live containers kept their start times.
+The reports are under
+`artifacts/releases/native-full-compatibility-arisha-5aaf364/` on Linux.
