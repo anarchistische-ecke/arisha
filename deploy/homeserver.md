@@ -2285,3 +2285,15 @@ Release, runtime and public smoke evidence is under
 `artifacts/verification/arisha-v39-owner-gate-bb634ff/` in
 `live-v39-release-summary.json`, `live-v39-postcheck.json` and
 `live-v39-public.json`.
+
+The scheduled backup now uses the verified restart guard from `a9ffe5d`.
+It waits for the application to report healthy before starting the proxy.
+The restart-order regression failed against the earlier host code, and all
+12 focused Linux checks passed against the installed version. The operator
+retained the original file and verified the active container start times,
+trusted readiness, the latest archive checksum and the staging space budget.
+The daily backup remains scheduled for 03:30 Moscow. The latest verified
+archive at installation was the pre-cutover V20 fallback point. The first
+scheduled archive captured from live V39 still needs verification.
+Evidence is in
+`artifacts/verification/arisha-v39-owner-gate-bb634ff/live-backup-restart-guard.json`.
