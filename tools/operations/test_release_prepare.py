@@ -25,7 +25,11 @@ class ReleasePreparationTest(unittest.TestCase):
         self.identity = self.root / 'identity';self.identity.write_text('SYNTHETIC PRIVATE KEY');self.identity.chmod(0o600)
         self.tools = self.root / 'tools/operations';self.tools.mkdir(parents=True)
         (self.tools / 'release_prepare.py').write_text('SYNTHETIC TESTED TOOL')
-        self.source_files = {'tools/operations/release_prepare.py': prepare.sha(self.tools / 'release_prepare.py')}
+        (self.root / 'deploy/sql').mkdir(parents=True)
+        self.roles_path = self.root / 'deploy/sql/postgres-roles.sql'
+        self.roles_path.write_text('-- SYNTHETIC ROLE SQL, NEVER EXECUTED')
+        self.source_files = {'tools/operations/release_prepare.py': prepare.sha(self.tools / 'release_prepare.py'),
+                             'deploy/sql/postgres-roles.sql': prepare.sha(self.roles_path)}
         (self.root / '.env.production').write_text('SYNTHETIC ENVIRONMENT');(self.root / '.env.production').chmod(0o600)
         self.baseline = schema.contract([{'version': '16', 'description': 'Telemetry', 'type': 'SQL',
             'script': 'V16__telemetry.sql', 'checksum': 123, 'success': True}])
@@ -131,9 +135,23 @@ class ReleasePreparationTest(unittest.TestCase):
         self.assertEqual(2, len(self.backups));self.assertEqual(4, len(self.calls))
         self.assertIn('--rollback-release', self.calls[1]);self.assertNotIn('--candidate-release', self.calls[3])
         self.assertEqual(self.backups[0], value['proofs']['upgrade']['point']);self.assertEqual(self.backups[1], value['proofs']['exact']['point'])
+        self.assertEqual(self.source_files['deploy/sql/postgres-roles.sql'],
+                         value['toolFiles']['deploy/sql/postgres-roles.sql'])
         self.assertEqual(value, self.validate())
         self.assertEqual(0o600, (self.output / 'preparation.json').stat().st_mode & 0o777)
         self.assertNotIn('SYNTHETIC PRIVATE KEY', (self.output / 'preparation.json').read_text())
+
+    def test_stale_local_role_sql_is_rejected_before_any_preparation_command(self):
+        self.roles_path.write_text('-- STALE LOCAL ROLE SQL')
+        with self.assertRaisesRegex(ValueError, 'role SQL differs'):
+            self.exercise()
+        self.assertEqual([], self.calls)
+
+    def test_drifted_local_role_sql_is_rejected_during_revalidation(self):
+        self.exercise()
+        self.roles_path.write_text('-- DRIFTED LOCAL ROLE SQL')
+        with self.assertRaisesRegex(ValueError, 'Release execution tool changed'):
+            self.validate()
 
     def test_old_producer_with_reassignment_enabled_is_refused(self):
         self.graph['services']['app']['environment']['VZLJOT_REASSIGN_CONFIRMATION_ENABLED'] = 'true'

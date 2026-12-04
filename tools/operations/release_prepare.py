@@ -82,6 +82,12 @@ def tested_tools(root, candidate):
     actual = {str(path.relative_to(root)): sha(regular(path, 64 * 1024 * 1024))
               for path in (root / 'tools/operations').glob('*.py') if not path.name.startswith('test_')}
     require(expected and expected == actual, 'Release preparation tools differ from the candidate full-gate source')
+    role_sql = 'deploy/sql/postgres-roles.sql'
+    require(role_sql in files, 'Candidate full-gate source is missing role SQL')
+    role_sql_path = confined(root, role_sql)
+    require(sha(regular(role_sql_path, 64 * 1024 * 1024)) == files[role_sql],
+            'Live role SQL differs from the candidate full-gate source')
+    actual[role_sql] = files[role_sql]
     return actual
 
 

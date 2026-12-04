@@ -16,8 +16,6 @@ class ReleaseApplyTest(unittest.TestCase):
         self.addCleanup(self.fixture.doCleanups);self.addCleanup(patch.stopall)
         self.root = self.fixture.root;self.prepared = self.fixture.output
         self.output = self.root / 'artifacts/releases/execution'
-        (self.root / 'deploy/sql').mkdir(parents=True)
-        (self.root / 'deploy/sql/postgres-roles.sql').write_text('-- SYNTHETIC ROLE SQL, NEVER EXECUTED')
         graph = self.fixture.graph
         graph['name'] = apply.PROJECT
         graph['services'].update(migrate={'environment': {'MIGRATION_ONLY': 'true', 'POSTGRES_USER': 'vzljot_migrator',
