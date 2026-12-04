@@ -65,10 +65,14 @@ an external monitor to distinguish downtime from missing measurements.
 
 ## Host installation and recovery
 
-Keep existing cron entries and router rules. After a source-bound application
-release, run `python3 tools/operations/public_status.py --install-assets` in the
-Linux project root. This installs only the three fixed public assets and an
-atomically replaced summary under `/data/caddy/service-status`. Import the
+Keep existing cron entries and router rules. For first installation, run
+`python3 tools/operations/public_status.py --install-assets` in the verified
+Linux source root. The command installs the three fixed public assets and an
+atomically replaced summary under `/data/caddy/service-status`. On later guarded
+releases that change the installed assets, the release operator publishes the
+verified target files before checking trusted HTTPS. A verified fallback
+restores the previous assets before its own HTTPS check. The collector's
+summary and history are independent of these asset changes. Import the
 `service_status` Caddy snippet in both the LAN site and any persistent public
 site; validate and gracefully reload Caddy. The normal reverse proxy must retain
 its `header_up -Forwarded` guard.

@@ -1,8 +1,10 @@
 import copy
 import hashlib
+import io
 import json
 from pathlib import Path
 import subprocess
+import tarfile
 import unittest
 from unittest.mock import patch
 
@@ -151,6 +153,54 @@ class ReleaseApplyTest(unittest.TestCase):
         self.assertTrue(all('--no-deps' in args and '--no-build' in args and 'never' in args for stage,args in self.commands if stage.endswith('_START') and not stage.endswith('_PROXY_START')))
         with self.assertRaises(ValueError):
             apply.apply(self.root,self.prepared,self.root/'artifacts/releases/reused',execute=self.command,collect_schema=lambda _:self.current_schema)
+
+    def configure_status_assets(self):
+        versions = {}
+        for label, release in self.fixture.records.items():
+            directory = self.root / release['directory']
+            assets = {name: f'synthetic {label} {name}'.encode() for name in ('index.html', 'status.js', 'status.css')}
+            versions[label] = assets
+            manifest = {'index.html': 'f'*64} | {
+                f'status/{name}': hashlib.sha256(data).hexdigest() for name, data in assets.items()}
+            (directory / 'expected-static.json').write_text(json.dumps(manifest))
+            with tarfile.open(directory / 'source.tar.gz', 'w:gz') as archive:
+                for name, data in assets.items():
+                    entry = tarfile.TarInfo(f'frontend/public/status/{name}')
+                    entry.size = len(data)
+                    archive.addfile(entry, io.BytesIO(data))
+
+        self.served_status_assets = versions['fallback']
+        checked_web = self.web
+
+        def web(root, graph, release, ca):
+            self.assertEqual(versions[Path(release['directory']).name], self.served_status_assets)
+            return checked_web(root, graph, release, ca)
+
+        self.web = web
+        return versions
+
+    def serve_status_assets(self, root, assets):
+        self.assertEqual(root, self.root)
+        self.served_status_assets = assets
+
+    def test_updated_status_assets_are_served_before_candidate_https_check(self):
+        versions = self.configure_status_assets()
+        with patch.object(apply, 'sync_status_assets', side_effect=self.serve_status_assets, create=True) as sync:
+            result = self.exercise()
+        self.assertEqual('DEPLOYED_VERIFIED', result['status'])
+        self.assertEqual(['fallback', 'candidate'], self.web_checks)
+        sync.assert_called_once_with(self.root, versions['candidate'])
+
+    def test_failed_candidate_https_restores_saved_status_assets_before_fallback_check(self):
+        versions = self.configure_status_assets()
+        self.fail_stage = 'CANDIDATE_HTTPS'
+        with patch.object(apply, 'sync_status_assets', side_effect=self.serve_status_assets, create=True) as sync:
+            with self.assertRaisesRegex(ValueError, 'HTTPS FAILURE'):
+                self.exercise()
+        self.assertEqual('FAILED_ROLLED_BACK_VERIFIED', self.result()['status'])
+        self.assertEqual(['fallback', 'candidate', 'fallback'], self.web_checks)
+        self.assertEqual([((self.root, versions[label]), {}) for label in ('candidate', 'fallback')],
+                         sync.call_args_list)
 
     def test_failed_https_switch_restores_verified_saved_fallback_against_upgraded_database(self):
         self.fail_stage = 'CANDIDATE_HTTPS'

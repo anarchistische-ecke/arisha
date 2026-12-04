@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import tarfile
 import tempfile
 from time import monotonic
 import uuid
@@ -21,6 +22,7 @@ from recovery_bundle import linux, local_engine, regular
 from recovery_install import role_boundary
 from release_source import confined, hash_map, sha
 from run_encrypted_restore import write_report
+import public_status
 import release_preflight as preflight
 import release_prepare as preparation
 
@@ -69,6 +71,44 @@ def request(name, address, ca, path, directory, port=443):
         text=True, stderr=subprocess.DEVNULL, timeout=25)
     preparation.require(raw == '200', 'Trusted HTTPS probe did not return HTTP 200')
     return regular(target, 16 * 1024 * 1024).read_bytes()
+
+
+def release_status_assets(root, releases):
+    names = public_status.STATUS_ASSET_NAMES
+    expected = {}
+    for label, release in releases.items():
+        manifest = hash_map(root / release['directory'] / 'expected-static.json')
+        expected[label] = {name: manifest['status/' + name] for name in names if 'status/' + name in manifest}
+        preparation.require(len(expected[label]) in (0, len(names)), 'Incomplete public status asset manifest')
+    if not all(expected.values()) or expected['candidate'] == expected['fallback']:
+        return {}
+
+    assets = {}
+    for label, release in releases.items():
+        directory = root / release['directory']
+        with tarfile.open(regular(directory / 'source.tar.gz'), 'r:gz') as archive:
+            members = {}
+            for name in names:
+                member = archive.getmember('frontend/public/status/' + name)
+                preparation.require(member.isfile() and member.size <= 1024 * 1024,
+                                    'Invalid archived public status asset')
+                with archive.extractfile(member) as stream:
+                    data = stream.read()
+                preparation.require(hashlib.sha256(data).hexdigest() == expected[label][name],
+                                    'Archived public status asset differs from the verified release')
+                members[name] = data
+            assets[label] = members
+    return assets
+
+
+def sync_status_assets(root, assets):
+    command = compose(root)
+    installed = subprocess.check_output([*command, 'exec', '-T', 'proxy', 'sh', '-ec',
+        'if test -d "$1"; then printf present; else printf absent; fi', 'status-assets', public_status.DESTINATION],
+        timeout=10)
+    preparation.require(installed in (b'present', b'absent'), 'Invalid public status asset destination probe')
+    if installed == b'present':
+        public_status.install_assets(assets, command)
 
 
 def verify_web(root, graph, release, ca, request_fn=request):
@@ -122,6 +162,7 @@ def apply(root, prepared, output, execute=run_owned, collect_schema=preparation.
         preparation_sha = sha(preparation_path)
         plan = preparation.validate_prepared(root, prepared, collect_schema=collect_schema, now=now)
         graph = preflight.render(root);initial = plan['preflight'];releases = initial['releases']
+        status_assets = release_status_assets(root, releases)
         images = {name: initial['runtime'][name]['imageId'] for name in ('postgres', 'proxy')}
         native = initial['nativeRegistrationEnabled']
         candidate_graph = preflight.target_graph(graph, images | {'app': releases['candidate']['imageId']}, native)
@@ -227,6 +268,9 @@ def apply(root, prepared, output, execute=run_owned, collect_schema=preparation.
                 '--wait', '--wait-timeout', '180', 'app'], label.upper() + '_START', 210)
             command([*compose(root), 'start', 'proxy'], label.upper() + '_PROXY_START', 60)
             unchanged(expected, label)
+            if status_assets:
+                journal['stage'] = label.upper() + '_STATUS_ASSETS';save()
+                sync_status_assets(root, status_assets[label])
             ca = ca_copy(label)
             preparation.require(sha(ca) == journal['initialCaSha256'], 'Production HTTPS root changed')
             journal['stage'] = label.upper() + '_HTTPS';save()

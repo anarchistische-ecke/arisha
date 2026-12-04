@@ -21,6 +21,7 @@ import metrics_collector as metrics
 
 DIRECTORY = ROOT / 'artifacts/operations/public-status'
 ASSETS = ROOT / 'frontend/public/status'
+STATUS_ASSET_NAMES = ('status.css', 'status.js', 'index.html')
 COMPONENTS = ('application', 'database', 'storage', 'refresh', 'exports')
 STATES = ('up', 'degraded', 'down', 'unknown', 'disabled')
 DAYS = 90
@@ -279,14 +280,18 @@ def publish(document):
                    capture_output=True, check=True, timeout=10)
 
 
-def install_assets():
-    subprocess.run([*COMPOSE, 'exec', '-T', 'proxy', 'mkdir', '-p', DESTINATION],
+def install_assets(assets=None, compose_command=None):
+    if assets is None:
+        assets = {name: (ASSETS / name).read_bytes() for name in STATUS_ASSET_NAMES}
+    if set(assets) != set(STATUS_ASSET_NAMES) or any(not isinstance(data, bytes) for data in assets.values()):
+        raise ValueError('Expected all three public status assets')
+    command = COMPOSE if compose_command is None else compose_command
+    subprocess.run([*command, 'exec', '-T', 'proxy', 'mkdir', '-p', DESTINATION],
                    capture_output=True, check=True, timeout=10)
-    for name in ('index.html', 'status.js', 'status.css'):
-        data = (ASSETS / name).read_bytes()
-        subprocess.run([*COMPOSE, 'exec', '-T', 'proxy', 'sh', '-ec',
+    for name in STATUS_ASSET_NAMES:
+        subprocess.run([*command, 'exec', '-T', 'proxy', 'sh', '-ec',
                         'umask 022; cat > ' + DESTINATION + '/' + name + '.tmp && mv ' + DESTINATION + '/' + name + '.tmp ' + DESTINATION + '/' + name],
-                       input=data, capture_output=True, check=True, timeout=10)
+                       input=assets[name], capture_output=True, check=True, timeout=10)
 
 
 def collect(directory=DIRECTORY, probe=capture, writer=publish, now=None, recover=False):
