@@ -9,9 +9,9 @@ summary does not substitute for owner or technical approval.
 
 | Question | Answer |
 | --- | --- |
-| **What can staff use today?** | Arisha is serving V20 on verified schema 39. Staff can search the published inventory, view addresses and devices, export Excel files, update approved operational profiles, and manage issues. Inventory refresh is paused for the release retry. Reading views cover the current pilot. |
-| **What is V39?** | The next release is staged. It adds Sheet review and intake, reporting workflows, and guarded device-change workflows. The exact image passed migration, rollback, load and browser checks. Each external integration and source-writing workflow still has its own activation checks. |
-| **What has to happen for V39 to go live?** | Rollout and inventory-owner approval are recorded. The first cutover migrated the database, then stopped at a database permissions check. V20 service is restored and the permissions are corrected. The retry requires fresh recovery proofs on schema 39, a guarded image switch and a verified inventory refresh. |
+| **What can staff use today?** | Arisha V39 is live. Staff can search inventory, view addresses and devices, export Excel files, update approved operational profiles, and manage issues. Automatic inventory refresh is active. Reading views cover the current pilot. |
+| **What did V39 add?** | Sheet review and intake, reporting workflows, and guarded device-change workflows. External integrations and source-writing workflows have their own activation checks. Keep using the established workbook, reporting and Vzljot desktop workflows outside the accepted scope. |
+| **How was the release verified?** | V39 and schema 39 passed checks on the live host. Both LAN and public HTTPS checks passed, the public site served all ten expected release assets, and inventory published a fresh generation. Two encrypted recovery points passed restore tests. V20 is the tested fallback. |
 | **What remains for full departmental handover?** | Staff acceptance testing and browser trust on the replacement host, a real alert receipt and recovery, a trial in an approved Google workbook copy, and two reviewed reporting cycles before retiring the legacy generator. See the [handover exit criteria](07-delivery-and-verification.md#7-phase-5--production-handover). |
 
 The [V39 release evidence](#final-v39-owner-handoff) and
@@ -19,9 +19,8 @@ The [V39 release evidence](#final-v39-owner-handoff) and
 for release and day-to-day use. The rest of this plan retains the verification
 history.
 
-The [first cutover and recovery record](../deploy/homeserver.md#4-december-2026--v39-first-cutover-and-v20-recovery)
-records the permission check that stopped the first attempt and the recovery
-of live V20 service.
+The [deployment record](../deploy/homeserver.md#4-december-2026--v39-live)
+covers the first cutover, V20 service recovery, and successful V39 retry.
 
 ## Engineering evidence
 

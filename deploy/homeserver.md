@@ -2255,3 +2255,33 @@ The host now retains the verified role SQL with SHA-256
 The original execution and recovery receipts remain in private Linux release
 staging. A sanitized summary is available in
 `artifacts/verification/arisha-v39-owner-gate-bb634ff/live-v39-first-cutover.json`.
+
+The retry preparation completed at 20:20 Moscow using the corrected role SQL
+and schema 39. The compatibility rehearsal used
+`20261204T163843.967836Z.tar.gz.age`. The exact V20 recovery used the newer
+`20261204T170825.966699Z.tar.gz.age`. Both passed before the administrator
+signed in for the retry. Sanitized recovery proof is available in
+`artifacts/verification/arisha-v39-owner-gate-bb634ff/retry-v39-schema39-recovery-proofs.json`.
+
+## 4 December 2026 — V39 live
+
+The guarded retry completed at 20:38 Moscow with schema 39 and image
+`sha256:893a600e8a25d1757b03cd837016e67ea364c2823bf9174e2f3a7180d7004653`
+from source `97e61eb`. The running application passed the database role and
+container checks. The reviewed LAN and public Caddy configurations were
+validated and reloaded. Independent checks verified trusted readiness on both
+routes, all ten public release assets and the anonymous session and protected
+inventory boundaries.
+
+At 20:39 Moscow, the audited FULL inventory control was ACTIVE at owner epoch
+25 with automatic refresh enabled. The authenticated refresh published
+generation 39077. Scheduled FULL refresh advanced to generation 39079, the
+pilot readings refresh passed, and the 20:41 monitor sample showed only the
+`DISK_80_PERCENT` capacity warning. The effective Vzljot access remains
+read-only. V20 remains the verified compatible fallback through the retained
+recovery points.
+
+Release, runtime and public smoke evidence is under
+`artifacts/verification/arisha-v39-owner-gate-bb634ff/` in
+`live-v39-release-summary.json`, `live-v39-postcheck.json` and
+`live-v39-public.json`.
