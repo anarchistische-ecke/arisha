@@ -34,6 +34,7 @@ it('refreshes, exposes day details and period selection, loses current certainty
   stop = start(document)
   await flush()
   expect(document.getElementById('banner-text')).toHaveTextContent('Все системы работают штатно')
+  expect(document.querySelector('.refresh .component-note')).toHaveTextContent('Состояние планового обновления полного реестра и показаний пилотных приборов.')
   expect(document.querySelectorAll('.overall .day')).toHaveLength(30)
   document.querySelector('[data-period="7"]').click()
   expect(document.querySelectorAll('.overall .day')).toHaveLength(7)
