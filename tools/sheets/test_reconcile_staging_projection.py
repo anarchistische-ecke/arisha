@@ -1,12 +1,17 @@
 import copy
+from contextlib import redirect_stderr, redirect_stdout
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from io import StringIO
 import json
 from pathlib import Path
 import tempfile
 import threading
 import unittest
+from unittest.mock import MagicMock, patch
 from urllib.parse import parse_qs, urlsplit
 
+import google_staging_transport
+import reconcile_staging_projection as runner
 from read_staging_events import ExportError
 from reconcile_staging_projection import (COMPARE_PATH, RUNNER_COMPARE_PATH, application_compare, read_json,
                                           reconcile, staging_origin)
@@ -27,6 +32,80 @@ def compare_fixture(sample):
 
 
 class ReconcileStagingProjectionTest(unittest.TestCase):
+    def test_scheduled_cli_keeps_latest_report_when_google_fails_mid_scan(self):
+        def page(number, record_id):
+            source = fixture()
+            entry = row(c20={'stringValue': 'test'}, c53={'stringValue': record_id},
+                        c54={'numberValue': 1}) if record_id else {}
+            source['sheets'][0]['data'][1] = {'startRow': number - 1, 'rowData': [entry]}
+            return source
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for name, value in (('capture.json', CONFIG), ('runner.json', {'bearer': 'a' * 43}),
+                                ('google.json', {})):
+                path = root / name
+                path.write_text(json.dumps(value))
+                path.chmod(0o600)
+            output = root / 'reports'
+            output.mkdir(mode=0o700)
+            latest = output / 'latest.json'
+            argv = ['reconcile_staging_projection', '--staging-workbook-id', WORKBOOK, '--tab-id', '0',
+                    '--capture-config', str(root / 'capture.json'), '--staging-origin', 'https://stage.example.test',
+                    '--staging-token', str(root / 'runner.json'), '--google-service-account', str(root / 'google.json'),
+                    '--first-row', '2', '--last-row', '3', '--page-size', '1',
+                    '--scheduled-output-directory', str(output)]
+
+            def compare_sample(_origin, _credentials, sample):
+                return compare_fixture(sample)
+
+            def invoke(replies, expected_ranges):
+                connections = []
+                for status, body in replies:
+                    connection = MagicMock()
+                    response = connection.getresponse.return_value.__enter__.return_value
+                    response.status = status
+                    response.getheader.return_value = None
+                    response.read.return_value = json.dumps(body).encode()
+                    connections.append(connection)
+                errors = StringIO()
+                with patch('sys.argv', argv), \
+                        patch.object(runner, 'StagingServiceAccountToken') as token, \
+                        patch.object(runner, 'application_compare', side_effect=compare_sample) as compare, \
+                        patch.object(google_staging_transport, 'HTTPSConnection', side_effect=connections) as dial, \
+                        patch.object(google_staging_transport, 'retry_delay', return_value=0), \
+                        redirect_stdout(StringIO()), redirect_stderr(errors):
+                    token.return_value.get.return_value = 'synthetic-google-token'
+                    result = runner.main()
+                self.assertEqual(dial.call_count, len(connections))
+                actual_ranges = []
+                for connection in connections:
+                    connection.request.assert_called_once()
+                    _, path, _, headers = connection.request.call_args.args
+                    self.assertEqual(headers['Authorization'], 'Bearer synthetic-google-token')
+                    query = parse_qs(urlsplit(path).query)
+                    actual_ranges.append(query['ranges'][1].rsplit('!', 1)[1])
+                    connection.close.assert_called_once()
+                self.assertEqual(actual_ranges, expected_ranges)
+                compared = [call.args[2]['rows'][0]['row'] for call in compare.call_args_list]
+                return result, errors.getvalue(), compared
+
+            first = (200, page(2, RECORD_ID))
+            normal_ranges = ['A2:BB2', 'A3:BB3']
+            self.assertEqual(invoke([first, (200, page(3, None))], normal_ranges), (0, '', [2]))
+            prior = latest.read_bytes()
+            self.assertEqual(json.loads(prior)['rowsObserved'], 1)
+
+            result, error, compared = invoke([first] + [(503, {})] * 3, ['A2:BB2'] + ['A3:BB3'] * 3)
+            self.assertEqual((result, compared), (1, []))
+            self.assertIn('returned HTTP 503', error)
+            self.assertEqual(latest.read_bytes(), prior)
+            self.assertFalse((output / 'pending.json').exists())
+
+            self.assertEqual(invoke([first, (200, page(3, SECOND_ID))], normal_ranges), (0, '', [2, 3]))
+            self.assertEqual(json.loads(latest.read_bytes())['rowsObserved'], 2)
+            self.assertEqual(latest.stat().st_mode & 0o777, 0o600)
+
     def test_detects_all_duplicate_rows_across_pages_before_comparing(self):
         source_rows = {
             2: row(c20={'stringValue': 'sensitive text'}, c53={'stringValue': RECORD_ID}, c54={'numberValue': 3}),

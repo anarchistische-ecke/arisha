@@ -306,6 +306,14 @@ The matching Linux exercise is retained at
 `artifacts/releases/sheets-outage-v39-20261204/exercise.py`. The copied-workbook
 exercise with an approved Google account and ordinary editor remains open.
 
+The scheduled reconciliation CLI also passed an isolated mid-scan outage test.
+After the first page succeeded, the second page returned three HTTP 503
+responses. The job exited with an error before comparing either page and
+preserved the previous report byte for byte. After recovery it compared both
+pages and published a new owner-only report. All 56 Sheet-tool tests passed on
+macOS and against the saved V39 source on Linux. All ten capture tests passed
+on macOS.
+
 The 4 December host-alert exercise stopped the disposable V39 app and ran the
 actual Linux monitor and sender against a private HTTPS receiver. The sender
 refused an untrusted certificate. When the trusted receiver returned HTTP 503,
