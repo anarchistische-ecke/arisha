@@ -2324,3 +2324,19 @@ same running production containers. Evidence is in
 `artifacts/verification/arisha-v39-owner-gate-bb634ff/v39-account-recovery.json`.
 The first post-cutover scheduled V39 archive still needs its exact-image
 restore check.
+
+## 5 December 2026 — Follow-up Linux build
+
+Source `5aaf364` passed gate
+`20261204T211016Z-bigwork-verify-eb78e2127e44` with 542 backend tests and zero
+skips, 456 operations tests, 56 Sheets tests, 161 frontend tests and 28
+Chromium workflows. The source matched before and after verification.
+
+The Linux build verified all 11 packaged assets, including the shared tab
+icon and updated public refresh description, and saved the amd64 image
+`sha256:e6073094126cb404a02167146cc31294b1ad40fb52357680f3cfa600a6b9482a` at
+`artifacts/releases/arisha-5aaf364-source/image.tar`. The archive SHA-256 is
+`a15e74b6802dc2559fe2349be94740f52f9698504fb6b474b97378ca847a7d9a`.
+The build record is `BUILT_VERIFIED_NOT_DEPLOYED`. The running V39 app,
+proxy and PostgreSQL retained their container IDs and start times, and
+public readiness returned UP.
