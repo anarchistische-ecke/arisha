@@ -138,14 +138,17 @@ def capture(directory=None):
         try:
             run('start', 'app', stdout=subprocess.DEVNULL)
         finally:
+            for _ in range(180):
+                health = subprocess.check_output([
+                    'docker', 'inspect', '--format',
+                    '{{if .State.Health}}{{.State.Health.Status}}{{else}}pending{{end}}', container,
+                ], text=True).strip()
+                if health == 'healthy':
+                    break
+                time.sleep(1)
+            else:
+                raise RuntimeError('Application did not recover to healthy after backup')
             run('start', 'proxy', stdout=subprocess.DEVNULL)
-        for _ in range(180):
-            health = subprocess.check_output(['docker', 'inspect', '--format', '{{.State.Health.Status}}', container], text=True).strip()
-            if health == 'healthy':
-                break
-            time.sleep(1)
-        else:
-            raise RuntimeError('Application did not recover to healthy after backup')
     # Include file hashes and immutable application image identity, never secrets.
     files = {}
     for path in sorted(directory.rglob('*')):

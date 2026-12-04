@@ -27,6 +27,42 @@ class BackupRecoveryTest(unittest.TestCase):
             self.assertFalse(list(root.rglob('*.tar.gz')))
             self.assertFalse(list(root.rglob('manifest.json')))
 
+    def test_failed_dump_waits_for_app_health_before_starting_proxy(self):
+        events = []
+        inspection_results = iter(['sha256:test', 'unhealthy', 'starting', 'healthy'])
+
+        def run(*args, **kwargs):
+            events.append(('run',) + args)
+            if args[0] == 'ps':
+                return subprocess.CompletedProcess([], 0, stdout='test-container\n')
+            if args[0] == 'exec':
+                raise subprocess.CalledProcessError(1, 'pg_dump')
+            return subprocess.CompletedProcess([], 0, stdout='')
+
+        def check_output(args, **kwargs):
+            result = next(inspection_results)
+            events.append(('inspect', args[-1], result))
+            return result + '\n'
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            with patch.object(backup, 'ROOT', root), \
+                 patch.object(backup, 'run', side_effect=run), \
+                 patch.object(backup.subprocess, 'check_output', side_effect=check_output), \
+                 patch.object(backup.time, 'sleep'):
+                with self.assertRaises(subprocess.CalledProcessError) as raised:
+                    backup.main()
+            self.assertEqual(raised.exception.cmd, 'pg_dump')
+            self.assertEqual(events[-5:], [
+                ('run', 'start', 'app'),
+                ('inspect', 'test-container', 'unhealthy'),
+                ('inspect', 'test-container', 'starting'),
+                ('inspect', 'test-container', 'healthy'),
+                ('run', 'start', 'proxy'),
+            ])
+            self.assertFalse(list(root.rglob('*.tar.gz')))
+            self.assertFalse(list(root.rglob('manifest.json')))
+
     def test_missing_running_app_is_not_started(self):
         with tempfile.TemporaryDirectory() as temporary:
             with patch.object(backup, 'ROOT', Path(temporary)), \
