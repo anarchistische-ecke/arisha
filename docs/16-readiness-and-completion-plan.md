@@ -22,6 +22,15 @@ history.
 The [deployment record](../deploy/homeserver.md#4-december-2026--v39-live)
 covers the first cutover, V20 service recovery, and successful V39 retry.
 
+On 4 December, Chromium verified Russian page language, sign-in field labels,
+keyboard navigation from sign-in to public status and back, the live status
+announcement region, and changing the history period using Space. At a 320 px
+viewport both pages fit without horizontal scrolling. The live browser exposed a
+missing tab icon. The corrected frontend build served the shared icon on both
+pages and all 161 frontend tests passed. The icon correction is in the source
+branch for a future release. The evidence is in
+`artifacts/verification/arisha-v39-owner-gate-bb634ff/public-accessibility-smoke.json`.
+
 ## Engineering evidence
 
 The 29 November engineering candidate `83552fa` passes the complete gate
@@ -1324,6 +1333,12 @@ packaged-app and pinned-generator exercise verified those originals and matched
 the disposable SQL Server cycle. A modified snapshot was rejected before a
 result was written. Review of installed settings and two production-cycle
 results remains pending.
+
+A read-only check on live V39 found one TGK01 profile version, zero comparison
+runs and zero schedules. The comparison worker uses its disabled default.
+Production comparisons require the installed generator's effective output
+settings and retained common source inputs for both runs. The baseline counts
+are in `artifacts/verification/arisha-v39-owner-gate-bb634ff/tgk01-live-preflight.json`.
 
 Source `1b762b5` passed gate `20261203T081308Z-bigwork-verify-2b78e1fcd9b6`
 with 539 backend tests and zero skips, 245 discovery tests, 417 operations
