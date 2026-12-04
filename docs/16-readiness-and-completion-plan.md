@@ -359,6 +359,17 @@ scratch root. All 417 operations tests passed. Evidence is at
 cold-boot exercise remain pending. Follow the
 [homeserver startup procedure](../deploy/homeserver.md#proxy-lan-address-at-startup).
 
+The 4 December Debian recovery rehearsal exposed a backup restart problem.
+When the application briefly crashed in the emulated guest, Compose refused
+to start the proxy before the application's automatic restart recovered it.
+Source `8881b59` now waits for the original application container to report
+healthy before starting the proxy. The regression check failed on the old
+ordering and passed on the fix, including propagation of the original dump
+error and suppression of the incomplete archive. Java 21 gate
+`20261204T121521Z-bigwork-verify-06a2ea3a29f5` passed 542 backend tests with
+zero skips, 450 operations tests and 28 Chromium workflows. The verified
+tools source archive is at `artifacts/releases/arisha-backup-recovery-8881b59-source/`.
+
 The 30 November staging conflict review API lists flagged observations by
 workbook and event tab. It includes the exact captured Sheet values and the
 current application field value and version. Java 21 gate
