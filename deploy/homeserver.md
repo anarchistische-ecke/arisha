@@ -2232,3 +2232,26 @@ The login indicator now refreshes and links to
 observations provide overall and component history. V17 remains deployed; source,
 image, backup/restore and browser checks are in the
 [execution record](../docs/workspace/public-service-status-2026-11-04.md).
+
+## 4 December 2026 — V39 first cutover and V20 recovery
+
+The approved V39 release rehearsal verified the encrypted compatibility point
+`20261204T154253.862955Z.tar.gz.age` and the separate exact V20 recovery point
+`20261204T161200.393018Z.tar.gz.age`. The production migrator completed and the
+resulting schema 39 matched the rehearsed contract.
+
+At 19:30 Moscow, the production role check stopped the release. The older host
+copy of `deploy/sql/postgres-roles.sql` omitted protections for Sheet observation,
+resolution and checkpoint tables. The automatic fallback stopped at the same
+check before it could restart the service. The operator applied the exact role
+SQL from the V39 source archive, reran the role and schema checks, and started
+the existing V20 app and Caddy containers. Trusted LAN readiness passed at
+19:33 Moscow and a separate public HTTPS readiness check passed. The database
+and data volumes stayed in place. The approved FULL inventory control remained
+paused for the retry.
+
+The host now retains the verified role SQL with SHA-256
+`fbe4ac8231d1e367a28db9d547f4d0ac7133d7c17ce2e78e5b6c66ad5dc94e02`.
+The original execution and recovery receipts remain in private Linux release
+staging. A sanitized summary is available in
+`artifacts/verification/arisha-v39-owner-gate-bb634ff/live-v39-first-cutover.json`.
