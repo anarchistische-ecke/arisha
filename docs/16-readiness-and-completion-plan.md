@@ -5,7 +5,21 @@ and implementation records remain in Git and the [deployment record](../deploy/h
 The [delivery plan](07-delivery-and-verification.md) defines acceptance; this
 summary does not substitute for owner or technical approval.
 
-## Current position
+## Arisha at a glance
+
+| Question | Answer |
+| --- | --- |
+| **What can staff use today?** | Arisha is live on V20. Staff can search the inventory, view addresses and devices, export Excel files, update approved operational profiles, and manage issues. Reading views cover the current pilot. Keep the existing workbook, reporting and Vzljot desktop workflows for work outside that scope. |
+| **What is V39?** | The next release is staged. It adds Sheet review and intake, reporting workflows, and guarded device-change workflows. The exact image passed migration, rollback, load and browser checks. Each external integration and source-writing workflow still has its own activation checks. |
+| **What has to happen for V39 to go live?** | Rollout approval is recorded. An Arisha administrator must authenticate to pause the inventory refresh. Then the operator can take and test two fresh backups, switch to V39, verify the live app, and resume the inventory refresh. V20 is the tested fallback. |
+| **What remains for full departmental handover?** | Staff acceptance testing and browser trust on the replacement host, a real alert receipt and recovery, a trial in an approved Google workbook copy, and two reviewed reporting cycles before retiring the legacy generator. See the [handover exit criteria](07-delivery-and-verification.md#7-phase-5--production-handover). |
+
+The [V39 release evidence](#final-v39-owner-handoff) and
+[staff and support guide](18-staff-and-support-guide.md) have the details needed
+for release and day-to-day use. The rest of this plan retains the verification
+history.
+
+## Engineering evidence
 
 The 29 November engineering candidate `83552fa` passes the complete gate
 `20261129T193500Z-bigwork-verify-5dcf83637065`, with 471 backend tests and zero
@@ -234,8 +248,9 @@ Its verified SHA-256 is
 The packet covers sanitized Vzljot read-failure diagnostics and reconciliation
 of verified reassignment evidence inside the FULL publication transaction.
 The inventory owner's decision must bind this packet and the native FULL
-proof above. The 4 December Moscow check found no decision matching the
-final packet. The [owner review procedure](workspace/native-image-upgrade-2026-11-06.md#review-of-protected-source-changes)
+proof above. The earlier 4 December Moscow check found no matching decision.
+The owner approval was later recorded privately on Linux at 13:04 UTC and
+bound to these two exact hashes. The [owner review procedure](workspace/native-image-upgrade-2026-11-06.md#review-of-protected-source-changes)
 defines the record fields and the guarded preparation.
 
 The compatibility rehearsal used the verified scheduled backup
@@ -287,6 +302,16 @@ See `artifacts/verification/arisha-v39-owner-gate-bb634ff/sheets-outage-v39.json
 The matching Linux exercise is retained at
 `artifacts/releases/sheets-outage-v39-20261204/exercise.py`. The copied-workbook
 exercise with an approved Google account and ordinary editor remains open.
+
+The 4 December host-alert exercise stopped the disposable V39 app and ran the
+actual Linux monitor and sender against a private HTTPS receiver. The sender
+refused an untrusted certificate. When the trusted receiver returned HTTP 503,
+the sender kept its checkpoint and retried with the same idempotency key. The
+receiver accepted the incident 4.43 seconds after the stop request and received
+one recovery after the same application restarted. The host disk warning was
+outside the test subscription. The approved recipient and real escalation
+exercise remain open. See
+`artifacts/verification/arisha-v39-owner-gate-bb634ff/host-alert-chain-v39.json`.
 
 The 4 December Vzljot outage drill ran the exact staged V39 application on
 the development Docker host with disposable PostgreSQL and a synthetic SQL
