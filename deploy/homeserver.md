@@ -2307,3 +2307,20 @@ of the newest archive. The 28 focused Linux backup and recovery checks passed.
 The installed code hash, unchanged container start times and schedule are
 recorded in
 `artifacts/verification/arisha-v39-owner-gate-bb634ff/live-backup-pointer-guard.json`.
+
+## 5 December 2026 — V39 account recovery exercise
+
+The exact live V39 image was restored in isolation from the verified
+pre-cutover fallback archive. Schema 39 and the original HTTPS trust root
+matched. The drill verified account creation, password change and reset,
+role changes, session revocation, account disablement and bounded audit.
+Offline password screening rejected compromised credentials while preserving
+account, session and reauthentication state. Three retained artifacts and
+two generated inventory workbooks passed verification.
+
+The drill took 422.89 seconds. The disposable resources and plaintext were
+removed, and independent checks confirmed trusted public readiness and the
+same running production containers. Evidence is in
+`artifacts/verification/arisha-v39-owner-gate-bb634ff/v39-account-recovery.json`.
+The first post-cutover scheduled V39 archive still needs its exact-image
+restore check.
