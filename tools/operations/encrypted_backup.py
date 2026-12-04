@@ -11,6 +11,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from backup import ROOT, COMPOSE, capture, file_sha256, configuration_inputs, public_status_size
 from owned_process import install_termination_handler
 
@@ -43,13 +44,39 @@ def retention_plan(destination, keep, max_bytes, now=None):
     return retained, removed
 
 
-def prune(destination, keep, max_bytes):
-    retained, removed = retention_plan(destination, keep, max_bytes)
+def delete_archives(removed):
     for path in removed:
         path.unlink()
         path.with_suffix(path.suffix + '.sha256').unlink()
+
+
+def prune(destination, keep, max_bytes):
+    retained, removed = retention_plan(destination, keep, max_bytes)
+    delete_archives(removed)
     return retained, removed
 
+
+def sync_path(path):
+    descriptor = os.open(path, os.O_RDONLY)
+    try:
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
+
+
+def publish_latest(destination, status):
+    with tempfile.NamedTemporaryFile(mode='w', dir=destination, prefix='.latest-', suffix='.tmp',
+                                     delete=False) as output:
+        temporary = Path(output.name)
+        try:
+            json.dump(status, output, indent=2)
+            output.write('\n')
+            output.flush()
+            os.fsync(output.fileno())
+            os.replace(temporary, destination / 'latest.json')
+            sync_path(destination)
+        finally:
+            temporary.unlink(missing_ok=True)
 
 
 def cleanup_staging(root, now=None):
@@ -121,7 +148,7 @@ def main():
         if not args.identity_file.is_file():
             raise RuntimeError('Server recovery identity is missing')
         cleanup_staging(ROOT / 'backups')
-        prune(destination, args.keep, args.max_bytes)
+        retention_plan(destination, args.keep, args.max_bytes)
         ensure_space(args.max_bytes)
         directory = ROOT / 'backups' / datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S.%fZ')
         archive = directory.parent / (directory.name + '.tar.gz')
@@ -135,14 +162,22 @@ def main():
                 raise RuntimeError('New encrypted backup exceeds storage limit')
             verify_encryption(args.age, args.identity_file, partial, file_sha256(archive))
             checksum = target.with_suffix(target.suffix + '.sha256')
-            checksum.write_text(file_sha256(partial) + '  ' + target.name + '\n')
+            with checksum.open('x') as checksum_stream:
+                checksum_stream.write(file_sha256(partial) + '  ' + target.name + '\n')
             partial.rename(target)
-            retained, removed = prune(destination, args.keep, args.max_bytes)
+            sync_path(target)
+            sync_path(checksum)
+            sync_path(destination)
+            retained, removed = retention_plan(destination, args.keep, args.max_bytes)
+            if not retained or retained[0] != target:
+                raise RuntimeError('New backup is not the newest retained recovery point')
             status = {'status': 'VERIFIED_LOCAL', 'archive': target.name,
                       'finishedAtUtc': datetime.now(timezone.utc).isoformat(), 'offServerConfirmed': False,
                       'retained': len(retained), 'deleted': len(removed), 'maxBytes': args.max_bytes,
                       'keepDays': args.keep, 'retainedBytes': sum(p.stat().st_size for p in retained)}
-            (destination / 'latest.json').write_text(json.dumps(status, indent=2) + '\n')
+            # Keep the previous pointer usable until the new archive and pointer are durable.
+            publish_latest(destination, status)
+            delete_archives(removed)
             print(json.dumps(status))
         finally:
             partial.unlink(missing_ok=True)
