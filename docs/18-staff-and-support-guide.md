@@ -69,9 +69,48 @@ the deployment, exercise recovery and change runtime switches.
 ## Handover evidence
 
 Record the responsible administrator, Linux recovery operator, SQL Server
-owner, escalation destination and support availability before departmental
-handover. Have department representatives sign off the relevant scenarios
-using assigned test accounts and an agreed test scope. Save the date, role,
-scenario, expected and observed result, and any open issue. Record a real alert
-receipt and recovery exercise separately from application and browser tests.
+owner, Google workbook owner, Report Manager, alert recipient and support
+availability before departmental handover. Department representatives use
+assigned test accounts and an agreed set of records. For each check, retain the
+date, app version, environment, role, expected and observed result, a restricted
+evidence reference and any open issue. Record the person who accepted the result.
 [Phase acceptance and scenarios](07-delivery-and-verification.md)
+
+| Who | What to demonstrate |
+| --- | --- |
+| Viewer | Open Arisha on a staff browser, check that HTTPS is trusted, find the agreed УУТЭ, and match the address, device and history to the reference. Check an allowed pilot reading period and open an XLSX generated from the agreed device selection. |
+| Operator | On approved test records, edit an operational profile with a reason and verify History. Create an issue, record work, block and resume it, then resolve it with verification. Confirm a stale edit is reported for review and that the saved value remains visible. |
+| Administrator and SQL Server owner | In **Состояние интеграций**, explain FULL and pilot mode, last success and current reason. In an approved exercise, use the authenticated FULL pause and confirm that the owner epoch advances and the last published inventory remains readable. Resume, confirm a fresh generation at the new epoch and check the pilot lane separately. [Inventory control procedure](../deploy/INVENTORY.md#pause-compatible-rollback-and-reviewed-replacement) |
+| Workbook owner and ordinary editor | On the approved staging copy, exercise edit capture, intake, a stale-version conflict and recovery after a missed trigger. Save the audited decision and checkpoint. [Sheets staging procedure](workspace/sheets-edit-capture-2026-11-29.md#check-staging-behavior) |
+| Report Manager | Run both generators on the same retained inputs for two approved production cycles. Compare file names, bytes and item outcomes, then get every difference reviewed before retirement of the legacy generator. [TGK01 cycle evidence](discovery/tgk01-cycle-evidence.md) |
+| Linux recovery operator and alert recipient | Restore the agreed recovery point on the replacement host, open it from a staff browser over trusted HTTPS and verify representative retained records and exports. Exercise incident and recovery delivery and record receipt by the intended person. [Restore drills](../deploy/HARDENING.md#restore-drills) · [Remote host alerts](../deploy/HARDENING.md#remote-host-alerts) |
+
+Use the approved staging or recovery environment for mutation and outage
+scenarios. For reassignment and bulk execution, record the separate source
+approval and the reviewed scope alongside the acceptance result.
+
+### Credential rotation
+
+Record the credential owner, affected services, time of change and
+verification result in restricted support evidence. Share replacement
+credentials through the approved private channel.
+
+- **Staff and administrators.** Use the personal password-change flow or the
+  audited administrator reset. Verify first sign-in with the replacement
+  password and revocation of the previous session.
+  [Account procedure](../deploy/HARDENING.md#account-administration-recovery-check)
+- **Database connections.** Coordinate the affected role with its PostgreSQL or
+  SQL Server owner. Update the private app connection settings in the same
+  maintenance window. Verify trusted readiness and the affected refresh or
+  job. Check the role boundary again after the change.
+  [Database roles](../deploy/HARDENING.md#existing-installation-upgrade)
+- **Sheets runners.** Pause the affected staging job, coordinate the
+  replacement Google credential or application runner token with its owner,
+  then run once against the approved copy. Verify fresh reconciliation or the
+  unchanged intake anchor followed by the next event before restoring the
+  schedule. [Intake runner](workspace/sheets-edit-capture-2026-11-29.md#poll-the-staging-event-log-each-minute) ·
+  [Reconciliation runner](workspace/sheets-edit-capture-2026-11-29.md#schedule-staging-reconciliation)
+- **Alert delivery.** Coordinate the token change with the receiver owner.
+  Preserve the host sender checkpoint and test durable receipt and deduplication
+  with the intended recipient before relying on escalation.
+  [Remote host alerts](../deploy/HARDENING.md#remote-host-alerts)
