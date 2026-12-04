@@ -238,8 +238,9 @@ proof above. The 4 December Moscow check found no decision matching the
 final packet. The [owner review procedure](workspace/native-image-upgrade-2026-11-06.md#review-of-protected-source-changes)
 defines the record fields and the guarded preparation.
 
-The verified backup `20261203T003006.300700Z.tar.gz.age` remains the latest
-scheduled point and was used for the compatibility rehearsal. Formal release
+The compatibility rehearsal used the verified scheduled backup
+`20261203T003006.300700Z.tar.gz.age`. The 4 December read-only check found
+`20261204T003011.352125Z.tar.gz.age` at `VERIFIED_LOCAL`. Formal release
 preparation requires separate fresh compatibility and exact recovery points,
 with exact recovery taken after compatibility. The proposed LAN and public
 proxy configurations are staged alongside their validated rollback copies.
@@ -389,6 +390,20 @@ revised backup tool also created a verified encrypted point and brought both
 services back to readiness. The sanitized cold-boot, failed-closed installation
 and backup records are at `artifacts/verification/arisha-v39-replacement-debian13/`.
 The approved physical replacement host and staff-browser acceptance remain open.
+
+The updated archived installer verified the bundle on a second clean
+guest and waited through two emulated JVM restarts. It reached its 180-second
+application-readiness deadline and stopped the project with all four volumes
+retained and schedules inactive. A subsequent explicit start of the retained
+project restored the V39 application over trusted HTTPS. The donor's synthetic
+database marker and HTTPS CA matched, the runtime role was denied an audit
+update, and the backup-hash monitor reported OK. The synthetic fixture had the
+metrics collector disabled. On a subsequent cold boot, systemd waited 14.79
+seconds for the address and the same restored containers returned over trusted
+HTTPS with the retained CA. These results are recorded in
+`updated-install-fail-closed.json` and `manual-retained-volume-check.json`
+and `recovered-volume-cold-boot-v39.json` in the recovery evidence directory.
+Unattended installation on supported hardware still requires verification.
 
 The 30 November staging conflict review API lists flagged observations by
 workbook and event tab. It includes the exact captured Sheet values and the
