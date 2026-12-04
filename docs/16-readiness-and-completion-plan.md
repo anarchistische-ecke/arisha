@@ -370,6 +370,26 @@ error and suppression of the incomplete archive. Java 21 gate
 zero skips, 450 operations tests and 28 Chromium workflows. The verified
 tools source archive is at `artifacts/releases/arisha-backup-recovery-8881b59-source/`.
 
+The rebuilt recovery tools in `a9ffe5d` use the same bounded application-health
+check during installation. A clean amd64 Debian QEMU guest prepared the archived
+V39 bundle with zero containers and restored PostgreSQL and its roles. The
+first installation stopped after a JVM crash during emulated application startup.
+It preserved all four recovered volumes and skipped schedule installation. The
+updated installer starts the prepared application, waits through transient
+unhealthy states, then starts the prepared proxy. The deadline regression verifies
+that the project stops and schedules remain unmodified when readiness cannot be
+reached. Gate `20261204T123046Z-bigwork-verify-37920b49f179` passed 542 backend
+tests with zero skips, 452 operations tests and 28 Chromium workflows. The
+verified tools archive is at `artifacts/releases/arisha-recovery-startup-a9ffe5d-source/`.
+
+In the separate synthetic donor guest, the exact V39 Compose stack recovered
+on a cold boot with the same container identities and HTTPS CA. systemd waited
+14.87 seconds for the configured IPv4 address before starting Docker. The
+revised backup tool also created a verified encrypted point and brought both
+services back to readiness. The sanitized cold-boot, failed-closed installation
+and backup records are at `artifacts/verification/arisha-v39-replacement-debian13/`.
+The approved physical replacement host and staff-browser acceptance remain open.
+
 The 30 November staging conflict review API lists flagged observations by
 workbook and event tab. It includes the exact captured Sheet values and the
 current application field value and version. Java 21 gate
