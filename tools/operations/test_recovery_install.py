@@ -9,6 +9,7 @@ import io
 import tarfile
 from unittest.mock import patch
 
+import backup
 import recovery_install as install
 import recovery_jobs as jobs
 import recovery_bootstrap as bootstrap
@@ -16,6 +17,8 @@ import test_recovery_bundle as bundle_fixtures
 
 
 class RecoveryInstallTest(unittest.TestCase):
+    app_container = '0123456789abcdef' * 4
+
     def setUp(self):
         self.fixture = bundle_fixtures.RecoveryBundleTest();self.fixture.setUp()
         self.addCleanup(self.fixture.doCleanups);self.addCleanup(patch.stopall)
@@ -23,6 +26,7 @@ class RecoveryInstallTest(unittest.TestCase):
         self.bundle = self.fixture.output;self.identity = self.fixture.identity
         self.recipient = self.root / 'recipients.txt';self.recipient.write_text('SYNTHETIC RECIPIENT STUB')
         self.target = self.root / 'restored-application';self.commands = [];self.cron = '# Keep unrelated work\n0 2 * * * /synthetic/unrelated-job\n'
+        self.inspect_statuses = iter(['healthy'])
         self.initial_cron = self.cron;self.bad_ca = False;self.fail_command = None;self.graph_change = None;self.graph_commands = []
         patch.object(install, 'host_tools').start();patch.object(install, 'local_engine').start()
         patch.object(install, 'host_services').start();patch.object(install, 'unused_project').start()
@@ -57,10 +61,16 @@ class RecoveryInstallTest(unittest.TestCase):
             root = Path(command[command.index('--env-file') + 1]).parent
             if 'config' in command:
                 self.graph_commands.append(command);return json.dumps(self.graph(root))
+            if command[-4:] == ['ps', '--all', '-q', 'app']:
+                return self.app_container + '\n'
             if 'ps' in command:
                 return json.dumps([{'Service': name, 'State': 'running', 'Health': 'healthy' if name != 'proxy' else ''}
                                    for name in ('postgres', 'app', 'proxy')])
             if 'psql' in command: return 'PASS\n'
+        if command[:2] == ['docker', 'inspect'] and command[-1] == self.app_container:
+            status = next(self.inspect_statuses)
+            self.commands.append(['health', command[-1], status])
+            return status + '\n'
         if command[0] == 'curl': return b'{"authenticated":false}'
         return self.fixture.check_output(command, **kwargs)
 
@@ -142,6 +152,34 @@ class RecoveryInstallTest(unittest.TestCase):
             if command[:2] == ['docker', 'compose']: self.assertIn('--project-name', command)
         self.assertFalse(list((self.target / 'backups').glob('recovery-install-data-*')))
         self.assertEqual(0o600, (self.target / 'artifacts/recovery-install/result.json').stat().st_mode & 0o777)
+
+    def test_startup_waits_through_transient_unhealthy_state_before_starting_proxy(self):
+        self.prepare()
+        self.inspect_statuses = iter(['unhealthy', 'pending', 'starting', 'healthy'])
+        with patch.object(backup.time, 'sleep'):
+            result = install.apply(self.target)
+        events = [command for command in self.commands
+                  if command[0] == 'health' or command[-2:] in (['start', 'app'], ['start', 'proxy'])]
+        self.assertEqual('PASS', result['result'])
+        self.assertEqual([
+            ['start', 'app'],
+            *[[self.app_container, status] for status in ('unhealthy', 'pending', 'starting', 'healthy')],
+            ['start', 'proxy'],
+        ], [event[-2:] for event in events])
+
+    def test_health_timeout_stops_project_without_starting_proxy_or_schedules(self):
+        self.prepare()
+        self.inspect_statuses = iter(['pending'])
+        with patch.object(backup.time, 'monotonic', side_effect=[0, 0, 181]), \
+             patch.object(backup.time, 'sleep'):
+            with self.assertRaisesRegex(RuntimeError, 'did not recover to healthy'):
+                install.apply(self.target)
+        report = json.loads((self.target / 'artifacts/recovery-install/result.json').read_text())
+        self.assertEqual('FAIL', report['result'])
+        self.assertEqual('DATABASE_ROLES_RESTORED', report['stage'])
+        self.assertTrue(report['servicesStopped'])
+        self.assertFalse(any(command[-2:] == ['start', 'proxy'] for command in self.commands))
+        self.assertEqual(self.initial_cron, self.cron)
 
     def test_changed_files_plan_or_bundle_prevent_activation(self):
         self.prepare();path = self.target / '.env.production';original = path.read_bytes();path.write_bytes(original + b'CHANGED=true\n')

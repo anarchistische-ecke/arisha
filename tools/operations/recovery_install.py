@@ -17,6 +17,7 @@ import sys
 import tempfile
 from time import monotonic
 
+from backup import wait_for_application_health
 from recovery_bootstrap import extract_source, private_path, sha
 from recovery_bundle import (ARCHITECTURES, copy_private, host_tools, identity_file, linux,
                              load_image, local_engine, regular, validate as validate_bundle)
@@ -391,8 +392,15 @@ def apply(target):
                            '-v', PROJECT + '_artifacts:/data', '--entrypoint', 'sh', loaded['application'],
                            '-c', 'chown -R 10001 /data'], timeout=60, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             unchanged_runtime()
-            run_owned([*compose(target), 'up', '-d', '--no-build', '--pull', 'never', '--wait', '--wait-timeout', '180', 'app', 'proxy'],
-                      timeout=210, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            app_id = subprocess.check_output([*compose(target), 'ps', '--all', '-q', 'app'],
+                                             text=True, stderr=subprocess.DEVNULL, timeout=15).strip()
+            if not re.fullmatch(r'[0-9a-f]{64}', app_id):
+                raise ValueError('Recovered application container was not created')
+            run_owned([*compose(target), 'start', 'app'], timeout=60,
+                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            wait_for_application_health(app_id)
+            run_owned([*compose(target), 'start', 'proxy'], timeout=60,
+                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             result['stage'] = 'SERVICES_STARTED'
             health = subprocess.check_output([*compose(target), 'ps', '--format', 'json'], text=True,
                                               stderr=subprocess.DEVNULL, timeout=15)

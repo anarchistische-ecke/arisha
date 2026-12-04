@@ -119,6 +119,22 @@ def main():
         capture()
 
 
+def wait_for_application_health(container):
+    deadline = time.monotonic() + 180
+    while True:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise RuntimeError('Application did not recover to healthy')
+        health = subprocess.check_output([
+            'docker', 'inspect', '--format',
+            '{{if and .State.Running (not .State.Restarting) .State.Health}}'
+            '{{.State.Health.Status}}{{else}}pending{{end}}', container,
+        ], text=True, timeout=min(remaining, 5)).strip()
+        if health == 'healthy':
+            return
+        time.sleep(min(1, remaining))
+
+
 def capture(directory=None):
     directory = directory or ROOT / 'backups' / datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%S.%fZ')
     directory.mkdir(parents=True, mode=0o700)
@@ -138,16 +154,7 @@ def capture(directory=None):
         try:
             run('start', 'app', stdout=subprocess.DEVNULL)
         finally:
-            for _ in range(180):
-                health = subprocess.check_output([
-                    'docker', 'inspect', '--format',
-                    '{{if .State.Health}}{{.State.Health.Status}}{{else}}pending{{end}}', container,
-                ], text=True).strip()
-                if health == 'healthy':
-                    break
-                time.sleep(1)
-            else:
-                raise RuntimeError('Application did not recover to healthy after backup')
+            wait_for_application_health(container)
             run('start', 'proxy', stdout=subprocess.DEVNULL)
     # Include file hashes and immutable application image identity, never secrets.
     files = {}
