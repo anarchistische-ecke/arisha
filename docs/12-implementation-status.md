@@ -34,8 +34,10 @@ remain in place. No schema migration or integration enablement was introduced.
 an isolated PostgreSQL 18.6 container, runs every backend/database suite, discovery
 and gate tests, frontend lint/tests/build, temporary-file OpenAPI type comparison
 and real Chromium authentication tests. Required database suites may not be
-absent, empty, failed or skipped. A GitHub Actions workflow invokes the same
-command; remote branch protection remains unconfigured because there is no remote.
+absent, empty, failed or skipped. The GitHub Actions **verify** job invokes the
+same command and is required on **main**, including for administrators. The first
+[hosted run](https://github.com/anarchistische-ecke/arisha/actions/runs/47535952540)
+passed with 542 backend tests and zero skips.
 Lightweight `mvn verify` without `TEST_POSTGRES_URL` remains available but is not
 accepted as full verification.
 
