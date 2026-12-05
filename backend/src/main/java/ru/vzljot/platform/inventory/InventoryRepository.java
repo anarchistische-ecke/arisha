@@ -71,10 +71,13 @@ class InventoryRepository {
     Optional<AddressDetail> address(UUID id) {
         return jdbc.query("""
                 SELECT a.id, a.external_address_id, a.name, a.canonical_full_path, a.parent_id,
-                       a.parent_external_address_id, a.active, a.source_updated_at, a.observed_at,
+                       a.parent_external_address_id, a.active, a.source_updated_at,
+                       CASE WHEN a.active THEN GREATEST(a.observed_at, i.last_successful_connection_at) ELSE a.observed_at END observed_at,
                        (SELECT count(*) FROM vz_address_ref child WHERE child.parent_id = a.id AND child.active) child_count,
                        (SELECT count(*) FROM vz_node_ref n WHERE n.address_id = a.id AND n.active) node_count
-                FROM vz_address_ref a WHERE a.id = ?
+                FROM vz_address_ref a
+                LEFT JOIN vzljot_installation i ON i.id = a.installation_id AND i.recognized_mapping_version = 'inventory-topology-v1'
+                WHERE a.id = ?
                 """, (rs, row) -> new AddressDetail(
                 uuid(rs, "id"), rs.getInt("external_address_id"), rs.getString("name"),
                 rs.getString("canonical_full_path"), uuidNullable(rs, "parent_id"),
@@ -112,8 +115,11 @@ class InventoryRepository {
                        n.external_consumer_id, n.name, n.node_type, n.note, n.hidden,
                        (SELECT count(*) FROM vz_measure_scheme_ref ms WHERE ms.node_id = n.id AND ms.active) scheme_count,
                        (SELECT count(*) FROM vz_node_equip_ref ne WHERE ne.node_id = n.id AND ne.active) device_count,
-                       n.source_row_version, n.active, n.source_updated_at, n.observed_at
-                FROM vz_node_ref n LEFT JOIN vz_address_ref a ON a.id = n.address_id WHERE n.id = ?
+                       n.source_row_version, n.active, n.source_updated_at,
+                       CASE WHEN n.active THEN GREATEST(n.observed_at, i.last_successful_connection_at) ELSE n.observed_at END observed_at
+                FROM vz_node_ref n LEFT JOIN vz_address_ref a ON a.id = n.address_id
+                LEFT JOIN vzljot_installation i ON i.id = n.installation_id AND i.recognized_mapping_version = 'inventory-topology-v1'
+                WHERE n.id = ?
                 """, (rs, row) -> new NodeDetail(
                 uuid(rs, "id"), rs.getInt("external_node_id"), uuidNullable(rs, "address_id"),
                 rs.getString("canonical_full_path"), integer(rs, "external_consumer_id"),
@@ -357,15 +363,18 @@ class InventoryRepository {
 
     Optional<DeviceDetail> device(UUID id) {
         return jdbc.query("""
-                SELECT id, external_device_id, name, serial, normalized_serial, external_type_id,
+                SELECT vz_device_ref.id, external_device_id, name, serial, normalized_serial, external_type_id,
                        type_name, external_modification_id, modification_name, last_verification_date,
                        next_verification_date,
                        (SELECT count(*) FROM vz_node_equip_ref ne WHERE ne.device_id = vz_device_ref.id AND ne.active) attachment_count,
                        (SELECT a.canonical_full_path FROM vz_node_equip_ref ne
                          JOIN vz_node_ref n ON n.id = ne.node_id LEFT JOIN vz_address_ref a ON a.id = n.address_id
                          WHERE ne.device_id = vz_device_ref.id AND ne.active ORDER BY a.canonical_full_path LIMIT 1) primary_address,
-                       active, source_updated_at, observed_at
-                FROM vz_device_ref WHERE id = ?
+                       vz_device_ref.active, vz_device_ref.source_updated_at,
+                       CASE WHEN vz_device_ref.active THEN GREATEST(vz_device_ref.observed_at, i.last_successful_connection_at) ELSE vz_device_ref.observed_at END observed_at
+                FROM vz_device_ref
+                LEFT JOIN vzljot_installation i ON i.id = vz_device_ref.installation_id AND i.recognized_mapping_version = 'inventory-topology-v1'
+                WHERE vz_device_ref.id = ?
                 """, (rs, row) -> new DeviceDetail(uuid(rs, "id"), rs.getInt("external_device_id"),
                 rs.getString("name"), rs.getString("serial"), rs.getString("normalized_serial"),
                 integer(rs, "external_type_id"), rs.getString("type_name"), integer(rs, "external_modification_id"),
@@ -379,11 +388,13 @@ class InventoryRepository {
     List<DeviceLocation> locationsForDevice(UUID deviceId) {
         return jdbc.query("""
                 SELECT ne.id node_equip_id, ne.external_node_equip_id, n.id node_id, n.external_node_id,
-                       n.name node_name, a.id address_id, a.canonical_full_path, ub.id uute_id, ne.observed_at
+                       n.name node_name, a.id address_id, a.canonical_full_path, ub.id uute_id,
+                       GREATEST(ne.observed_at, i.last_successful_connection_at) observed_at
                 FROM vz_node_equip_ref ne
                 JOIN vz_node_ref n ON n.id = ne.node_id
                 LEFT JOIN vz_address_ref a ON a.id = n.address_id
                 LEFT JOIN uute_binding ub ON ub.node_id = n.id AND ub.active
+                LEFT JOIN vzljot_installation i ON i.id = ne.installation_id AND i.recognized_mapping_version = 'inventory-topology-v1'
                 WHERE ne.device_id = ? AND ne.active ORDER BY a.canonical_full_path, n.name
                 """, (rs, row) -> new DeviceLocation(uuid(rs, "node_equip_id"),
                 rs.getInt("external_node_equip_id"), uuid(rs, "node_id"), rs.getInt("external_node_id"),
