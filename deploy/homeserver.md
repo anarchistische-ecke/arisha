@@ -2293,8 +2293,8 @@ The restart-order regression failed against the earlier host code, and all
 retained the original file and verified the active container start times,
 trusted readiness, the latest archive checksum and the staging space budget.
 The daily backup remains scheduled for 03:30 Moscow. The latest verified
-archive at installation was the pre-cutover V20 fallback point. The first
-scheduled archive captured from live V39 still needs verification.
+archive at installation was the pre-cutover V20 fallback point. See the
+[first scheduled V39 restore](#5-december-2026--first-scheduled-v39-restore).
 Evidence is in
 `artifacts/verification/arisha-v39-owner-gate-bb634ff/live-backup-restart-guard.json`.
 
@@ -2322,8 +2322,8 @@ The drill took 422.89 seconds. The disposable resources and plaintext were
 removed, and independent checks confirmed trusted public readiness and the
 same running production containers. Evidence is in
 `artifacts/verification/arisha-v39-owner-gate-bb634ff/v39-account-recovery.json`.
-The first post-cutover scheduled V39 archive still needs its exact-image
-restore check.
+The [first scheduled V39 restore](#5-december-2026--first-scheduled-v39-restore)
+used an archive captured after cutover.
 
 ## 5 December 2026 — Follow-up Linux build
 
@@ -2352,3 +2352,28 @@ image, fallback image and compatibility proof changed. Live FULL remained
 ACTIVE at epoch 25, and the three live containers kept their start times.
 The reports are under
 `artifacts/releases/native-full-compatibility-arisha-5aaf364/` on Linux.
+
+## 5 December 2026 — First scheduled V39 restore
+
+The 03:30 Moscow backup published verified archive
+`20261205T003013.964805Z.tar.gz.age` at 03:31. The isolated exact-image
+restore finished in 414.58 seconds. It verified schema 39, the saved V39 image
+and HTTPS trust root, database role boundaries, three retained artifacts and
+two generated inventory workbooks. The recovery point was 9 hours 34 minutes
+old at exercise start. Generated resources and plaintext were removed, and
+public readiness stayed UP with the same live container identities and start
+times. A transient metrics warning cleared at the next monitor sample. The
+disk capacity warning remains active.
+
+Sanitized recovery evidence is in
+`artifacts/verification/arisha-v39-owner-gate-bb634ff/first-scheduled-exact-v39.json`.
+
+The follow-up package now includes the guarded synchronization of standalone
+Caddy status assets. The regression reproduced the stale status response on
+candidate switch. An isolated Caddy check served the exact candidate files
+and the exact fallback files while preserving the summary feed. Source
+`d8f959e` passed gate `20261204T213810Z-bigwork-verify-3013b4236f4c` with
+542 backend tests and zero skips, 458 operations tests and 28 Chromium
+workflows. The Linux builder verified all 11 static assets and saved image
+`sha256:a1816028fb08ebbcc15ed6dbbaf65ad1b8223f61b3d9f18771c5ecdb4dda842e`.
+This package is staged at `artifacts/releases/arisha-d8f959e-source/`.

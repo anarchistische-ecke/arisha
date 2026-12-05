@@ -1,6 +1,6 @@
 # Project readiness and completion plan
 
-The current assessment is dated 4 December 2026, Moscow time. Historical assessments
+The current assessment is dated 5 December 2026, Moscow time. Historical assessments
 and implementation records remain in Git and the [deployment record](../deploy/homeserver.md).
 The [delivery plan](07-delivery-and-verification.md) defines acceptance; this
 summary does not substitute for owner or technical approval.
@@ -11,7 +11,7 @@ summary does not substitute for owner or technical approval.
 | --- | --- |
 | **What can staff use today?** | Arisha V39 is live. Staff can search inventory, view addresses and devices, export Excel files, update approved operational profiles, and manage issues. Automatic inventory refresh is active. Reading views cover the current pilot. |
 | **What did V39 add?** | Sheet review and intake, reporting workflows, and guarded device-change workflows. External integrations and source-writing workflows have their own activation checks. Keep using the established workbook, reporting and Vzljot desktop workflows outside the accepted scope. |
-| **How was the release verified?** | V39 and schema 39 passed checks on the live host. Both LAN and public HTTPS checks passed, the public site served all ten expected release assets, and inventory published a fresh generation. Two encrypted recovery points passed restore tests. V20 is the tested fallback. |
+| **How was the release verified?** | V39 and schema 39 passed checks on the live host. Both LAN and public HTTPS checks passed, the public site served all ten expected release assets, and inventory published a fresh generation. The first scheduled V39 archive passed an isolated exact-image restore. V20 is the tested fallback. |
 | **What remains for full departmental handover?** | Staff acceptance testing and browser trust on the replacement host, a real alert receipt and recovery, a trial in an approved Google workbook copy, and two reviewed reporting cycles before retiring the legacy generator. See the [handover exit criteria](07-delivery-and-verification.md#7-phase-5--production-handover). |
 
 The [V39 release evidence](#final-v39-owner-handoff) and
