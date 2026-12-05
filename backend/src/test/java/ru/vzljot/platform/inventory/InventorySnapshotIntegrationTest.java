@@ -34,6 +34,8 @@ class InventorySnapshotIntegrationTest {
     @Autowired InventorySnapshotPublisher publisher;
     @Autowired InventoryCaptureExecutor captures;
     @Autowired InventoryDiagnosticsRepository diagnostics;
+    @Autowired InventoryRepository repository;
+    @Autowired InventorySearchService search;
     @MockitoBean Clock clock;
     UUID installation;
     Instant now;
@@ -105,6 +107,75 @@ class InventorySnapshotIntegrationTest {
         assertThat(second.contentHash()).isEqualTo(first.contentHash());assertThat(generation()).isEqualTo(2);
         assertThat(count("change_event")).isEqualTo(events);assertThat(count("device_attachment_interval")).isEqualTo(1);
         assertThat(count("uute_binding")).isZero();
+    }
+    private List<Map<String,Object>> revisionSnapshot() {
+        List<Map<String,Object>> rows=new ArrayList<>();
+        for (String table : List.of("vz_address_ref","vz_node_ref","vz_device_ref","vz_node_equip_ref","vz_measure_scheme_ref")) {
+            rows.addAll(jdbc.queryForList("SELECT '" + table + "' AS tbl,id::text,xmin::text AS x FROM " + table + " WHERE installation_id=? ORDER BY id",installation));
+        }
+        return rows;
+    }
+    @Test void identicalFullSnapshotPerformsNoRowWritesAndAdvancesGenerationAndEvidence() {
+        refresh(1,"Device");
+        var command=verifiedReassignment(1);
+        var before=revisionSnapshot();
+        assertThat(before).hasSize(8);
+        int history=count("change_event");
+        int outbox=count("outbox_event");
+        int intervals=count("device_attachment_interval");
+        var second=refresh(1,"Device");
+        assertThat(revisionSnapshot()).isEqualTo(before);
+        assertThat(generation()).isEqualTo(2);
+        assertThat(service.runtimeFixture(installation).succeeded()).isEqualTo(2);
+        assertThat(count("change_event")).isEqualTo(history);
+        assertThat(count("outbox_event")).isEqualTo(outbox);
+        assertThat(count("device_attachment_interval")).isEqualTo(intervals);
+        assertThat(jdbc.queryForObject("SELECT last_success_at FROM inventory_snapshot_state WHERE installation_id=?",Timestamp.class,installation))
+            .isEqualTo(Timestamp.from(second.observedAt()));
+        var pub=publication(command);
+        assertThat(pub.get("state")).isEqualTo("PUBLISHED");
+        assertThat(((Number)pub.get("snapshot_generation")).longValue()).isEqualTo(2);
+    }
+    @Test void replacementAttachmentKeepsOriginalRetiredWithCorrectObservationTimes() {
+        refresh(1,"Device");
+        var unchanged=refresh(1,"Device");
+        jdbc.update("UPDATE inventory_publication_owner SET epoch=epoch+1 WHERE installation_id=?",installation);
+        var replacement=refresh(2,"Device");
+        var original=InventorySnapshotPublisher.id(installation,"attachment",1);
+        assertThat(jdbc.queryForObject("SELECT active FROM vz_node_equip_ref WHERE id=?",Boolean.class,original)).isFalse();
+        Timestamp lastSeen=jdbc.queryForObject("SELECT last_seen_at FROM vz_node_equip_ref WHERE id=?",Timestamp.class,original);
+        assertThat(lastSeen).isEqualTo(Timestamp.from(unchanged.observedAt()));
+        Timestamp observed=jdbc.queryForObject("SELECT observed_at FROM vz_node_equip_ref WHERE id=?",Timestamp.class,original);
+        assertThat(observed).isEqualTo(Timestamp.from(replacement.observedAt()));
+        Timestamp observedAfter=jdbc.queryForObject("""
+            SELECT observed_after FROM change_event WHERE entity_id=? AND event_type='SOURCE_NO_LONGER_OBSERVED'
+            """,Timestamp.class,original);
+        assertThat(observedAfter).isEqualTo(Timestamp.from(unchanged.observedAt()));
+    }
+    @Test
+    @WithMockUser(authorities={"integrations.manage","inventory.read"})
+    void identicalRefreshAdvancesPublicObservationTimesForActiveEntries() {
+        var first=refresh(1,"Device");
+        var node=InventorySnapshotPublisher.id(installation,"node",1);
+        var binding=UUID.randomUUID();
+        jdbc.update("""
+            INSERT INTO uute_binding(id,node_id,review_state,mapping_source,created_at,updated_at)
+            VALUES (?,?,'REVIEWED','TEST',?,?)
+            """,binding,node,Timestamp.from(first.observedAt()),Timestamp.from(first.observedAt()));
+        var second=refresh(1,"Device");
+        var expected=second.observedAt();
+        assertThat(repository.address(InventorySnapshotPublisher.id(installation,"address",1)).orElseThrow().observedAt()).isEqualTo(expected);
+        assertThat(repository.node(node).orElseThrow().observedAt()).isEqualTo(expected);
+        assertThat(repository.device(InventorySnapshotPublisher.id(installation,"device",1)).orElseThrow().observedAt()).isEqualTo(expected);
+        assertThat(repository.locationsForDevice(InventorySnapshotPublisher.id(installation,"device",1)))
+            .singleElement().satisfies(location->assertThat(location.observedAt()).isEqualTo(expected));
+        var expectedMatches=Map.of("ADDRESS",InventorySnapshotPublisher.id(installation,"address",1),
+                "UUTE",binding,"DEVICE",InventorySnapshotPublisher.id(installation,"device",1));
+        for(var group:search.search("1",10).groups()) {
+            if(expectedMatches.containsKey(group.kind()))
+                assertThat(group.items()).filteredOn(match->match.id().equals(expectedMatches.get(group.kind())))
+                    .singleElement().satisfies(match->assertThat(match.observedAt()).isEqualTo(expected));
+        }
     }
     @Test void preservesDisappearedAndReobservedEntitiesAndRetiredAttachmentIds() {
         refresh(1,"Device"); var replacement=refresh(2,"Device");

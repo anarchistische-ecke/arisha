@@ -35,8 +35,9 @@ class InventorySearchService {
         return new Results(q, List.of(
                 group("ADDRESS", """
                     SELECT a.id, a.canonical_full_path title, 'Address ' || a.external_address_id subtitle,
-                           a.observed_at, a.installation_id
+                           GREATEST(a.observed_at, i.last_successful_connection_at) observed_at, a.installation_id
                     FROM vz_address_ref a
+                    LEFT JOIN vzljot_installation i ON i.id = a.installation_id AND i.recognized_mapping_version = 'inventory-topology-v1'
                     WHERE a.active AND (lower(a.canonical_full_path) LIKE ? ESCAPE '!'
                         OR a.external_address_id::text = ? OR a.id::text = ?)
                     ORDER BY lower(a.canonical_full_path), a.id LIMIT ?
@@ -45,11 +46,12 @@ class InventorySearchService {
                     SELECT ub.id, coalesce(a.canonical_full_path,n.name) title,
                            n.name || ' · Node ' || n.external_node_id ||
                            coalesce(' · MeasureScheme ' || ms.external_measure_scheme_id,'') subtitle,
-                           n.observed_at, n.installation_id
+                           GREATEST(n.observed_at, i.last_successful_connection_at) observed_at, n.installation_id
                     FROM uute_binding ub JOIN vz_node_ref n ON n.id=ub.node_id AND n.active
                     LEFT JOIN vz_address_ref a ON a.id=n.address_id
                     LEFT JOIN vz_measure_scheme_ref ms ON ms.id=ub.measure_scheme_id
                     LEFT JOIN uute_reference_profile p ON p.uute_binding_id=ub.id
+                    LEFT JOIN vzljot_installation i ON i.id = n.installation_id AND i.recognized_mapping_version = 'inventory-topology-v1'
                     WHERE ub.active AND ub.review_state='REVIEWED'
                         AND (a.id IS NULL OR a.active) AND (ms.id IS NULL OR ms.active)
                         AND (lower(coalesce(a.canonical_full_path,'') || ' ' || n.name || ' ' ||
@@ -60,8 +62,9 @@ class InventorySearchService {
                 group("DEVICE", """
                     SELECT d.id, d.name title,
                            'Equip ' || d.external_device_id || ' · ' || coalesce(d.serial,'Без серийного номера') subtitle,
-                           d.observed_at, d.installation_id
+                           GREATEST(d.observed_at, i.last_successful_connection_at) observed_at, d.installation_id
                     FROM vz_device_ref d
+                    LEFT JOIN vzljot_installation i ON i.id = d.installation_id AND i.recognized_mapping_version = 'inventory-topology-v1'
                     WHERE d.active AND (lower(d.name || ' ' || coalesce(d.serial,'') || ' ' ||
                             coalesce(d.type_name,'')) LIKE ? ESCAPE '!'
                         OR d.external_device_id::text = ? OR d.id::text = ?)

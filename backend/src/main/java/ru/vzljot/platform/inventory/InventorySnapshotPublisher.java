@@ -64,10 +64,39 @@ public class InventorySnapshotPublisher {
                 || previousSuccess!=null && snapshot.captureStartedAt().isBefore(previousSuccess.toInstant()))
             throw InventorySnapshot.failure("INVENTORY_CAPTURE_TIME_INVALID");
         var stamp=Timestamp.from(observed);
-        var before=capture(installation);
+        var previousObserved=previousSuccess==null?null:previousSuccess.toInstant();
+        // Capture times are deliberately excluded: reordered/unchanged captures have the same content hash.
+        var contentHash=hash(List.of(InventorySnapshot.MAPPING,snapshot.schemaFingerprint(),snapshot.addresses(),snapshot.nodes(),
+                snapshot.devices(),snapshot.attachments(),snapshot.schemes()));
+        var events=previousSuccess!=null && contentHash.equals(pointer.get("content_hash"))
+                ? Map.<UUID,UUID>of()
+                : publishTopology(installation,snapshot,observed,previousObserved);
+        intervals(installation,snapshot,observed,previousObserved,events);
+        reassignmentPublications.observe(installation,attempt.generation()+1,snapshot.captureStartedAt(),observed);
+        jdbc.update("""
+            UPDATE inventory_snapshot_state SET generation=generation+1,last_success_at=?,last_error=null,
+                content_hash=?,schema_fingerprint=?,capture_started_at=?,capture_completed_at=? WHERE installation_id=?
+            """,stamp,contentHash,snapshot.schemaFingerprint(),Timestamp.from(snapshot.captureStartedAt()),stamp,installation);
+        jdbc.update("""
+            UPDATE vzljot_installation SET schema_fingerprint=?,recognized_mapping_version=?,
+                last_successful_connection_at=?,updated_at=? WHERE id=?
+            """,snapshot.schemaFingerprint(),InventorySnapshot.MAPPING,stamp,stamp,installation);
+        attempts.succeeded(attempt);
+        return new Result(attempt.generation()+1,contentHash,observed);
+    }
+
+    private Map<UUID,UUID> publishTopology(UUID installation,InventorySnapshot snapshot,Instant observed,Instant previousObserved) {
+        var stamp=Timestamp.from(observed);
+        var lastFullObservation=jdbc.queryForObject("""
+            SELECT CASE WHEN recognized_mapping_version=? THEN last_successful_connection_at END
+            FROM vzljot_installation WHERE id=?
+            """,Timestamp.class,InventorySnapshot.MAPPING,installation);
+        var before=capture(installation,lastFullObservation);
         // Deactivate first so a source can retire/recreate the same pair under another ID.
         // last_seen_at retains the last positive observation; observed_at records disappearance.
-        TABLES.values().forEach(table -> jdbc.update("UPDATE "+table+" SET active=false,observed_at=? WHERE installation_id=? AND active",stamp,installation));
+        TABLES.values().forEach(table -> jdbc.update("UPDATE "+table+
+                " SET active=false,observed_at=?,last_seen_at=greatest(last_seen_at,?) WHERE installation_id=? AND active",
+                stamp,lastFullObservation,installation));
         var addresses=new HashMap<Integer,InventorySnapshot.Address>();
         snapshot.addresses().forEach(a->addresses.put(a.id(),a));
         for(var a:snapshot.addresses()) {
@@ -122,27 +151,13 @@ public class InventorySnapshotPublisher {
                 source_payload=excluded.source_payload,observed_at=excluded.observed_at,last_seen_at=excluded.last_seen_at,active=true
             """,id(installation,"scheme",s.id()),installation,s.id(),id(installation,"node",s.nodeId()),s.definitionId(),s.attachmentId(),
                 s.name(),date(s.start()),date(s.end()),s.excluded(),hash(s),payload(s),stamp,stamp);
-        var events=recordChanges(installation,before,observed,previousSuccess==null?null:previousSuccess.toInstant());
-        intervals(installation,snapshot,observed,previousSuccess==null?null:previousSuccess.toInstant(),events);
-        reassignmentPublications.observe(installation,attempt.generation()+1,snapshot.captureStartedAt(),observed);
-        // Capture times are deliberately excluded: reordered/unchanged captures have the same content hash.
-        var contentHash=hash(List.of(InventorySnapshot.MAPPING,snapshot.schemaFingerprint(),snapshot.addresses(),snapshot.nodes(),
-                snapshot.devices(),snapshot.attachments(),snapshot.schemes()));
-        jdbc.update("""
-            UPDATE inventory_snapshot_state SET generation=generation+1,last_success_at=?,last_error=null,
-                content_hash=?,schema_fingerprint=?,capture_started_at=?,capture_completed_at=? WHERE installation_id=?
-            """,stamp,contentHash,snapshot.schemaFingerprint(),Timestamp.from(snapshot.captureStartedAt()),stamp,installation);
-        jdbc.update("""
-            UPDATE vzljot_installation SET schema_fingerprint=?,recognized_mapping_version=?,
-                last_successful_connection_at=?,updated_at=? WHERE id=?
-            """,snapshot.schemaFingerprint(),InventorySnapshot.MAPPING,stamp,stamp,installation);
-        attempts.succeeded(attempt);
-        return new Result(attempt.generation()+1,contentHash,observed);
+        return recordChanges(installation,before,observed,previousObserved);
     }
-    private Map<Entity,Observation> capture(UUID installation) {
+
+    private Map<Entity,Observation> capture(UUID installation,Timestamp lastFullObservation) {
         var result=new LinkedHashMap<Entity,Observation>();
         TABLES.forEach((type,table)->jdbc.query("SELECT id,observed_at,jsonb_build_object('active',active,'values',source_payload) payload FROM "+table+" WHERE installation_id=?",
-                rs->{result.put(new Entity(type,rs.getObject("id",UUID.class)),new Observation(json.readTree(rs.getString("payload")),rs.getTimestamp("observed_at").toInstant()));},installation));
+                rs->{result.put(new Entity(type,rs.getObject("id",UUID.class)),observation(json.readTree(rs.getString("payload")),rs.getTimestamp("observed_at").toInstant(),lastFullObservation));},installation));
         jdbc.query("""
             SELECT d.id,d.observed_at,jsonb_build_object('externalDeviceId',d.external_device_id,'name',d.name,'serial',d.serial,
                 'externalTypeId',d.external_type_id,'typeName',d.type_name,'active',d.active,'values',d.source_payload,
@@ -151,12 +166,18 @@ public class InventorySnapshotPublisher {
                     FROM vz_node_equip_ref a JOIN vz_node_ref n ON n.id=a.node_id LEFT JOIN vz_address_ref p ON p.id=n.address_id
                     WHERE a.device_id=d.id AND a.active),'[]'::jsonb)) payload
             FROM vz_device_ref d WHERE d.installation_id=?
-            """,rs->{result.put(new Entity("DEVICE",rs.getObject("id",UUID.class)),new Observation(json.readTree(rs.getString("payload")),rs.getTimestamp("observed_at").toInstant()));},installation);
+            """,rs->{result.put(new Entity("DEVICE",rs.getObject("id",UUID.class)),observation(json.readTree(rs.getString("payload")),rs.getTimestamp("observed_at").toInstant(),lastFullObservation));},installation);
         return result;
     }
+    private Observation observation(JsonNode values,Instant rowObserved,Timestamp lastFullObservation) {
+        if(lastFullObservation!=null && values.path("active").asBoolean() && lastFullObservation.toInstant().isAfter(rowObserved))
+            return new Observation(values,lastFullObservation.toInstant());
+        return new Observation(values,rowObserved);
+    }
+
     private Map<UUID,UUID> recordChanges(UUID installation,Map<Entity,Observation> before,Instant observed,Instant previousSuccess) {
         var deviceEvents=new HashMap<UUID,UUID>();
-        capture(installation).forEach((entity,after)->{
+        capture(installation,null).forEach((entity,after)->{
             var previous=before.get(entity);
             if(previous!=null && previous.values().equals(after.values())) return;
             var event=previous==null?"SOURCE_FIRST_OBSERVED":!after.values().get("active").asBoolean()?"SOURCE_NO_LONGER_OBSERVED"
