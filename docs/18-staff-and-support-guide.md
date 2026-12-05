@@ -99,11 +99,17 @@ credentials through the approved private channel.
   audited administrator reset. Verify first sign-in with the replacement
   password and revocation of the previous session.
   [Account procedure](../deploy/HARDENING.md#account-administration-recovery-check)
-- **Database connections.** Coordinate the affected role with its PostgreSQL or
-  SQL Server owner. Update the private app connection settings in the same
-  maintenance window. Verify trusted readiness and the affected refresh or
-  job. Check the role boundary again after the change.
-  [Database roles](../deploy/HARDENING.md#existing-installation-upgrade)
+- **PostgreSQL service roles.** Coordinate with the database owner and stop
+  the app in the approved maintenance window. Update the private runtime and
+  migration credentials and run the tested role provisioner. Recreate the app
+  to open new database connections. Verify that fresh connections accept both
+  replacements, reject both old credentials and preserve the runtime role's
+  audit restrictions. Check trusted readiness and the affected refresh or job.
+  [Database roles](../deploy/HARDENING.md#existing-installation-upgrade) ·
+  [V39 rotation rehearsal](../deploy/homeserver.md#5-december-2026--standalone-v39-recovery-and-credential-rotation)
+- **SQL Server connections.** Coordinate the private connection change with the
+  SQL Server owner. Verify the affected refresh or job and recheck the role
+  boundary after the change.
 - **Sheets runners.** Pause the affected staging job, coordinate the
   replacement Google credential or application runner token with its owner,
   then run once against the approved copy. Verify fresh reconciliation or the

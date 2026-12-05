@@ -2414,3 +2414,23 @@ existing narrow cleanup rules. The superseded `5aaf364` image had a verified
 archive, zero containers and zero exclusive image bytes reported by Docker.
 The root logical volume is on `vg0`. Confirming free extents for an expansion
 requires a privileged host check.
+
+## 5 December 2026 — Standalone V39 recovery and credential rotation
+
+The Linux bundle at `backups/recovery-bundles/arisha-v39-20261205/` combines
+the first scheduled V39 backup, the exact live image and the tested operator
+tools from `d8f959e`. The archived launcher completed an isolated restore in
+608.37 seconds. Schema 39, the HTTPS trust root, three retained artifacts,
+two inventory workbooks and database role boundaries passed verification.
+The exercise removed its temporary resources. The live containers kept their
+start times and public readiness returned UP. The Linux receipt is
+`artifacts/releases/recovery-bundle-arisha-v39-20261205-exercise/verification-receipt.json`.
+Recovery on the approved physical replacement host and a trusted staff-browser
+session remain open.
+
+The separate V39 rotation rehearsal used a disposable PostgreSQL service and
+the production role provisioner. Both old credentials were rejected by fresh
+connections and both replacements worked. The recreated app reached readiness,
+schema 39 was preserved and the runtime role was denied an audit update. The
+test took 115.06 seconds. The Linux receipt is
+`artifacts/releases/arisha-v39-db-credential-rotation-20261205/receipt.json`.
