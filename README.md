@@ -88,6 +88,14 @@ login and database identity. The optional [SPT940 pilot](deploy/PILOT.md) import
 and a seven-day temperature snapshot for browsing and CSV export. It is disabled
 by default; wider source mappings and live polling remain pending.
 
+## Test the restored local SQL Server copy
+
+For `vzljot-sql-local-20261020`, use the [local preview runbook](tools/local/README.md).
+It runs the built application at http://127.0.0.1:8080 with a separate persistent
+PostgreSQL database, validated read-only SQL Server access, the actual restored
+inventory and three historical SPT940 reading snapshots. This is separate from
+the synthetic development setup below.
+
 ## Run locally
 
 Prerequisites are Java 21+, Maven 3.9+, Node 22+, npm, and Docker.

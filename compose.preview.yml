@@ -1,0 +1,20 @@
+name: vzljot-preview
+services:
+  postgres:
+    image: postgres:18.6-alpine3.23@sha256:885cf05d376c7cf27afef02073e6bdac3841252537f16e244fd1c1e6a7c99fb1
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: vzljot_preview
+      POSTGRES_USER: vzljot_preview
+      POSTGRES_PASSWORD: ${PREVIEW_POSTGRES_PASSWORD:?Run python3 tools/local/preview.py setup}
+    ports:
+      - '127.0.0.1:55432:5432'
+    volumes:
+      - preview-postgres:/var/lib/postgresql
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U vzljot_preview -d vzljot_preview']
+      interval: 3s
+      timeout: 3s
+      retries: 30
+volumes:
+  preview-postgres:
