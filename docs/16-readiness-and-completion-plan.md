@@ -23,6 +23,14 @@ history.
 The [deployment record](../deploy/homeserver.md#4-december-2026--v39-live)
 covers the first cutover, V20 service recovery, and successful V39 retry.
 
+Live V39 has TGK01 profile version 1. The 5 December read-only check found
+comparison execution disabled, zero comparison runs and zero saved schedules.
+The first production comparison needs the installed legacy build, its
+effective output settings, its original reports and the source snapshot used
+for both runs. Follow the [cycle evidence guide](discovery/tgk01-cycle-evidence.md)
+to retain those inputs. The live check is in
+`artifacts/verification/arisha-v39-owner-gate-bb634ff/tgk01-live-handover-inventory.json`.
+
 On 4 December, Chromium verified Russian page language, sign-in field labels,
 keyboard navigation from sign-in to public status and back, the live status
 announcement region, and changing the history period using Space. At a 320 px
