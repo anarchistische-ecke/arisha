@@ -2377,3 +2377,24 @@ and the exact fallback files while preserving the summary feed. Source
 workflows. The Linux builder verified all 11 static assets and saved image
 `sha256:a1816028fb08ebbcc15ed6dbbaf65ad1b8223f61b3d9f18771c5ecdb4dda842e`.
 This package is staged at `artifacts/releases/arisha-d8f959e-source/`.
+
+The staged image passed a populated rollback rehearsal using scheduled V39
+archive `20261205T003013.964805Z.tar.gz.age`. Candidate restart, exact V39
+fallback and return to the candidate preserved schema 39, retained artifacts
+and two inventory workbooks. The exercise took 1,856.19 seconds, matched the
+trusted HTTPS root and removed its disposable resources. Independent
+verification confirmed the live container start times were unchanged.
+Sanitized evidence is in
+`artifacts/verification/arisha-v39-owner-gate-bb634ff/follow-up-populated-rollback.json`.
+
+The same saved image and live V39 fallback also passed an isolated native
+FULL inventory rehearsal in 224.99 seconds. All 12 checks passed, all 23
+protected inventory source files matched live V39, and the release-specific
+inventory permit was verified and staged inactive. Live FULL stayed ACTIVE
+at epoch 25. The detailed report is retained on Linux at
+`artifacts/releases/native-full-compatibility-arisha-d8f959e/compatibility.json`.
+Sanitized evidence is in
+`artifacts/verification/arisha-v39-owner-gate-bb634ff/follow-up-d8-native-compatibility.json`.
+Formal release preparation still requires the matching operator tools and
+an approved maintenance window to pause live inventory and stage its reviewed
+release configuration.

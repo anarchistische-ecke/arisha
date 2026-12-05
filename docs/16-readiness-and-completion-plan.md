@@ -11,7 +11,8 @@ summary does not substitute for owner or technical approval.
 | --- | --- |
 | **What can staff use today?** | Arisha V39 is live. Staff can search inventory, view addresses and devices, export Excel files, update approved operational profiles, and manage issues. Automatic inventory refresh is active. Reading views cover the current pilot. |
 | **What did V39 add?** | Sheet review and intake, reporting workflows, and guarded device-change workflows. External integrations and source-writing workflows have their own activation checks. Keep using the established workbook, reporting and Vzljot desktop workflows outside the accepted scope. |
-| **How was the release verified?** | V39 and schema 39 passed checks on the live host. Both LAN and public HTTPS checks passed, the public site served all ten expected release assets, and inventory published a fresh generation. The first scheduled V39 archive passed an isolated exact-image restore. V20 is the tested fallback. |
+| **How was the release verified?** | V39 and schema 39 passed checks on the live host. Both LAN and public HTTPS checks passed, the public site served all ten expected release assets, and inventory published a fresh generation. The first scheduled V39 archive passed an isolated exact-image restore. V20 was the tested fallback for the V39 rollout. |
+| **What is staged for the next release?** | The follow-up with the tab icon and public status fixes passed the full test gate and a populated rollback rehearsal using live V39 as its fallback. This package is staged on the Linux host. |
 | **What remains for full departmental handover?** | Staff acceptance testing and browser trust on the replacement host, a real alert receipt and recovery, a trial in an approved Google workbook copy, and two reviewed reporting cycles before retiring the legacy generator. See the [handover exit criteria](07-delivery-and-verification.md#7-phase-5--production-handover). |
 
 The [V39 release evidence](#final-v39-owner-handoff) and
@@ -27,8 +28,8 @@ keyboard navigation from sign-in to public status and back, the live status
 announcement region, and changing the history period using Space. At a 320 px
 viewport both pages fit without horizontal scrolling. The live browser exposed a
 missing tab icon. The corrected frontend build served the shared icon on both
-pages and all 161 frontend tests passed. The icon correction is in the source
-branch for a future release. The evidence is in
+pages and all 161 frontend tests passed. The icon correction is in the staged
+follow-up package. The evidence is in
 `artifacts/verification/arisha-v39-owner-gate-bb634ff/public-accessibility-smoke.json`.
 
 ## Engineering evidence
