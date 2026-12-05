@@ -2395,6 +2395,13 @@ at epoch 25. The detailed report is retained on Linux at
 `artifacts/releases/native-full-compatibility-arisha-d8f959e/compatibility.json`.
 Sanitized evidence is in
 `artifacts/verification/arisha-v39-owner-gate-bb634ff/follow-up-d8-native-compatibility.json`.
-Formal release preparation still requires the matching operator tools and
-an approved maintenance window to pause live inventory and stage its reviewed
-release configuration.
+
+The verified operator package is staged on Linux at
+`artifacts/releases/arisha-d8f959e-operator-stage/`. The installed role SQL
+already matches. Four operator scripts and the inventory review module need
+replacement during the maintenance window. The exact candidate tools reproduced
+the staged inventory permit and checked both sets of public status assets
+against the saved release manifests. The live Caddy assets matched V39 and the
+summary feed was present. The verification receipt is `precheck.json` in the
+staged directory. Formal release preparation awaits a maintenance window with
+an administrator available to pause and resume inventory.
