@@ -2405,3 +2405,12 @@ against the saved release manifests. The live Caddy assets matched V39 and the
 summary feed was present. The verification receipt is `precheck.json` in the
 staged directory. Formal release preparation awaits a maintenance window with
 an administrator available to pause and resume inventory.
+
+The root filesystem monitor measured 82.54% utilization around 18:00 Moscow, with
+11.49 GB available. Clearing the 80% warning requires approximately 1.67 GB
+of additional available space at that sample. The cache inventory found no
+eligible older Arisha JAR or application-permissions layers under the
+existing narrow cleanup rules. The superseded `5aaf364` image had a verified
+archive, zero containers and zero exclusive image bytes reported by Docker.
+The root logical volume is on `vg0`. Confirming free extents for an expansion
+requires a privileged host check.
