@@ -2396,15 +2396,15 @@ at epoch 25. The detailed report is retained on Linux at
 Sanitized evidence is in
 `artifacts/verification/arisha-v39-owner-gate-bb634ff/follow-up-d8-native-compatibility.json`.
 
-The verified operator package is staged on Linux at
+Before the follow-up rollout, the verified operator package was staged on Linux at
 `artifacts/releases/arisha-d8f959e-operator-stage/`. The installed role SQL
-already matches. Four operator scripts and the inventory review module need
+already matched. Four operator scripts and the inventory review module needed
 replacement during the maintenance window. The exact candidate tools reproduced
 the staged inventory permit and checked both sets of public status assets
 against the saved release manifests. The live Caddy assets matched V39 and the
 summary feed was present. The verification receipt is `precheck.json` in the
-staged directory. Formal release preparation awaits a maintenance window with
-an administrator available to pause and resume inventory.
+staged directory. Formal preparation followed in the
+[6 December rollout](#6-december-2026--v39-follow-up-live).
 
 The root filesystem monitor measured 82.54% utilization around 18:00 Moscow, with
 11.49 GB available. Clearing the 80% warning requires approximately 1.67 GB
@@ -2434,3 +2434,21 @@ connections and both replacements worked. The recreated app reached readiness,
 schema 39 was preserved and the runtime role was denied an audit update. The
 test took 115.06 seconds. The Linux receipt is
 `artifacts/releases/arisha-v39-db-credential-rotation-20261205/receipt.json`.
+
+## 6 December 2026 — V39 follow-up live
+
+The guarded rollout verified `d8f959e` at 00:56 Moscow on schema 39.
+The rehearsal used encrypted point `20261205T205846.002698Z.tar.gz.age`
+for the candidate restart, fallback and return. The separate exact recovery
+check used `20261205T212906.711732Z.tar.gz.age`. The previous V39 image
+from `97e61eb` is the tested fallback.
+
+Trusted LAN and public HTTPS passed, all 11 public assets matched, and the
+database role checks passed. Inventory resumed at 00:58 Moscow at FULL owner
+epoch 29. The scheduler published generation 40608 and continued to 40617
+under the same epoch. Two later full refreshes took 3.60 and 3.32 seconds
+from start through publication. The runtime scheduled the next pull 60
+seconds after success. The Linux verification receipt is
+`artifacts/releases/arisha-d8f959e-live-20261205/final-verification.json`.
+Recovery starting from the first scheduled backup of the new image remains
+an open verification step.

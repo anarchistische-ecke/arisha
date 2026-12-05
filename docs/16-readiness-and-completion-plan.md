@@ -1,6 +1,6 @@
 # Project readiness and completion plan
 
-The current assessment is dated 5 December 2026, Moscow time. Historical assessments
+The current assessment is dated 6 December 2026, Moscow time. Historical assessments
 and implementation records remain in Git and the [deployment record](../deploy/homeserver.md).
 The [delivery plan](07-delivery-and-verification.md) defines acceptance; this
 summary does not substitute for owner or technical approval.
@@ -9,10 +9,10 @@ summary does not substitute for owner or technical approval.
 
 | Question | Answer |
 | --- | --- |
-| **What can staff use today?** | Arisha V39 is live. Staff can search inventory, view addresses and devices, export Excel files, update approved operational profiles, and manage issues. Automatic inventory refresh is active. Reading views cover the current pilot. |
+| **What can staff use today?** | Arisha V39 follow-up `d8f959e` is live. Staff can search inventory, view addresses and devices, export Excel files, update approved operational profiles, and manage issues. Automatic inventory refresh is active. Reading views cover the current pilot. |
 | **What did V39 add?** | Sheet review and intake, reporting workflows, and guarded device-change workflows. External integrations and source-writing workflows have their own activation checks. Keep using the established workbook, reporting and Vzljot desktop workflows outside the accepted scope. |
-| **How was the release verified?** | V39 and schema 39 passed checks on the live host. Both LAN and public HTTPS checks passed, and inventory published a fresh generation. The standalone Linux bundle restored V39 in 10 minutes 8 seconds. The isolated PostgreSQL credential rotation also passed. See the [recovery evidence](../deploy/homeserver.md#5-december-2026--standalone-v39-recovery-and-credential-rotation). |
-| **What is staged for the next release?** | The follow-up with the tab icon and public status fixes passed the full test gate and a populated rollback rehearsal using live V39 as its fallback. This package is staged on the Linux host. |
+| **How was the release verified?** | Schema 39, database role boundaries, LAN and public HTTPS, and all 11 release assets passed. Automatic inventory refresh published under the new owner epoch. The prior V39 image is the tested fallback. See the [follow-up rollout](../deploy/homeserver.md#6-december-2026--v39-follow-up-live). |
+| **What does automatic inventory refresh do?** | Arisha reads address, device, and attachment records from Vzljot about once a minute. Staff can keep using the last successful snapshot during a pause or source outage. The refresh uses read-only Vzljot access. |
 | **What remains for full departmental handover?** | Staff acceptance testing and browser trust on the replacement host, a real alert receipt and recovery, a trial in an approved Google workbook copy, and two reviewed reporting cycles before retiring the legacy generator. See the [handover exit criteria](07-delivery-and-verification.md#7-phase-5--production-handover). |
 
 The [V39 release evidence](#final-v39-owner-handoff) and
@@ -21,7 +21,9 @@ for release and day-to-day use. The rest of this plan retains the verification
 history.
 
 The [deployment record](../deploy/homeserver.md#4-december-2026--v39-live)
-covers the first cutover, V20 service recovery, and successful V39 retry.
+covers the first cutover, V20 service recovery, and successful V39 retry. The
+[standalone recovery exercise](../deploy/homeserver.md#5-december-2026--standalone-v39-recovery-and-credential-rotation)
+restored the previous V39 image in 10 minutes 8 seconds.
 The [first hosted verification](https://github.com/anarchistische-ecke/arisha/actions/runs/47535952540)
 passed with 542 backend tests and zero skips. GitHub requires its **verify**
 check on **main**, including for administrators.
@@ -39,8 +41,8 @@ keyboard navigation from sign-in to public status and back, the live status
 announcement region, and changing the history period using Space. At a 320 px
 viewport both pages fit without horizontal scrolling. The live browser exposed a
 missing tab icon. The corrected frontend build served the shared icon on both
-pages and all 161 frontend tests passed. The icon correction is in the staged
-follow-up package. The evidence is in
+pages and all 161 frontend tests passed. The 6 December follow-up deployed the
+icon correction. The evidence is in
 `artifacts/verification/arisha-v39-owner-gate-bb634ff/public-accessibility-smoke.json`.
 
 ## Engineering evidence
@@ -1679,7 +1681,7 @@ inferred, and wider channel/time/report semantics still need review.
 | 2 — Current discovery and business mapping | Both source logins verified for exactly 9,445 read columns on 103 tables; retained metadata and 792 bounded rows across eleven hourly families pass intake; fresh 4 November identities retain 182 unchanged original approvals and identify one changed approval requiring review | Review the changed prior approval, resolve 225 pending UUTE content rows and review exclusions, supply product/build and consistency evidence, approve channel/unit/time/quality semantics using current samples and desktop examples, and obtain trusted generator/golden evidence. |
 | 3 — Read-only foundation | Registries with a frozen №/ЖЭС/РСО/address/UUTE identity block and saved collapsible reference groups, cell keyboard navigation and preserved focus/scroll/filter/selection when returning from details or readings, saved views, selection/sorting, exact ЖЭС/РСО/type and inclusive next-verification filters with known/unknown dates and matching XLSX, grouped global search with address/device/UUTE detail navigation, pilot charts/table, durable CSV/XLSX reading exports with shared filtered/paginated jobs tray and session-guarded SSE refetch hints, bounded current-snapshot device XLSX download including exact selected-device bulk export, and observed device/attachment history on each pilot refresh; opt-in two-minute automatic refresh for the same allowlisted pilot | Reviewed wider-inventory five-minute failure detection and automatic refresh; supported device families; reference-workbook compatibility and reviewed wider inventory exports; complete workspaces, notifications for additional modules and wider integration metrics. |
 | 4 — Accept Phase 1 | Narrow pilot numerical/browser/restart/failure checks passed; isolated two-times-source-size device, address and node inventory/detail load passed the two-second p95 target with 25 authenticated accounts | Reviewed scoped source reconciliation and representative business distributions; all Phase 1 exit criteria and owner acceptance. Current Linux synthetic UUTE/31-day/concurrent-export performance passes; source semantics and acceptance remain separate. |
-| 5 — Operational workflows | V20 is live with versioned manual operational profiles, controlled dictionaries, structured issues, comments/work logs, assignment, exact transitions, draft/conflict recovery, unified History, global search and read-only register/card summaries. Complete gate, representative warm load, populated upgrade/fallback, live deployment and archived V20 recovery pass. Transactional outbox remains disabled until a real consumer exists | Reviewed historical OPS/issue normalization, staff acceptance, real outbox consumers and alert delivery. |
+| 5 — Operational workflows | Live V39 includes versioned manual operational profiles, controlled dictionaries, structured issues, comments/work logs, assignment, exact transitions, draft/conflict recovery, unified History, global search and read-only register/card summaries. The full gate, representative warm load, populated upgrade/fallback, live deployment and archived prior V39 recovery passed. Transactional outbox remains disabled until a real consumer exists. | Reviewed historical OPS/issue normalization, staff acceptance, real outbox consumers and alert delivery. |
 | 6 — Google Sheets coexistence | Original field map, reviewed baseline import and source retention. The staged journal supports audited decisions. Read-only reconciliation includes protected fields and evidence from the published reading pilot. The metadata audit checks workbook protections. A Linux cron rehearsal verified scheduled reporting and failure recovery with synthetic data. | Run the audit and exercise ordinary-editor access, capture, intake, review, decisions and scheduled reconciliation in a copied Google workbook. Verify wider reading coverage, no-loop recovery and a scoped two-way pilot. |
 | 7 — Guarded device changes | Saved bulk preview, immutable execution plans, default-off confirmation receipts, durable per-device commands, administrator review, staff confirmation with saved receipts and downloadable per-device results, disposable verification-date rehearsal with paired observation comparison, isolated attachment replacement rehearsal, and reassignment preview with opt-in source dependency checks, staff confirmations and receipts, leased execution, administrator reconciliation, owner History, verified FULL snapshot publication, and isolated Java transaction rehearsal | Installed-client edit metadata evidence, approved installed source adapters, real-source execution and inspection, and operational acceptance. |
 | 8 — Reporting and handover | Export jobs, offline report comparison, durable CSV/XLSX previews with original-file download, TGK01 schedule preview, immutable report profiles, the staff workspace for opt-in manual and scheduled comparisons with verified downloads, and native ZIP cycle comparison | Effective TGK01 configuration, production schedule acceptance, confirmed bulk verification execution, two reporting cycles of parity, monitoring/manuals/support ownership and departmental UAT. |

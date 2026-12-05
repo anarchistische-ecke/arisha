@@ -207,7 +207,8 @@ control, real actor History, outbox and proof consumption commit atomically.
 
 Handoff moves an existing PILOT owner to FULL. Verify its linked History event,
 then require a successful current-epoch publication before claiming freshness.
-Native scheduling uses the durable two-minute cadence and bounded retry/backoff;
+Native scheduling sets the next attempt 60 seconds after a successful refresh
+and uses bounded retry/backoff after a failure.
 PILOT and PAUSED states perform no full capture. Source failures retain the last
 good topology and reading pointer. Stop and investigate an activation conflict.
 
