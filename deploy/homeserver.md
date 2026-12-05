@@ -2446,7 +2446,9 @@ from `97e61eb` is the tested fallback.
 Trusted LAN and public HTTPS passed, all 11 public assets matched, and the
 database role checks passed. Inventory resumed at 00:58 Moscow at FULL owner
 epoch 29. The scheduler published generation 40608 and continued to 40617
-under the same epoch. The Linux verification receipt is
+under the same epoch. Two later full refreshes took 3.60 and 3.32 seconds
+from start through publication. The runtime scheduled the next pull 60
+seconds after success. The Linux verification receipt is
 `artifacts/releases/arisha-d8f959e-live-20261205/final-verification.json`.
 Recovery starting from the first scheduled backup of the new image remains
 an open verification step.
