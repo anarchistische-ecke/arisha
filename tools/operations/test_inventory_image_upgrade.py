@@ -118,5 +118,65 @@ class ImageUpgradeTest(unittest.TestCase):
         for path in json.loads((self.root/self.compat).read_bytes())['stateFiles'].values():
             self.assertIn(path,paths)
 
+    def second_upgrade(self):
+        preceding_permit=self.prepare()
+        retained='artifacts/releases/first-upgrade-permit.json'
+        write_permit(self.root,self.root/retained,preceding_permit)
+        candidate='artifacts/releases/second-candidate'
+        folder=self.root/candidate
+        folder.mkdir()
+        (folder/'image.tar').write_bytes(b'SYNTHETIC SECOND SAVED IMAGE')
+        self.old.ids['vzljot-operations:second']='e'*64
+        self.old.fixture.write(folder/'release.json',{'status':'BUILT_VERIFIED_NOT_DEPLOYED',
+            'image':'vzljot-operations:second','image_id':'sha256:'+'e'*64,
+            'image_archive_sha256':sha(folder/'image.tar'),
+            'source_commit':'a'*40,'source_tar_gz_sha256':'e'*64})
+        self.sources[candidate]=copy.deepcopy(self.sources[self.candidate])
+        self.sources[candidate]['frontend/src/refresh-health.ts']='c'*64
+        compatibility='artifacts/releases/second-proof.json'
+        proof=json.loads((self.root/self.compat).read_bytes())
+        proof.update(candidateRelease=candidate,rollbackRelease=self.candidate,
+            candidateImageSha256='e'*64,rollbackImageSha256='d'*64,
+            stateImages={phase:'d'*64 if phase=='rollback' else 'e'*64 for phase in proof['stateImages']})
+        self.old.fixture.write(self.root/compatibility,proof)
+        previous={'upgrade':self.path,'compatibility':self.compat,'permit':retained}
+        record=self.value.copy()
+        del record['original'],record['originalSha256']
+        record.update(version=upgrade.CHAIN_VERSION,previous=previous,
+            previousSha256={key:sha(self.root/path) for key,path in previous.items()},
+            candidateImageSha256='e'*64,rollbackImageSha256='d'*64,
+            compatibilityEvidenceSha256=sha(self.root/compatibility))
+        path='artifacts/releases/second-upgrade.json'
+        self.old.fixture.write(self.root/path,record)
+        return path,compatibility,candidate,record
+
+    def test_second_upgrade_keeps_owner_approval_and_uses_preceding_candidate_as_fallback(self):
+        path,compatibility,candidate,record=self.second_upgrade()
+        permit=upgrade.prepare_upgrade(self.root,path,compatibility,candidate,self.candidate,self.old.env,self.inspect)
+        self.assertEqual(permit,self.permit | {'applicationImageSha256':'e'*64,
+            'compatibleRollbackImageSha256':'d'*64,'compatibilityEvidenceSha256':record['compatibilityEvidenceSha256']})
+        with self.assertRaises(ValueError):
+            upgrade.prepare_upgrade(self.root,path,compatibility,candidate,self.old.candidate,self.old.env,self.inspect)
+
+    def test_second_upgrade_pins_prior_proof_permit_and_source(self):
+        path,compatibility,candidate,record=self.second_upgrade()
+        for folder in (self.old.candidate,self.candidate):
+            for name in ('source-manifest.json',*upgrade.INPUTS):
+                (self.root/folder/name).write_bytes(b'SYNTHETIC PINNED SOURCE')
+        pins=upgrade.dependencies(self.root,path,compatibility)
+        for prior in (self.path,self.compat,record['previous']['permit'],self.old.decision,
+                      str(Path(self.candidate)/'source.tar.gz'),str(Path(self.candidate)/'image.tar')):
+            self.assertEqual(pins[prior],sha(self.root/prior))
+
+        prior_permit=self.root/record['previous']['permit']
+        prior_permit.chmod(0o644)
+        with self.assertRaises(ValueError):
+            upgrade.prepare_upgrade(self.root,path,compatibility,candidate,self.candidate,self.old.env,self.inspect)
+        prior_permit.chmod(0o444)
+        self.value['operator']='Rewritten prior record'
+        self.save()
+        with self.assertRaises(ValueError):
+            upgrade.dependencies(self.root,path,compatibility)
+
 
 if __name__=='__main__':unittest.main()
