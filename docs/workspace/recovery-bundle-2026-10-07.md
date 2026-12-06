@@ -5,8 +5,9 @@ verified encrypted recovery point, exact application image and the pinned
 PostgreSQL/Caddy images with a Linux `age` executable. `recovery_bootstrap.py`
 is copied into the bundle as a standalone launcher. The original checkout and
 preexisting image cache are not inputs to its isolated recovery command.
-Actual Linux packaging/exercise is pending while the server is unavailable;
-local verification uses synthetic Git/backup/image/ELF fixtures and command stubs.
+The December V39 bundle passed packaging and isolated recovery on Linux.
+See the [current operator runbook](../../deploy/HARDENING.md#standalone-recovery-bundle)
+for the verified result and the remaining replacement-host checks.
 
 Packaging requires a full-gate-bound source containing the recovery tools and
 independently reconciles it with its Git bundle. It checks encrypted backup hashes,

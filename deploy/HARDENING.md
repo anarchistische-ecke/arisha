@@ -10,31 +10,37 @@ without starting Spring, workers, a web server, or vendor connectors.
 
 ## Existing installation upgrade
 
-Run the full verification gate first. Build the selected image before cutover.
-Keep the previous image and deployment files; take a fresh paired backup:
+1. Run the full gate and build the exact candidate. Retain the current
+   application image, configuration, and encrypted recovery points.
+   [Source preparation](../docs/workspace/release-source-2026-10-06.md) ·
+   [Linux image build](../docs/workspace/release-build-2026-10-06.md)
+2. For active FULL inventory, use the approved permit for the candidate and
+   fallback. Rebind through the authenticated inventory controls with scheduling
+   disabled, then leave inventory paused for preparation. A change to protected
+   inventory source requires the owner's approval for the exact review packet.
+   [Inventory pause and replacement](INVENTORY.md#pause-compatible-rollback-and-reviewed-replacement) ·
+   [Protected-source review](../docs/workspace/native-image-upgrade-2026-11-06.md#review-of-protected-source-changes)
+3. Run guarded release preparation in the maintenance window. It creates and
+   tests two encrypted backups with separate purposes. The first exercises the
+   candidate and fallback in isolation. The second proves exact recovery of the
+   running release. Start the live switch from the successful preparation before
+   it expires, with no scheduled backup running concurrently. The guarded switch
+   applies migrations with the migration role, verifies grants, verifies HTTPS,
+   and checks the fallback when the migration state permits an image rollback.
+   [Release preparation](../docs/workspace/release-preparation-2026-10-07.md) ·
+   [Release application and fallback](../docs/workspace/release-application-2026-10-07.md)
 
-```sh
-python3 tools/operations/backup.py
-python3 tools/operations/restore_drill.py backups/TIMESTAMP
-python3 tools/operations/provision_roles.py
-```
+After the switch, verify live readiness and release assets, restore inventory
+scheduling, and use the authenticated resume action. Check that a generation
+publishes in the new owner epoch. Record the first scheduled backup of the new
+image and run an isolated exact-image restore from it.
+[Latest verified rollout](homeserver.md#6-december-2026--inventory-write-reduction-live)
 
-Set `APP_VERSION` to the tested image tag in the private `.env.production`.
-On this host use both Compose files for all commands below:
-
-```sh
-docker compose --env-file .env.production -f compose.prod.yml -f deploy/compose.homeserver.yml stop app
-docker compose --env-file .env.production -f compose.prod.yml -f deploy/compose.homeserver.yml run --rm migrate
-python3 tools/operations/provision_roles.py
-docker compose --env-file .env.production -f compose.prod.yml -f deploy/compose.homeserver.yml up -d --no-deps --wait --wait-timeout 180 app
-```
-
-Reapplying grants after migration ensures newly created Flyway history is not
-writable by runtime. For a fresh install start PostgreSQL first, provision roles,
-run migrations, reapply grants, and then start the app and proxy. Production
-startup never runs Flyway automatically. Do not enable the dev profile.
-If migration fails, keep the app stopped until schema compatibility with the
-previous release has been checked; changing an image does not reverse migrations.
+For a fresh install, start PostgreSQL first, provision its roles, run migrations,
+reapply role grants, then start the app and proxy. The role provisioner is
+`tools/operations/provision_roles.py`. Production startup leaves Flyway
+execution to the maintenance container. If a migration fails, keep the app
+stopped until the previous image is verified against the actual schema.
 
 ## Outbox delivery
 
@@ -438,15 +444,22 @@ image or schema rollback is needed. For an earlier collector release that change
 environment or cron, use that release's saved configuration copies as well.
 
 
-## Standalone recovery bundle tooling — 7 October 2026
+## Standalone recovery bundle
 
-See the [bundle operator contract](../docs/workspace/recovery-bundle-2026-10-07.md)
-for Linux packaging, independent content verification and the standalone isolated
-exercise command. It requires an exact saved application image, a current tested
-source preparation, the verified encrypted recovery point, matching Linux age
-binary and separately retained private identity. PostgreSQL/Caddy dependencies
-match the pinned production Compose images. Archives saved by exact ID must be
-tag-free, and the restore refuses image pulls. Cache-independent save/load and
-measured recovery are not yet proven on Linux while homeserver-ts is unavailable.
-This tool does not install or replace live services, cron, firewall/client trust,
-or approve source activation. Clean-host installation remains a separate step.
+Create the bundle on Linux with the exact saved application image, its verified
+source package, the matching verified encrypted backup, and the pinned
+PostgreSQL and Caddy images. Keep the private age identity separate. Use the
+archived bootstrap for the isolated exercise. To verify contents without a
+restore, run the verifier from the exact source retained in the bundle.
+[Bundle procedure](../docs/workspace/recovery-bundle-2026-10-07.md)
+
+The standalone V39 bundle passed a restore on Linux in 10 minutes 8 seconds.
+The exercise checked schema 39, the HTTPS trust root, database role boundaries,
+three retained artifacts, and two generated inventory workbooks.
+[Standalone V39 restore receipt](homeserver.md#5-december-2026--standalone-v39-recovery-and-credential-rotation)
+
+Recovery on the designated replacement host and trusted HTTPS in a staff
+browser remain handover checks. Use preparation and installation as separate
+steps on the replacement host.
+[Replacement-host installer](../docs/workspace/recovery-install-2026-10-07.md) ·
+[Staff and support handover](../docs/18-staff-and-support-guide.md#handover-evidence)
