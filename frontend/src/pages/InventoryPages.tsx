@@ -10,7 +10,7 @@ import { UuteIdentityHeaders, UuteIdentityCells, UuteReferenceCell } from './Uut
 import { SavedViews } from './SavedViews'
 import { useInventorySelection } from './useInventorySelection'
 import { PageSelection, RecordSelection, SelectionReview } from './InventorySelection'
-import { RegistryTable, type RegistryTableHandle } from './RegistryTable'
+import { RegistryTable, type RegistryReturnContext, type RegistryTableHandle } from './RegistryTable'
 import { InventoryInspector } from './InventoryInspector'
 import { UuteFilters, DeviceFilters } from './RegistryFilters'
 import { emptyUuteFilters, emptyDeviceFilters, activeReferenceFilters, type DeviceReferenceFilters } from './registryFilterModel'
@@ -48,7 +48,12 @@ export function UuteRegistry({ initialDetailId, session, onOpenIssues }: { initi
   const detail = useInventoryDetail<Uute>('/uutes', initialDetailId)
   const selected = detail.data
   const table = useRef<RegistryTableHandle>(null)
-  function openDetail(id: string) { table.current?.capture(); detail.select(id) }
+  const returnContextRef = useRef<RegistryReturnContext | null>(null)
+  function openDetail(id: string) {
+    returnContextRef.current = null
+    table.current?.capture()
+    detail.select(id)
+  }
   function closeDetail() {
     table.current?.restore({ afterDialog: !!selected })
     detail.close()
@@ -112,7 +117,7 @@ export function UuteRegistry({ initialDetailId, session, onOpenIssues }: { initi
             rollup: <IssueRollupBadge rollup={issueRollups.items?.get(uute.id)} loading={issueRollups.loading}
               onOpen={onOpenIssues ? () => onOpenIssues(uute.id) : undefined} />,
           })) ?? []} />
-          : <RegistryTable ref={table} label="Реестр УУТЭ" className="uute-table" density={layout.density} style={{ width: tableWidth('UUTES', layout) }} onOpen={openDetail} onToggle={id => { const item = data?.items.find(item => item.id === id); if (item) selection.toggle(uuteChoice(item)) }}><InventoryColumnWidths resource="UUTES" layout={layout} />
+          : <RegistryTable ref={table} returnContextRef={returnContextRef} label="Реестр УУТЭ" className="uute-table" density={layout.density} style={{ width: tableWidth('UUTES', layout) }} onOpen={openDetail} onToggle={id => { const item = data?.items.find(item => item.id === id); if (item) selection.toggle(uuteChoice(item)) }}><InventoryColumnWidths resource="UUTES" layout={layout} />
             <thead><tr><th className="selection-column"><PageSelection selection={selection} records={data?.items.map(uuteChoice) ?? []} loading={loading} /></th><UuteIdentityHeaders />{columns.map(([id, label, , group]) => <th key={id} data-group={group}>{label}</th>)}</tr></thead>
             <tbody>
               {loading && <LoadingRows columns={6 + columns.length} />}
@@ -167,6 +172,7 @@ export function DeviceRegistry({ session, initialDetailId, onOpenIssues }: { ses
   const detail = useInventoryDetail<Device>('/devices', initialDetailId)
   const selected = detail.data
   const table = useRef<RegistryTableHandle>(null)
+  const returnContextRef = useRef<RegistryReturnContext | null>(null)
   const mobileReturn = useRef<{ scrollTop: number; trigger: HTMLElement | null } | null>(null)
 
   function openDetail(id: string) {
@@ -174,6 +180,7 @@ export function DeviceRegistry({ session, initialDetailId, onOpenIssues }: { ses
       scrollTop: window.scrollY,
       trigger: document.activeElement instanceof HTMLElement ? document.activeElement : null,
     } : null
+    returnContextRef.current = null
     table.current?.capture()
     detail.select(id)
   }
@@ -300,7 +307,7 @@ export function DeviceRegistry({ session, initialDetailId, onOpenIssues }: { ses
             rollup: <IssueRollupBadge rollup={issueRollups.items?.get(device.id)} loading={issueRollups.loading}
               onOpen={onOpenIssues ? () => onOpenIssues(device.id) : undefined} />,
           })) ?? []} />
-          : <RegistryTable ref={table} label="Реестр приборов" className="device-table" density={layout.density} style={{ width: tableWidth('DEVICES', layout) }} onOpen={openDetail} onToggle={id => { const item = data?.items.find(item => item.id === id); if (item) selection.toggle(deviceChoice(item)) }}><InventoryColumnWidths resource="DEVICES" layout={layout} /><thead><tr><th className="selection-column"><PageSelection selection={selection} records={data?.items.map(deviceChoice) ?? []} loading={loading} /></th><th className="identity-column">Прибор</th>{columns.map(([id, label]) => <th key={id}>{label}</th>)}</tr></thead><tbody>
+          : <RegistryTable ref={table} returnContextRef={returnContextRef} label="Реестр приборов" className="device-table" density={layout.density} style={{ width: tableWidth('DEVICES', layout) }} onOpen={openDetail} onToggle={id => { const item = data?.items.find(item => item.id === id); if (item) selection.toggle(deviceChoice(item)) }}><InventoryColumnWidths resource="DEVICES" layout={layout} /><thead><tr><th className="selection-column"><PageSelection selection={selection} records={data?.items.map(deviceChoice) ?? []} loading={loading} /></th><th className="identity-column">Прибор</th>{columns.map(([id, label]) => <th key={id}>{label}</th>)}</tr></thead><tbody>
           {loading && <LoadingRows columns={2 + columns.length} />}
           {!loading && data?.items.length === 0 && <tr><td colSpan={2 + columns.length}><EmptyTable text="Приборы не найдены." /></td></tr>}
           {!loading && data?.items.map((device) => <tr key={device.id} data-record-id={device.id} onClick={() => openDetail(device.id)} data-selected={selection.items.has(device.id)}><td data-column="selection" className="selection-column"><RecordSelection selection={selection} record={deviceChoice(device)} /></td><td data-column="identity" className="identity-column"><button className="registry-open" onClick={(event) => { event.stopPropagation(); openDetail(device.id) }} aria-label={`Открыть карточку прибора: ${device.name}`}>{device.name}</button><small>Equip {device.vzljotDeviceId}</small><IssueRollupBadge rollup={issueRollups.items?.get(device.id)} loading={issueRollups.loading} onOpen={onOpenIssues ? () => onOpenIssues(device.id) : undefined} /></td>{columns.map(([id]) => <Fragment key={id}>{{serial: (<td data-column="serial">{device.serial ?? '—'}</td>),type: (<td data-column="type"><strong>{device.type ?? '—'}</strong><small>{device.modification}</small></td>),address: (<td data-column="address">{device.attachmentCount > 1 ? <span className="review-badge ambiguous">Конфликт размещения · {device.attachmentCount} привязки</span> : device.primaryAddress ? trimCity(device.primaryAddress) : <span className="muted">Не привязан</span>}</td>),verification: (<td data-column="verification">{formatDate(device.nextVerificationDate)}</td>),attachmentCount: (<td data-column="attachmentCount"><span className={`number-chip ${device.attachmentCount > 1 ? 'warning' : ''}`}>{device.attachmentCount}</span></td>)}[id]}</Fragment>)}</tr>)}

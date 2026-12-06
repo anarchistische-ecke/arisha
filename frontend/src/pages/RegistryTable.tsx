@@ -1,17 +1,20 @@
-import { useImperativeHandle, useLayoutEffect, useRef, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref } from 'react'
+import { useImperativeHandle, useLayoutEffect, useRef, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react'
 
 export type RegistryTableHandle = { capture: () => void; restore: (options?: { afterDialog?: boolean }) => void }
 type Position = { id: string; column: string; index: number }
+export type RegistryReturnContext = { position: Position | null; opener: HTMLElement | null; left: number; top: number; x: number; y: number }
 
 // Keep native table semantics and native controls; only plain cells use the
 // spreadsheet keys. Tab still reaches every checkbox and explicit open action.
-export function RegistryTable({ children, label, style, density, className = '', onOpen, onToggle, ref }: {
+export function RegistryTable({ children, label, style, density, className = '', onOpen, onToggle, ref, returnContextRef }: {
   children: ReactNode; label: string; style: CSSProperties; density: string; className?: string
   onOpen: (id: string) => void; onToggle: (id: string) => void; ref: Ref<RegistryTableHandle>
+  returnContextRef?: RefObject<RegistryReturnContext | null>
 }) {
   const viewport = useRef<HTMLDivElement>(null)
   const active = useRef<Position | null>(null)
-  const returnContext = useRef<{ position: Position | null; opener: HTMLElement | null; left: number; top: number; x: number; y: number } | null>(null)
+  const fallbackReturnContext = useRef<RegistryReturnContext | null>(null)
+  const returnContext = returnContextRef ?? fallbackReturnContext
   const restorePending = useRef<'layout' | 'after-dialog' | null>(null)
   function cells() { return Array.from(viewport.current?.querySelectorAll<HTMLTableCellElement>('tbody tr[data-record-id] td') ?? []) }
   function position(cell: HTMLTableCellElement): Position {
