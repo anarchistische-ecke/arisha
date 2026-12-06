@@ -24,14 +24,17 @@ export function ReadingsPage({ device, session, onBack }: { device: Device; sess
     <div className="page-heading registry-heading">
       <div><p className="breadcrumbs">Главная / Приборы / Показания</p><h1>Показания</h1>
         <p>{device.name} · № {device.serial ?? 'не указан'} · Equip {device.vzljotDeviceId}</p></div>
-      <span className="phase-pill">Только чтение</span>
+      <div className="reading-page-actions">
+        <span className="phase-pill">Только чтение</span>
+        {(metadata || problem) && <a className="text-button" href="#reading-exports">К экспорту ↓</a>}
+      </div>
     </div>
     {problem && <div className="alert error" role="alert"><strong>Показания недоступны</strong>
       <p>{problem.detail || 'Не удалось связаться с сервером.'}</p>
       <button className="secondary" onClick={() => { setProblem(null); setAttempt((value) => value + 1) }}>Повторить</button></div>}
     {!metadata && !problem && <p role="status">Загружаем доступные каналы…</p>}
     {metadata && <ReadingsWorkspace metadata={metadata} session={session} />}
-    {!metadata && problem && <ReadingExports query={null} deviceId={device.id} session={session} />}
+    {!metadata && problem && <div id="reading-exports"><ReadingExports query={null} deviceId={device.id} session={session} /></div>}
   </>
 }
 
@@ -55,6 +58,7 @@ function ReadingsWorkspace({ metadata, session }: { metadata: ReadingChannels; s
   const [result, setResult] = useState<Result | null>(null)
   const loading = result?.request !== request
   const page = loading ? undefined : result.page
+  const warnings = page?.warnings.filter((warning) => warning.code !== 'SYNTHETIC_DATA') ?? []
   const problem = loading ? undefined : result.problem
 
   useEffect(() => {
@@ -120,12 +124,14 @@ function ReadingsWorkspace({ metadata, session }: { metadata: ReadingChannels; s
         ? <button className="secondary" onClick={() => preset(31)}>Показать последние 31 день</button>
         : <button className="secondary" onClick={() => setRequest({ ...request })}>Повторить запрос</button>}
     </div>}
-    <ReadingExports query={problem?.suggestedExport ?? request.query} deviceId={metadata.deviceId} session={session} />
     {page && <>
       <div className="reading-result-heading"><h2>Показания за выбранный период</h2><p>{formatReadingTime(page.query.start)} — {formatReadingTime(page.query.end)} МСК · конец не включается</p>
         <p>На странице: {page.items.length} из {page.totalEstimate} часовых отметок. Графики показывают текущую страницу.</p></div>
-      {page.warnings.filter((warning) => warning.code !== 'SYNTHETIC_DATA').map((warning) =>
-        <p className="reading-warning" role="status" key={warning.code}>{warning.message}</p>)}
+      {warnings.length > 0 && <div className="reading-warning" role="status">
+        <ul className="reading-warnings">
+          {warnings.map((warning) => <li key={warning.code}>{warning.message}</li>)}
+        </ul>
+      </div>}
       {page.items.length > 0 ? <>
         <section className="reading-charts" aria-label="Графики каналов">
           {page.channels.map((channel) => <ChannelChart key={channel.code} channel={channel} rows={page.items} intervalSeconds={page.source.intervalSeconds} />)}
@@ -147,6 +153,9 @@ function ReadingsWorkspace({ metadata, session }: { metadata: ReadingChannels; s
         <button className="secondary" disabled={!page.nextCursor} onClick={() => setRequest({ query: request.query, cursor: page.nextCursor! })}>Следующая страница →</button>
       </div>
     </>}
+    <div id="reading-exports">
+      <ReadingExports query={problem?.suggestedExport ?? request.query} deviceId={metadata.deviceId} session={session} />
+    </div>
   </>
 }
 

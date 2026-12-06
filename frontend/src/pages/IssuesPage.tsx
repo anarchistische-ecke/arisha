@@ -39,7 +39,7 @@ export function IssuesPage({ session, onUute, onDevice, initialDetailId, initial
     return <label>{label}<select value={draft[key]} onChange={event => setDraft({ ...draft, [key]: event.target.value })}><option value="">Все</option>{Object.entries(options).map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select></label>
   }
   return <>
-    <div className="page-heading"><div><p className="breadcrumbs">Главная / Неисправности</p><h1 ref={heading} tabIndex={-1}>Неисправности</h1><p>Работы, материалы, ответственные и история изменений.</p></div>
+    <div className="page-heading issue-page-heading"><div><h1 ref={heading} tabIndex={-1}>Неисправности</h1><p>Работы, материалы, ответственные и история изменений.</p></div>
       {canEdit && <button className="primary" disabled={!dictionaries} onClick={() => { lastFocus.current = document.activeElement as HTMLElement; setCreating(true) }}>Создать неисправность</button>}
     </div>
     {(filters.uuteId || filters.deviceId) && <p className="issue-scope-note" role="status">Показаны неисправности{filters.uuteId ? ' выбранного УУТЭ' : ''}{filters.deviceId ? ' выбранного прибора' : ''}. Сбросьте фильтры, чтобы вернуться ко всем записям.</p>}
@@ -48,13 +48,18 @@ export function IssuesPage({ session, onUute, onDevice, initialDetailId, initial
         <label>Поиск неисправностей<input type="search" maxLength={200} placeholder="INC, адрес, описание, прибор…" value={draft.q} onChange={event => setDraft({ ...draft, q: event.target.value })} /></label>
         {select('state', 'Состояние', { ACTIVE: 'Все открытые', ...issueStateLabels })}
         {select('priority', 'Приоритет', { HIGH_OR_CRITICAL: 'Высокий и критический', ...issuePriorityLabels })}
-        {select('category', 'Категория', Object.fromEntries((dictionaries ?? []).filter(entry => entry.dictionary === 'issueCategory').map(entry => [entry.code, `${entry.label}${entry.active ? '' : ' · отключено'}`])))}
-        {select('due', 'Срок', { OVERDUE: 'Просрочено', MISSING: 'Без срока', DATED: 'Со сроком' })}
-        <label>Срок от<input type="date" min="0001-01-01" max="9999-12-31" value={draft.dueFrom} onChange={event => setDraft({ ...draft, dueFrom: event.target.value })} /></label>
-        <label>Срок до · включительно<input type="date" min="0001-01-01" max="9999-12-31" value={draft.dueTo} onChange={event => setDraft({ ...draft, dueTo: event.target.value })} /></label>
-        <label>ЖЭС · точное значение<input value={draft.zhes} onChange={event => setDraft({ ...draft, zhes: event.target.value })} /></label>
-        <label>РСО · точное значение<input value={draft.rso} onChange={event => setDraft({ ...draft, rso: event.target.value })} /></label>
-        <details className="issue-relation-filter"><summary>УУТЭ, прибор и ответственный</summary><IssueUutePicker required={false} value={draft.uuteId} deviceId={draft.deviceId} onChange={(uuteId, deviceId) => setDraft({ ...draft, uuteId, deviceId })} /><IssueAssigneePicker filter value={draft.assigneeId} onChange={assigneeId => setDraft({ ...draft, assigneeId })} /></details>
+        <details className="issue-extra-filters">
+          <summary>Дополнительные фильтры</summary>
+          <div className="issue-extra-fields">
+          {select('category', 'Категория', Object.fromEntries((dictionaries ?? []).filter(entry => entry.dictionary === 'issueCategory').map(entry => [entry.code, `${entry.label}${entry.active ? '' : ' · отключено'}`])))}
+          {select('due', 'Срок', { OVERDUE: 'Просрочено', MISSING: 'Без срока', DATED: 'Со сроком' })}
+          <label>Срок от<input type="date" min="0001-01-01" max="9999-12-31" value={draft.dueFrom} onChange={event => setDraft({ ...draft, dueFrom: event.target.value })} /></label>
+            <label>Срок до · включительно<input type="date" min="0001-01-01" max="9999-12-31" value={draft.dueTo} onChange={event => setDraft({ ...draft, dueTo: event.target.value })} /></label>
+            <label>ЖЭС · точное значение<input value={draft.zhes} onChange={event => setDraft({ ...draft, zhes: event.target.value })} /></label>
+            <label>РСО · точное значение<input value={draft.rso} onChange={event => setDraft({ ...draft, rso: event.target.value })} /></label>
+            <details className="issue-relation-filter"><summary>УУТЭ, прибор и ответственный</summary><IssueUutePicker required={false} value={draft.uuteId} deviceId={draft.deviceId} onChange={(uuteId, deviceId) => setDraft({ ...draft, uuteId, deviceId })} /><IssueAssigneePicker filter value={draft.assigneeId} onChange={assigneeId => setDraft({ ...draft, assigneeId })} /></details>
+          </div>
+        </details>
         <div className="operational-actions"><button className="primary" type="submit">Применить фильтры</button><button className="secondary" type="button" onClick={() => { setDraft(emptyFilters); setFilters(emptyFilters); setProblem(''); page.reset() }}>Сбросить фильтры</button></div>
       </form>
       {problem && <p role="alert">{problem}</p>}
@@ -62,10 +67,10 @@ export function IssuesPage({ session, onUute, onDevice, initialDetailId, initial
       <div className="issue-toolbar"><div role="group" aria-label="Вид неисправностей"><button className="secondary" aria-pressed={view === 'list'} onClick={() => setView('list')}>Таблица</button><button className="secondary" aria-pressed={view === 'board'} onClick={() => setView('board')}>Доска</button></div><span>Найдено: {page.data?.totalEstimate ?? '—'}</span><button className="secondary" disabled={page.loading} onClick={page.reset}>Обновить неисправности</button></div>
       {page.loading && <p role="status">Загрузка неисправностей…</p>}
       {page.data?.items.length === 0 && <div className="table-empty"><strong>Неисправностей по выбранным условиям нет</strong><p>Новые записи создаются для УУТЭ с проверенным сопоставлением. Исторические ячейки таблицы автоматически не становятся неисправностями.</p></div>}
-      {page.data && view === 'list' && page.data.items.length > 0 && <div className="issue-table-scroll"><table><caption className="sr-only">Неисправности</caption><thead><tr><th>Номер и состояние</th><th>УУТЭ и прибор</th><th>Описание и приоритет</th><th>Ответственный</th><th>Срок</th></tr></thead><tbody>{page.data.items.map(item => <tr key={item.id}>
-        <td><button className="text-button" onClick={() => open(item.id)}>INC-{item.number}</button><small>{issueStateLabels[item.state]}</small></td>
-        <td>{item.address ?? 'Без адреса'}<small>{item.nodeName} · {item.schemeName ?? 'Без схемы'}</small>{item.deviceId && <small>{item.deviceName} · № {item.deviceSerial ?? 'не указан'}</small>}</td>
-        <td><p className="issue-prose">{item.description}</p><span>{issuePriorityLabels[item.priority]}</span>{item.categoryLabel && <small>{item.categoryLabel}</small>}</td><td>{item.assigneeName ?? 'Не назначен'}</td><td>{item.dueDate ?? 'Не задан'}{item.overdue && <strong className="issue-overdue">Просрочено · МСК</strong>}</td>
+      {page.data && view === 'list' && page.data.items.length > 0 && <div className="issue-table-scroll"><table role="table"><caption className="sr-only">Неисправности</caption><thead role="rowgroup"><tr role="row"><th role="columnheader">Номер и состояние</th><th role="columnheader">УУТЭ и прибор</th><th role="columnheader">Описание и приоритет</th><th role="columnheader">Ответственный</th><th role="columnheader">Срок</th></tr></thead><tbody role="rowgroup">{page.data.items.map(item => <tr key={item.id} role="row">
+        <td role="cell"><button className="text-button" onClick={() => open(item.id)}>INC-{item.number}</button><small>{issueStateLabels[item.state]}</small></td>
+        <td role="cell">{item.address ?? 'Без адреса'}<small>{item.nodeName} · {item.schemeName ?? 'Без схемы'}</small>{item.deviceId && <small>{item.deviceName} · № {item.deviceSerial ?? 'не указан'}</small>}</td>
+        <td role="cell"><p className="issue-prose">{item.description}</p><span className="issue-priority" data-priority={item.priority}>{issuePriorityLabels[item.priority]}</span>{item.categoryLabel && <small>{item.categoryLabel}</small>}</td><td role="cell"><span className="issue-mobile-label">Ответственный</span>{item.assigneeName ?? 'Не назначен'}</td><td role="cell"><span className="issue-mobile-label">Срок</span>{item.dueDate ?? 'Не задан'}{item.overdue && <strong className="issue-overdue">Просрочено · МСК</strong>}</td>
       </tr>)}</tbody></table></div>}
       {page.data && view === 'board' && <><p className="muted">Доска показывает текущую страницу: {page.data.items.length} из {page.data.totalEstimate}. Колонки группируют тот же результат, что и таблица. Перенос открывает форму подтверждения; изменение состояния доступно и в карточке.</p><div className="issue-board">{(Object.keys(issueStateLabels) as IssueState[]).map(state => <section className="issue-column" key={state} aria-label={`Колонка: ${issueStateLabels[state]}`}
         onDragOver={event => { if (canEdit && event.dataTransfer.types.includes('application/x-vzljot-issue')) event.preventDefault() }} onDrop={event => { event.preventDefault(); if (!canEdit) return; const id = event.dataTransfer.getData('application/x-vzljot-issue'); const item = page.data?.items.find(item => item.id === id); if (item && item.state !== state) open(id, state) }}>
@@ -81,5 +86,5 @@ function CreateIssue({ session, dictionaries, onClose, onSaved }: { session: Ses
   const [dirty, setDirty] = useState(false)
   useIssueDraftGuard(dirty)
   const close = () => { if (confirmIssueClose(dirty)) onClose() }
-  return <InventoryInspector label="Новая неисправность" onClose={close}><header className="inspector-header"><h2>Создать неисправность</h2><button className="secondary" data-inspector-close onClick={close}>Закрыть карточку</button></header><div className="inspector-body issue-inspector-body"><IssueEditor session={session} dictionaries={dictionaries} onSaved={onSaved} onCancel={close} onDirty={setDirty} /></div></InventoryInspector>
+  return <InventoryInspector label="Новая неисправность" onClose={close}><header className="inspector-header"><h2>Создать неисправность</h2><button className="close-button" data-inspector-close aria-label="Закрыть карточку" onClick={close}>×</button></header><div className="inspector-body issue-inspector-body"><IssueEditor session={session} dictionaries={dictionaries} onSaved={onSaved} onCancel={close} onDirty={setDirty} /></div></InventoryInspector>
 }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, type InventorySearchResults } from '../api/client'
+import { WorkspaceIcon } from '../components/WorkspaceIcon'
 import { healthTime } from './integrationHealthModel'
 
 export type SearchTarget = { kind: 'ADDRESS' | 'UUTE' | 'DEVICE' | 'ISSUE'; id: string }
@@ -51,30 +52,30 @@ export function GlobalSearch({ onOpen }: { onOpen: (target: SearchTarget) => voi
     if (event.key === 'Escape' && open) { event.preventDefault(); event.stopPropagation(); close() }
   }}>
     <form className="global-search" role="search" onSubmit={event => { event.preventDefault(); setOpen(true); setRevision(value => value + 1) }}>
-      <span aria-hidden="true">⌕</span>
+      <span aria-hidden="true"><WorkspaceIcon name="search" /></span>
       <label className="sr-only" htmlFor="global-search-input">Глобальный поиск</label>
       <input id="global-search-input" ref={input} value={query} maxLength={120} autoComplete="off"
         aria-controls={open ? 'global-search-results' : undefined}
         onFocus={() => setOpen(true)} onChange={event => { setQuery(event.target.value); setOpen(true) }}
-        placeholder="Адрес, УУТЭ, прибор, INC или ID…" />
-      <kbd title="Ctrl+K / ⌘K">⌘ K</kbd>
+        placeholder="Адрес, прибор или INC" />
+      <kbd title="Ctrl+K / ⌘K">Ctrl / ⌘ K</kbd>
     </form>
     {open && <section id="global-search-results" className="global-search-results panel" aria-label="Результаты глобального поиска">
       <div className="panel-heading"><strong>Поиск в сохранённом реестре</strong><button className="close-button" onClick={close} aria-label="Закрыть поиск">×</button></div>
-      <p className="muted">Адреса, проверенные УУТЭ, приборы и сохранённые неисправности. Свежесть источников — в состоянии интеграций.</p>
       {!valid ? <p role="status">Введите название, серийный номер, INC или ID.</p>
         : !current ? <p role="status">Ищем…</p>
         : current.error ? <p role="alert">{current.error} <button className="secondary" onClick={() => setRevision(value => value + 1)}>Повторить поиск</button></p>
         : current.data && <>
           <p role="status">Найдено в показанных группах: {current.data.groups.reduce((count, group) => count + group.items.length, 0)}</p>
-          {current.data.groups.map(group => <section key={group.kind} aria-label={labels[group.kind]}>
+          {current.data.groups.every(group => group.items.length === 0) && <p className="muted">Совпадений нет.</p>}
+          {current.data.groups.filter(group => group.items.length > 0).map(group => <section key={group.kind} aria-label={labels[group.kind]}>
             <h2>{labels[group.kind]}</h2>
-            {group.items.length === 0 ? <p className="muted">Совпадений нет.</p> : <ul>{group.items.map(item => <li key={item.id}>
+            <ul>{group.items.map(item => <li key={item.id}>
               <button className="global-search-match" onClick={() => { setOpen(false); onOpen({ kind: group.kind, id: item.id }) }}>
                 <strong>{item.title}</strong><span>{item.subtitle}</span>
                 <small>{item.synthetic && 'Учебные данные · '}{group.kind === 'ISSUE' ? 'Изменено' : 'Наблюдение'}: {healthTime(item.observedAt)}</small>
               </button>
-            </li>)}</ul>}
+            </li>)}</ul>
             {group.hasMore && <p className="muted">Показаны первые 5 совпадений. Уточните запрос.</p>}
           </section>)}
         </>}

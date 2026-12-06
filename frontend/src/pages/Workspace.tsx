@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { api, type IntegrationHealth, type Problem, type Session } from '../api/client'
 import { Mark } from '../components/Mark'
+import { WorkspaceIcon } from '../components/WorkspaceIcon'
 import { DeviceRegistry, UuteRegistry } from './InventoryPages'
 import { IntegrationBanner, IntegrationConnectors, IntegrationStatusPage } from './IntegrationStatus'
 import { healthTime, healthTone, statusLabel, useIntegrationStatus, type HealthView } from './integrationHealthModel'
@@ -22,15 +23,16 @@ import { workspaceNavigateEvent } from './useIssueDraftGuard'
 
 type PageKey = 'overview' | 'uutes' | 'devices' | 'issues' | 'reports' | 'history' | 'admin' | 'integrations'
 
-const pages: { key: PageKey; label: string; glyph: string }[] = [
-  { key: 'overview', label: 'Обзор', glyph: '⌂' },
-  { key: 'uutes', label: 'Адреса и УУТЭ', glyph: '▦' },
-  { key: 'devices', label: 'Приборы', glyph: '◫' },
-  { key: 'issues', label: 'Неисправности', glyph: '!' },
-  { key: 'reports', label: 'Отчёты', glyph: '≡' },
-  { key: 'history', label: 'История', glyph: '↺' },
-  { key: 'admin', label: 'Администрирование', glyph: '⚙' },
+const pages: { key: PageKey; label: string; short?: string; icon: 'overview' | 'uutes' | 'devices' | 'issues' | 'reports' | 'history' | 'admin' }[] = [
+  { key: 'overview', label: 'Обзор', icon: 'overview' },
+  { key: 'uutes', label: 'Адреса и УУТЭ', short: 'УУТЭ', icon: 'uutes' },
+  { key: 'devices', label: 'Приборы', icon: 'devices' },
+  { key: 'issues', label: 'Неисправности', short: 'Неиспр.', icon: 'issues' },
+  { key: 'reports', label: 'Отчёты', icon: 'reports' },
+  { key: 'history', label: 'История', icon: 'history' },
+  { key: 'admin', label: 'Администрирование', icon: 'admin' },
 ]
+const primaryKeys: PageKey[] = ['overview', 'uutes', 'devices', 'issues']
 
 export function Workspace({ session, onSignedOut }: { session: Session; onSignedOut: () => void }) {
   const [page, setPage] = useState<PageKey>('overview')
@@ -39,14 +41,22 @@ export function Workspace({ session, onSignedOut }: { session: Session; onSigned
   const [jobsOpen, setJobsOpen] = useState(false)
   const jobsButton = useRef<HTMLButtonElement>(null)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [navOpen, setNavOpen] = useState(false)
+  const navMoreButton = useRef<HTMLButtonElement>(null)
   const integrationStatus = useIntegrationStatus()
   const visiblePages = useMemo(() => pages.filter((item) =>
     item.key !== 'admin' || session.permissions.includes('integrations.manage') || session.permissions.includes('users.manage')), [session.permissions])
+  const primaryPages = visiblePages.filter((item) => primaryKeys.includes(item.key))
+  const secondaryPages = visiblePages.filter((item) => !primaryKeys.includes(item.key))
 
   function navigate(next: PageKey, target: SearchTarget | null = null) {
     if (!window.dispatchEvent(new Event(workspaceNavigateEvent, { cancelable: true }))) return
     setIssueScope(null)
-    setSearchTarget(target ? { ...target, revision: (searchTarget?.revision ?? 0) + 1 } : null); setPage(next)
+    if (navOpen && navMoreButton.current?.offsetWidth) navMoreButton.current.focus()
+    setNavOpen(false)
+    setSearchTarget(target ? { ...target, revision: (searchTarget?.revision ?? 0) + 1 } : null)
+    setPage(next)
+    document.documentElement.scrollTop = 0
   }
   function openIssues(scope: IssueScope) {
     if (!window.dispatchEvent(new Event(workspaceNavigateEvent, { cancelable: true }))) return
@@ -61,18 +71,19 @@ export function Workspace({ session, onSignedOut }: { session: Session; onSigned
   return (
     <div className="workspace">
       <header className="topbar">
-        <div className="brand top-brand"><Mark /><span>УУТЭ</span><small>Operations</small></div>
+        <div className="brand top-brand"><Mark /><span>УУТЭ</span></div>
         {session.permissions.includes('inventory.read') && <GlobalSearch onOpen={target => {
           navigate(target.kind === 'ISSUE' ? 'issues' : target.kind === 'DEVICE' ? 'devices' : 'uutes', target)
         }} />}
         <div className="top-actions">
           {session.permissions.includes('readings.read') && <button ref={jobsButton} className="icon-button" aria-label="Фоновые задания" title="Фоновые задания"
-            aria-expanded={jobsOpen} aria-controls="jobs-tray" onClick={() => setJobsOpen(value => !value)}>◷</button>}
+            aria-expanded={jobsOpen} aria-controls="jobs-tray" onClick={() => setJobsOpen(value => !value)}><WorkspaceIcon name="jobs" /></button>}
           <div className="user-menu">
-            <button onClick={() => setMenuOpen((value) => !value)} aria-expanded={menuOpen}>
+            <button onClick={() => setMenuOpen((value) => !value)} aria-expanded={menuOpen}
+              aria-label={`Учётная запись: ${session.displayName || 'Сотрудник'}`}>
               <span className="avatar">{session.displayName?.slice(0, 1).toUpperCase()}</span>
               <span><strong>{session.displayName}</strong><small>{roleLabel(session.roles[0])}</small></span>
-              <span aria-hidden="true">⌄</span>
+              <WorkspaceIcon name="chevron" />
             </button>
             {menuOpen && <div className="menu-popover"><button onClick={logout}>Выйти из системы</button></div>}
           </div>
@@ -81,22 +92,45 @@ export function Workspace({ session, onSignedOut }: { session: Session; onSigned
 
       {jobsOpen && <JobsTray session={session} onClose={() => { setJobsOpen(false); jobsButton.current?.focus() }} />}
       <aside className="sidebar">
-        <nav aria-label="Основная навигация">
-          {visiblePages.map((item) => (
-            <button key={item.key} className={page === item.key ? 'active' : ''} onClick={() => navigate(item.key)}>
-              <span className="nav-glyph" aria-hidden="true">{item.glyph}</span>{item.label}
+        <nav aria-label="Основная навигация" onKeyDown={event => {
+          if (event.key !== 'Escape' || !navOpen) return
+          event.stopPropagation()
+          setNavOpen(false)
+          navMoreButton.current?.focus()
+        }}>
+          {primaryPages.map(item => (
+            <button key={item.key} className={page === item.key ? 'active' : ''} onClick={() => navigate(item.key)}
+              aria-current={page === item.key ? 'page' : undefined} aria-label={item.label}>
+              <WorkspaceIcon name={item.icon} />
+              <span className={item.short ? 'nav-label has-short-label' : 'nav-label'}>{item.label}</span>
+              {item.short && <span className="nav-label-short">{item.short}</span>}
             </button>
           ))}
+          <button ref={navMoreButton} className="nav-more" aria-expanded={navOpen} aria-controls="nav-secondary"
+            data-current={secondaryPages.some(item => item.key === page) || page === 'integrations'}
+            onClick={() => setNavOpen(value => !value)}>
+            <WorkspaceIcon name="more" /><span className="nav-label">Ещё</span>
+          </button>
+          <div id="nav-secondary" className={`nav-secondary${navOpen ? ' is-open' : ''}`}>
+            {secondaryPages.map(item => (
+              <button key={item.key} className={page === item.key ? 'active' : ''} onClick={() => navigate(item.key)}
+                aria-current={page === item.key ? 'page' : undefined}>
+                <WorkspaceIcon name={item.icon} />
+                <span className="nav-label">{item.label}</span>
+              </button>
+            ))}
+            <button className="integration-summary" onClick={() => navigate('integrations')}
+              aria-label={`Состояние интеграций: ${statusLabel(integrationStatus)}`}
+              aria-current={page === 'integrations' ? 'page' : undefined}>
+              <span className={`status-dot ${healthTone(integrationStatus.health?.state, integrationStatus.failed)}`} aria-hidden="true" />
+              <span><strong>Интеграции</strong><small>{statusLabel(integrationStatus)}</small></span>
+            </button>
+          </div>
         </nav>
-        <button className="integration-summary" onClick={() => navigate('integrations')} aria-label={`Состояние интеграций: ${statusLabel(integrationStatus)}`}>
-          <span className={`status-dot ${healthTone(integrationStatus.health?.state, integrationStatus.failed)}`} aria-hidden="true" />
-          <span><strong>Интеграции</strong><small>{statusLabel(integrationStatus)}</small></span>
-        </button>
       </aside>
 
       <main className="main-content">
-        {(page === 'uutes' || page === 'devices') && <IntegrationBanner view={integrationStatus} onOpen={() => navigate('integrations')} />}
-        {page === 'overview' && <Overview view={integrationStatus} onHealth={() => navigate('integrations')} onHistory={() => navigate('history')} />}
+        {page === 'overview' && <Overview view={integrationStatus} onNavigate={navigate} canUseReports={hasReportTools(session.permissions)} />}
         {page === 'integrations' && <IntegrationStatusPage view={integrationStatus} canManage={session.permissions.includes('integrations.manage')} />}
         {page === 'uutes' && (searchTarget?.kind === 'ADDRESS'
           ? <AddressPage key={`${searchTarget.id}:${searchTarget.revision}`} id={searchTarget.id} onBack={() => setSearchTarget(null)} />
@@ -111,47 +145,42 @@ export function Workspace({ session, onSignedOut }: { session: Session; onSigned
   )
 }
 
-function Overview({ view, onHealth, onHistory }: { view: HealthView; onHealth: () => void; onHistory: () => void }) {
+type QuickActionKey = 'uutes' | 'devices' | 'issues' | 'reports'
+const quickActions: { key: QuickActionKey; title: string; description: string }[] = [
+  { key: 'uutes', title: 'Адреса и УУТЭ', description: 'Реестр адресов и узлов учёта' },
+  { key: 'devices', title: 'Приборы', description: 'Оборудование и поверка' },
+  { key: 'issues', title: 'Неисправности', description: 'Журнал работ и открытые неисправности' },
+  { key: 'reports', title: 'Отчёты', description: 'Отчёты и доступные операции' },
+]
+
+function Overview({ view, onNavigate, canUseReports }: { view: HealthView; onNavigate: (page: PageKey) => void; canUseReports: boolean }) {
   return (
     <>
       <div className="page-heading">
-        <div><p className="breadcrumbs">Главная</p><h1>Обзор</h1><p>Добро пожаловать в операционное пространство УУТЭ.</p></div>
+        <h1>Обзор</h1>
         <p className="today">{new Intl.DateTimeFormat('ru-RU', { dateStyle: 'long', timeZone: 'Europe/Moscow' }).format(new Date())}</p>
       </div>
-      <IntegrationBanner view={view} onOpen={onHealth} />
 
-      <section className="metric-grid" aria-label="Основные показатели">
-        <Metric title="Всего УУТЭ" value="—" detail="Сводный показатель пока не рассчитан" accent="forest" />
-        <Metric title="Требуют внимания" value="—" detail="Нет оперативных данных" accent="amber" />
-        <Metric title="Открытые неисправности" value="—" detail="Модуль готов к наполнению" accent="rust" />
-        <Metric title="Ближайшая поверка" value="—" detail="Даты приборов недоступны" accent="blue" />
+      <section className="quick-actions" aria-label="Быстрый доступ">
+        <h2>Быстрый доступ</h2>
+        <div className="quick-grid">
+          {quickActions.filter(action => action.key !== 'reports' || canUseReports).map((action) => (
+            <button key={action.key} className="quick-action" onClick={() => onNavigate(action.key)}>
+              <span className="quick-icon"><WorkspaceIcon name={action.key} /></span>
+              <span className="quick-copy"><strong>{action.title}</strong><small>{action.description}</small></span>
+            </button>
+          ))}
+        </div>
+        <button className="quick-history" onClick={() => onNavigate('history')}>Вся история →</button>
       </section>
 
-      <section className="overview-grid">
-        <article className="panel wide-panel">
-          <div className="panel-heading"><div><p className="eyebrow dark">ОПЕРАЦИОННАЯ КАРТИНА</p><h2>Состояние УУТЭ</h2></div><span className="panel-note">Данные Vzljot</span></div>
-          <div className="empty-visual"><div className="rings"><span /><span /><span /></div><h3>Сводка ещё не рассчитана</h3><p>Реестры доступны в разделах «Адреса и УУТЭ» и «Приборы».</p></div>
-        </article>
-        <article className="panel attention-panel">
-          <div className="panel-heading"><div><p className="eyebrow dark">КОНТРОЛЬ</p><h2>Требует внимания</h2></div></div>
-          <ul className="attention-list">
-            <li><span className="list-icon amber">↯</span><div><strong>Свежесть данных</strong><small>Подробности в состоянии интеграций</small></div><b>—</b></li>
-            <li><span className="list-icon rust">!</span><div><strong>Высокий приоритет</strong><small>Неисправности не импортированы</small></div><b>—</b></li>
-            <li><span className="list-icon blue">↺</span><div><strong>Конфликты синхронизации</strong><small>Сверка Google Sheet ещё не выполняется</small></div><b>—</b></li>
-          </ul>
-        </article>
-      </section>
-
-      <section className="panel recent-panel">
-        <div className="panel-heading"><div><p className="eyebrow dark">ЖУРНАЛ ИЗМЕНЕНИЙ</p><h2>История операций</h2></div><button className="text-button" onClick={onHistory}>Вся история →</button></div>
-        <div className="empty-row"><span className="empty-icon">↺</span><div><strong>Наблюдения и ваши операции</strong><p>Откройте журнал для поиска событий и сравнения значений.</p></div></div>
-      </section>
+      <IntegrationBanner view={view} onOpen={() => onNavigate('integrations')} />
     </>
   )
 }
 
-function Metric({ title, value, detail, accent }: { title: string; value: string; detail: string; accent: string }) {
-  return <article className={`metric ${accent}`}><div className="metric-top"><span>{title}</span><i /></div><strong>{value}</strong><p>{detail}</p></article>
+function hasReportTools(permissions: Session['permissions']) {
+  return permissions.includes('reports.run') || permissions.includes('reports.schedule') || permissions.includes('verification.bulk')
 }
 
 function ReportsPage({ permissions }: { permissions: Session['permissions'] }) {
@@ -159,7 +188,8 @@ function ReportsPage({ permissions }: { permissions: Session['permissions'] }) {
   const canSeeProfiles = canRun || permissions.includes('reports.schedule')
   return <>
     <div className="page-heading"><div><p className="breadcrumbs">Главная / Отчёты</p><h1>Отчёты</h1>
-      <p>Для запуска TGK01 требуется подтверждение совместимости отчётов.</p></div></div>
+      {canRun && <p>Для запуска TGK01 требуется подтверждение совместимости отчётов.</p>}</div></div>
+    {!hasReportTools(permissions) && <p className="muted">Для вашей роли операции с отчётами недоступны.</p>}
     {canSeeProfiles && <ReportCatalog canRun={canRun} canSchedule={permissions.includes('reports.schedule')} canDownload={permissions.includes('reports.download')} />}
     {permissions.includes('verification.bulk') && <BulkVerificationPreview />}
   </>
