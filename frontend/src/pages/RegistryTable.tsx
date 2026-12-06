@@ -1,6 +1,6 @@
 import { useImperativeHandle, useLayoutEffect, useRef, type CSSProperties, type KeyboardEvent, type ReactNode, type Ref } from 'react'
 
-export type RegistryTableHandle = { capture: () => void; restore: () => void }
+export type RegistryTableHandle = { capture: () => void; restore: (options?: { afterDialog?: boolean }) => void }
 type Position = { id: string; column: string; index: number }
 
 // Keep native table semantics and native controls; only plain cells use the
@@ -12,7 +12,7 @@ export function RegistryTable({ children, label, style, density, className = '',
   const viewport = useRef<HTMLDivElement>(null)
   const active = useRef<Position | null>(null)
   const returnContext = useRef<{ position: Position | null; opener: HTMLElement | null; left: number; top: number; x: number; y: number } | null>(null)
-  const restorePending = useRef(false)
+  const restorePending = useRef<'layout' | 'after-dialog' | null>(null)
   function cells() { return Array.from(viewport.current?.querySelectorAll<HTMLTableCellElement>('tbody tr[data-record-id] td') ?? []) }
   function position(cell: HTMLTableCellElement): Position {
     return { id: cell.parentElement!.dataset.recordId!, column: cell.dataset.column ?? String(cell.cellIndex), index: cell.cellIndex }
@@ -49,24 +49,32 @@ export function RegistryTable({ children, label, style, density, className = '',
       returnContext.current = { position: cell && viewport.current?.contains(cell) ? position(cell) : null,
         opener, left: viewport.current?.scrollLeft ?? 0, top: viewport.current?.scrollTop ?? 0, x: window.scrollX, y: window.scrollY }
     },
-    restore() { restorePending.current = true },
+    restore(options) { restorePending.current = options?.afterDialog ? 'after-dialog' : 'layout' },
   }))
   useLayoutEffect(() => {
     const all = cells()
     const current = find(active.current) ?? all.find(cell => cell.dataset.column === 'identity') ?? all[0]
     if (current) remember(current)
-    if (!restorePending.current) return
-    restorePending.current = false
+    const restoreMode = restorePending.current
+    if (!restoreMode) return
+    restorePending.current = null
+    const container = viewport.current
     const context = returnContext.current
-    if (!context || !viewport.current) return
-    viewport.current.scrollLeft = context.left
-    viewport.current.scrollTop = context.top
-    const target = find(context.position) ?? (context.opener?.isConnected ? context.opener : viewport.current)
-    if (target instanceof HTMLTableCellElement) remember(target)
-    target.focus({ preventScroll: true })
-    // Reading details temporarily hide the table; restore the document position
-    // after it is visible again. Dialogs already preserve the document scroll.
-    if (window.scrollX !== context.x || window.scrollY !== context.y) window.scrollTo(context.x, context.y)
+    if (!context || !container) return
+    function restorePosition() {
+      if (!container || !context || viewport.current !== container || returnContext.current !== context) return
+      container.scrollLeft = context.left
+      container.scrollTop = context.top
+      const target = find(context.position) ?? (context.opener?.isConnected ? context.opener : container)
+      if (target instanceof HTMLTableCellElement) remember(target)
+      target.focus({ preventScroll: true })
+      // Reading details temporarily hide the table; restore the document position
+      // after it is visible again. Dialogs already preserve the document scroll.
+      if (window.scrollX !== context.x || window.scrollY !== context.y) window.scrollTo(context.x, context.y)
+    }
+    // A native modal can still be closing while its siblings run layout effects.
+    if (restoreMode === 'after-dialog') requestAnimationFrame(restorePosition)
+    else restorePosition()
   })
   function keyboard(event: KeyboardEvent<HTMLTableElement>) {
     if (!(event.target instanceof HTMLTableCellElement) || event.altKey || event.metaKey || event.shiftKey) return

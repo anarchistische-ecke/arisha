@@ -3,11 +3,27 @@ import { api, sessionChangedEvent, type AdminUser, type AdminUserAuditPage, type
 import { healthTime } from './integrationHealthModel'
 import { useInventoryPage } from './useInventoryPage'
 import { InventoryNavigation } from './InventoryNavigation'
+import { useNarrowRegistry } from './useNarrowRegistry'
 
 const roleLabels = { VIEWER: 'Наблюдатель', OPERATOR: 'Оператор', DEVICE_MANAGER: 'Специалист по приборам', REPORT_MANAGER: 'Менеджер отчётов', ADMINISTRATOR: 'Администратор' }
 const eventLabels: Record<string, string> = { USER_CREATED: 'Учётная запись создана', USER_UPDATED: 'Профиль и права изменены', USER_PASSWORD_RESET: 'Пароль сброшен', USER_SESSIONS_REVOKED: 'Сессии отозваны' }
 type Action = 'create' | 'update' | 'reset' | 'revoke'
 const actionLabels = { create: 'Создать учётную запись', update: 'Изменить профиль и права', reset: 'Сбросить пароль', revoke: 'Отозвать все сессии' }
+
+function AccountStatus({ user }: { user: AdminUser }) {
+  return <>{user.enabled ? 'Включена' : 'Отключена'}{user.forcePasswordChange && <small>Требуется смена пароля</small>}{user.lockedUntil && <small>Блокировка до {healthTime(user.lockedUntil)}</small>}</>
+}
+
+function AccountActions({ user, session, onEdit, onAudit }: {
+  user: AdminUser; session: Session; onEdit: (action: Action, user: AdminUser) => void; onAudit: (user: AdminUser) => void;
+}) {
+  return <div className="account-actions">
+    <button className="text-button" onClick={() => onEdit('update', user)}>Профиль и права</button>
+    {user.id !== session.id && <button className="text-button" onClick={() => onEdit('reset', user)}>Сбросить пароль</button>}
+    <button className="text-button" onClick={() => onEdit('revoke', user)}>Отозвать сессии</button>
+    <button className="text-button" onClick={() => onAudit(user)}>Журнал аккаунта</button>
+  </div>
+}
 
 export function UserAdministration({ session }: { session: Session }) {
   const [query, setQuery] = useState('')
@@ -16,6 +32,8 @@ export function UserAdministration({ session }: { session: Session }) {
   const [audit, setAudit] = useState<AdminUser | null>(null)
   const [notice, setNotice] = useState('')
   const page = useInventoryPage<AdminUserPage>(`/administration/users?${new URLSearchParams({ limit: '25', ...(submitted ? { q: submitted } : {}) })}`)
+  const narrow = useNarrowRegistry()
+  const openEdit = (action: Action, user: AdminUser) => { setEdit({ action, user }); setNotice('') }
   return <section className="panel health-panel user-administration" aria-label="Пользователи и роли">
     <div className="panel-heading"><h2>Пользователи и роли</h2><button className="secondary" onClick={() => { setEdit({ action: 'create' }); setNotice('') }}>Создать учётную запись</button></div>
     <p className="muted">Локальные учётные записи. Создание и сброс требуют смены временного пароля при входе.</p>
@@ -25,18 +43,25 @@ export function UserAdministration({ session }: { session: Session }) {
     </form>
     {notice && <p role="status">{notice}</p>}
     {page.loading && <p role="status">Загружаем пользователей…</p>}
-    {page.data && <div className="table-scroll"><table className="registry-table"><thead><tr><th>Учётная запись</th><th>Роли</th><th>Состояние</th><th>Сессии</th><th>Действия</th></tr></thead>
+    {page.data && !narrow && <div className="table-scroll"><table className="registry-table"><thead><tr><th>Учётная запись</th><th>Роли</th><th>Состояние</th><th>Сессии</th><th>Действия</th></tr></thead>
       <tbody>{page.data.items.map(user => <tr key={user.id}>
         <td><strong>{user.displayName}</strong><small>{user.username}{user.id === session.id ? ' · Вы' : ''}</small></td>
         <td>{user.roles.map(role => roleLabels[role]).join(', ')}</td>
-        <td>{user.enabled ? 'Включена' : 'Отключена'}{user.forcePasswordChange && <small>Требуется смена пароля</small>}{user.lockedUntil && <small>Блокировка до {healthTime(user.lockedUntil)}</small>}</td>
-        <td>{user.activeSessionCount}</td><td><div className="account-actions">
-          <button className="text-button" onClick={() => { setEdit({ action: 'update', user }); setNotice('') }}>Профиль и права</button>
-          {user.id !== session.id && <button className="text-button" onClick={() => { setEdit({ action: 'reset', user }); setNotice('') }}>Сбросить пароль</button>}
-          <button className="text-button" onClick={() => { setEdit({ action: 'revoke', user }); setNotice('') }}>Отозвать сессии</button>
-          <button className="text-button" onClick={() => setAudit(user)}>Журнал аккаунта</button>
-        </div></td>
+        <td><AccountStatus user={user} /></td>
+        <td>{user.activeSessionCount}</td><td><AccountActions user={user} session={session} onEdit={openEdit} onAudit={setAudit} /></td>
       </tr>)}</tbody></table>{page.data.items.length === 0 && <p>Пользователи не найдены.</p>}</div>}
+    {page.data && narrow && <ul className="account-list">
+      {page.data.items.map(user => <li key={user.id} className="account-list-item">
+        <div className="account-list-heading"><strong>{user.displayName}</strong><small>{user.username}{user.id === session.id ? ' · Вы' : ''}</small></div>
+        <dl className="account-list-facts">
+          <dt>Роли</dt><dd>{user.roles.map(role => roleLabels[role]).join(', ')}</dd>
+          <dt>Состояние</dt><dd><AccountStatus user={user} /></dd>
+          <dt>Сессии</dt><dd>{user.activeSessionCount}</dd>
+        </dl>
+        <AccountActions user={user} session={session} onEdit={openEdit} onAudit={setAudit} />
+      </li>)}
+      {page.data.items.length === 0 && <li>Пользователи не найдены.</li>}
+    </ul>}
     <InventoryNavigation {...page} hasNext={!!page.data?.nextCursor} />
     {edit && <AccountForm key={`${edit.action}:${edit.user?.id ?? 'new'}`} action={edit.action} user={edit.user} self={edit.user?.id === session.id}
       onClose={() => setEdit(null)} onRefresh={page.reset} onSaved={user => {
@@ -46,6 +71,7 @@ export function UserAdministration({ session }: { session: Session }) {
     {audit && <AccountAudit key={audit.id} user={audit} onClose={() => setAudit(null)} />}
   </section>
 }
+
 
 function AccountForm({ action, user, self, onClose, onSaved, onRefresh }: {
   action: Action; user?: AdminUser; self: boolean; onClose: () => void; onSaved: (user: AdminUser) => void; onRefresh: () => void;

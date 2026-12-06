@@ -40,10 +40,10 @@ export function IssueEditor({ issue, session, dictionaries, onSaved, onCancel, o
   const conflict = base && command.problem ? currentIssue(command.problem.currentResource, base.id) : null
   if (conflict && base && conflict.version > base.version && (!current || conflict.version > current.version)) { setCurrent(conflict); setChoices({}) }
   return <form className="issue-editor" onSubmit={submit} aria-label={issue ? 'Изменение неисправности' : 'Создание неисправности'}>
-    <h3>{issue ? 'Изменить неисправность' : 'Новая неисправность'}</h3>
-    <p className="muted">* Обязательные поля. Календарные даты сохраняются без сдвига часового пояса. Время обнаружения новой записи устанавливает сервер.</p>
+    {issue && <h3>Изменить неисправность</h3>}
     <fieldset disabled={command.busy || command.uncertain || !!current}>
       {!base && <IssueUutePicker value={uuteId} deviceId={deviceId} onChange={(id, device) => { setUute(id); setDevice(device) }} />}
+      <p className="muted issue-date-note">Календарные даты сохраняются без сдвига часового пояса.{!issue && ' Время обнаружения устанавливает сервер.'}</p>
       <IssueFieldsForm draft={draft} onChange={setDraft} dictionaries={dictionaries} />
       {session.permissions.includes('issues.assign') && <IssueAssigneePicker value={draft.assigneeId} onChange={assigneeId => setDraft({ ...draft, assigneeId })} />}
       <label>Причина {issue ? 'изменения' : 'создания'} *<textarea required maxLength={2000} value={reason} onChange={event => setReason(event.target.value)} /></label>

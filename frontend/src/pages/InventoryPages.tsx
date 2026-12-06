@@ -18,11 +18,15 @@ import { UuteOperationalProfile } from './UuteOperationalProfile'
 import { IssueRollupBadge, IssueRollupStatus, RelatedIssues } from './IssueRollup'
 import { useIssueRollups } from './useIssueRollups'
 import { UuteHistory } from './UuteHistory'
+import { MobileRegistry } from './MobileRegistry'
+import { useNarrowRegistry } from './useNarrowRegistry'
 
 const DeviceReassignmentPreview = lazy(() => import('./DeviceReassignmentPreview'))
 
 export function UuteRegistry({ initialDetailId, session, onOpenIssues }: { initialDetailId?: string; session?: Session; onOpenIssues?: (id: string) => void } = {}) {
   const interacted = useRef(!!initialDetailId)
+  const narrow = useNarrowRegistry()
+  const [showFullTable, setShowFullTable] = useState(false)
   const [layout, setLayout] = useState(defaultInventoryLayout)
   const [direction, setDirection] = useState<'asc' | 'desc'>('asc')
   const columns = visibleColumns('UUTES', layout)
@@ -45,7 +49,10 @@ export function UuteRegistry({ initialDetailId, session, onOpenIssues }: { initi
   const selected = detail.data
   const table = useRef<RegistryTableHandle>(null)
   function openDetail(id: string) { table.current?.capture(); detail.select(id) }
-  function closeDetail() { table.current?.restore(); detail.close() }
+  function closeDetail() {
+    table.current?.restore({ afterDialog: !!selected })
+    detail.close()
+  }
 
   function search(event: FormEvent) {
     event.preventDefault()
@@ -57,19 +64,16 @@ export function UuteRegistry({ initialDetailId, session, onOpenIssues }: { initi
   return (
     <div onClickCapture={() => { interacted.current = true }} onKeyDownCapture={() => { interacted.current = true }} onChangeCapture={() => { interacted.current = true }}>
       <div className="page-heading registry-heading">
-        <div><p className="breadcrumbs">Главная / Адреса и УУТЭ</p><h1>Адреса и УУТЭ</h1><p>Защищённый реестр с явными идентификаторами Vzljot.</p></div>
+        <div><h1>Адреса и УУТЭ</h1><p>Адреса, узлы учёта и привязанные приборы.</p></div>
         <span className="phase-pill">Только чтение</span>
       </div>
-      {data?.warnings.filter(warning => warning.code !== 'UUTE_INITIAL_IMPORT_PENDING').map((warning) => <SourceWarning key={warning.code} message={warning.message} />)}
+      <SourceWarnings warnings={data?.warnings.filter(warning => warning.code !== 'UUTE_INITIAL_IMPORT_PENDING')} />
       <InventoryDetailStatus {...detail} close={closeDetail} />
-      <SavedViews canApplyDefault={() => !interacted.current} resourceType="UUTES" configuration={{ ...layout, ...(direction === 'desc' ? { direction } : {}), q: submittedQuery, ...activeReferenceFilters(references), ...(reviewState ? { reviewState: reviewState as 'REVIEWED' | 'AMBIGUOUS' } : {}) }} onApply={settings => {
-        setLayout(layoutFromSettings(settings, 'UUTES')); setDirection(settings.direction ?? 'asc'); detail.close(); selection.clear(); page.reset(); setQuery(settings.q ?? ''); setSubmittedQuery(settings.q ?? ''); setReviewState(settings.reviewState ?? ''); const next = { zhes: settings.zhes ?? '', rso: settings.rso ?? '' }; setReferences(next); setDraftReferences(next)
-      }} />
       <section className="panel registry-panel">
         <div className="registry-toolbar">
           <form className="registry-search" onSubmit={search}>
-            <label><span className="sr-only">Поиск УУТЭ</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Адрес, договор или ID узла…" /></label>
-            <button className="secondary" type="submit">Найти</button>
+            <label><span className="sr-only">Поиск УУТЭ</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Адрес, договор или ID" /></label>
+            <button className="primary" type="submit">Найти</button>
           </form>
           <label className="compact-label">Сопоставление
             <select value={reviewState} onChange={(event) => { detail.close(); setReviewState(event.target.value) }}>
@@ -79,12 +83,36 @@ export function UuteRegistry({ initialDetailId, session, onOpenIssues }: { initi
           <label className="compact-label">Порядок адресов<select value={direction} onChange={event => { detail.close(); setDirection(event.target.value as 'asc' | 'desc') }}><option value="asc">По возрастанию</option><option value="desc">По убыванию</option></select></label>
           <span className="registry-count">Записей: {data?.totalEstimate ?? '—'}</span>
         </div>
-        <UuteFilters value={draftReferences} onChange={setDraftReferences} onApply={() => { detail.close(); setReferences({ zhes: draftReferences.zhes.trim(), rso: draftReferences.rso.trim() }) }} onReset={() => { detail.close(); selection.clear(); page.reset(); setQuery(''); setSubmittedQuery(''); setReviewState(''); setReferences(emptyUuteFilters); setDraftReferences(emptyUuteFilters) }} />
-        <IssueRollupStatus view={issueRollups} />
-        <UuteColumnGroups value={layout} onChange={setLayout} />
-        <InventoryLayoutControls resource="UUTES" value={layout} onChange={setLayout} />
+        <details className="registry-tools" open={!narrow || undefined}>
+          <summary>Настройки реестра</summary>
+          <div className="registry-options">
+            <details className="registry-disclosure">
+              <summary>Личные представления</summary>
+              <SavedViews canApplyDefault={() => !interacted.current} resourceType="UUTES" configuration={{ ...layout, ...(direction === 'desc' ? { direction } : {}), q: submittedQuery, ...activeReferenceFilters(references), ...(reviewState ? { reviewState: reviewState as 'REVIEWED' | 'AMBIGUOUS' } : {}) }} onApply={settings => {
+              setLayout(layoutFromSettings(settings, 'UUTES')); setDirection(settings.direction ?? 'asc'); detail.close(); selection.clear(); page.reset(); setQuery(settings.q ?? ''); setSubmittedQuery(settings.q ?? ''); setReviewState(settings.reviewState ?? ''); const next = { zhes: settings.zhes ?? '', rso: settings.rso ?? '' }; setReferences(next); setDraftReferences(next)
+              }} />
+            </details>
+          <details className="registry-disclosure"><summary>Дополнительные фильтры</summary><UuteFilters value={draftReferences} onChange={setDraftReferences} onApply={() => { detail.close(); setReferences({ zhes: draftReferences.zhes.trim(), rso: draftReferences.rso.trim() }) }} onReset={() => { detail.close(); selection.clear(); page.reset(); setQuery(''); setSubmittedQuery(''); setReviewState(''); setReferences(emptyUuteFilters); setDraftReferences(emptyUuteFilters) }} /></details>
+          <details className="registry-disclosure"><summary>Группы столбцов</summary><UuteColumnGroups value={layout} onChange={setLayout} /></details>
+          <InventoryLayoutControls resource="UUTES" value={layout} onChange={setLayout} />
+          </div>
+        </details>
+        {narrow && <div className="registry-mode"><button className="secondary registry-view-toggle" type="button" aria-pressed={showFullTable}
+          onClick={() => setShowFullTable(value => !value)}>Полная таблица</button></div>}
         <SelectionReview selection={selection} visibleIds={data?.items.map(item => item.id) ?? []} onOpen={openDetail} />
-        <RegistryTable ref={table} label="Реестр УУТЭ" className="uute-table" density={layout.density} style={{ width: tableWidth('UUTES', layout) }} onOpen={openDetail} onToggle={id => { const item = data?.items.find(item => item.id === id); if (item) selection.toggle(uuteChoice(item)) }}><InventoryColumnWidths resource="UUTES" layout={layout} />
+        {narrow && !showFullTable ? <MobileRegistry label="Реестр УУТЭ" loading={loading} selection={selection} onOpen={openDetail} error={page.error} onRetry={page.retry}
+          openLabel="Открыть карточку УУТЭ:"
+          empty={<EmptyTable title={data?.warnings.some(warning => warning.code === 'UUTE_INITIAL_IMPORT_PENDING') ? 'Реестр УУТЭ ещё не заполнен' : undefined}
+            text={data?.warnings.find(warning => warning.code === 'UUTE_INITIAL_IMPORT_PENDING')?.message ?? 'По заданным условиям УУТЭ не найдены.'} />}
+          records={data?.items.map(uute => ({
+            record: uuteChoice(uute),
+            title: uute.address ?? 'Адрес не указан',
+            displayTitle: uute.address ? trimCity(uute.address) : 'Адрес не указан',
+            detail: <>{uute.schemeName ?? uute.nodeName}<ReviewBadge value={uute.reviewState} /></>,
+            rollup: <IssueRollupBadge rollup={issueRollups.items?.get(uute.id)} loading={issueRollups.loading}
+              onOpen={onOpenIssues ? () => onOpenIssues(uute.id) : undefined} />,
+          })) ?? []} />
+          : <RegistryTable ref={table} label="Реестр УУТЭ" className="uute-table" density={layout.density} style={{ width: tableWidth('UUTES', layout) }} onOpen={openDetail} onToggle={id => { const item = data?.items.find(item => item.id === id); if (item) selection.toggle(uuteChoice(item)) }}><InventoryColumnWidths resource="UUTES" layout={layout} />
             <thead><tr><th className="selection-column"><PageSelection selection={selection} records={data?.items.map(uuteChoice) ?? []} loading={loading} /></th><UuteIdentityHeaders />{columns.map(([id, label, , group]) => <th key={id} data-group={group}>{label}</th>)}</tr></thead>
             <tbody>
               {loading && <LoadingRows columns={6 + columns.length} />}
@@ -99,8 +127,9 @@ export function UuteRegistry({ initialDetailId, session, onOpenIssues }: { initi
                 </tr>
               ))}
             </tbody>
-        </RegistryTable>
-        <InventoryNavigation {...page} hasNext={!!data?.nextCursor} next={() => { detail.close(); page.next() }} previous={() => { detail.close(); page.previous() }} />
+        </RegistryTable>}
+        <IssueRollupStatus view={issueRollups} />
+        <InventoryNavigation {...page} error={narrow && !showFullTable ? undefined : page.error} hasNext={!!data?.nextCursor} next={() => { detail.close(); page.next() }} previous={() => { detail.close(); page.previous() }} />
       </section>
       {selected && <UuteInspector value={selected} canEdit={session?.permissions.includes('operations.edit') ?? false} onProfileSaved={page.retry} onClose={closeDetail} onOpenIssues={onOpenIssues ? () => onOpenIssues(selected.id) : undefined} />}
     </div>
@@ -109,6 +138,8 @@ export function UuteRegistry({ initialDetailId, session, onOpenIssues }: { initi
 
 export function DeviceRegistry({ session, initialDetailId, onOpenIssues }: { session: Session; initialDetailId?: string; onOpenIssues?: (id: string) => void }) {
   const interacted = useRef(!!initialDetailId)
+  const narrow = useNarrowRegistry()
+  const [showFullTable, setShowFullTable] = useState(false)
   const [layout, setLayout] = useState(defaultInventoryLayout)
   const [direction, setDirection] = useState<'asc' | 'desc'>('asc')
   const columns = visibleColumns('DEVICES', layout)
@@ -136,8 +167,34 @@ export function DeviceRegistry({ session, initialDetailId, onOpenIssues }: { ses
   const detail = useInventoryDetail<Device>('/devices', initialDetailId)
   const selected = detail.data
   const table = useRef<RegistryTableHandle>(null)
-  function openDetail(id: string) { table.current?.capture(); detail.select(id) }
-  function closeDetail() { table.current?.restore(); detail.close() }
+  const mobileReturn = useRef<{ scrollTop: number; trigger: HTMLElement | null } | null>(null)
+
+  function openDetail(id: string) {
+    mobileReturn.current = narrow && !showFullTable ? {
+      scrollTop: window.scrollY,
+      trigger: document.activeElement instanceof HTMLElement ? document.activeElement : null,
+    } : null
+    table.current?.capture()
+    detail.select(id)
+  }
+
+  function closeReadings() {
+    const captured = mobileReturn.current
+    mobileReturn.current = null
+    table.current?.restore()
+    setReadingDevice(null)
+    if (captured && narrow && !showFullTable) {
+      requestAnimationFrame(() => {
+        window.scrollTo({ top: captured.scrollTop })
+        if (captured.trigger?.isConnected) captured.trigger.focus({ preventScroll: true })
+      })
+    }
+  }
+
+  function closeDetail() {
+    table.current?.restore({ afterDialog: !!selected })
+    detail.close()
+  }
 
   function search(event: FormEvent) {
     event.preventDefault()
@@ -188,40 +245,68 @@ export function DeviceRegistry({ session, initialDetailId, onOpenIssues }: { ses
 
   return (
     <>
-    {readingDevice && <ReadingsPage key={readingDevice.id} device={readingDevice} session={session} onBack={() => { table.current?.restore(); setReadingDevice(null) }} />}
+    {readingDevice && <ReadingsPage key={readingDevice.id} device={readingDevice} session={session} onBack={closeReadings} />}
     <div hidden={!!readingDevice} onClickCapture={() => { interacted.current = true }} onKeyDownCapture={() => { interacted.current = true }} onChangeCapture={() => { interacted.current = true }}>
-      <div className="page-heading registry-heading"><div><p className="breadcrumbs">Главная / Приборы</p><h1>Приборы</h1><p>Оборудование и все текущие привязки NodeEquip.</p></div><span className="phase-pill">Только чтение</span></div>
-      {data?.warnings.map((warning) => <SourceWarning key={warning.code} message={warning.message} />)}
+      <div className="page-heading registry-heading"><div><h1>Приборы</h1><p>Оборудование, размещение и сроки поверки.</p></div><span className="phase-pill">Только чтение</span></div>
+      <SourceWarnings warnings={data?.warnings} />
       <InventoryDetailStatus {...detail} close={closeDetail} />
-      <SavedViews canApplyDefault={() => !interacted.current} resourceType="DEVICES" configuration={{ ...layout, ...(direction === 'desc' ? { direction } : {}), q: submittedQuery, ...activeReferenceFilters(references), ...attachmentSettings(attachmentFilter) }} onApply={settings => {
-        setLayout(layoutFromSettings(settings)); setDirection(settings.direction ?? 'asc'); detail.close(); selection.clear(); page.reset(); setQuery(settings.q ?? ''); setSubmittedQuery(settings.q ?? ''); setAttachmentFilter(settings.attachmentState === 'UNATTACHED' ? 'false' : settings.attachmentState ?? (settings.attached == null ? '' : String(settings.attached))); const next: DeviceReferenceFilters = { type: settings.type ?? '', verificationFrom: settings.verificationFrom ?? '', verificationTo: settings.verificationTo ?? '', verificationState: settings.verificationState ?? '' }; setReferences(next); setDraftReferences(next)
-      }} />
       <section className="panel registry-panel">
         <div className="registry-toolbar">
           <form className="registry-search" onSubmit={search}>
-            <label><span className="sr-only">Поиск прибора</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Название, серийный номер или ID…" /></label>
-            <button className="secondary">Найти</button>
+            <label><span className="sr-only">Поиск прибора</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Название или номер" /></label>
+            <button className="primary" type="submit">Найти</button>
           </form>
           <label className="compact-label">Размещение<select value={attachmentFilter} onChange={(event) => { detail.close(); setAttachmentFilter(event.target.value) }}><option value="">Все</option><option value="true">Привязан</option><option value="false">Не привязан</option><option value="SINGLE">Одна привязка</option><option value="MULTIPLE">Конфликт размещения</option></select></label>
           <label className="compact-label">Порядок названий<select value={direction} onChange={event => { detail.close(); setDirection(event.target.value as 'asc' | 'desc') }}><option value="asc">По возрастанию</option><option value="desc">По убыванию</option></select></label>
-          <button className="secondary" type="button" disabled={exportBusy} onClick={exportDevices}>{exportBusy ? 'Подготовка XLSX…' : 'Скачать XLSX'}</button>
-          {selection.items.size > 0 && <button className="secondary" type="button" disabled={exportBusy} onClick={exportSelectedDevices}>Скачать выбранные XLSX ({selection.items.size})</button>}
-          <button className="secondary" type="button" disabled={exportBusy} onClick={() => queueDevices(false)}>Фоновый XLSX</button>
-          {selection.items.size > 0 && <button className="secondary" type="button" disabled={exportBusy} onClick={() => queueDevices(true)}>Выбранные в очередь XLSX ({selection.items.size})</button>}
           <span className="registry-count">Приборов: {data?.totalEstimate ?? '—'}</span>
         </div>
+        <details className="registry-export" open={!narrow || undefined}>
+          <summary>Экспорт XLSX</summary>
+          <div className="registry-export-actions">
+            <button className="secondary" type="button" disabled={exportBusy} onClick={exportDevices}>{exportBusy ? 'Подготовка XLSX…' : 'Скачать XLSX'}</button>
+            {selection.items.size > 0 && <button className="secondary" type="button" disabled={exportBusy} onClick={exportSelectedDevices}>Скачать выбранные XLSX ({selection.items.size})</button>}
+            <button className="secondary" type="button" disabled={exportBusy} onClick={() => queueDevices(false)}>Фоновый XLSX</button>
+            {selection.items.size > 0 && <button className="secondary" type="button" disabled={exportBusy} onClick={() => queueDevices(true)}>Выбранные в очередь XLSX ({selection.items.size})</button>}
+          </div>
+        </details>
         {exportError && <p role="alert">{exportError}</p>}
         {queuedJob && <p role="status">Экспорт поставлен в очередь · {queuedJob.progressTotal} приборов. Результат — в «Фоновых заданиях», тип «Реестр приборов». Снимок сохранён; дальнейшие обновления реестра не изменят файл.</p>}
-        <DeviceFilters value={draftReferences} onChange={setDraftReferences} onApply={() => { detail.close(); setReferences({ ...draftReferences, type: draftReferences.type.trim() }) }} onReset={() => { detail.close(); selection.clear(); page.reset(); setQuery(''); setSubmittedQuery(''); setAttachmentFilter(''); setReferences(emptyDeviceFilters); setDraftReferences(emptyDeviceFilters) }} />
-        <InventoryLayoutControls resource="DEVICES" value={layout} onChange={setLayout} />
+        <details className="registry-tools" open={!narrow || undefined}>
+          <summary>Настройки реестра</summary>
+          <div className="registry-options">
+            <details className="registry-disclosure">
+              <summary>Личные представления</summary>
+              <SavedViews canApplyDefault={() => !interacted.current} resourceType="DEVICES" configuration={{ ...layout, ...(direction === 'desc' ? { direction } : {}), q: submittedQuery, ...activeReferenceFilters(references), ...attachmentSettings(attachmentFilter) }} onApply={settings => {
+              setLayout(layoutFromSettings(settings)); setDirection(settings.direction ?? 'asc'); detail.close(); selection.clear(); page.reset(); setQuery(settings.q ?? ''); setSubmittedQuery(settings.q ?? ''); setAttachmentFilter(settings.attachmentState === 'UNATTACHED' ? 'false' : settings.attachmentState ?? (settings.attached == null ? '' : String(settings.attached))); const next: DeviceReferenceFilters = { type: settings.type ?? '', verificationFrom: settings.verificationFrom ?? '', verificationTo: settings.verificationTo ?? '', verificationState: settings.verificationState ?? '' }; setReferences(next); setDraftReferences(next)
+              }} />
+            </details>
+          <details className="registry-disclosure"><summary>Дополнительные фильтры</summary><DeviceFilters value={draftReferences} onChange={setDraftReferences} onApply={() => { detail.close(); setReferences({ ...draftReferences, type: draftReferences.type.trim() }) }} onReset={() => { detail.close(); selection.clear(); page.reset(); setQuery(''); setSubmittedQuery(''); setAttachmentFilter(''); setReferences(emptyDeviceFilters); setDraftReferences(emptyDeviceFilters) }} /></details>
+          <InventoryLayoutControls resource="DEVICES" value={layout} onChange={setLayout} />
+          </div>
+        </details>
+        {narrow && <div className="registry-mode"><button className="secondary registry-view-toggle" type="button" aria-pressed={showFullTable}
+          onClick={() => setShowFullTable(value => !value)}>Полная таблица</button></div>}
         <SelectionReview selection={selection} visibleIds={data?.items.map(item => item.id) ?? []} onOpen={openDetail} />
-        <RegistryTable ref={table} label="Реестр приборов" className="device-table" density={layout.density} style={{ width: tableWidth('DEVICES', layout) }} onOpen={openDetail} onToggle={id => { const item = data?.items.find(item => item.id === id); if (item) selection.toggle(deviceChoice(item)) }}><InventoryColumnWidths resource="DEVICES" layout={layout} /><thead><tr><th className="selection-column"><PageSelection selection={selection} records={data?.items.map(deviceChoice) ?? []} loading={loading} /></th><th className="identity-column">Прибор</th>{columns.map(([id, label]) => <th key={id}>{label}</th>)}</tr></thead><tbody>
+        {narrow && !showFullTable ? <MobileRegistry label="Реестр приборов" loading={loading} selection={selection} onOpen={openDetail} error={page.error} onRetry={page.retry}
+          openLabel="Открыть карточку прибора:" empty={<EmptyTable text="Приборы не найдены." />}
+          records={data?.items.map(device => ({
+            record: deviceChoice(device),
+            title: device.name,
+            detail: <>
+              <span>№ {device.serial ?? 'не указан'}</span>
+              {device.attachmentCount > 1 ? <span className="review-badge ambiguous">Конфликт размещения · {device.attachmentCount} привязки</span>
+                : <span>{device.primaryAddress ? trimCity(device.primaryAddress) : 'Не привязан'}</span>}
+            </>,
+            rollup: <IssueRollupBadge rollup={issueRollups.items?.get(device.id)} loading={issueRollups.loading}
+              onOpen={onOpenIssues ? () => onOpenIssues(device.id) : undefined} />,
+          })) ?? []} />
+          : <RegistryTable ref={table} label="Реестр приборов" className="device-table" density={layout.density} style={{ width: tableWidth('DEVICES', layout) }} onOpen={openDetail} onToggle={id => { const item = data?.items.find(item => item.id === id); if (item) selection.toggle(deviceChoice(item)) }}><InventoryColumnWidths resource="DEVICES" layout={layout} /><thead><tr><th className="selection-column"><PageSelection selection={selection} records={data?.items.map(deviceChoice) ?? []} loading={loading} /></th><th className="identity-column">Прибор</th>{columns.map(([id, label]) => <th key={id}>{label}</th>)}</tr></thead><tbody>
           {loading && <LoadingRows columns={2 + columns.length} />}
           {!loading && data?.items.length === 0 && <tr><td colSpan={2 + columns.length}><EmptyTable text="Приборы не найдены." /></td></tr>}
           {!loading && data?.items.map((device) => <tr key={device.id} data-record-id={device.id} onClick={() => openDetail(device.id)} data-selected={selection.items.has(device.id)}><td data-column="selection" className="selection-column"><RecordSelection selection={selection} record={deviceChoice(device)} /></td><td data-column="identity" className="identity-column"><button className="registry-open" onClick={(event) => { event.stopPropagation(); openDetail(device.id) }} aria-label={`Открыть карточку прибора: ${device.name}`}>{device.name}</button><small>Equip {device.vzljotDeviceId}</small><IssueRollupBadge rollup={issueRollups.items?.get(device.id)} loading={issueRollups.loading} onOpen={onOpenIssues ? () => onOpenIssues(device.id) : undefined} /></td>{columns.map(([id]) => <Fragment key={id}>{{serial: (<td data-column="serial">{device.serial ?? '—'}</td>),type: (<td data-column="type"><strong>{device.type ?? '—'}</strong><small>{device.modification}</small></td>),address: (<td data-column="address">{device.attachmentCount > 1 ? <span className="review-badge ambiguous">Конфликт размещения · {device.attachmentCount} привязки</span> : device.primaryAddress ? trimCity(device.primaryAddress) : <span className="muted">Не привязан</span>}</td>),verification: (<td data-column="verification">{formatDate(device.nextVerificationDate)}</td>),attachmentCount: (<td data-column="attachmentCount"><span className={`number-chip ${device.attachmentCount > 1 ? 'warning' : ''}`}>{device.attachmentCount}</span></td>)}[id]}</Fragment>)}</tr>)}
-        </tbody></RegistryTable>
+        </tbody></RegistryTable>}
         <IssueRollupStatus view={issueRollups} />
-        <InventoryNavigation {...page} hasNext={!!data?.nextCursor} next={() => { detail.close(); page.next() }} previous={() => { detail.close(); page.previous() }} />
+        <InventoryNavigation {...page} error={narrow && !showFullTable ? undefined : page.error} hasNext={!!data?.nextCursor} next={() => { detail.close(); page.next() }} previous={() => { detail.close(); page.previous() }} />
       </section>
       {selected && !readingDevice && <DeviceInspector canReassign={session.permissions.includes('device.reassign')} value={selected} onOpenIssues={onOpenIssues ? () => onOpenIssues(selected.id) : undefined} onClose={closeDetail} onReadings={() => { detail.close(); setReadingDevice(selected) }} />}
     </div>
@@ -229,8 +314,15 @@ export function DeviceRegistry({ session, initialDetailId, onOpenIssues }: { ses
   )
 }
 
-function SourceWarning({ message }: { message: string }) {
-  return <div className="banner warning-banner compact" role="status"><span className="banner-icon">!</span><div><strong>Сохранённый снимок</strong><p>{message}</p></div></div>
+function SourceWarnings({ warnings }: { warnings?: UutePage['warnings'] }) {
+  if (!warnings?.length) return null
+  return <div className="banner warning-banner registry-source" role="status">
+    <span className="banner-icon" aria-hidden="true">!</span>
+    <div>
+      <strong>Сохранённый снимок</strong>
+      {warnings.map(warning => <p key={warning.code}>{warning.message}</p>)}
+    </div>
+  </div>
 }
 
 function ReviewBadge({ value }: { value: string }) {
@@ -257,12 +349,12 @@ function DeviceInspector({ value, onClose, onReadings, onOpenIssues, canReassign
 }) {
   const [reassignmentOpen, setReassignmentOpen] = useState(false)
   return <InventoryInspector label="Карточка прибора" onClose={onClose}><div className="inspector-header"><div><p className="eyebrow dark">КАРТОЧКА ПРИБОРА</p><h2>{value.name}</h2><small>Equip {value.vzljotDeviceId}</small></div><button data-inspector-close className="close-button" onClick={onClose} aria-label="Закрыть">×</button></div><div className="inspector-body">
-    <RelatedIssues entityType="DEVICE" id={value.id} onOpen={onOpenIssues} />
-    <DeviceHistory key={value.id} deviceId={value.id} />
-    <button className="secondary readings-open" onClick={onReadings}>Показания · график и таблица →</button>
+    <button className="primary readings-open" onClick={onReadings}>Показания · график и таблица →</button>
     {value.currentAttachments.length > 1 && <div className="multi-warning"><strong>Несколько текущих привязок</strong><p>Обнаружены лишние привязки: у прибора должно быть одно текущее размещение. Требуется выбрать правильное размещение и проверить безопасное удаление прежних связей. Автоматическое исправление не выполняется.</p></div>}
     <section><h3>Паспортные данные</h3><dl><div><dt>Серийный номер</dt><dd>{value.serial ?? '—'}</dd></div><div><dt>Тип</dt><dd>{value.type ?? '—'} {value.vzljotTypeId ? `· ${value.vzljotTypeId}` : ''}</dd></div><div><dt>Модификация</dt><dd>{value.modification ?? '—'}</dd></div><div><dt>Следующая поверка</dt><dd>{formatDate(value.nextVerificationDate)}</dd></div></dl></section>
     <section><h3>Текущие привязки · {value.currentAttachments.length}</h3>{value.currentAttachments.length === 0 && <p className="muted">Прибор не привязан.</p>}{value.currentAttachments.map((location) => <div className="location-card" key={location.nodeEquipId}><strong>{location.addressPath ? trimCity(location.addressPath) : 'Адрес не указан'}</strong><span>{location.nodeName} · Node {location.vzljotNodeId}</span><small>NodeEquip {location.vzljotNodeEquipId}</small></div>)}</section>
+    <RelatedIssues entityType="DEVICE" id={value.id} onOpen={onOpenIssues} />
+    <DeviceHistory key={value.id} deviceId={value.id} />
     {canReassign && value.active && <details onToggle={event => setReassignmentOpen(event.currentTarget.open)}>
       <summary>Предпросмотр переназначения</summary>
       {reassignmentOpen && <Suspense fallback={<p>Загружаем предпросмотр…</p>}>

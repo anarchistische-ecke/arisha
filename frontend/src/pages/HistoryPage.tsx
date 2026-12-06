@@ -58,13 +58,18 @@ export function HistoryPage() {
       <p className="muted">Доступны сохранённые наблюдения источника и события импорта УУТЭ. Представления и экспорты видны только их владельцу. Время указано по Москве.</p>
       <form className="history-filters" onSubmit={apply}>
         {select('entityType', 'Объект', entityLabels)}
-        {select('source', 'Источник', { VZLJOT_EXTERNAL: 'Vzljot · наблюдение', APPLICATION: 'Приложение' })}
-        {select('eventType', 'Событие', eventLabels)}
-        {select('actor', 'Автор', { ME: 'Я', UNKNOWN: 'Неизвестен' })}
-        {select('precision', 'Точность времени', { EXACT: 'Точное время операции', OBSERVATION_ONLY: 'Момент обнаружения' })}
         {select('changedField', 'Изменённое поле', Object.fromEntries(Object.entries(fieldLabels).filter(([key]) => !['rows', 'sha256', 'format', 'reason', 'commandId', 'artifactId', 'snapshotSha256', 'importId'].includes(key))))}
-        <label>От · МСК<input type="datetime-local" value={draft.from} onChange={event => setDraft({ ...draft, from: event.target.value })} /></label>
-        <label>До · МСК, не включая<input type="datetime-local" value={draft.to} onChange={event => setDraft({ ...draft, to: event.target.value })} /></label>
+        <details className="history-extra-filters">
+          <summary>Дополнительные фильтры</summary>
+          <div className="history-extra-fields">
+            {select('source', 'Источник', { VZLJOT_EXTERNAL: 'Vzljot · наблюдение', APPLICATION: 'Приложение' })}
+            {select('eventType', 'Событие', eventLabels)}
+            {select('actor', 'Автор', { ME: 'Я', UNKNOWN: 'Неизвестен' })}
+            {select('precision', 'Точность времени', { EXACT: 'Точное время операции', OBSERVATION_ONLY: 'Момент обнаружения' })}
+            <label>От · МСК<input type="datetime-local" value={draft.from} onChange={event => setDraft({ ...draft, from: event.target.value })} /></label>
+            <label>До · МСК, не включая<input type="datetime-local" value={draft.to} onChange={event => setDraft({ ...draft, to: event.target.value })} /></label>
+          </div>
+        </details>
         <div className="history-actions"><button className="primary" type="submit">Применить</button><button className="secondary" type="button" onClick={() => { setDraft(empty); setFilters(empty); setProblem(''); history.reset() }}>Сбросить</button></div>
       </form>
       {problem && <p role="alert">{problem}</p>}
