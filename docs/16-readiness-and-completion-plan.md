@@ -13,7 +13,7 @@ summary does not substitute for owner or technical approval.
 | **What did V39 add?** | Sheet review and intake, reporting workflows, and guarded device-change workflows. External integrations and source-writing workflows have their own activation checks. Keep using the established workbook, reporting and Vzljot desktop workflows outside the accepted scope. |
 | **How was the release verified?** | Schema 39, database role boundaries, LAN and public HTTPS, and all 11 release assets passed. Inventory resumed at owner epoch 33. The previous image, `d8f959e`, is the tested fallback. See the [inventory rollout](../deploy/homeserver.md#6-december-2026--inventory-write-reduction-live). |
 | **What does automatic inventory refresh do?** | Arisha checks Vzljot about once a minute. An unchanged check updates freshness and skips inventory row rewrites. Two live checks each skipped all 10,694 row updates measured on the previous build. Staff can use the last successful snapshot during a pause or outage. |
-| **What remains for full departmental handover?** | Staff acceptance testing and browser trust on the replacement host, a real alert receipt and recovery, a trial in an approved Google workbook copy, and two reviewed reporting cycles before retiring the legacy generator. See the [handover exit criteria](07-delivery-and-verification.md#7-phase-5--production-handover). |
+| **What remains for full departmental handover?** | Staff acceptance testing, designating a replacement host and verifying recovery and browser trust there, a real alert receipt and recovery, a trial in an approved Google workbook copy, and two reviewed reporting cycles before retiring the legacy generator. See the [handover exit criteria](07-delivery-and-verification.md#7-phase-5--production-handover). |
 
 The [V39 release evidence](#final-v39-owner-handoff) and
 [staff and support guide](18-staff-and-support-guide.md) have the details needed
@@ -23,7 +23,7 @@ history.
 The [deployment record](../deploy/homeserver.md#4-december-2026--v39-live)
 covers the first cutover, V20 service recovery, and successful V39 retry. The
 [standalone recovery exercise](../deploy/homeserver.md#5-december-2026--standalone-v39-recovery-and-credential-rotation)
-restored the previous V39 image in 10 minutes 8 seconds.
+restored the previous V39 image in 10 minutes 8 seconds. The [recovery exercise for the live image](../deploy/homeserver.md#6-december-2026--inventory-write-reduction-live) restored a fresh backup in 9 minutes 34 seconds.
 The [first hosted verification](https://github.com/anarchistische-ecke/arisha/actions/runs/47535952540)
 passed with 542 backend tests and zero skips. GitHub requires its **verify**
 check on **main**, including for administrators.

@@ -2471,5 +2471,15 @@ The release passed candidate restart, fallback and return using encrypted
 recovery point `20261205T234417.106828Z.tar.gz.age`. A separate exact
 recovery passed with `20261206T001448.027959Z.tar.gz.age`, which is the
 latest verified backup at handoff. The 03:30 scheduled capture encountered
-the release lock. Recovery from the first scheduled backup of `0e513d2`
-remains open.
+the release lock. The first scheduled backup of `0e513d2` remains a check of normal backup
+operation.
+
+The 14:44 Moscow on-demand backup `20261206T114406.921902Z.tar.gz.age`
+captured the running `0e513d2` image. Its standalone recovery bundle
+passed isolated restore on Linux in 573.54 seconds. Trusted HTTPS,
+schema 39, database role boundaries, three retained artifacts and two
+generated inventory workbooks passed. The exercise removed its temporary
+resources. Production containers kept their identities and start times
+throughout the restore. The Linux receipt is
+`artifacts/releases/arisha-0e513d2-recovery-bundle-exercise/verification-receipt.json`.
+Arisha currently has no replacement host for a separate recovery exercise.
