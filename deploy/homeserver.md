@@ -2452,3 +2452,24 @@ seconds after success. The Linux verification receipt is
 `artifacts/releases/arisha-d8f959e-live-20261205/final-verification.json`.
 Recovery starting from the first scheduled backup of the new image remains
 an open verification step.
+
+## 6 December 2026 — Inventory write reduction live
+
+The guarded rollout verified `0e513d2` on schema 39 at 03:45 Moscow.
+Database role checks, trusted LAN HTTPS, public readiness and all 11 public
+assets passed. `d8f959e` remains the tested fallback. The Linux receipt is
+`artifacts/releases/arisha-0e513d2-live/final-verification.json`.
+
+Inventory resumed at 03:47 Moscow at FULL owner epoch 33. One unchanged
+refresh on the previous image updated 10,694 reference rows and generated
+8,944,949 bytes of PostgreSQL write-ahead log (WAL). On the new image,
+generations 40697 and 40698 each updated zero reference rows. Their observed
+WAL deltas were 572,687 and 44,052 bytes across the database. The two
+publications were about 61 seconds apart.
+
+The release passed candidate restart, fallback and return using encrypted
+recovery point `20261205T234417.106828Z.tar.gz.age`. A separate exact
+recovery passed with `20261206T001448.027959Z.tar.gz.age`, which is the
+latest verified backup at handoff. The 03:30 scheduled capture encountered
+the release lock. Recovery from the first scheduled backup of `0e513d2`
+remains open.
