@@ -9,10 +9,10 @@ summary does not substitute for owner or technical approval.
 
 | Question | Answer |
 | --- | --- |
-| **What can staff use today?** | Arisha V39 follow-up `d8f959e` is live. Staff can search inventory, view addresses and devices, export Excel files, update approved operational profiles, and manage issues. Automatic inventory refresh is active. Reading views cover the current pilot. |
+| **What can staff use today?** | Arisha V39 follow-up `0e513d2` is live. Staff can search inventory, view addresses and devices, export Excel files, update approved operational profiles, and manage issues. Automatic inventory refresh is active. Reading views cover the current pilot. |
 | **What did V39 add?** | Sheet review and intake, reporting workflows, and guarded device-change workflows. External integrations and source-writing workflows have their own activation checks. Keep using the established workbook, reporting and Vzljot desktop workflows outside the accepted scope. |
-| **How was the release verified?** | Schema 39, database role boundaries, LAN and public HTTPS, and all 11 release assets passed. Automatic inventory refresh published under the new owner epoch. The prior V39 image is the tested fallback. See the [follow-up rollout](../deploy/homeserver.md#6-december-2026--v39-follow-up-live). |
-| **What does automatic inventory refresh do?** | Arisha reads address, device, and attachment records from Vzljot about once a minute. Staff can keep using the last successful snapshot during a pause or source outage. The refresh uses read-only Vzljot access. |
+| **How was the release verified?** | Schema 39, database role boundaries, LAN and public HTTPS, and all 11 release assets passed. Inventory resumed at owner epoch 33. The previous image, `d8f959e`, is the tested fallback. See the [inventory rollout](../deploy/homeserver.md#6-december-2026--inventory-write-reduction-live). |
+| **What does automatic inventory refresh do?** | Arisha checks Vzljot about once a minute. An unchanged check updates freshness and skips inventory row rewrites. Two live checks each skipped all 10,694 row updates measured on the previous build. Staff can use the last successful snapshot during a pause or outage. |
 | **What remains for full departmental handover?** | Staff acceptance testing and browser trust on the replacement host, a real alert receipt and recovery, a trial in an approved Google workbook copy, and two reviewed reporting cycles before retiring the legacy generator. See the [handover exit criteria](07-delivery-and-verification.md#7-phase-5--production-handover). |
 
 The [V39 release evidence](#final-v39-owner-handoff) and
