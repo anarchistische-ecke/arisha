@@ -2483,3 +2483,22 @@ resources. Production containers kept their identities and start times
 throughout the restore. The Linux receipt is
 `artifacts/releases/arisha-0e513d2-recovery-bundle-exercise/verification-receipt.json`.
 Arisha currently has no replacement host for a separate recovery exercise.
+
+
+### Representative load on the live image
+
+The isolated 25-account test of `0e513d2` met all 20 interactive latency
+targets on the first run. One inventory export exceeded its 60-second
+generation deadline, so the overall run failed. The same workload passed
+on fallback image `d8f959e`.
+
+The repeat of `0e513d2` passed all 20 latency targets, verified 25 inventory
+and 25 reading workbooks, and reconciled 1,000 issue commands and 250
+replayed creates. Exports overlapped the staff workload and the application
+stayed within its ten PostgreSQL runtime connections. The live containers
+kept their identities and start times through each exercise. The first
+timeout remains recorded alongside the repeat result.
+
+The Linux records are
+`artifacts/releases/arisha-0e513d2-representative-load-control/exercise.log` and
+`artifacts/releases/arisha-0e513d2-representative-repeat-20261206/representative-load.json`.
