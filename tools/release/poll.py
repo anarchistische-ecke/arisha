@@ -92,6 +92,14 @@ def descendant(mirror, before, after):
     return result.returncode == 0
 
 
+def require_release_scope(mirror, deployed, candidate):
+    changed = subprocess.check_output(['git', '--git-dir', mirror, 'diff', '--name-only', '--no-renames',
+                                       '-z', deployed, candidate, '--'])
+    paths = [os.fsdecode(path) for path in changed.split(b'\0') if path]
+    host.require(not host.non_frontend_paths(paths),
+                 'Production has outstanding changes outside the frontend. Use the reviewed release procedure.')
+
+
 def extract(source, archive):
     with tarfile.open(fileobj=archive, mode='r:') as bundle:
         members = bundle.getmembers()
@@ -182,6 +190,7 @@ def release_once(repository, dry_run):
             # Never restart a failed or interrupted attempt from the beginning.
             # A successful apply can be reconciled by the explicit host resume operation.
             return
+        require_release_scope(mirror, deployed, commit)
         print(f'Found verified frontend release {commit} for attempt {attempt}', flush=True)
         if dry_run:
             return

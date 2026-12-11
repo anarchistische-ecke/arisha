@@ -99,11 +99,13 @@ def release_id(path):
     return read(path / 'release.json')['image_id']
 
 
-def frontend_changes(old, new):
+def non_frontend_paths(paths):
     allowed = ('frontend/', 'docs/', 'tools/release/')
-    return {name for name in old.keys() | new.keys()
-            if old.get(name) != new.get(name) and not name.startswith(allowed)
-            and name != '.github/workflows/verify.yml'}
+    return {name for name in paths if not name.startswith(allowed) and name != '.github/workflows/verify.yml'}
+
+
+def frontend_changes(old, new):
+    return non_frontend_paths(name for name in old.keys() | new.keys() if old.get(name) != new.get(name))
 
 
 def baseline():
