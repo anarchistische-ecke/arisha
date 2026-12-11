@@ -31,6 +31,19 @@ jobs:
           python-version: '3.12'
       - name: Frontend release regression tests
         run: python3 -m unittest discover -s tools/release
+      - name: Pull the pinned inventory test image
+        run: |
+          image=$(PYTHONPATH=tools/operations python3 -c 'from inventory_health_drill import POSTGRES_IMAGE; print(POSTGRES_IMAGE)')
+          for attempt in 1 2 3; do
+            if timeout 90s docker pull "$image"; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              sleep 5
+            fi
+          done
+          echo "Failed to pull image: $image" >&2
+          exit 1
       - name: Full verification including database and browser regressions
         run: python3 tools/verification/verify.py
       - name: Retain verification diagnostics
