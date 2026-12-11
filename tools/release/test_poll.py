@@ -61,11 +61,16 @@ class CandidatesTest(unittest.TestCase):
                               {"name": f"frontend-{SHA}-9-1.tar", "state": "uploaded"}]}
         runs = [good, _run(id=8, conclusion="failure"),
                 _run(id=10, event="pull_request")]
-        with mock.patch.object(poll, "github", side_effect=[release,
-                                                            {"workflow_runs": runs}]) as gh:
+        job = {"name": "Queue frontend production release", "head_sha": SHA, "conclusion": "success",
+               "steps": [{"name": "Publish verified source", "conclusion": "success"}]}
+        with mock.patch.object(poll, "github", side_effect=[release, {"workflow_runs": runs}, {"jobs": [job]}]) as gh:
             got = poll.candidates(REPO, "f" * 40)
         self.assertEqual([(commit, asset["name"]) for commit, asset in got], [(SHA, name)])
-        self.assertEqual(gh.call_count, 2)
+        self.assertTrue(gh.call_args.args[0].endswith("/actions/runs/9/attempts/2/jobs?per_page=100"))
+
+        job["steps"][0]["conclusion"] = "skipped"
+        with mock.patch.object(poll, "github", side_effect=[release, {"workflow_runs": runs}, {"jobs": [job]}]):
+            self.assertEqual(poll.candidates(REPO, "f" * 40), [])
 
 
 class ExtractTest(unittest.TestCase):

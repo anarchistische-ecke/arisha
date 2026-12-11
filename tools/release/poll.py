@@ -45,8 +45,23 @@ def candidates(repository, deployed):
         return []
     assets = {asset['name']: asset for asset in release['assets'] if asset['state'] == 'uploaded'}
     workflow = github(f'{api}/actions/workflows/verify.yml/runs?branch=main&event=push&status=success&per_page=30')
-    return [(run['head_sha'], assets[name]) for run in workflow['workflow_runs']
-            if eligible_run(run, repository, deployed) and (name := asset_name(run)) in assets]
+    options = []
+    for run in workflow['workflow_runs']:
+        if not eligible_run(run, repository, deployed):
+            continue
+        asset = assets.get(asset_name(run))
+        if asset and published(api, run):
+            options.append((run['head_sha'], asset))
+    return options
+
+
+def published(api, run):
+    jobs = github(f"{api}/actions/runs/{run['id']}/attempts/{run['run_attempt']}/jobs?per_page=100")['jobs']
+    return any(job['name'] == 'Queue frontend production release' and job['head_sha'] == run['head_sha']
+               and job['conclusion'] == 'success' and any(
+                   step['name'] == 'Publish verified source' and step['conclusion'] == 'success'
+                   for step in job['steps'])
+               for job in jobs)
 
 
 def eligible_run(run, repository, deployed):
