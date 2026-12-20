@@ -135,3 +135,11 @@ and publication errors receive no retry. Interrupts stop the wait.
 After a reviewed rollout, compare one week of sanitized scheduler reasons,
 pilot and FULL freshness and failed attempts with the pre-release observations.
 Verify a fresh generation on both lanes before handover.
+
+The FULL inventory timer logged eight read-slot refusals in the same window.
+It uses the same bounded admission wait within its existing capture deadline.
+Each retry uses the same reviewed projection. Manual inventory, fixtures,
+connectivity probes and reporting keep their existing admission behavior.
+`InventoryProductionRefresh.java` and `VzljotSqlAdmission.java` are protected.
+The rollout operator must obtain a decision on the exact source changes and
+compatibility evidence before preparing the production image permit.

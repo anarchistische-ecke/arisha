@@ -2520,3 +2520,13 @@ matched. The private monitor reported DISK_80_PERCENT. The queue check found
 no pending release. Main at `06c4c63` changed CI and release tools only.
 [Full verification](https://github.com/anarchistische-ecke/arisha/actions/runs/48879717752)
 covered 545 backend tests with zero skips and 29 browser workflows.
+
+## 20 December 2026 — Archived image cache maintenance
+
+Two dry runs selected the same three unused Arisha images. The verified run
+at 12:40 UTC unloaded those images and reclaimed two exact private BuildKit
+layers. Available space increased by 376,123,392 bytes to 7,933,681,664 bytes.
+The application, database and proxy retained their container IDs and start
+times. All 11 public files matched the verified manifest before maintenance.
+No archive or volume was removed. The disk warning remains open.
+See the [maintenance procedure](../tools/release/README.md#reclaim-unused-arisha-cache).

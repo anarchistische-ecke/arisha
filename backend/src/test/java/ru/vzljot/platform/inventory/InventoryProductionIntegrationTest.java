@@ -110,6 +110,37 @@ class InventoryProductionIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM vz_node_equip_ref WHERE active",Long.class)).isEqualTo(2);
         assertThat(jdbc.queryForObject("SELECT next_verification_date IS NULL AND last_verification_date='2026-09-01' FROM vz_device_ref WHERE external_device_id=9401",Boolean.class)).isTrue();
     }
+    @Test void scheduledRefreshRetriesOnlyBusyAdmissionWithinOneAttempt() {
+        handoff();
+        when(source.capture(anyString()))
+            .thenThrow(new ApiException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "VZLJOT_READ_BUSY", "busy"))
+            .thenReturn(snapshot("SERIAL"));
+        try(var timer=new TimerFixture(refresh)) {
+            timer.tick();
+            verify(source,times(2)).capture(permit.review().projectionFingerprint());
+            timer.tick();
+            verify(source,times(2)).capture(anyString());
+        }
+        assertThat(jdbc.queryForObject("SELECT success_count FROM inventory_refresh_runtime",Long.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT failure_count FROM inventory_refresh_runtime",Long.class)).isEqualTo(0);
+    }
+    @Test void scheduledRefreshFailsImmediatelyOnNonBusyAdmissionError() {
+        handoff();
+        when(source.capture(anyString()))
+            .thenThrow(new ApiException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "INVENTORY_SCHEMA_CHANGED", "schema changed"));
+        fails("INVENTORY_SCHEMA_CHANGED",refresh::tick);
+        verify(source,times(1)).capture(anyString());
+        assertThat(jdbc.queryForObject("SELECT failure_count FROM inventory_refresh_runtime",Long.class)).isEqualTo(1);
+    }
+    @Test void manualRefreshDoesNotRetryBusyAdmission() {
+        handoff();
+        when(source.capture(anyString()))
+            .thenThrow(new ApiException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "VZLJOT_READ_BUSY", "busy"))
+            .thenReturn(snapshot("SERIAL"));
+        fails("VZLJOT_READ_BUSY",()->refresh.refresh(actor,INSTALLATION,1,proof("inventory.refresh"),"Manual refresh"));
+        verify(source,times(1)).capture(anyString());
+        assertThat(jdbc.queryForObject("SELECT failure_count FROM inventory_refresh_runtime",Long.class)).isEqualTo(1);
+    }
     @Test void timerDoesNotCaptureBeforeHandoffOrDuringPauseAndUsesDurableCadenceAfterResume() {
         try(var timer=new TimerFixture(refresh)) {
             timer.tick();verifyNoInteractions(source);

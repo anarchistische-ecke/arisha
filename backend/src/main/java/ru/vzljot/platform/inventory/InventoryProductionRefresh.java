@@ -1,6 +1,7 @@
 package ru.vzljot.platform.inventory;
 
 import java.util.UUID;
+import ru.vzljot.platform.integration.VzljotSqlAdmission;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.context.annotation.Profile;
@@ -37,6 +38,8 @@ class InventoryProductionRefresh {
         var review=permit.review();var installation=review.installation();
         var health=state.status(installation);
         if(!"FULL".equals(health.owner()) || "PAUSED".equals(health.state())) return Optional.empty();
-        return engine.refreshNative(installation,health.ownerEpoch(),true,()->source.capture(review.projectionFingerprint()));
+        return engine.refreshNative(installation,health.ownerEpoch(),true,
+                () -> VzljotSqlAdmission.capture(() -> source.capture(review.projectionFingerprint()),
+                        () -> InventorySnapshot.failure("INVENTORY_CAPTURE_INTERRUPTED")));
     }
 }
