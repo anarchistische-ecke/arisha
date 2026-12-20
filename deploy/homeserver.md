@@ -2502,3 +2502,21 @@ timeout remains recorded alongside the repeat result.
 The Linux records are
 `artifacts/releases/arisha-0e513d2-representative-load-control/exercise.log` and
 `artifacts/releases/arisha-0e513d2-representative-repeat-20261206/representative-load.json`.
+
+## 11 December 2026 — V39 workspace update
+
+The retained installation receipt for `b2aca89` records a verified rollout,
+11 public assets and ACTIVE FULL inventory at epoch 37, generation 42934.
+The application journal records unchanged schema 39, trusted LAN HTTPS and
+passing role checks. The recorded rollback release is `0e513d2`.
+The Linux evidence is in `artifacts/releases/arisha-b2aca89-live/final-verification.json`
+and `artifacts/releases/arisha-b2aca89-live-application/execution.json`.
+
+On 20 December the running image matched the release record and active
+inventory permit. Public HTTPS passed for the entrypoints, all 11 assets,
+readiness, anonymous session and fresh component status. The seven retained
+local backups included the 20 December scheduled capture. The current checksum
+matched. The private monitor reported DISK_80_PERCENT. The queue check found
+no pending release. Main at `06c4c63` changed CI and release tools only.
+[Full verification](https://github.com/anarchistische-ecke/arisha/actions/runs/48879717752)
+covered 545 backend tests with zero skips and 29 browser workflows.

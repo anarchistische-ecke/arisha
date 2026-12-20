@@ -121,3 +121,17 @@ It does not close actual Linux saved-image/driver/SQL Server recovery, measured
 host cadence, pending representative workbooks, release/recovery integration or
 external acceptance. Those and all other open ledger rows remain required; the
 full goal remains active and no production connection was attempted.
+
+## Scheduled read contention
+
+The 20 December 2026 review found 18 automatic refresh failures with
+`VZLJOT_READ_BUSY` in the previous week. This code means the local read slot
+was occupied before a SQL connection could open. The scheduled path now waits
+250 ms and retries admission up to 20 times inside the same capture worker
+and 60-second deadline. It records one attempt and at most one publication.
+Manual admission still fails immediately. SQL failures, invalid snapshots
+and publication errors receive no retry. Interrupts stop the wait.
+
+After a reviewed rollout, compare one week of sanitized scheduler reasons,
+pilot and FULL freshness and failed attempts with the pre-release observations.
+Verify a fresh generation on both lanes before handover.

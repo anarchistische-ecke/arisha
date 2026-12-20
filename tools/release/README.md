@@ -20,3 +20,38 @@ On the Linux host, place `host.py` and `poll.py` under `tools/release/` within t
 The production account credential is a mode-0600 JSON file at `~/.config/arisha/frontend-release-account.json`, with `username` and `password`. It stays on the production host.
 
 The deployment root's `artifacts/releases/one-button/current.json` records the current release directory (`candidate`), its preceding release (`rollback`), the compatibility proof (`compatibility`), the approval record (`upgrade`), and its immutable `permit`. Use paths relative to the deployment root. A successful automated release advances this record. After a manual release, update it from the new release's verified evidence. Check it with `python3 tools/release/host.py status`.
+
+## Check the live site before rollout
+
+Run `python3 tools/release/check_public.py https://HOST path/to/expected-static.json`
+from outside the production network. Use the retained manifest for the **running**
+release. This checks all named files and both entrypoints, anonymous session
+state, readiness and the age and components of the public status report.
+Review the private monitor separately. A green public page can coexist with a
+host disk warning.
+
+## Reclaim unused Arisha cache
+
+On the Linux deployment host, run `python3 tools/release/clean_cache.py` for
+a dry run. The production operator installs the same tested file alongside
+`host.py`. Schedule `python3 tools/release/clean_cache.py --apply` weekly under
+the deployment account, outside the backup window. Run from the project root
+with the local default Docker context. An overlapping release or backup skips
+the job with exit 75. The next scheduled run re-evaluates eligibility.
+
+Only singly tagged Arisha images with release metadata at least 14 days old,
+a matching saved archive, configuration and layers are eligible. Running and
+stopped containers, the current and rollback releases, all inventory permits,
+retained recovery bundles and encrypted backups protect their images. A missing
+or unverifiable backup stops cleanup. Unarchived images remain loaded.
+Only exact private JAR and ownership layers released by this run qualify for
+BuildKit deletion. Archives, volumes, recovery points and other projects stay
+in place. The job holds the release and backup locks and reads encrypted
+manifests in memory. It never restarts services.
+
+Inspect `artifacts/releases/one-button/cache-maintenance.json` and the cron log.
+On STOPPED inspect the pending ID and compare the saved archive and Docker
+state before retrying. A removed image can be loaded from its verified
+`image.tar` after checking the tag is free and the checksum matches
+`image_archive_sha256` in `release.json`. Remove only the cron line marked
+`arisha-cache-maintenance` to disable scheduled cleanup.

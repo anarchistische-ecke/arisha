@@ -13,13 +13,13 @@ import ru.vzljot.platform.common.ApiException;
 class PilotRefreshLoggingTest {
     @Test void exposesReasonWithoutSourceOrCredentialDetails(CapturedOutput output) {
         var service = mock(PilotService.class);
-        when(service.refresh()).thenThrow(new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "PILOT_UNITS_CHANGED", "private-source-password=SECRET"));
+        when(service.refreshScheduled()).thenThrow(new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "PILOT_UNITS_CHANGED", "private-source-password=SECRET"));
         new PilotRefreshScheduler(service).refresh();
         assertThat(output.getAll()).contains("reason=PILOT_UNITS_CHANGED").doesNotContain("SECRET");
     }
     @Test void exposesOnlySqlStateForPublicationFailure(CapturedOutput output) {
         var service = mock(PilotService.class);
-        when(service.refresh()).thenThrow(new org.springframework.dao.DataAccessResourceFailureException("private-source-password=SECRET", new java.sql.SQLException("SECRET", "42501")));
+        when(service.refreshScheduled()).thenThrow(new org.springframework.dao.DataAccessResourceFailureException("private-source-password=SECRET", new java.sql.SQLException("SECRET", "42501")));
         new PilotRefreshScheduler(service).refresh();
         assertThat(output.getAll()).contains("reason=SNAPSHOT_PUBLICATION_FAILED", "sqlState=42501").doesNotContain("SECRET");
     }

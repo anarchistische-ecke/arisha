@@ -23,6 +23,62 @@ class PilotServiceMetricsTest {
     @org.junit.jupiter.api.AfterEach void cleanup() { capture.close(); }
     private final PilotService service = new PilotService(properties, gateway, store, jdbc, metrics, Clock.fixed(NOW, ZoneOffset.UTC), capture);
 
+    @Test void scheduledRefreshRetriesOneBusyThenPublishesWithoutFailureMetrics() {
+        var snapshot = mock(PilotSnapshot.class);
+        when(gateway.capture(properties))
+                .thenThrow(new ApiException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "VZLJOT_READ_BUSY", "busy"))
+                .thenReturn(snapshot);
+        when(store.save(snapshot, properties)).thenReturn(new PilotSnapshotStore.Result("new", 1, 1, NOW));
+        new PilotRefreshScheduler(service).refresh();
+        verify(gateway, times(2)).capture(properties);
+        verify(store, times(1)).save(snapshot, properties);
+        verify(jdbc, times(1)).update(startsWith("INSERT INTO pilot_refresh_status"));
+        assertEquals(1.0, metrics.get("vzljot.pilot.refresh").tag("outcome", "success").counter().count());
+        assertNull(metrics.find("vzljot.pilot.refresh").tag("outcome", "failure").counter());
+    }
+
+    @Test void manualRefreshFailsImmediatelyOnBusyWithoutRetry() {
+        when(gateway.capture(properties))
+                .thenThrow(new ApiException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "VZLJOT_READ_BUSY", "busy"));
+        var ex = assertThrows(ApiException.class, () -> service.refresh());
+        assertEquals("VZLJOT_READ_BUSY", ex.code());
+        verify(gateway, times(1)).capture(properties);
+        verify(store, never()).save(any(), any());
+        verify(jdbc).update(startsWith("INSERT INTO pilot_refresh_status"));
+    }
+
+    @Test void scheduledRefreshExhaustsRetriesThenRecordsSingleFailure() {
+        when(gateway.capture(properties))
+                .thenThrow(new ApiException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "VZLJOT_READ_BUSY", "busy"));
+        assertEquals("VZLJOT_READ_BUSY", assertThrows(ApiException.class, service::refreshScheduled).code());
+        verify(gateway, times(21)).capture(properties);
+        verify(store, never()).save(any(), any());
+        verify(jdbc, times(1)).update(startsWith("UPDATE pilot_refresh_status"));
+        assertEquals(1.0, metrics.get("vzljot.pilot.refresh").tag("outcome", "failure").counter().count());
+        assertNull(metrics.find("vzljot.pilot.refresh").tag("outcome", "success").counter());
+    }
+
+    @Test void scheduledRefreshDoesNotRetryOtherSqlErrors() {
+        when(gateway.capture(properties))
+                .thenThrow(new ApiException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "VZLJOT_READ_FAILED", "failed"));
+        assertEquals("VZLJOT_READ_FAILED", assertThrows(ApiException.class, service::refreshScheduled).code());
+        verify(gateway, times(1)).capture(properties);
+        verify(store, never()).save(any(), any());
+        verify(jdbc).update(startsWith("INSERT INTO pilot_refresh_status"));
+    }
+
+    @Test void scheduledRefreshInterruptedDuringDelayStopsAfterFirstBusy() {
+        when(gateway.capture(properties)).thenAnswer(invocation -> {
+            Thread.currentThread().interrupt();
+            throw new ApiException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "VZLJOT_READ_BUSY", "busy");
+        });
+        var ex = assertThrows(ApiException.class, () -> service.refreshScheduled());
+        assertEquals("PILOT_CAPTURE_INTERRUPTED", ex.code());
+        verify(gateway, times(1)).capture(properties);
+        verify(store, never()).save(any(), any());
+        verify(jdbc).update(startsWith("INSERT INTO pilot_refresh_status"));
+    }
+
     @Test void failuresRetainSnapshotAgeAndSuccessfulPublicationResetsFailureStreak() {
         assertTrue(Double.isNaN(age()));
         var snapshot = mock(PilotSnapshot.class);

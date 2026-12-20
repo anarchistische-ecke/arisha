@@ -17,7 +17,7 @@ class PilotRefreshScheduler {
     @Scheduled(fixedDelayString = "${app.pilot.refresh-delay-ms:120000}", initialDelayString = "${app.pilot.refresh-initial-delay-ms:30000}")
     void refresh() {
         try {
-            pilot.refresh();
+            pilot.refreshScheduled();
         } catch (RuntimeException failure) {
             // PilotService retains the last good snapshot and publishes a sanitized failure status.
             var reason = failure instanceof ru.vzljot.platform.common.ApiException api ? api.code()
