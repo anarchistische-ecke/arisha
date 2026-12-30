@@ -21,7 +21,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
-import ru.vzljot.platform.IsolatedSchemaTest;
+import ru.vzljot.platform.ControlledClockSchemaTest;
 import ru.vzljot.platform.common.ApiException;
 import ru.vzljot.platform.identity.*;
 import tools.jackson.databind.*;
@@ -32,7 +32,7 @@ import tools.jackson.databind.*;
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @Transactional
 @WithMockUser(authorities={"inventory.read","issues.edit","issues.assign"})
-class IssueRollupIntegrationTest extends IsolatedSchemaTest {
+class IssueRollupIntegrationTest extends ControlledClockSchemaTest {
     static final String SCHEMA="issue_rollups_"+UUID.randomUUID().toString().replace("-","");
     static final Instant NOW=Instant.parse("2026-11-04T16:00:00Z");
     @Autowired JdbcTemplate jdbc;

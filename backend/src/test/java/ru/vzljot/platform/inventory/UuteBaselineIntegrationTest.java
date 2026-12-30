@@ -26,7 +26,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import ru.vzljot.platform.IsolatedSchemaTest;
+import ru.vzljot.platform.ControlledClockSchemaTest;
 import ru.vzljot.platform.common.ApiException;
 import ru.vzljot.platform.common.Sha256;
 import ru.vzljot.platform.identity.AuthenticatedUser;
@@ -38,7 +38,7 @@ import tools.jackson.databind.ObjectMapper;
 @EnabledIfEnvironmentVariable(named="TEST_POSTGRES_URL",matches=".+")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @WithMockUser(authorities="inventory.import")
-class UuteBaselineIntegrationTest extends IsolatedSchemaTest {
+class UuteBaselineIntegrationTest extends ControlledClockSchemaTest {
     static final String SCHEMA="baseline_"+UUID.randomUUID().toString().replace("-","");
     static final String SHA="b".repeat(64), PROOF="baseline-import-proof", KEY="baseline-fixture-request-01";
     @Autowired JdbcTemplate jdbc;

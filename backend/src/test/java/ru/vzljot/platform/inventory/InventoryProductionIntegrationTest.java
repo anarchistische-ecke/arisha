@@ -21,7 +21,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import ru.vzljot.platform.IsolatedSchemaTest;
+import ru.vzljot.platform.ControlledClockSchemaTest;
 import ru.vzljot.platform.common.ApiException;
 import ru.vzljot.platform.common.Sha256;
 import ru.vzljot.platform.identity.*;
@@ -41,7 +41,7 @@ import tools.jackson.databind.json.JsonMapper;
 @EnabledIfEnvironmentVariable(named="TEST_POSTGRES_URL",matches=".+")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @WithMockUser(authorities="integrations.manage")
-class InventoryProductionIntegrationTest extends IsolatedSchemaTest {
+class InventoryProductionIntegrationTest extends ControlledClockSchemaTest {
     static final UUID INSTALLATION=PilotSnapshotStore.INSTALLATION;
     static final String SCHEMA="native_inventory_test_"+UUID.randomUUID().toString().replace("-","");
     static final String PASSWORD="Native-fixture-password-2026";

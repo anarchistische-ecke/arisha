@@ -18,7 +18,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
-import ru.vzljot.platform.IsolatedSchemaTest;
+import ru.vzljot.platform.ControlledClockSchemaTest;
 import ru.vzljot.platform.common.ApiException;
 import ru.vzljot.platform.pilot.PilotSnapshotStore;
 
@@ -27,7 +27,7 @@ import ru.vzljot.platform.pilot.PilotSnapshotStore;
 @EnabledIfEnvironmentVariable(named="TEST_POSTGRES_URL",matches=".+")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @WithMockUser(authorities="integrations.manage")
-class InventorySnapshotIntegrationTest extends IsolatedSchemaTest {
+class InventorySnapshotIntegrationTest extends ControlledClockSchemaTest {
     static final String SCHEMA="snapshot_test_"+UUID.randomUUID().toString().replace("-","");
     @Autowired JdbcTemplate jdbc;
     @Autowired InventoryRefreshService service;
@@ -364,6 +364,12 @@ class InventorySnapshotIntegrationTest extends IsolatedSchemaTest {
         assertThat(generation()).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM vz_node_equip_ref WHERE installation_id=?",Integer.class,installation)).isEqualTo(1);
     }
+    @Test void automaticSchedulersStopBeforeManualTicks(
+            @Autowired List<org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler> schedulers) {
+        assertThat(schedulers).isNotEmpty().allSatisfy(scheduler ->
+            assertThat(scheduler.getScheduledThreadPoolExecutor().isTerminated()).isTrue());
+    }
+
     @Test void scheduledTicksRespectDurableCadenceAndRestartKeepsCountersAndDuration() {
         assertThat(service.runtimeFixture(installation)).isNull();
         assertThat(service.refreshDueFixture(installation,()->{now=now.plusSeconds(3);return source(1,"Original");})).isPresent();

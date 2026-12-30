@@ -29,7 +29,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.context.WebApplicationContext;
-import ru.vzljot.platform.IsolatedSchemaTest;
+import ru.vzljot.platform.ControlledClockSchemaTest;
 import ru.vzljot.platform.common.ApiException;
 import ru.vzljot.platform.identity.AuthenticatedUser;
 import ru.vzljot.platform.identity.RoleCode;
@@ -41,7 +41,7 @@ import tools.jackson.databind.ObjectMapper;
 @EnabledIfEnvironmentVariable(named="TEST_POSTGRES_URL",matches=".+")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @WithMockUser(authorities="integrations.manage")
-class OperationalMonitoringIntegrationTest extends IsolatedSchemaTest {
+class OperationalMonitoringIntegrationTest extends ControlledClockSchemaTest {
     static final String SCHEMA="operations_test_"+UUID.randomUUID().toString().replace("-","");
     static final UUID USER=UUID.randomUUID();
     @Autowired JdbcTemplate jdbc;@Autowired OperationalTelemetry telemetry;@Autowired OperationalController controller;

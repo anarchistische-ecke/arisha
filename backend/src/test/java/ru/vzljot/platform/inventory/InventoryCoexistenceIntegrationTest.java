@@ -20,7 +20,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
-import ru.vzljot.platform.IsolatedSchemaTest;
+import ru.vzljot.platform.ControlledClockSchemaTest;
 import ru.vzljot.platform.common.ApiException;
 import ru.vzljot.platform.pilot.*;
 import ru.vzljot.platform.readings.ReadingsService;
@@ -31,7 +31,7 @@ import ru.vzljot.platform.readings.ReadingsService;
 @EnabledIfEnvironmentVariable(named="TEST_POSTGRES_URL",matches=".+")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @WithMockUser(authorities={"integrations.manage","readings.read"})
-class InventoryCoexistenceIntegrationTest extends IsolatedSchemaTest {
+class InventoryCoexistenceIntegrationTest extends ControlledClockSchemaTest {
     static final UUID INSTALLATION=PilotSnapshotStore.INSTALLATION;
     static final String SCHEMA="coexistence_test_"+UUID.randomUUID().toString().replace("-","");
     static final Instant START=Instant.parse("2026-09-20T00:00:00Z");
