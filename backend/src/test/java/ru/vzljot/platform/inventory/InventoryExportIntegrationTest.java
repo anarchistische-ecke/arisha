@@ -27,6 +27,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.context.WebApplicationContext;
+import ru.vzljot.platform.IsolatedSchemaTest;
 import ru.vzljot.platform.common.ApiException;
 import ru.vzljot.platform.identity.AuthenticatedUser;
 import ru.vzljot.platform.identity.RoleCode;
@@ -39,7 +40,7 @@ import tools.jackson.databind.ObjectMapper;
 @EnabledIfEnvironmentVariable(named="TEST_POSTGRES_URL",matches=".+")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @WithMockUser(authorities={"inventory.read","reports.download"})
-class InventoryExportIntegrationTest {
+class InventoryExportIntegrationTest extends IsolatedSchemaTest {
     static final String SCHEMA="inventory_export_test_"+UUID.randomUUID().toString().replace("-","");
     static final Path DIRECTORY=Path.of("target",SCHEMA).toAbsolutePath();
     static final UUID USER=UUID.randomUUID(),OTHER=UUID.randomUUID(),ADMIN=UUID.randomUUID();
@@ -68,6 +69,7 @@ class InventoryExportIntegrationTest {
         jdbc.update("UPDATE vz_device_ref SET active=true,name='Тепловычислитель СПТ943',normalized_name='ТЕПЛОВЫЧИСЛИТЕЛЬ СПТ943' WHERE id=?",DEVICE);
     }
     @AfterAll void cleanup()throws Exception{
+        stopSchedulers();
         jdbc.execute("DROP SCHEMA "+SCHEMA+" CASCADE");
         if(Files.exists(DIRECTORY))try(var paths=Files.walk(DIRECTORY)){for(var path:paths.sorted(Comparator.reverseOrder()).toList())Files.delete(path);}
     }

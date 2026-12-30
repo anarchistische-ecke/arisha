@@ -2528,5 +2528,132 @@ at 12:40 UTC unloaded those images and reclaimed two exact private BuildKit
 layers. Available space increased by 376,123,392 bytes to 7,933,681,664 bytes.
 The application, database and proxy retained their container IDs and start
 times. All 11 public files matched the verified manifest before maintenance.
-No archive or volume was removed. The disk warning remains open.
+This pass removed no archive or volume. The disk warning persisted until the expansion below.
 See the [maintenance procedure](../tools/release/README.md#reclaim-unused-arisha-cache).
+
+## 20 December 2026 — V39 scheduled refresh rollout
+
+Arisha switched to `0a79f86` at 16:34 UTC. The recorded fallback is `b2aca89`.
+The approved change lets scheduled pilot and FULL reads wait up to five
+seconds for a busy local slot within their existing deadlines. The release
+preserved schema 39, database roles and the approved source scope. FULL
+publication resumed at epoch 41, generation 55464. LAN and public HTTPS
+passed for all 11 release files. The Linux operator receipt is
+`artifacts/releases/arisha-0a79f86-operator/receipt.json`.
+[Main verification](https://github.com/anarchistische-ecke/arisha/actions/runs/50667310338)
+passed for the same revision.
+
+A 24 GiB root volume expansion cleared the disk warning. Expiring 26
+reviewed image archives subsequently recovered 8.78 GiB. Both weekly
+maintenance jobs completed on 27 December with no candidates for removal.
+The Linux archive job uses the tool from the separate retention branch
+`b428805`.
+
+## 30 December 2026 — V39 follow-up
+
+### Scheduled refresh results
+
+The first seven days from 20 December at 16:38 UTC covered 10,080 distinct
+minutes. The collector deferred 10 samples during scheduled backup windows.
+Every other sample showed a single FULL owner, a fresh inventory snapshot
+and a successful pilot refresh less than three minutes old.
+
+| Measure | First seven days after rollout |
+| --- | ---: |
+| Pilot / FULL read-slot warnings, previously 18 / 8 | 0 / 0 |
+| FULL successes between first and last collected samples | 9,939 |
+| Increase in failed FULL attempts | 0 |
+| Longest observed FULL failure streak | 0 |
+| Oldest observed FULL / pilot snapshot, seconds | 61.57 / 120.33 |
+
+Repeated warnings can coalesce, so the log counts can understate actual
+failures. The independent FULL failure counter stayed at 975. Pilot and FULL logs remained free of
+read-slot warnings through 30 December at 08:50 UTC. Two subsequent
+read-only checks showed epoch 41, generations 69223 and 69224, and advancing
+pilot success times. The private aggregate evidence is in
+`artifacts/verification/rollout-followup-0a79f86-20261230/scheduler.json`.
+
+The monitor raised `BACKUP_JOB_STALLED` on 23 December at 04:26 UTC and
+cleared it one minute later. Metrics collection succeeded during that
+minute. In a local reproduction, the monitor and collector each requested
+an exclusive lock just to check for a writer. One could then mistake the
+other for a stalled backup. The historical event did not identify the
+lock holder. Commit `ac3327f` makes the probes use shared locks and updates
+the lock timestamp only after a backup wins exclusive access.
+The live scripts stayed unchanged until the [backup and monitoring update](#backup-and-monitoring-update).
+
+### Isolated restore of the live image
+
+All seven retained daily archives from 24–30 December passed checksum
+verification. The seven-copy window no longer covered the first
+scheduled point after rollout, due 21 December. The app journal shows a restart during that window.
+The archive and its verification receipt were unavailable, so this check
+cannot establish whether the first point was recoverable.
+
+The 30 December 03:30 Moscow archive `20261230T003013.624457Z.tar.gz.age`
+passed an exact-image restore using the standalone Linux bundle for
+`0a79f86`. The exercise took 650.58 seconds. The database dump was
+8 hours 26 minutes 22 seconds old at the start of the restore. The preflight verified
+162 files and two certificate pairs. The exercise confirmed schema 39
+with unchanged migration history, database role boundaries, trusted HTTPS,
+three retained artifacts, two generated inventory workbooks and reading
+exports. Incident receipts were simulated. The isolated app had no vendor
+source access.
+
+The installed base Compose file matched `969079f`. It lacks the newer
+environment mappings for webhook delivery, reassignment and TGK01
+comparison. The running app had those features disabled. Review the
+effective Compose configuration before any future activation. Packaging
+used a [private checkout of the verified release](../docs/workspace/recovery-bundle-2026-10-07.md#when-the-server-checkout-differs-from-the-release)
+and preserved the installed configuration.
+
+The exercise removed its temporary resources. The production container
+IDs, image IDs, start times, restart counts and Docker network and volume
+sets matched before and after. The monitor returned OK, all 11 public
+assets passed again and about 36.8 GiB remained free. The bundle stays on
+the original Linux host. Replacement-host recovery and staff browser
+trust still require a separate exercise.
+
+The Linux bundle is `backups/recovery-bundles/arisha-0a79f86-20261230/`.
+The report is `artifacts/releases/arisha-0a79f86-recovery-20261230/exercise.json`
+with SHA-256 `c0f15f3d1eea9242f3903df69806721dc330eafd7f90f228736e9d990acff208`.
+
+### Backup and monitoring update
+
+On 30 December 2026 at 09:27 UTC the Linux host received four scripts
+from `2115552` under release, monitoring and backup locks. They cover
+backup capture, encryption, the monitor and metrics collection. The
+installer verified the previous release, saved the original scripts and
+matched all 55 installed Python modules and the role SQL to the tested
+source. All 99 focused tests passed on Linux. The application stayed at
+`0a79f86` with the same image, schedule, configuration and FULL owner
+epoch 41.
+
+A manual run of the daily command published
+`20261230T092808.468764Z.tar.gz.age` at 09:29 UTC. The proxy was stopped
+for 65.5 seconds and started after the application became healthy.
+The 09:29 scheduled monitor and collector both deferred. Both returned
+OK at 09:30 with no new alert. Public readiness, the anonymous session,
+status and all 11 assets passed. FULL and pilot refreshes advanced.
+
+The job retained seven archives including the morning scheduled point
+and rotated out 24 December. The archive checksum matched the first
+private receipt. A separate decryption on Linux verified the live image
+ID, 162 files, database credential consistency and two certificate pairs. Temporary plaintext was removed. This was a content check. The
+[full restore](#isolated-restore-of-the-live-image) used the earlier
+scheduled point. The [32-entry history](HARDENING.md#current-backup-policy-linux-only)
+starts with this manual capture and cannot recover expired files.
+
+The host keeps `installed.json`, `verified.json`, the verified source and
+`prior/` under `artifacts/releases/arisha-2115552-operations/`. For a
+rollback, first confirm the image and installed hashes still match the
+receipt. Under the same locks, verify and restore the four prior scripts
+with their original modes, replacing `backup.py` last. Preserve the
+recovery points and telemetry. Release the locks and verify the collector,
+the monitor with `--check-backup-hash` and the next scheduled samples.
+An older backup writer will drop the history at the next publication.
+
+The frontend queue checks all installed tools against the candidate.
+A frontend build based only on the earlier application source will fail
+that check. Include the updated tools in the next reviewed application
+release before resuming frontend-only releases.

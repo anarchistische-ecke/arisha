@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Capture a consistent, private PostgreSQL/artifact pair; always restart the app."""
+from contextlib import contextmanager
 import datetime
 import hashlib
 from itertools import chain
@@ -111,11 +112,29 @@ def snapshot_public_status(directory):
     (destination / 'history.sqlite3').chmod(0o600)
 
 
+def backup_active():
+    # Concurrent health probes must only detect exclusive writers, never each other.
+    with (ROOT / 'backups/.backup.lock').open('a') as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
+            return False
+        except BlockingIOError:
+            return True
+
+
+@contextmanager
+def exclusive_backup_lock(root):
+    # Timestamp reflects the start of this backup, only once it owns the lock.
+    with (root / 'backups/.backup.lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        os.utime(lock.fileno(), None)
+        yield
+
+
 def main():
     os.umask(0o077)
     (ROOT / 'backups').mkdir(exist_ok=True, mode=0o700)
-    with (ROOT / 'backups/.backup.lock').open('w') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    with exclusive_backup_lock(ROOT):
         capture()
 
 

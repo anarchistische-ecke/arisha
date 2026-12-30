@@ -1161,6 +1161,24 @@ paths:
         '409': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
+  /report-runs/jobs:
+    get:
+      operationId: listReportJobs
+      description: Requires reports.run. Lists only the caller's manual and scheduled TGK01 runs, newest first. Active count includes all their queued and running comparisons regardless of the current filter.
+      parameters:
+        - { name: scope, in: query, schema: { type: string, enum: [mine], default: mine } }
+        - { name: state, in: query, schema: { type: string, enum: [ACTIVE, QUEUED, RUNNING, SUCCEEDED, PARTIAL, FAILED, CANCELLED] } }
+        - { name: cursor, in: query, schema: { type: string, maxLength: 101 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 25 } }
+      responses:
+        '200':
+          description: Owner-scoped page of comparison jobs.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReportJobPage' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
   /report-runs/availability:
     get:
       operationId: getReportRunAvailability
@@ -2019,9 +2037,13 @@ paths:
         - { name: zhes, in: query, schema: { type: string } }
         - { name: rso, in: query, schema: { type: string } }
         - { name: reviewState, in: query, schema: { $ref: '#/components/schemas/ReviewState' } }
+        - { name: operationalState, in: query, schema: { $ref: '#/components/schemas/UuteDictionaryFilter' } }
+        - { name: readiness, in: query, schema: { $ref: '#/components/schemas/UuteDictionaryFilter' } }
+        - { name: communicationState, in: query, schema: { $ref: '#/components/schemas/UuteDictionaryFilter' } }
+        - { name: issueState, in: query, schema: { $ref: '#/components/schemas/UuteIssueFilter' } }
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/Limit'
-        - $ref: '#/components/parameters/Sort'
+        - { name: sort, in: query, schema: { $ref: '#/components/schemas/UuteSort' } }
         - $ref: '#/components/parameters/Direction'
       responses:
         '200':
@@ -2029,6 +2051,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/UutePage' }
+        '422': { description: Invalid filter, order or cursor }
         '403': { $ref: '#/components/responses/PasswordChangeRequired' }
   /uutes/{id}:
     get:
@@ -3371,6 +3394,15 @@ components:
           maxProperties: 25
           description: Non-secret output settings from the selected reference profile.
           additionalProperties: { type: string, maxLength: 4096 }
+    ReportJobPage:
+      type: object
+      required: [items, activeCount]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ReportRun' }
+        nextCursor: { type: [string, 'null'] }
+        activeCount: { type: integer, format: int64, minimum: 0 }
     ReportRun:
       type: object
       required: [id, profileId, state, inputsSha256, totalItems, queuedAt]
@@ -4143,11 +4175,28 @@ components:
     Role:
       type: string
       enum: [VIEWER, OPERATOR, DEVICE_MANAGER, REPORT_MANAGER, ADMINISTRATOR]
+    UuteDictionaryFilter:
+      type: string
+      pattern: '^([A-Z][A-Z0-9_]{0,63}|__UNSET__)$'
+      description: Exact current profile dictionary code, including retired values. __UNSET__ matches a missing field or an absent profile.
+    UuteIssueFilter:
+      type: string
+      enum: [ACTIVE, NO_ACTIVE, OPEN, PLANNED, IN_PROGRESS, BLOCKED, RESOLVED, CANCELLED]
+      description: ACTIVE matches any unresolved, uncancelled issue. NO_ACTIVE includes units without issues. Exact states match at least one issue.
+    UuteSort:
+      type: string
+      enum: [address, zhes, rso, operationalState, readiness, communicationState, openIssues]
+      description: Sort by address by default, organization, current dictionary label or count of open issues. Ties use the binding ID.
     SavedViewSettings:
       type: object
       additionalProperties: false
-      description: Search uses q, zhes, rso and reviewState for UUTES; q, type, verificationFrom/To/State and either attached or attachmentState for DEVICES. Layout supports density (default COMPACT) and hiddenColumns (default empty). UUTES fixes selection/ordinal/zhes/rso/address/UUTE; remaining columns may be hidden and reordered within fixed groups. Legacy ordinal/zhes/rso layout settings are accepted and ignored; DEVICES may hide serial, type, address, verification, attachmentCount. Identity and selection columns cannot be hidden. Null fields are omitted. Cursors, ownership, and permissions are not stored.
+      description: Search uses q, zhes, rso, reviewState and optional operational and issue filters for UUTES; q, type, verificationFrom/To/State and either attached or attachmentState for DEVICES. Layout supports density (default COMPACT) and hiddenColumns (default empty). UUTES fixes selection/ordinal/zhes/rso/address/UUTE; remaining columns may be hidden and reordered within fixed groups. Legacy ordinal/zhes/rso layout settings are accepted and ignored; DEVICES may hide serial, type, address, verification, attachmentCount. Identity and selection columns cannot be hidden. Null fields are omitted. Cursors, ownership, and permissions are not stored.
       properties:
+        operationalState: { $ref: '#/components/schemas/UuteDictionaryFilter' }
+        readiness: { $ref: '#/components/schemas/UuteDictionaryFilter' }
+        communicationState: { $ref: '#/components/schemas/UuteDictionaryFilter' }
+        issueState: { $ref: '#/components/schemas/UuteIssueFilter' }
+        uuteSort: { $ref: '#/components/schemas/UuteSort' }
         zhes: { type: [string, 'null'], maxLength: 300, description: UUTES only; exact case-insensitive reference value. }
         rso: { type: [string, 'null'], maxLength: 300, description: UUTES only; exact case-insensitive reference value. }
         type: { type: [string, 'null'], maxLength: 300, description: DEVICES only; exact case-insensitive type name. }
@@ -4162,26 +4211,26 @@ components:
         density: { type: [string, 'null'], enum: [COMPACT, COMFORTABLE, null] }
         hiddenColumns:
           type: [array, 'null']
-          maxItems: 29
+          maxItems: 32
           uniqueItems: true
-          items: { type: string, enum: [ordinal, zhes, rso, deviceCount, reviewState, serial, type, address, verification, attachmentCount, calculatorNumber, calculatorType, siCode, contractNumber, settlementCenter, rawSheetAddress, gupTekAddress, twoKAddress, twoKHeatCenterType, eircErpAddress, node, scheme, mappingSource, reviewedAt, sourceUpdatedAt, sheetSource, version, issueFaultSummary, issueRequiredAction, issueVerificationResult, issueMaterialNeed, issueRequiredEquipment, issueProcurementStatus, issueWorkDateSummary] }
+          items: { type: string, enum: [ordinal, zhes, rso, operationalState, readiness, communicationState, deviceCount, reviewState, serial, type, address, verification, attachmentCount, calculatorNumber, calculatorType, siCode, contractNumber, settlementCenter, rawSheetAddress, gupTekAddress, twoKAddress, twoKHeatCenterType, eircErpAddress, node, scheme, mappingSource, reviewedAt, sourceUpdatedAt, sheetSource, version, issueFaultSummary, issueRequiredAction, issueVerificationResult, issueMaterialNeed, issueRequiredEquipment, issueProcurementStatus, issueWorkDateSummary] }
         columnOrder:
           type: [array, 'null']
           description: Empty or omitted uses default order. DEVICES requires all five optional IDs exactly once. UUTES accepts unique optional IDs in preference order, appends missing defaults within each fixed group and ignores legacy identity IDs.
-          maxItems: 29
+          maxItems: 32
           uniqueItems: true
-          items: { type: string, enum: [ordinal, zhes, rso, deviceCount, reviewState, serial, type, address, verification, attachmentCount, calculatorNumber, calculatorType, siCode, contractNumber, settlementCenter, rawSheetAddress, gupTekAddress, twoKAddress, twoKHeatCenterType, eircErpAddress, node, scheme, mappingSource, reviewedAt, sourceUpdatedAt, sheetSource, version, issueFaultSummary, issueRequiredAction, issueVerificationResult, issueMaterialNeed, issueRequiredEquipment, issueProcurementStatus, issueWorkDateSummary] }
+          items: { type: string, enum: [ordinal, zhes, rso, operationalState, readiness, communicationState, deviceCount, reviewState, serial, type, address, verification, attachmentCount, calculatorNumber, calculatorType, siCode, contractNumber, settlementCenter, rawSheetAddress, gupTekAddress, twoKAddress, twoKHeatCenterType, eircErpAddress, node, scheme, mappingSource, reviewedAt, sourceUpdatedAt, sheetSource, version, issueFaultSummary, issueRequiredAction, issueVerificationResult, issueMaterialNeed, issueRequiredEquipment, issueProcurementStatus, issueWorkDateSummary] }
         columnWidths:
           type: [object, 'null']
           description: Optional column widths in pixels. Keys must be optional column IDs for this resource. Omitted widths use the UI defaults.
-          maxProperties: 29
+          maxProperties: 32
           additionalProperties: { type: integer, minimum: 80, maximum: 600 }
         collapsedGroups:
           type: [array, 'null']
           description: UUTES only. Omission collapses reference, topology, provenance and issues; an empty array expands all groups. Identity is always visible. Older views use these defaults.
-          maxItems: 5
+          maxItems: 6
           uniqueItems: true
-          items: { type: string, enum: [calculator, reference, topology, provenance, issues] }
+          items: { type: string, enum: [calculator, reference, topology, provenance, issues, operations] }
     SavedViewRequest:
       type: object
       required: [name, resourceType, configuration]
@@ -4554,6 +4603,9 @@ components:
         address: { type: [string, 'null'], description: Canonical Vzljot path; unknown remains null and is never replaced by a Sheet alias. }
         zhes: { type: [string, 'null'] }
         rso: { type: [string, 'null'] }
+        operationalStateLabel: { type: [string, 'null'] }
+        readinessLabel: { type: [string, 'null'] }
+        communicationStateLabel: { type: [string, 'null'] }
         nodeName: { type: string }
         vzljotNodeId: { type: integer }
         schemeName: { type: [string, 'null'] }

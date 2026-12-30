@@ -21,6 +21,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import ru.vzljot.platform.ControlledClockSchemaTest;
 import ru.vzljot.platform.common.ApiException;
 import ru.vzljot.platform.common.Sha256;
 import ru.vzljot.platform.identity.*;
@@ -40,7 +41,7 @@ import tools.jackson.databind.json.JsonMapper;
 @EnabledIfEnvironmentVariable(named="TEST_POSTGRES_URL",matches=".+")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @WithMockUser(authorities="integrations.manage")
-class InventoryProductionIntegrationTest {
+class InventoryProductionIntegrationTest extends ControlledClockSchemaTest {
     static final UUID INSTALLATION=PilotSnapshotStore.INSTALLATION;
     static final String SCHEMA="native_inventory_test_"+UUID.randomUUID().toString().replace("-","");
     static final String PASSWORD="Native-fixture-password-2026";
@@ -85,7 +86,7 @@ class InventoryProductionIntegrationTest {
         actor=identity.login(username,PASSWORD,"127.0.0.1","native fixture").user();
         when(source.capture(anyString())).thenAnswer(i->snapshot("SERIAL"));
     }
-    @AfterAll void cleanup() throws Exception {jdbc.execute("DROP SCHEMA "+SCHEMA+" CASCADE");Files.delete(permitPath);Files.delete(trustPath);Files.delete(folder);}
+    @AfterAll void cleanup() throws Exception { stopSchedulers(); jdbc.execute("DROP SCHEMA "+SCHEMA+" CASCADE");Files.delete(permitPath);Files.delete(trustPath);Files.delete(folder);}
     InventorySnapshot snapshot(String serial) {
         return new InventorySnapshot(now,now,InventorySnapshotTest.FINGERPRINT,List.of(new InventorySnapshot.Address(20,"Native fixture address",null)),
             List.of(new InventorySnapshot.Node(11,"Hidden native fixture node",20,true),new InventorySnapshot.Node(12,"Second node",null,false)),

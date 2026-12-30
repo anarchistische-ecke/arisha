@@ -1,4 +1,5 @@
 import type { components } from '../api/generated'
+import { retainedReport, statusLabel } from './reportRunModel'
 import { healthTime } from './integrationHealthModel'
 
 type Run = components['schemas']['ReportRun']
@@ -13,15 +14,6 @@ interface Props {
   onOpen: (id: string) => void
 }
 
-const statusLabel: Record<Run['state'], string> = {
-  QUEUED: 'В очереди',
-  RUNNING: 'Выполняется',
-  SUCCEEDED: 'Готово',
-  PARTIAL: 'Готово частично',
-  FAILED: 'Ошибка',
-  CANCELLED: 'Отменено',
-}
-
 export function ReportRunTable({ runs, pendingId, checkedAt, canDownload, onCancel, onDownload, onOpen }: Props) {
   if (!runs.length) return <p>Сравнений пока нет.</p>
 
@@ -31,7 +23,7 @@ export function ReportRunTable({ runs, pendingId, checkedAt, canDownload, onCanc
       <thead><tr><th scope="col">Создано</th><th scope="col">Статус</th><th scope="col">Приборы</th><th scope="col">Действия</th></tr></thead>
       <tbody>{runs.map(run => {
         const active = run.state === 'QUEUED' || run.state === 'RUNNING'
-        const retained = run.artifact && !run.artifact.expiredAt && Date.parse(run.artifact.retainUntil) > checkedAt
+        const retained = retainedReport(run, checkedAt)
         const pending = pendingId !== null
         return <tr key={run.id}>
           <td><time dateTime={run.queuedAt}>{healthTime(run.queuedAt)}</time></td>

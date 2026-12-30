@@ -179,6 +179,31 @@ it('rejects reversed dates without fetching and makes missing dates mutually exc
   await waitFor(() => expect(mockApi.mock.calls.at(-1)![0]).toContain('verificationState=MISSING'))
   expect(mockApi.mock.calls.at(-1)![0]).not.toContain('verificationFrom=')
 })
+it('applies operational state, readiness and issue filters for UUTE', async () => {
+  mockApi.mockImplementation(async (path: string) => path === '/operational-dictionaries'
+    ? { items: [{ dictionary: 'operationalState', code: 'FAULTY', label: 'Не исправен', active: false }] }
+    : uutePage)
+  render(<UuteRegistry />)
+  await screen.findByRole('button', { name: /Открыть карточку УУТЭ:/ })
+  fireEvent.click(screen.getByText('Дополнительные фильтры'))
+  const retired = await screen.findByRole('option', { name: 'Не исправен · отключено' })
+  expect(retired).toBeEnabled()
+  fireEvent.change(screen.getByRole('combobox', { name: 'Состояние УУТЭ' }), { target: { value: 'FAULTY' } })
+  fireEvent.change(screen.getByRole('combobox', { name: 'Готовность к вводу' }), { target: { value: '__UNSET__' } })
+  fireEvent.change(screen.getByRole('combobox', { name: 'Состояние связи' }), { target: { value: '__UNSET__' } })
+  fireEvent.change(screen.getByRole('combobox', { name: 'Неисправности' }), { target: { value: 'ACTIVE' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Применить фильтры' }))
+  await waitFor(() => {
+    const url = new URL(mockApi.mock.calls.at(-1)![0], 'http://localhost')
+    expect(url.searchParams.get('operationalState')).toBe('FAULTY')
+    expect(url.searchParams.get('communicationState')).toBe('__UNSET__')
+    expect(url.searchParams.get('readiness')).toBe('__UNSET__')
+    expect(url.searchParams.get('issueState')).toBe('ACTIVE')
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Сбросить фильтры' }))
+  await waitFor(() => expect(mockApi.mock.calls.at(-1)![0]).toBe('/uutes?limit=50'))
+})
+
 it('applies and resets exact UUTE organization filters', async () => {
   mockApi.mockResolvedValue(uutePage);render(<UuteRegistry />)
   await screen.findByRole('button', { name: /Открыть карточку УУТЭ:/ })

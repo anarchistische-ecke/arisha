@@ -17,6 +17,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import ru.vzljot.platform.IsolatedSchemaTest;
 
 /** A single physical connection must be sufficient for each composite detail.
  * No test transaction hides a nested borrow in a JDBC row mapper. */
@@ -27,7 +28,7 @@ import org.springframework.test.context.DynamicPropertySource;
     "spring.flyway.locations=classpath:db/migration,classpath:db/devmigration"})
 @EnabledIfEnvironmentVariable(named="TEST_POSTGRES_URL",matches=".+")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class InventoryDetailPoolIntegrationTest {
+class InventoryDetailPoolIntegrationTest extends IsolatedSchemaTest {
     static final String SCHEMA="inventory_detail_pool_"+UUID.randomUUID().toString().replace("-","");
     @Autowired InventoryRepository inventory;
     @Autowired JdbcTemplate jdbc;
@@ -39,7 +40,7 @@ class InventoryDetailPoolIntegrationTest {
         r.add("spring.datasource.password",()->System.getenv().getOrDefault("TEST_POSTGRES_PASSWORD","vzljot_dev_only"));
         r.add("spring.flyway.schemas",()->SCHEMA);r.add("spring.flyway.default-schema",()->SCHEMA);
     }
-    @AfterAll void cleanup(){jdbc.execute("DROP SCHEMA "+SCHEMA+" CASCADE");}
+    @AfterAll void cleanup(){ stopSchedulers(); jdbc.execute("DROP SCHEMA "+SCHEMA+" CASCADE");}
     @BeforeAll void restrictPoolAfterFlyway() throws InterruptedException {
         // Flyway itself needs two connections while acquiring its migration
         // lock. Restrict only the application readers after migrations finish.

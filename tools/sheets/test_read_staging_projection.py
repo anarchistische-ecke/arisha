@@ -1,9 +1,13 @@
 import copy
+import json
+from pathlib import Path
+import subprocess
 import unittest
 from urllib.parse import parse_qs, urlsplit
 
 from read_staging_events import ExportError
-from read_staging_projection import NOVEMBER, read_projection, tab_mapping
+from read_staging_projection import (BASELINE, BASELINE_COLUMNS, DECEMBER, NOVEMBER,
+                                     read_projection, tab_mapping, uute_fields)
 
 
 WORKBOOK = 'synthetic-stage-workbook'
@@ -42,6 +46,74 @@ def fixture():
 
 
 class StagingProjectionReaderTest(unittest.TestCase):
+    def test_all_layouts_use_the_same_managed_columns_for_capture_and_projection(self):
+        layouts = [BASELINE, NOVEMBER, DECEMBER]
+        codes = sorted(BASELINE_COLUMNS.values())
+        script = """
+            const fs = require('fs'), vm = require('vm');
+            const ctx = vm.createContext({});
+            vm.runInContext(fs.readFileSync(process.argv[1], 'utf8'), ctx);
+            const { layouts, codes } = JSON.parse(fs.readFileSync(0, 'utf8'));
+            const out = {};
+            for (const layout of layouts) {
+              out[layout] = [];
+              for (let n = 1; n <= 56; n++) {
+                for (const code of codes) {
+                  if (ctx.arishaIsManagedField({kind: 'UUTE', layout}, n, code)) out[layout].push([n, code]);
+                }
+              }
+            }
+            process.stdout.write(JSON.stringify(out));
+        """
+        proc = subprocess.run(
+            ['node', '-e', script, str(Path(__file__).with_name('capture.js'))],
+            input=json.dumps({'layouts': layouts, 'codes': codes}),
+            capture_output=True, text=True, check=True, timeout=10,
+        )
+        actual = json.loads(proc.stdout)
+        for layout in layouts:
+            expected = sorted(uute_fields(BASELINE_COLUMNS, layout).items())
+            self.assertEqual(actual[layout], [list(pair) for pair in expected], layout)
+
+    def test_december_layout_uses_configured_access_lighting_reference_and_rollup_columns(self):
+        config = copy.deepcopy(CONFIG)
+        tab = config['tabs'][0]
+        tab['layout'] = DECEMBER
+        tab['projectionReferenceFields'] = {'4': {'code': 'referenceCanonicalAddress', 'header': 'Address'}}
+        tab['projectionRollupFields'] = {'24': {'code': 'rollupRequiredAction', 'header': 'Required'}}
+        tab['fields'] = {
+            '14': {'code': 'accessNotes', 'header': 'Access'},
+            '20': {'code': 'lightingNotes', 'header': 'Light'},
+        }
+        for col, code in (('20', 'accessNotes'), ('11', 'portalLoaded'), ('15', 'primaryAdmissionActDate'),
+                          ('6', 'referenceCanonicalAddress')):
+            with self.subTest(column=col):
+                stale = copy.deepcopy(config)
+                key = 'projectionReferenceFields' if col == '6' else 'fields'
+                stale['tabs'][0][key] = {col: {'code': code, 'header': 'Synthetic'}}
+                with self.assertRaises(ExportError):
+                    tab_mapping(stale, WORKBOOK, 0)
+        source = fixture()
+        sheet = source['sheets'][0]
+        header = sheet['data'][0]['rowData'][0]['values']
+        for column, text in ((14, 'Access'), (20, 'Light'), (4, 'Address'), (24, 'Required')):
+            header[column - 1] = {'userEnteredValue': {'stringValue': text}}
+        data_row = sheet['data'][1]['rowData'][0]['values']
+        for column, text in ((14, 'access text'), (20, 'light text'), (4, 'addr text'), (24, 'rollup text')):
+            data_row[column - 1] = {'userEnteredValue': {'stringValue': text}}
+
+        del sheet['data'][1]['rowData'][1:]
+        payload = read_projection(lambda path: source, config, WORKBOOK, 0, 11, 1)
+        self.assertEqual(payload['rows'], [{
+            'row': 11, 'recordId': RECORD_ID, 'version': 3.0,
+            'cells': {
+                'accessNotes': {'stringValue': 'access text'},
+                'lightingNotes': {'stringValue': 'light text'},
+                'referenceCanonicalAddress': {'stringValue': 'addr text'},
+                'rollupRequiredAction': {'stringValue': 'rollup text'},
+            },
+        }])
+
     def test_exports_only_literal_managed_data_at_reported_physical_rows(self):
         def fetch(path):
             url = urlsplit(path)

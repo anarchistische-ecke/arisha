@@ -15,6 +15,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import ru.vzljot.platform.IsolatedSchemaTest;
 import ru.vzljot.platform.common.ApiException;
 import ru.vzljot.platform.identity.AuthenticatedUser;
 import ru.vzljot.platform.identity.RoleCode;
@@ -22,7 +23,7 @@ import ru.vzljot.platform.identity.RoleCode;
 @SpringBootTest(properties={"app.exports.worker-enabled=false","app.bootstrap-admin.enabled=false","app.operations.sampling-enabled=false"})
 @EnabledIfEnvironmentVariable(named="TEST_POSTGRES_URL",matches=".+")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class OperationalActorGuardIntegrationTest {
+class OperationalActorGuardIntegrationTest extends IsolatedSchemaTest {
     static final String SCHEMA="actor_guard_"+UUID.randomUUID().toString().replace("-","");
     @Autowired JdbcTemplate jdbc;
     @Autowired OperationalActorGuard guard;
@@ -33,7 +34,7 @@ class OperationalActorGuardIntegrationTest {
         r.add("spring.datasource.password",()->System.getenv("TEST_POSTGRES_PASSWORD"));
         r.add("spring.flyway.schemas",()->SCHEMA);r.add("spring.flyway.default-schema",()->SCHEMA);
     }
-    @AfterAll void cleanup() {jdbc.execute("DROP SCHEMA "+SCHEMA+" CASCADE");}
+    @AfterAll void cleanup() { stopSchedulers(); jdbc.execute("DROP SCHEMA "+SCHEMA+" CASCADE");}
     AuthenticatedUser actor() {
         var user=UUID.randomUUID();var session=UUID.randomUUID();var now=Timestamp.from(Instant.now());
         jdbc.update("INSERT INTO app_user(id,username,display_name,password_hash,force_password_change,password_changed_at,created_at,updated_at) VALUES (?,?,?,'synthetic-no-login',false,?,?,?)",

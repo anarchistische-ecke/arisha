@@ -12,7 +12,7 @@ import sqlite3
 import subprocess
 import time
 
-from backup import ROOT, COMPOSE
+from backup import ROOT, COMPOSE, backup_active
 from inventory_activation import audited_sql
 import operational_metrics
 
@@ -122,15 +122,6 @@ def probe():
                              '-v', 'ON_ERROR_STOP=1', '-U', 'vzljot_app', '-d', 'vzljot_operations'],
                             input=query_sql(), text=True, capture_output=True, check=True, timeout=15)
     return parse_payload(result.stdout.strip())
-
-
-def backup_active():
-    with (ROOT / 'backups/.backup.lock').open('a') as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            return False
-        except BlockingIOError:
-            return True
 
 
 def private_path(path, directory=False):

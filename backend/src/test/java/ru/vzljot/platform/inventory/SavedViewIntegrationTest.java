@@ -21,6 +21,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import ru.vzljot.platform.IsolatedSchemaTest;
 import ru.vzljot.platform.common.ApiException;
 import ru.vzljot.platform.identity.AuthenticatedUser;
 import ru.vzljot.platform.identity.RoleCode;
@@ -29,7 +30,7 @@ import ru.vzljot.platform.identity.RoleCode;
 @EnabledIfEnvironmentVariable(named = "TEST_POSTGRES_URL", matches = ".+")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @WithMockUser(authorities = "inventory.read")
-class SavedViewIntegrationTest {
+class SavedViewIntegrationTest extends IsolatedSchemaTest {
     static final String SCHEMA = "views_test_" + UUID.randomUUID().toString().replace("-", "");
     @Autowired JdbcTemplate jdbc;
     @Autowired SavedViewService service;
@@ -54,7 +55,7 @@ class SavedViewIntegrationTest {
                 VALUES (?, ?, 'Test', 'unusable-test-hash', false, now(), now(), now())
                 """, id, id.toString());
     }
-    @AfterAll void cleanup() { jdbc.execute("DROP SCHEMA " + SCHEMA + " CASCADE"); }
+    @AfterAll void cleanup() { stopSchedulers(); jdbc.execute("DROP SCHEMA " + SCHEMA + " CASCADE"); }
     SavedViewService.Request request(String name, Integer version) {
         return new SavedViewService.Request(name, "DEVICES", Map.of("q", "  СПТ  ", "attached", false), version);
     }

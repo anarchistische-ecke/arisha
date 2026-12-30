@@ -13,7 +13,7 @@ import shutil
 import subprocess
 import sys
 
-from backup import ROOT, COMPOSE
+from backup import ROOT, COMPOSE, backup_active
 import metrics_collector
 import operational_metrics
 from inventory_activation import audited_sql
@@ -192,17 +192,6 @@ def assess_source_health(raw, now, pilot_enabled):
 
 def command(args, timeout=15):
     return subprocess.run(args, check=True, text=True, capture_output=True, timeout=timeout).stdout.strip()
-
-
-def backup_active():
-    lock_path = ROOT / 'backups/.backup.lock'
-    with lock_path.open('a') as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            fcntl.flock(lock, fcntl.LOCK_UN)
-            return False
-        except BlockingIOError:
-            return True
 
 
 def collect_services(now):

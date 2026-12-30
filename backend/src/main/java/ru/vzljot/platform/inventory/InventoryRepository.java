@@ -146,10 +146,17 @@ class InventoryRepository {
                 """, this::mapScheme, id).stream().findFirst();
     }
 
-    Slice<UuteSummary> uutes(String query, String zhes, String rso, String reviewState,
-                             PageCursor cursor, int limit, RegistryOrder order) {
+    private static final String UUTE_FROM = """
+            FROM uute_binding ub
+            JOIN vz_node_ref n ON n.id = ub.node_id
+            LEFT JOIN vz_address_ref a ON a.id = n.address_id
+            LEFT JOIN uute_reference_profile p ON p.uute_binding_id = ub.id
+            LEFT JOIN uute_operational_profile op ON op.uute_binding_id = ub.id
+            """;
+
+    private StringBuilder uuteWhere(String query, String zhes, String rso, String reviewState,
+                                    UuteWorkFilter work, List<Object> args) {
         var where = new StringBuilder(" WHERE ub.active = true");
-        var args = new ArrayList<Object>();
         if (!query.isBlank()) {
             where.append(" AND (lower(a.canonical_full_path) LIKE ? OR lower(n.name) LIKE ? OR lower(coalesce(p.contract_number,'')) LIKE ? OR CAST(n.external_node_id AS text) = ?)");
             var like = "%" + query.toLowerCase() + "%";
@@ -161,12 +168,23 @@ class InventoryRepository {
             where.append(" AND ub.review_state = ?");
             args.add(reviewState);
         }
+        work.appendTo(where, args);
+        return where;
+    }
+
+    private record SortedUute(UuteSummary item, String key) {}
+
+    Slice<UuteSummary> uutes(String query, String zhes, String rso, String reviewState, UuteWorkFilter work,
+                             PageCursor cursor, int limit, UuteSort sort, RegistryOrder order) {
+        var args = new ArrayList<Object>();
+        var where = uuteWhere(query, zhes, rso, reviewState, work, args);
         if (cursor != null) {
-            where.append(" AND (lower(coalesce(a.canonical_full_path,'')), ub.id)" + order.comparison() + "(?, ?)");
-            args.add(cursor.key()); args.add(cursor.id());
+            where.append(" AND (").append(sort.sql).append(", ub.id)").append(order.comparison()).append("(?, ?)");
+            args.add(sort.cursorValue(cursor));
+            args.add(cursor.id());
         }
         args.add(limit + 1);
-        var items = jdbc.query("""
+        var sql = """
                 SELECT ub.id, p.legacy_display_ordinal, a.canonical_full_path, p.zhes, p.rso,
                        p.contract_number, p.settlement_center, p.raw_sheet_address, p.gup_tek_address,
                        p.two_k_address, p.eirc_erp_address, p.two_k_heat_center_type,
@@ -175,36 +193,30 @@ class InventoryRepository {
                        n.name node_name, n.external_node_id, ms.name scheme_name,
                        ms.external_measure_scheme_id, ub.review_state, ub.version,
                        (SELECT count(*) FROM vz_node_equip_ref ne WHERE ne.node_id = n.id AND ne.active) device_count,
-                       greatest(n.source_updated_at, a.source_updated_at, ms.source_updated_at) source_updated_at
-                FROM uute_binding ub
-                JOIN vz_node_ref n ON n.id = ub.node_id
-                LEFT JOIN vz_address_ref a ON a.id = n.address_id
+                       greatest(n.source_updated_at, a.source_updated_at, ms.source_updated_at) source_updated_at,
+                       coalesce(ops_state.label,op.field_values->>'operationalState') operational_state_label,
+                       coalesce(ready.label,op.field_values->>'readiness') readiness_label,
+                       coalesce(comm.label,op.field_values->>'communicationState') communication_state_label,
+                       %s sort_key
+                """.formatted(sort.sql) + UUTE_FROM + """
                 LEFT JOIN vz_measure_scheme_ref ms ON ms.id = ub.measure_scheme_id
-                LEFT JOIN uute_reference_profile p ON p.uute_binding_id = ub.id
-                """ + where + " ORDER BY lower(coalesce(a.canonical_full_path,'')) " + order.name() + ", ub.id " + order.name() + " LIMIT ?",
-                this::mapUuteSummary, args.toArray());
-        return slice(items, limit, item -> PageCursor.encode(item.address() == null ? "" : item.address().toLowerCase(java.util.Locale.ROOT), item.id(), order.scope("uutes")));
+                LEFT JOIN operational_dictionary ops_state ON ops_state.dictionary_key = 'operationalState'
+                    AND ops_state.entry_code = op.field_values->>'operationalState'
+                LEFT JOIN operational_dictionary ready ON ready.dictionary_key = 'readiness'
+                    AND ready.entry_code = op.field_values->>'readiness'
+                LEFT JOIN operational_dictionary comm ON comm.dictionary_key = 'communicationState'
+                    AND comm.entry_code = op.field_values->>'communicationState'
+                """ + where + " ORDER BY sort_key " + order.name() + ", ub.id " + order.name() + " LIMIT ?";
+        var rows = jdbc.query(sql, (rs, row) -> new SortedUute(mapUuteSummary(rs, row), rs.getString("sort_key")),
+                args.toArray());
+        var page = slice(rows, limit, row -> PageCursor.encode(row.key(), row.item().id(), sort.scope(order)));
+        return new Slice<>(page.items().stream().map(SortedUute::item).toList(), page.nextCursor());
     }
 
-    long uuteCount(String query, String zhes, String rso, String reviewState) {
-        var where = new StringBuilder(" WHERE ub.active = true");
+    long uuteCount(String query, String zhes, String rso, String reviewState, UuteWorkFilter work) {
         var args = new ArrayList<Object>();
-        if (!query.isBlank()) {
-            where.append(" AND (lower(a.canonical_full_path) LIKE ? OR lower(n.name) LIKE ? OR lower(coalesce(p.contract_number,'')) LIKE ? OR CAST(n.external_node_id AS text) = ?)");
-            var like = "%" + query.toLowerCase() + "%";
-            args.add(like); args.add(like); args.add(like); args.add(query);
-        }
-        addCaseInsensitiveFilter(where, args, "p.zhes", zhes);
-        addCaseInsensitiveFilter(where, args, "p.rso", rso);
-        if (reviewState != null && !reviewState.isBlank()) {
-            where.append(" AND ub.review_state = ?"); args.add(reviewState);
-        }
-        return jdbc.queryForObject("""
-                SELECT count(*) FROM uute_binding ub
-                JOIN vz_node_ref n ON n.id = ub.node_id
-                LEFT JOIN vz_address_ref a ON a.id = n.address_id
-                LEFT JOIN uute_reference_profile p ON p.uute_binding_id = ub.id
-                """ + where, Long.class, args.toArray());
+        var where = uuteWhere(query, zhes, rso, reviewState, work, args);
+        return jdbc.queryForObject("SELECT count(*) " + UUTE_FROM + where, Long.class, args.toArray());
     }
 
     Optional<UuteDetail> uute(UUID id) {
@@ -428,7 +440,9 @@ class InventoryRepository {
                 rs.getString("node_name"), rs.getInt("external_node_id"), rs.getString("scheme_name"),
                 integer(rs, "external_measure_scheme_id"), rs.getString("review_state"),
                 rs.getInt("device_count"), rs.getInt("version"), instant(rs, "source_updated_at"),
-                mapReferenceProfile(rs), rs.getString("mapping_source"), instant(rs, "reviewed_at"));
+                mapReferenceProfile(rs), rs.getString("mapping_source"), instant(rs, "reviewed_at"),
+                rs.getString("operational_state_label"), rs.getString("readiness_label"),
+                rs.getString("communication_state_label"));
     }
 
     private ReferenceProfile mapReferenceProfile(ResultSet rs) throws SQLException {

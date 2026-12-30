@@ -34,7 +34,15 @@ After the switch, verify live readiness and release assets, restore inventory
 scheduling, and use the authenticated resume action. Check that a generation
 publishes in the new owner epoch. Record the first scheduled backup of the new
 image and run an isolated exact-image restore from it.
-[Latest verified rollout](homeserver.md#6-december-2026--inventory-write-reduction-live)
+[Latest verified rollout](homeserver.md#20-december-2026--v39-scheduled-refresh-rollout)
+
+Record the archive name, UTC completion time, checksum and image ID on
+Linux after the next 03:30 Moscow run. Check them against the new image and
+preserve the point in a [standalone bundle](#standalone-recovery-bundle)
+before the seven-copy rotation expires it. Check the restore receipt before
+closing the rollout. The latest pointer and scheduled log are both replaced
+on subsequent runs. If the first point has already expired, record that gap
+and identify the later point actually restored.
 
 For a fresh install, start PostgreSQL first, provision its roles, run migrations,
 reapply role grants, then start the app and proxy. The role provisioner is
@@ -94,8 +102,18 @@ The recovery identity is mode 0600 under the server's mode-0700 directory
 recovery points; they do not cover loss of the server/storage itself.
 
 `backups/encrypted/latest.json` records the latest verified local backup, retained
-count/bytes and policy. `backups/scheduled-backup.log` contains the last run and
-is overwritten rather than appended indefinitely. Existing cron jobs are kept.
+count/bytes and policy. Its private `verifiedCaptures` list keeps the last
+32 successful publications, newest first, including manual runs. Each entry
+records the archive name, finish time in UTC, immutable application image ID
+and SHA-256 of the encrypted file. The first new run starts the history.
+A missing or legacy pointer starts an empty list. Invalid history produces a
+fixed warning and the next successful publication starts a fresh list.
+Only the newest verified pointer and actual retained files count for recovery.
+A receipt can outlive its archive and cannot prove a restore or identify the
+scheduler that launched it. Retention and recovery ignore this list.
+
+`backups/scheduled-backup.log` contains the last scheduled run and is overwritten
+on the next run. Existing cron jobs are kept.
 No remote transfers, Mac notifications or Mac recovery key are required.
 
 ## Local operations monitor
@@ -123,9 +141,12 @@ webhook support, set the destination to `DISABLED`.
 verified metadata, at most 26 hours old), disk use (80/90 percent), Compose
 PostgreSQL/application/proxy state, and the pilot refresh error/age when automatic
 refresh is enabled. It uses the application's readiness-based Docker health check;
-the proxy check confirms its process is running. A backup holding the shared lock
-temporarily suppresses service and pilot checks; a lock held longer than 30 minutes
-raises an alert. Run the checksum mode daily to rehash the encrypted archive.
+the proxy check confirms its process is running. The monitor and metrics
+collector can probe the backup lock concurrently in shared mode. An exclusive
+backup writer temporarily defers service and pilot checks. Only the writer
+that acquired the lock resets the 30-minute stall timer. Run the checksum
+mode daily to rehash the encrypted archive. See the
+[Linux installation and rollback record](homeserver.md#backup-and-monitoring-update).
 
 The monitor writes private `artifacts/operations/monitor-status.json` and an
 append-only `monitor-events.jsonl` with raise/clear transitions. Transitions also
@@ -453,10 +474,11 @@ archived bootstrap for the isolated exercise. To verify contents without a
 restore, run the verifier from the exact source retained in the bundle.
 [Bundle procedure](../docs/workspace/recovery-bundle-2026-10-07.md)
 
-The standalone V39 bundle passed a restore on Linux in 10 minutes 8 seconds.
-The exercise checked schema 39, the HTTPS trust root, database role boundaries,
-three retained artifacts, and two generated inventory workbooks.
-[Standalone V39 restore receipt](homeserver.md#5-december-2026--standalone-v39-recovery-and-credential-rotation)
+The [30 December restore](homeserver.md#isolated-restore-of-the-live-image)
+of `0a79f86` took 10 minutes 51 seconds. It checked schema 39, the HTTPS
+trust root, database role boundaries, three retained artifacts and two
+generated inventory workbooks. The [5 December receipt](homeserver.md#5-december-2026--standalone-v39-recovery-and-credential-rotation)
+covers the earlier V39 release.
 
 Recovery on the designated replacement host and trusted HTTPS in a staff
 browser remain handover checks. Use preparation and installation as separate

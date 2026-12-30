@@ -25,12 +25,13 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import tools.jackson.databind.ObjectMapper;
+import ru.vzljot.platform.IsolatedSchemaTest;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "app.exports.worker-enabled=false", "app.bootstrap-admin.enabled=false", "app.security.secure-cookie=false"})
 @EnabledIfEnvironmentVariable(named = "TEST_POSTGRES_URL", matches = ".+")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class AuthenticationIntegrationTest {
+class AuthenticationIntegrationTest extends IsolatedSchemaTest {
     static final String SCHEMA = "auth_test_" + UUID.randomUUID().toString().replace("-", "");
     static final String PASSWORD = "Original-test-password-2026";
     static final String NEW_PASSWORD = "Replacement-test-password-2026";
@@ -69,7 +70,7 @@ class AuthenticationIntegrationTest {
         jdbc.update("INSERT INTO user_role(user_id,role_code,granted_at) VALUES (?,'VIEWER',now())", userId);
     }
 
-    @AfterAll void cleanup() { jdbc.execute("DROP SCHEMA " + SCHEMA + " CASCADE"); }
+    @AfterAll void cleanup() { stopSchedulers(); jdbc.execute("DROP SCHEMA " + SCHEMA + " CASCADE"); }
 
     class Browser implements AutoCloseable {
         final CookieManager cookies = new CookieManager(null, CookiePolicy.ACCEPT_ALL);

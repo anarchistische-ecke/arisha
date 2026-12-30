@@ -132,10 +132,6 @@ and 60-second deadline. It records one attempt and at most one publication.
 Manual admission still fails immediately. SQL failures, invalid snapshots
 and publication errors receive no retry. Interrupts stop the wait.
 
-After a reviewed rollout, compare one week of sanitized scheduler reasons,
-pilot and FULL freshness and failed attempts with the pre-release observations.
-Verify a fresh generation on both lanes before handover.
-
 The FULL inventory timer logged eight read-slot refusals in the same window.
 It uses the same bounded admission wait within its existing capture deadline.
 Each retry uses the same reviewed projection. Manual inventory, fixtures,
@@ -143,3 +139,17 @@ connectivity probes and reporting keep their existing admission behavior.
 `InventoryProductionRefresh.java` and `VzljotSqlAdmission.java` are protected.
 The rollout operator must obtain a decision on the exact source changes and
 compatibility evidence before preparing the production image permit.
+
+For future rollouts, compare a week of sanitized scheduler reasons, pilot
+and FULL freshness and failed attempts with the pre-release observations.
+Confirm that both lanes publish fresh data before handover.
+
+### First week after rollout
+
+Release `0a79f86` went live on 20 December with the reviewed changes.
+During the next seven days, neither scheduler logged a read-slot warning.
+The FULL failure count remained unchanged across 9,939 additional
+successful refreshes. All 10,070 available samples showed fresh pilot and
+FULL data. The ten missing observations were deliberate backup deferrals.
+See the [production measurements](../../deploy/homeserver.md#scheduled-refresh-results)
+for the observation window and counter limits.

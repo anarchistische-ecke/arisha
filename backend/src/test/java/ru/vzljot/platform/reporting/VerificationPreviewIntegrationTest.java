@@ -47,6 +47,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.web.context.WebApplicationContext;
+import ru.vzljot.platform.IsolatedSchemaTest;
 import ru.vzljot.platform.common.Sha256;
 import ru.vzljot.platform.identity.AuthenticatedUser;
 import ru.vzljot.platform.identity.RoleCode;
@@ -59,7 +60,7 @@ import tools.jackson.databind.ObjectMapper;
 @Import(VerificationPreviewIntegrationTest.ConfirmationFixture.class)
 @EnabledIfEnvironmentVariable(named = "TEST_POSTGRES_URL", matches = ".+")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class VerificationPreviewIntegrationTest {
+class VerificationPreviewIntegrationTest extends IsolatedSchemaTest {
     private static final String SCHEMA = "verification_preview_" + UUID.randomUUID().toString().replace("-", "");
     private static final String PATH = "/api/v1/bulk-verification-preview";
     private static final String JOBS = "/api/v1/bulk-verification-jobs";
@@ -80,7 +81,7 @@ class VerificationPreviewIntegrationTest {
         registry.add("spring.flyway.default-schema", () -> SCHEMA);
     }
 
-    @AfterAll void cleanup() { jdbc.execute("DROP SCHEMA " + SCHEMA + " CASCADE"); }
+    @AfterAll void cleanup() { stopSchedulers(); jdbc.execute("DROP SCHEMA " + SCHEMA + " CASCADE"); }
 
     @Test
     void classifiesRowsAndBindsHashesToTheUploadAndObservedInventory() throws Exception {

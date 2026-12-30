@@ -19,13 +19,14 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
+import ru.vzljot.platform.IsolatedSchemaTest;
 
 @SpringBootTest(properties = {"app.exports.worker-enabled=false", "app.bootstrap-admin.enabled=false"})
 @ActiveProfiles("dev")
 @EnabledIfEnvironmentVariable(named = "TEST_POSTGRES_URL", matches = ".+")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @Transactional
-class IntegrationHealthIntegrationTest {
+class IntegrationHealthIntegrationTest extends IsolatedSchemaTest {
     static final String SCHEMA = "health_test_" + UUID.randomUUID().toString().replace("-", "");
     @Autowired JdbcTemplate jdbc;
     @Autowired IntegrationStatusService service;
@@ -41,7 +42,7 @@ class IntegrationHealthIntegrationTest {
     }
 
     @AfterAll
-    void cleanup() { jdbc.execute("DROP SCHEMA " + SCHEMA + " CASCADE"); }
+    void cleanup() { stopSchedulers(); jdbc.execute("DROP SCHEMA " + SCHEMA + " CASCADE"); }
 
     @Test
     void viewerGetsSanitizedSnapshotButCannotReadDiagnosticEvidence() throws Exception {

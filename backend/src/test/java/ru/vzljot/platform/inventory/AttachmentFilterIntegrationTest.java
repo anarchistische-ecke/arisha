@@ -29,6 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import ru.vzljot.platform.IsolatedSchemaTest;
 import ru.vzljot.platform.common.ApiException;
 
 @SpringBootTest(properties = {"app.exports.worker-enabled=false", "app.bootstrap-admin.enabled=false",
@@ -37,7 +38,7 @@ import ru.vzljot.platform.common.ApiException;
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @WithMockUser(authorities = "inventory.read")
 @Transactional
-class AttachmentFilterIntegrationTest {
+class AttachmentFilterIntegrationTest extends IsolatedSchemaTest {
     static final String SCHEMA = "attachments_test_" + UUID.randomUUID().toString().replace("-", "");
     @Autowired InventoryService service;
     @Autowired JdbcTemplate jdbc;
@@ -51,7 +52,7 @@ class AttachmentFilterIntegrationTest {
         registry.add("spring.flyway.schemas", () -> SCHEMA);
         registry.add("spring.flyway.default-schema", () -> SCHEMA);
     }
-    @AfterAll void cleanup() { jdbc.execute("DROP SCHEMA " + SCHEMA + " CASCADE"); }
+    @AfterAll void cleanup() { stopSchedulers(); jdbc.execute("DROP SCHEMA " + SCHEMA + " CASCADE"); }
 
     @Test void partitionsCurrentAttachmentsAndPreservesLegacyFilters() {
         var none = service.devices(null, null, null, "UNATTACHED", null, 50, null, null);

@@ -52,6 +52,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import ru.vzljot.platform.IsolatedSchemaTest;
 import ru.vzljot.platform.common.ApiException;
 import ru.vzljot.platform.common.Sha256;
 import ru.vzljot.platform.identity.AuthenticatedUser;
@@ -63,7 +64,7 @@ import tools.jackson.databind.ObjectMapper;
     "app.tgk01.comparison-enabled=true", "app.tgk01.poll-delay-ms=3600000", "app.tgk01.dispatch-delay-ms=3600000"})
 @EnabledIfEnvironmentVariable(named = "TEST_POSTGRES_URL", matches = ".+")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class ReportRunIntegrationTest {
+class ReportRunIntegrationTest extends IsolatedSchemaTest {
     private static final String SCHEMA = "report_run_" + UUID.randomUUID().toString().replace("-", "");
     private static final String PATH = "/api/v1/report-runs";
     private static final Path DIRECTORY = Path.of("target", SCHEMA).toAbsolutePath();
@@ -88,6 +89,7 @@ class ReportRunIntegrationTest {
     }
 
     @AfterAll void cleanup() throws Exception {
+        stopSchedulers();
         jdbc.execute("DROP SCHEMA " + SCHEMA + " CASCADE");
         if (Files.exists(DIRECTORY)) try (var paths = Files.walk(DIRECTORY)) {
             for (var path : paths.sorted(Comparator.reverseOrder()).toList()) Files.delete(path);
@@ -324,6 +326,66 @@ class ReportRunIntegrationTest {
             return statement;
         });
         return captures;
+    }
+
+    @Test
+    void listsOwnerJobsWithDefaultScopeStateFilterLimitAndKeysetCursor() throws Exception {
+        var ownerToken = actor("report-jobs-owner");
+        var otherToken = actor("report-jobs-other");
+        var owner = authentication(ownerToken);
+        var other = authentication(otherToken);
+        var ownerId = ((AuthenticatedUser) ownerToken.getPrincipal()).userId();
+        var otherId = ((AuthenticatedUser) otherToken.getPrincipal()).userId();
+        var profile = jdbc.queryForObject("SELECT id FROM report_profile WHERE code='TGK01'", UUID.class);
+        var hash = "a".repeat(64);
+        UUID queued = UUID.randomUUID(), running = UUID.randomUUID(), done = UUID.randomUUID();
+        jdbc.update("""
+            INSERT INTO report_run(id,profile_id,requested_by,request_key,request_sha256,inputs_json,inputs_sha256,total_items,state,queued_at)
+            SELECT id, ?, ?, id::text, ?, '{}', ?, 1, 'QUEUED', now()
+              FROM (VALUES (?::uuid), (?::uuid), (?::uuid)) AS fixtures(id)
+            """, profile, ownerId, hash, hash, queued, running, done);
+        var foreign = repository.create(otherId, profile, "foreign", hash, "{}", hash, 1);
+        try {
+            jdbc.update("UPDATE report_run SET state='PARTIAL', finished_at=now() WHERE id=?", done);
+            jdbc.update("UPDATE report_run SET state='RUNNING',claim_token=?,started_at=now(),lease_until=now()+interval '1 hour' WHERE id=?",
+                UUID.randomUUID(), running);
+            var mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+            var first = mvc.perform(get(PATH + "/jobs").with(owner).param("limit", "2"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.activeCount").value(2))
+                .andExpect(jsonPath("$.items.length()").value(2)).andReturn().getResponse();
+            var page1 = json.readTree(first.getContentAsString());
+            var cursor = page1.path("nextCursor").asText();
+            assertThat(cursor).isNotBlank();
+            var second = mvc.perform(get(PATH + "/jobs").with(owner).param("limit", "2").param("cursor", cursor))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.activeCount").value(2))
+                .andExpect(jsonPath("$.items.length()").value(1)).andExpect(jsonPath("$.nextCursor").doesNotExist())
+                .andReturn().getResponse();
+            var page2 = json.readTree(second.getContentAsString());
+            var seen = new java.util.ArrayList<String>();
+            page1.path("items").forEach(i -> seen.add(i.path("id").asText()));
+            page2.path("items").forEach(i -> seen.add(i.path("id").asText()));
+            assertThat(seen).containsExactlyInAnyOrder(queued.toString(), running.toString(), done.toString())
+                .isSortedAccordingTo(Comparator.reverseOrder());
+            mvc.perform(get(PATH + "/jobs").with(owner).param("state", "ACTIVE"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(2));
+            mvc.perform(get(PATH + "/jobs").with(owner).param("state", "PARTIAL"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.activeCount").value(2))
+                .andExpect(jsonPath("$.items.length()").value(1)).andExpect(jsonPath("$.items[0].id").value(done.toString()));
+            mvc.perform(get(PATH + "/jobs").with(other).param("cursor", cursor)).andExpect(status().isUnprocessableEntity());
+            mvc.perform(get(PATH + "/jobs").with(owner).param("state", "ACTIVE").param("cursor", cursor))
+                .andExpect(status().isUnprocessableEntity());
+            mvc.perform(get(PATH + "/jobs").with(owner).param("cursor", "broken"))
+                .andExpect(status().isUnprocessableEntity());
+            mvc.perform(get(PATH + "/jobs").with(owner).param("state", "BOGUS")).andExpect(status().isUnprocessableEntity());
+            mvc.perform(get(PATH + "/jobs").with(owner).param("scope", "all")).andExpect(status().isUnprocessableEntity());
+            mvc.perform(get(PATH + "/jobs").with(owner).param("limit", "0")).andExpect(status().isUnprocessableEntity());
+            mvc.perform(get(PATH + "/jobs").with(owner).param("limit", "101")).andExpect(status().isUnprocessableEntity());
+        } finally {
+            repository.cancel(queued, ownerId);
+            repository.cancel(running, ownerId);
+            repository.cancel(done, ownerId);
+            repository.cancel(foreign.id(), otherId);
+        }
     }
 
     private UsernamePasswordAuthenticationToken actor(String username) {

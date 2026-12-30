@@ -5,6 +5,7 @@ import { WorkspaceIcon } from '../components/WorkspaceIcon'
 import { DeviceRegistry, UuteRegistry } from './InventoryPages'
 import { IntegrationBanner, IntegrationConnectors, IntegrationStatusPage } from './IntegrationStatus'
 import { healthTime, healthTone, statusLabel, useIntegrationStatus, type HealthView } from './integrationHealthModel'
+import { jobKinds } from './jobKinds'
 import { JobsTray } from './JobsTray'
 import { AddressPage } from './AddressPage'
 import { GlobalSearch, type SearchTarget } from './GlobalSearch'
@@ -76,7 +77,7 @@ export function Workspace({ session, onSignedOut }: { session: Session; onSigned
           navigate(target.kind === 'ISSUE' ? 'issues' : target.kind === 'DEVICE' ? 'devices' : 'uutes', target)
         }} />}
         <div className="top-actions">
-          {session.permissions.includes('readings.read') && <button ref={jobsButton} className="icon-button" aria-label="Фоновые задания" title="Фоновые задания"
+          {jobKinds(session).length > 0 && <button ref={jobsButton} className="icon-button" aria-label="Фоновые задания" title="Фоновые задания"
             aria-expanded={jobsOpen} aria-controls="jobs-tray" onClick={() => setJobsOpen(value => !value)}><WorkspaceIcon name="jobs" /></button>}
           <div className="user-menu">
             <button onClick={() => setMenuOpen((value) => !value)} aria-expanded={menuOpen}

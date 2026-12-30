@@ -53,8 +53,37 @@ on that OS. The identity must decrypt the chosen retained recovery point. Docker
 OS packages, filesystem capacity, Docker-at-boot/service scheduling and host or
 client trust administration are host prerequisites, not included installers.
 
-After transferring code/evidence preparations to Linux and preparing a fresh
-bundle, the operator commands are:
+### When the server checkout differs from the release
+
+The packer compares its recovery tools, SQL and `compose.prod.yml` with
+the verified release source. A mismatch stops packaging. On 30 December
+the installed Compose file was older than the release. Keep the live
+configuration intact and use a private checkout on the same Linux host.
+
+1. Confirm the running image ID and the retained release hashes against
+   the rollout receipt. Verify the source archive before extracting it.
+   Use a fresh mode-0700 checkout of that exact source and `umask 077`.
+2. Within that checkout, stage the five verified source inputs under
+   `artifacts/releases/<release>/`. They are `source-manifest.json`,
+   `source.tar.gz`, `source.bundle`, `verification.tar.gz` and
+   `expected-static.json`. Stage the verified `latest.json`, the encrypted
+   archive it names and the matching `.sha256` under `backups/encrypted/`.
+   The original identity stays in its protected location.
+3. Hold the host’s `backups/.recovery-bundle.lock` while packaging in
+   the separate checkout.
+   Use the checkout's packer and the absolute path of the saved image.
+   Retain the completed bundle in a fresh host recovery directory, verify
+   it with the matching source and remove only the temporary checkout.
+   Use the retained bundle's own launcher for the exercise.
+
+Keep the archived runtime configuration in the encrypted recovery point.
+Review host-specific Compose differences separately before installing on
+a new host or activating optional integrations.
+
+### Package and exercise on Linux
+
+Run the first two commands from the verified source checkout. Run the
+launcher from the host directory containing the retained bundle.
 
 ```sh
 python3 tools/operations/recovery_bundle.py pack \

@@ -18,6 +18,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionTemplate;
+import ru.vzljot.platform.IsolatedSchemaTest;
 import ru.vzljot.platform.identity.*;
 import ru.vzljot.platform.pilot.*;
 import ru.vzljot.platform.readings.ReadingsService;
@@ -27,7 +28,7 @@ import ru.vzljot.platform.readings.ReadingsService;
 @EnabledIfEnvironmentVariable(named="TEST_POSTGRES_URL",matches=".+")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @WithMockUser(authorities={"readings.read","readings.export","reports.download"})
-class PilotExportIntegrationTest {
+class PilotExportIntegrationTest extends IsolatedSchemaTest {
     static final String SCHEMA="pilot_export_"+UUID.randomUUID().toString().replace("-", "");
     static final Path DIRECTORY=Path.of("target",SCHEMA).toAbsolutePath();
     static final Instant START=Instant.parse("2026-09-20T00:00:00Z");
@@ -48,6 +49,7 @@ class PilotExportIntegrationTest {
         r.add("app.exports.directory",()->DIRECTORY.toString());
     }
     @AfterAll void cleanup() throws Exception {
+        stopSchedulers();
         jdbc.execute("DROP SCHEMA "+SCHEMA+" CASCADE");
         if(Files.exists(DIRECTORY)) try(var paths=Files.walk(DIRECTORY)) {
             for(var path:paths.sorted(Comparator.reverseOrder()).toList()) Files.delete(path);

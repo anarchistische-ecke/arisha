@@ -17,6 +17,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import ru.vzljot.platform.IsolatedSchemaTest;
 
 @SpringBootTest(properties = {"app.exports.worker-enabled=false", "app.bootstrap-admin.enabled=false",
         "spring.flyway.locations=classpath:db/migration,classpath:db/devmigration"})
@@ -24,7 +25,7 @@ import org.springframework.web.context.WebApplicationContext;
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @WithMockUser(authorities = "inventory.read")
 @Transactional
-class InventorySearchIntegrationTest {
+class InventorySearchIntegrationTest extends IsolatedSchemaTest {
     static final String SCHEMA = "search_test_" + UUID.randomUUID().toString().replace("-", "");
     @Autowired InventorySearchService service;
     @Autowired JdbcTemplate jdbc;
@@ -36,7 +37,7 @@ class InventorySearchIntegrationTest {
         registry.add("spring.flyway.schemas", () -> SCHEMA);
         registry.add("spring.flyway.default-schema", () -> SCHEMA);
     }
-    @AfterAll void cleanup() { jdbc.execute("DROP SCHEMA " + SCHEMA + " CASCADE"); }
+    @AfterAll void cleanup() { stopSchedulers(); jdbc.execute("DROP SCHEMA " + SCHEMA + " CASCADE"); }
     private InventorySearchService.Group group(String q, String kind, int limit) {
         return service.search(q, limit).groups().stream().filter(g -> g.kind().equals(kind)).findFirst().orElseThrow();
     }

@@ -7,6 +7,9 @@ const ARISHA_MAX_MANAGED_COLUMN = 100;
 const ARISHA_UUTE_BASELINE = 'uute-sheet-baseline-v1';
 const ARISHA_UUTE_NOVEMBER = 'uute-sheet-google-2026-11-v2';
 
+const ARISHA_UUTE_DECEMBER = 'uute-sheet-google-2026-12-v3';
+
+const ARISHA_UUTE_DECEMBER_EARLY = { 6: 13, 7: 14, 8: 16 };
 const ARISHA_UUTE_FIELDS = {
   13: 'workPrinciple', 14: 'heatSupplySource', 15: 'primaryAdmissionActDate',
   16: 'operationalState', 17: 'portalLoaded', 20: 'accessNotes', 21: 'keysWithTeamNotes',
@@ -23,6 +26,15 @@ const ARISHA_ISSUE_FIELDS = new Set([
 
 function arishaIsManagedField(tab, number, code) {
   if (tab.kind === 'ISSUE') return ARISHA_ISSUE_FIELDS.has(code);
+  if (tab.layout === ARISHA_UUTE_DECEMBER) {
+    // The December sheet moved the references and split several columns.
+    const original = ARISHA_UUTE_DECEMBER_EARLY[number];
+    if (original) return ARISHA_UUTE_FIELDS[original] === code;
+    if ((number >= 14 && number <= 16) || (number >= 19 && number <= 37)) {
+      return ARISHA_UUTE_FIELDS[number + 6] === code;
+    }
+    return false;
+  }
   if (tab.layout === ARISHA_UUTE_NOVEMBER && number === 24) return false;
   const baselineColumn = tab.layout === ARISHA_UUTE_NOVEMBER && number > 24 ? number - 1 : number;
   return ARISHA_UUTE_FIELDS[baselineColumn] === code;
@@ -51,7 +63,7 @@ function arishaCaptureConfig(properties) {
         || !column(tab.versionColumn) || tab.recordIdColumn === tab.versionColumn
         || !tab.fields || typeof tab.fields !== 'object' || Array.isArray(tab.fields)) invalid();
     if (tab.kind === 'UUTE' && (tab.recordIdColumn !== 53 || tab.versionColumn !== 54
-        || (tab.layout !== ARISHA_UUTE_BASELINE && tab.layout !== ARISHA_UUTE_NOVEMBER))) invalid();
+        || ![ARISHA_UUTE_BASELINE, ARISHA_UUTE_NOVEMBER, ARISHA_UUTE_DECEMBER].includes(tab.layout))) invalid();
     seenTabs.add(tab.id);
     seenKinds.add(tab.kind);
 

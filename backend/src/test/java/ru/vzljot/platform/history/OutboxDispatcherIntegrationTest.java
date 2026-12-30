@@ -20,11 +20,12 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.PlatformTransactionManager;
 import tools.jackson.databind.ObjectMapper;
+import ru.vzljot.platform.IsolatedSchemaTest;
 
 @SpringBootTest(properties = {"app.exports.worker-enabled=false", "app.bootstrap-admin.enabled=false"})
 @EnabledIfEnvironmentVariable(named = "TEST_POSTGRES_URL", matches = ".+")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class OutboxDispatcherIntegrationTest {
+class OutboxDispatcherIntegrationTest extends IsolatedSchemaTest {
     private static final String SCHEMA = "outbox_test_" + UUID.randomUUID().toString().replace("-", "");
     @Autowired JdbcTemplate jdbc;
     @Autowired ObjectMapper json;
@@ -41,7 +42,7 @@ class OutboxDispatcherIntegrationTest {
         registry.add("spring.flyway.default-schema", () -> SCHEMA);
     }
 
-    @AfterAll void cleanup() { jdbc.execute("DROP SCHEMA " + SCHEMA + " CASCADE"); }
+    @AfterAll void cleanup() { stopSchedulers(); jdbc.execute("DROP SCHEMA " + SCHEMA + " CASCADE"); }
 
     private UUID append(String type) {
         return writer.record(new HistoryWriter.Change("TEST_ENTITY", UUID.randomUUID(), type,

@@ -1,7 +1,7 @@
 import type { SavedViewSettings } from '../api/client'
 
 export const uuteGroups = [
-  ['calculator', 'Вычислитель'], ['reference', 'Справочные данные'],
+  ['calculator', 'Вычислитель'], ['operations', 'Состояние и связь'], ['reference', 'Справочные данные'],
   ['topology', 'Узел и схема'], ['issues', 'Неисправности'], ['provenance', 'Источники и сопоставление'],
 ] as const
 export const frozenUuteColumns = [
@@ -12,6 +12,9 @@ export const inventoryColumns = {
   UUTES: [
     ['calculatorNumber', '№ Вычислителя на УУТЭ', 180, 'calculator'],
     ['calculatorType', 'Тип тепловычислителя', 180, 'calculator'], ['siCode', 'СИ', 100, 'calculator'],
+    ['operationalState', 'Состояние УУТЭ', 165, 'operations'],
+    ['readiness', 'Готовность к вводу', 158, 'operations'],
+    ['communicationState', 'Состояние связи', 156, 'operations'],
     ['contractNumber', '№ договора', 160, 'reference'], ['settlementCenter', 'расчетный центр', 180, 'reference'],
     ['rawSheetAddress', 'адрес (исходный)', 250, 'reference'], ['gupTekAddress', 'Для сверки с ГУП ТЭК', 250, 'reference'],
     ['twoKAddress', 'Адрес по 2К', 250, 'reference'], ['twoKHeatCenterType', 'Тип ТЦ по 2К', 160, 'reference'],

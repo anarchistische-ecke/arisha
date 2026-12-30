@@ -24,6 +24,11 @@
    **Журнал работ и комментарии**. Use the permitted status transitions and
    record the resolution before closing the issue. Check **История состояний**
    or **История** for the recorded change.
+6. Report managers can choose **Фоновые задания → Тип задания → Сравнения TGK01**
+   to check their manual and scheduled runs. Use **Готовы частично** to find
+   incomplete reports. If you have download access, open **Скачать ZIP** and
+   check the manifest for missing files. **Отменить** stops an active run.
+   Browsing history works even when new comparisons are disabled.
 
 Continue using the established workbook, Vzljot desktop and reporting
 workflows for capabilities beyond the accepted Arisha scope. Consult the
@@ -88,6 +93,22 @@ evidence reference and any open issue. Record the person who accepted the result
 Use the approved staging or recovery environment for mutation and outage
 scenarios. For reassignment and bulk execution, record the separate source
 approval and the reviewed scope alongside the acceptance result.
+
+### Find units that need attention
+
+In **Адреса и УУТЭ**, open **Дополнительные фильтры**. Combine ЖЭС or РСО
+with **Состояние УУТЭ**, **Готовность к вводу**, **Состояние связи** and
+**Неисправности**, then choose **Применить фильтры**. **Не указано** finds a
+missing current value, including units without an operational profile. A
+retired dictionary value remains searchable. Historical spreadsheet text
+does not supply a current value.
+
+**Есть открытые** includes open, planned, in-progress and blocked issues.
+**Нет открытых** also includes units without issues. Choose an exact state to
+find units with at least one such issue. Each unit appears once. Sort by
+**Числу открытых неисправностей** and choose **По убыванию** to see the
+largest open workloads first. Save the filters and order in **Личные
+представления**. **Группы столбцов** controls the **Состояние и связь** group.
 
 ### Credential rotation
 

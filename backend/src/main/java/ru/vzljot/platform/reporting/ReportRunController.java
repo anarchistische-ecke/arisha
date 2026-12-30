@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import ru.vzljot.platform.identity.AuthenticatedUser;
 
@@ -41,6 +42,13 @@ class ReportRunController {
     @GetMapping
     ResponseEntity<List<ReportRunRepository.View>> recent(@AuthenticationPrincipal AuthenticatedUser actor) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.recent(actor));
+    }
+
+    @GetMapping("/jobs")
+    ResponseEntity<ReportRunService.JobPage> jobs(@AuthenticationPrincipal AuthenticatedUser actor,
+            @RequestParam(defaultValue = "mine") String scope, @RequestParam(required = false) String state,
+            @RequestParam(required = false) String cursor, @RequestParam(defaultValue = "25") int limit) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.list(actor, scope, state, cursor, limit));
     }
 
     @GetMapping("/availability")

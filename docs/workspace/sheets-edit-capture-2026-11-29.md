@@ -7,14 +7,41 @@ and the current application field values. A separate staging switch enables
 audited decisions through the journal and API. A read-only sample comparison
 reports differences between managed Sheet cells and application values.
 
+## Inspect a trial copy
+
+Before capture is configured, inspect the tab list and the four application
+columns. The command accepts the approved copy and the numeric ID of
+`Текущее состояние УУТЭ`. Supply a short-lived read-only token on standard
+input. No Google write is performed.
+
+```sh
+python3 tools/sheets/inspect_staging_copy.py \
+  --staging-workbook-id STAGING_WORKBOOK_ID \
+  --uute-tab-id NUMERIC_TAB_ID \
+  --output /private/staging-inspection.json < /private/staging-google-access-token
+```
+
+The scanner checks the entire grid in batches of at most 500 rows, up to
+100,000 rows. If the grid ends before BA, it reads metadata only. The
+private report contains dimensions, tab and header status, and counts of
+valid bindings, malformed rows and repeated IDs. Empty lines do not count
+as bindings. Formulas cannot supply an ID or a version.
+
+Exit code 2 means `REVIEW_REQUIRED`. Check the headings, missing tabs,
+duplicate IDs and invalid rows before continuing. An empty copy with no
+bindings also needs review. Exit code 1 indicates a failed inspection.
+Exit code 0 means `STRUCTURE_PRESENT`. A protection audit, reviewed row
+identities and an ordinary-editor exercise are still required.
+
 ## Prepare the staging workbook
 
 1. Copy the workbook into the approved staging location. Record the copy's
    spreadsheet ID and the numeric tab IDs from the URLs. Use reviewed UUID
    and version pairs on the edited rows. Write them as literal values. Protect
    these columns and the reference or computed columns from ordinary editors.
-   For УУТЭ, use `BA` and `BB` with headings `_app_uute_id` and
-   `_app_version`. For the `Issues` tab, use dedicated columns with headings
+   For УУТЭ, hide and protect `BA:BD`. Set the four headings to
+   `_app_uute_id`, `_app_version`, `_app_sync_status` and `_app_projected_at`.
+   Preserve the existing columns through AZ. For the `Issues` tab, use dedicated columns with headings
    `_app_issue_id` and `_app_version`.
 2. Add a new `_sync_events` tab in the copy. Add the headings from
    `SHEET_EDIT_EVENT_HEADERS` in `tools/sheets/edit_events.js` across
@@ -67,6 +94,29 @@ numeric count in the workbook. An `ISSUE` entry may select existing editable
 issue fields. It uses its own tab ID, stable ID/version columns and exact
 headings. Actor email collection defaults to the example's disabled setting.
 Enable it only for an authorized identity mapping.
+
+### December trial layout
+
+For the 46-column trial grid use `uute-sheet-google-2026-12-v3` explicitly.
+Never reuse the example's column T for access notes on this layout. It now
+holds lighting notes. Verify the actual headings before selecting fields.
+
+| December columns | Staging use |
+| --- | --- |
+| F, G, H | Work principle, heat supply source, operational state |
+| N, O, P | Access notes, team keys and on-site keys |
+| S, T | Sanitary and lighting notes |
+| U, V, W | Signal label, signal value and communication state |
+| AD through AK | Readiness, project state and commissioning fields |
+| X through AC | Protected issue summaries |
+| A through E, I through M, Q through R, AL through AT | Protected references, formulas, separators and fields awaiting clarification |
+
+The short label in B, separate fault notes in I and J, numeric heading in K,
+and the values in R do not establish the old field meanings. Keep them
+protected. Leave AL formulas intact. This layout is for staging capture and
+comparison only. The baseline import versions and identity evidence are
+unchanged. A row needs its approved UUID and current version before any
+observation can be considered for an application change.
 
 ## Check staging behavior
 

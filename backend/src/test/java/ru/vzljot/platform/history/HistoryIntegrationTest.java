@@ -21,6 +21,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
+import ru.vzljot.platform.IsolatedSchemaTest;
 import ru.vzljot.platform.common.ApiException;
 import ru.vzljot.platform.identity.AuthenticatedUser;
 import ru.vzljot.platform.identity.RoleCode;
@@ -30,7 +31,7 @@ import ru.vzljot.platform.identity.RoleCode;
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @Transactional
 @WithMockUser(authorities="inventory.read")
-class HistoryIntegrationTest {
+class HistoryIntegrationTest extends IsolatedSchemaTest {
     static final String SCHEMA="history_test_"+UUID.randomUUID().toString().replace("-", "");
     static final Instant AT=Instant.parse("2026-09-30T12:00:00Z");
     static final HistoryService.Filter ALL=new HistoryService.Filter(null,null,null,null,null,null,null,null,null);
@@ -53,7 +54,7 @@ class HistoryIntegrationTest {
             VALUES (?,?,'History reader','unusable',false,now(),now(),now())
             """,id,id.toString());
     }
-    @AfterAll void cleanup() { jdbc.execute("DROP SCHEMA "+SCHEMA+" CASCADE"); }
+    @AfterAll void cleanup() { stopSchedulers(); jdbc.execute("DROP SCHEMA "+SCHEMA+" CASCADE"); }
     UUID event(String entity, UUID id, String action, String source, UUID actor, Instant at, Object before, Object after, Object details) {
         return writer.record(new HistoryWriter.Change(entity,id,action,source,actor,at,
                 source.equals("VZLJOT_EXTERNAL")?"OBSERVATION_ONLY":"EXACT",

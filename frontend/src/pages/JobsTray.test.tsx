@@ -2,10 +2,11 @@
 import '@testing-library/jest-dom/vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { api, downloadArtifact, downloadInventoryArtifact, type InventoryExportJob, type JobPage, type ReadingExportJob, type Session } from '../api/client'
+import { api, downloadArtifact, downloadInventoryArtifact, downloadReportArchive, type InventoryExportJob, type JobPage, type ReadingExportJob, type Session } from '../api/client'
+import type { components } from '../api/generated'
 import { JobsTray } from './JobsTray'
 
-vi.mock('../api/client', () => ({ api: vi.fn(), downloadArtifact: vi.fn(), downloadInventoryArtifact: vi.fn() }))
+vi.mock('../api/client', () => ({ api: vi.fn(), downloadArtifact: vi.fn(), downloadInventoryArtifact: vi.fn(), downloadReportArchive: vi.fn() }))
 const mockApi = vi.mocked(api)
 const session: Session = { id: 'employee', authenticated: true, roles: ['DEVICE_MANAGER'], permissions: ['readings.read', 'readings.export', 'reports.download'], forcePasswordChange: false }
 const queued: ReadingExportJob = {
@@ -17,7 +18,7 @@ const queued: ReadingExportJob = {
 const done: ReadingExportJob = { ...queued, state: 'SUCCEEDED', progressCurrent: 24,
   artifact: { id: 'artifact', filename: 'readings.xlsx', sizeBytes: 500, sha256: 'a'.repeat(64), retainUntil: '2031-09-21T00:00:00Z', expired: false } }
 const page = (jobs = [queued], nextCursor: string | null = null): JobPage => ({ items: jobs.map(job => ({ job, deviceName: 'СПТ940' })), nextCursor, activeCount: jobs.filter(job => ['QUEUED', 'RUNNING'].includes(job.state)).length })
-beforeEach(() => { mockApi.mockReset(); mockApi.mockResolvedValue(page()); vi.mocked(downloadArtifact).mockReset() })
+beforeEach(() => { mockApi.mockReset(); mockApi.mockResolvedValue(page()); vi.mocked(downloadArtifact).mockReset(); vi.mocked(downloadReportArchive).mockReset() })
 afterEach(() => { cleanup(); vi.useRealTimers() })
 
 it('polls persisted progress and downloads the completed artifact', async () => {
@@ -136,4 +137,61 @@ it('uses the inventory artifact download route and hides expired retry actions',
   await waitFor(() => expect(downloadInventoryArtifact).toHaveBeenCalledWith('artifact', 'inventory.xlsx'))
   expect(screen.queryByRole('button', { name: 'Повторить сохранённый снимок' })).not.toBeInTheDocument()
   expect(screen.getByText('Срок повтора снимка истёк')).toBeInTheDocument()
+})
+
+type ReportRun = components['schemas']['ReportRun']
+const partial: ReportRun = {
+  id: 'run-2', profileId: 'p', state: 'PARTIAL', inputsSha256: 'b'.repeat(64), totalItems: 2,
+  queuedAt: '2026-09-21T00:00:00Z', scheduledFor: '2026-09-20T00:00:00Z',
+  artifact: { id: 'a2', sizeBytes: 1, sha256: 'd'.repeat(64), retainUntil: '2031-01-01T00:00:00Z' },
+}
+
+it('does not offer comparison history with only download permission', async () => {
+  render(<JobsTray session={session} onClose={vi.fn()} />)
+  await screen.findByText('СПТ940')
+  expect(screen.queryByRole('option', { name: /TGK01/ })).not.toBeInTheDocument()
+  expect(mockApi.mock.calls.some(([url]) => url.startsWith('/report-runs'))).toBe(false)
+})
+
+it('pages through personal comparisons without reading or download permission', async () => {
+  mockApi.mockResolvedValueOnce({ items: [partial], nextCursor: 'next', activeCount: 0 })
+    .mockResolvedValue({ items: [], nextCursor: null, activeCount: 0 })
+  render(<JobsTray session={{ ...session, permissions: ['reports.run'] }} onClose={vi.fn()} />)
+  expect(await screen.findByText('Готово частично')).toBeInTheDocument()
+  expect(mockApi.mock.calls[0][0]).toBe('/report-runs/jobs?scope=mine&limit=25')
+  expect(screen.queryByRole('button', { name: 'Скачать ZIP' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('option', { name: 'Все сотрудники' })).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Далее' }))
+  await screen.findByText('Заданий по выбранным условиям нет.')
+  expect(mockApi.mock.calls[1][0]).toBe('/report-runs/jobs?scope=mine&limit=25&cursor=next')
+})
+
+it('downloads retained archives, cancels running reports and resets report filters on switch', async () => {
+  const running = { ...partial, id: 'running', state: 'RUNNING', artifact: undefined }
+  const expired = { ...partial, id: 'expired', artifact: { ...partial.artifact!, expiredAt: '2026-09-23T00:00:00Z' } }
+  const old = { ...partial, id: 'old', artifact: { ...partial.artifact!, retainUntil: '2020-09-23T00:00:00Z' } }
+  let cancelled = false
+  mockApi.mockImplementation(async (url, init) => {
+    if (init?.method === 'POST') { cancelled = true; return { ...running, state: 'CANCELLED' } }
+    return url.startsWith('/report-runs/jobs?')
+      ? { items: cancelled ? [partial] : [partial, running, expired, old], activeCount: cancelled ? 0 : 1, nextCursor: null }
+      : page()
+  })
+  render(<JobsTray session={{ ...session, permissions: [...session.permissions, 'reports.run'] }} onClose={vi.fn()} />)
+  fireEvent.change(screen.getByLabelText('Тип задания'), { target: { value: 'reports' } })
+  await screen.findByText('Выполняется')
+  expect(screen.getAllByText(/По расписанию/).length).toBeGreaterThan(0)
+  expect(screen.getAllByText(/Срок хранения файла истёк/)).toHaveLength(2)
+  fireEvent.click(screen.getByRole('button', { name: 'Скачать ZIP' }))
+  expect(downloadReportArchive).toHaveBeenCalledWith('run-2')
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Отменить' })).toBeEnabled())
+  fireEvent.click(screen.getByRole('button', { name: 'Отменить' }))
+  await screen.findByText('Активных заданий: 0')
+  expect(mockApi).toHaveBeenCalledWith('/report-runs/running/cancel', { method: 'POST' })
+  expect(screen.queryByText('Выполняется')).not.toBeInTheDocument()
+  fireEvent.change(screen.getByLabelText('Состояние задания'), { target: { value: 'PARTIAL' } })
+  await waitFor(() => expect(mockApi.mock.calls.at(-1)?.[0]).toBe('/report-runs/jobs?scope=mine&state=PARTIAL&limit=25'))
+  fireEvent.change(screen.getByLabelText('Тип задания'), { target: { value: 'readings' } })
+  await screen.findByText('СПТ940')
+  expect(mockApi.mock.calls.at(-1)?.[0]).toBe('/jobs?scope=mine&limit=25')
 })

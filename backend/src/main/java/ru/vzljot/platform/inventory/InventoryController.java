@@ -59,11 +59,16 @@ class InventoryController {
             @RequestParam(required = false) String zhes,
             @RequestParam(required = false) String rso,
             @RequestParam(required = false) String reviewState,
+            @RequestParam(required = false) String operationalState,
+            @RequestParam(required = false) String readiness,
+            @RequestParam(required = false) String communicationState,
+            @RequestParam(required = false) String issueState,
             @RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = "50") int limit,
             @RequestParam(required = false) String sort,
             @RequestParam(required = false) String direction) {
-        return service.uutes(q, zhes, rso, reviewState, cursor, limit, sort, direction);
+        return service.uutes(q, zhes, rso, reviewState, cursor, limit, sort, direction,
+                new UuteWorkFilter(operationalState, readiness, communicationState, issueState));
     }
 
     @GetMapping("/uutes/{id}")

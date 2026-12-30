@@ -38,6 +38,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
+import ru.vzljot.platform.IsolatedSchemaTest;
 import ru.vzljot.platform.common.Sha256;
 import ru.vzljot.platform.identity.AuthenticatedUser;
 import ru.vzljot.platform.pilot.PilotProperties;
@@ -55,7 +56,7 @@ import tools.jackson.databind.node.ArrayNode;
 })
 @EnabledIfEnvironmentVariable(named = "TEST_POSTGRES_URL", matches = ".+")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class SheetShadowIntakeIntegrationTest {
+class SheetShadowIntakeIntegrationTest extends IsolatedSchemaTest {
     private static final String SCHEMA = "sheet_shadow_" + UUID.randomUUID().toString().replace("-", "");
     private static final String PATH = "/api/v1/administration/sheets/shadow";
     private static final UUID USER = UUID.randomUUID();
@@ -101,6 +102,7 @@ class SheetShadowIntakeIntegrationTest {
 
     @AfterAll
     void clean() {
+        stopSchedulers();
         jdbc.execute("DROP SCHEMA " + SCHEMA + " CASCADE");
     }
 

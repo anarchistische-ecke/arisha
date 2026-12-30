@@ -22,6 +22,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import ru.vzljot.platform.IsolatedSchemaTest;
 import ru.vzljot.platform.identity.*;
 import ru.vzljot.platform.readings.ReadingsService;
 import ru.vzljot.platform.reporting.ExportModels.*;
@@ -32,7 +33,7 @@ import tools.jackson.databind.ObjectMapper;
 @ActiveProfiles("dev")
 @EnabledIfEnvironmentVariable(named="TEST_POSTGRES_URL", matches=".+")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class JobEventsIntegrationTest {
+class JobEventsIntegrationTest extends IsolatedSchemaTest {
     static final String SCHEMA="events_test_"+UUID.randomUUID().toString().replace("-", "");
     static final UUID DEVICE=UUID.fromString("50000000-0000-0000-0000-000000000001");
     @Autowired JdbcTemplate jdbc;
@@ -63,7 +64,7 @@ class JobEventsIntegrationTest {
         await(() -> events.connectionCount()==0);
         accounts.clear(); streams.clear(); SecurityContextHolder.clearContext();
     }
-    @AfterAll void cleanup() { readers.shutdownNow(); jdbc.execute("DROP SCHEMA "+SCHEMA+" CASCADE"); }
+    @AfterAll void cleanup() { readers.shutdownNow(); stopSchedulers(); jdbc.execute("DROP SCHEMA "+SCHEMA+" CASCADE"); }
 
     IdentityService.LoginResult account(String role) {
         var id=UUID.randomUUID();String name="sse-"+id;

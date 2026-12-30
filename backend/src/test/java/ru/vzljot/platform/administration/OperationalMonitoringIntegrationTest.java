@@ -29,6 +29,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.context.WebApplicationContext;
+import ru.vzljot.platform.ControlledClockSchemaTest;
 import ru.vzljot.platform.common.ApiException;
 import ru.vzljot.platform.identity.AuthenticatedUser;
 import ru.vzljot.platform.identity.RoleCode;
@@ -40,7 +41,7 @@ import tools.jackson.databind.ObjectMapper;
 @EnabledIfEnvironmentVariable(named="TEST_POSTGRES_URL",matches=".+")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @WithMockUser(authorities="integrations.manage")
-class OperationalMonitoringIntegrationTest {
+class OperationalMonitoringIntegrationTest extends ControlledClockSchemaTest {
     static final String SCHEMA="operations_test_"+UUID.randomUUID().toString().replace("-","");
     static final UUID USER=UUID.randomUUID();
     @Autowired JdbcTemplate jdbc;@Autowired OperationalTelemetry telemetry;@Autowired OperationalController controller;
@@ -63,7 +64,7 @@ class OperationalMonitoringIntegrationTest {
         jdbc.update("UPDATE app_user SET enabled=true,force_password_change=false WHERE id=?",USER);jdbc.update("UPDATE user_role SET role_code='ADMINISTRATOR' WHERE user_id=?",USER);
         metrics.getMeters().stream().filter(meter->meter.getId().getName().equals("http.server.requests")).toList().forEach(metrics::remove);
     }
-    @AfterAll void cleanup(){jdbc.execute("DROP SCHEMA "+SCHEMA+" CASCADE");}
+    @AfterAll void cleanup(){ stopSchedulers(); jdbc.execute("DROP SCHEMA "+SCHEMA+" CASCADE");}
     void advance(long seconds){now.updateAndGet(value->value.plusSeconds(seconds));}
     AuthenticatedUser actor(){return new AuthenticatedUser(USER,UUID.randomUUID(),"private-operator-login","private actor name",Set.of(RoleCode.ADMINISTRATOR),RoleCode.ADMINISTRATOR.permissions(),false);}
     UUID queued(int age){var id=UUID.randomUUID();jdbc.update("""

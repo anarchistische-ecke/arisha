@@ -18,6 +18,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import ru.vzljot.platform.IsolatedSchemaTest;
 import ru.vzljot.platform.common.ApiException;
 import ru.vzljot.platform.integration.IntegrationStatusService;
 import ru.vzljot.platform.readings.ReadingsService;
@@ -28,7 +29,7 @@ import ru.vzljot.platform.readings.ReadingsService;
     "app.pilot.start=2026-09-20T00:00:00Z","app.pilot.end=2026-09-20T03:00:00Z"})
 @EnabledIfEnvironmentVariable(named="TEST_POSTGRES_URL",matches=".+")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class PilotCaptureFailureIntegrationTest {
+class PilotCaptureFailureIntegrationTest extends IsolatedSchemaTest {
     static final String SCHEMA="pilot_failure_"+UUID.randomUUID().toString().replace("-", "");
     static final Instant START=Instant.parse("2026-09-20T00:00:00Z");
     @Autowired JdbcTemplate jdbc;
@@ -50,7 +51,7 @@ class PilotCaptureFailureIntegrationTest {
     @BeforeAll void monitorQuery() throws Exception {
         monitorSql=python("from monitor import SOURCE_HEALTH_SQL; print(SOURCE_HEALTH_SQL)","");
     }
-    @AfterAll void cleanup() {jdbc.execute("DROP SCHEMA IF EXISTS "+SCHEMA+" CASCADE");}
+    @AfterAll void cleanup() { stopSchedulers(); jdbc.execute("DROP SCHEMA IF EXISTS "+SCHEMA+" CASCADE");}
     @BeforeEach void baseline() {
         doReturn(PilotIntegrationTest.snapshot("12.5")).when(gateway).capture(properties);pilot.refresh();clearInvocations(gateway);
     }

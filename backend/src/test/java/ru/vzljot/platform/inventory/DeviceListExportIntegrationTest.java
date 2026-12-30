@@ -32,6 +32,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import ru.vzljot.platform.IsolatedSchemaTest;
 import ru.vzljot.platform.identity.AuthenticatedUser;
 import ru.vzljot.platform.identity.RoleCode;
 
@@ -40,7 +41,7 @@ import ru.vzljot.platform.identity.RoleCode;
 @EnabledIfEnvironmentVariable(named = "TEST_POSTGRES_URL", matches = ".+")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @WithMockUser(authorities = "inventory.read")
-class DeviceListExportIntegrationTest {
+class DeviceListExportIntegrationTest extends IsolatedSchemaTest {
     static final String SCHEMA = "device_xlsx_test_" + UUID.randomUUID().toString().replace("-", "");
     static final UUID USER = UUID.randomUUID();
     @Autowired JdbcTemplate jdbc;
@@ -63,7 +64,7 @@ class DeviceListExportIntegrationTest {
         jdbc.update("INSERT INTO user_role(user_id,role_code,granted_at) VALUES (?,'VIEWER',now())", USER);
     }
 
-    @AfterAll void cleanup() { jdbc.execute("DROP SCHEMA " + SCHEMA + " CASCADE"); }
+    @AfterAll void cleanup() { stopSchedulers(); jdbc.execute("DROP SCHEMA " + SCHEMA + " CASCADE"); }
 
     private AuthenticatedUser actor() {
         return new AuthenticatedUser(USER, UUID.randomUUID(), "device-xlsx-test", "Test",

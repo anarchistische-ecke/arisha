@@ -1,11 +1,13 @@
 import { useState, type FormEvent } from 'react'
 
+import { UuteWorkFilters } from './UuteWorkFilters'
 import type { UuteReferenceFilters, DeviceReferenceFilters } from './registryFilterModel'
 
-export function UuteFilters({ value, onChange, onApply, onReset }: { value: UuteReferenceFilters; onChange: (value: UuteReferenceFilters) => void; onApply: () => void; onReset: () => void }) {
+export function UuteFilters({ value, onChange, onApply, onReset, expanded }: { expanded: boolean; value: UuteReferenceFilters; onChange: (value: UuteReferenceFilters) => void; onApply: () => void; onReset: () => void }) {
   return <form className="registry-reference-filters" aria-label="Справочные фильтры УУТЭ" onSubmit={event => { event.preventDefault(); onApply() }}>
     <label>ЖЭС<input maxLength={300} value={value.zhes} placeholder="Точное значение" onChange={e => onChange({ ...value, zhes: e.target.value })} /></label>
     <label>РСО<input maxLength={300} value={value.rso} placeholder="Точное значение" onChange={e => onChange({ ...value, rso: e.target.value })} /></label>
+    {expanded && <UuteWorkFilters value={value} onChange={onChange} />}
     <button className="secondary">Применить фильтры</button><button className="secondary" type="button" onClick={onReset}>Сбросить фильтры</button>
   </form>
 }
