@@ -1,26 +1,33 @@
 # Project readiness and completion plan
 
-The current assessment is dated 20 December 2026, Moscow time. Historical assessments
+The current assessment is dated 30 December 2026, Moscow time. Historical assessments
 and implementation records remain in Git and the [deployment record](../deploy/homeserver.md).
-The [delivery plan](07-delivery-and-verification.md) defines acceptance; this
-summary does not substitute for owner or technical approval.
+The [delivery plan](07-delivery-and-verification.md) defines acceptance.
+Owner and technical approvals remain separate.
 
 ## Arisha at a glance
 
 | Question | Answer |
 | --- | --- |
-| **What can staff use today?** | Arisha V39 workspace update `b2aca89` is live. Staff can search inventory, view addresses and devices, export Excel files, update approved operational profiles, and manage issues. Automatic inventory refresh is active. Reading views cover the current pilot. |
+| **What can staff use today?** | Arisha V39 `0a79f86` is live. Staff can search inventory, view addresses and devices, export Excel files, update approved operational profiles, and manage issues. Automatic inventory refresh is active. Reading views cover the current pilot. |
 | **What did V39 add?** | Sheet review and intake, reporting workflows, and guarded device-change workflows. External integrations and source-writing workflows have their own activation checks. Keep using the established workbook, reporting and Vzljot desktop workflows outside the accepted scope. |
-| **How was the release verified?** | Schema 39, database role boundaries, LAN and public HTTPS, and all 11 release assets passed. Inventory resumed at owner epoch 37. The recorded fallback is `0e513d2`. See the [workspace rollout](../deploy/homeserver.md#11-december-2026--v39-workspace-update). |
-| **How did the previous build handle staff load?** | The 25-account test passed on repeat, with all 20 latency targets met and all 50 workbooks verified. The initial run had one inventory export timeout. See the [load results](../deploy/homeserver.md#representative-load-on-the-live-image). |
-| **What does automatic inventory refresh do?** | Arisha checks Vzljot about once a minute. An unchanged check updates freshness and skips inventory row rewrites. Two live checks each skipped all 10,694 row updates measured on the previous build. Staff can use the last successful snapshot during a pause or outage. |
+| **How was the release verified?** | Schema 39, database role boundaries, LAN and public HTTPS, and all 11 release assets passed. Inventory resumed at owner epoch 41. The recorded fallback is `b2aca89`. See the [scheduled refresh rollout](../deploy/homeserver.md#20-december-2026--v39-scheduled-refresh-rollout). |
+| **How did build `0e513d2` handle staff load?** | The 25-account test passed on repeat, with all 20 latency targets met and all 50 workbooks verified. The initial run had one inventory export timeout. See the [load results](../deploy/homeserver.md#representative-load-on-the-live-image). |
+| **What does automatic inventory refresh do?** | Arisha checks Vzljot about once a minute. An unchanged check updates freshness and skips inventory row rewrites. Two live checks on `0e513d2` each skipped 10,694 row updates. Staff can use the last successful snapshot during a pause or outage. |
 | **What remains for full departmental handover?** | Staff acceptance testing, designating a replacement host and verifying recovery and browser trust there, a real alert receipt and recovery, a trial in an approved Google workbook copy, and two reviewed reporting cycles before retiring the legacy generator. See the [handover exit criteria](07-delivery-and-verification.md#7-phase-5--production-handover). |
 
-The 20 December private monitor reported a disk warning. Verify the
-[cache maintenance result](../tools/release/README.md#reclaim-unused-arisha-cache)
-and available space before staging another image. The public status page
-covers service health separately. The [pilot scheduler change](workspace/bounded-pilot-capture-2026-10-07.md#scheduled-read-contention) still
-requires a reviewed backend release and production observation.
+In the [first week after rollout](../deploy/homeserver.md#scheduled-refresh-results),
+pilot read-slot warnings fell from 18 to zero and FULL warnings fell from
+eight to zero. FULL completed 9,939 additional refreshes with no increase
+in failures. The 20 December disk warning cleared after the volume
+expansion. Both weekly maintenance jobs completed on 27 December.
+
+The [30 December recovery exercise](../deploy/homeserver.md#isolated-restore-of-the-live-image)
+restored the current image from that morning’s scheduled backup in
+10 minutes 51 seconds. The first scheduled archive after rollout had
+already expired. The bundle is on the current Linux host. The installed
+Compose file still needs review before enabling webhook delivery,
+reassignment or TGK01 comparisons.
 
 The [V39 release evidence](#final-v39-owner-handoff) and
 [staff and support guide](18-staff-and-support-guide.md) have the details needed
@@ -28,9 +35,10 @@ for release and day-to-day use. The rest of this plan retains the verification
 history.
 
 The [deployment record](../deploy/homeserver.md#4-december-2026--v39-live)
-covers the first cutover, V20 service recovery, and successful V39 retry. The
-[standalone recovery exercise](../deploy/homeserver.md#5-december-2026--standalone-v39-recovery-and-credential-rotation)
-restored the previous V39 image in 10 minutes 8 seconds. The [recovery exercise for the live image](../deploy/homeserver.md#6-december-2026--inventory-write-reduction-live) restored a fresh backup in 9 minutes 34 seconds.
+covers the first cutover, V20 service recovery, and successful V39 retry.
+Earlier drills restored the [5 December image](../deploy/homeserver.md#5-december-2026--standalone-v39-recovery-and-credential-rotation)
+in 10 minutes 8 seconds and [`0e513d2`](../deploy/homeserver.md#6-december-2026--inventory-write-reduction-live)
+in 9 minutes 34 seconds.
 The [first hosted verification](https://github.com/anarchistische-ecke/arisha/actions/runs/47535952540)
 passed with 542 backend tests and zero skips. GitHub requires its **verify**
 check on **main**, including for administrators.
