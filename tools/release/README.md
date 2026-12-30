@@ -21,6 +21,8 @@ The production account credential is a mode-0600 JSON file at `~/.config/arisha/
 
 The deployment root's `artifacts/releases/one-button/current.json` records the current release directory (`candidate`), its preceding release (`rollback`), the compatibility proof (`compatibility`), the approval record (`upgrade`), and its immutable `permit`. Use paths relative to the deployment root. A successful automated release advances this record. After a manual release, update it from the new release's verified evidence. Check it with `python3 tools/release/host.py status`.
 
+Staging rechecks the active baseline after the rollback rehearsal, then saves an exact read-only copy of the running permit in the new attempt's `prior-permit.json`. The upgrade record pins that copy under `artifacts/releases/` so the approval history remains verifiable after a switch. The deployment baseline continues to point at the installed permit in `deploy/inventory-permit/`. Preserve both records. If a failed attempt already holds a copy, reserve a fresh attempt.
+
 ## Check the live site before rollout
 
 Run `python3 tools/release/check_public.py https://HOST path/to/expected-static.json`

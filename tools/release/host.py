@@ -127,8 +127,29 @@ def active_baseline():
     return record
 
 
+def retain_permit(attempt, live, expected_sha):
+    live = retained(live, Path('deploy/inventory-permit'))
+    require(live.is_file() and live.stat().st_mode & 0o222 == 0,
+            'Live permit must be a regular nonwritable file')
+    require(sha(live) == expected_sha, 'Live permit digest does not match expected SHA')
+    target = retained(attempt / 'prior-permit.json')
+    content = live.read_bytes()
+    with target.open('xb') as stream:
+        try:
+            stream.write(content)
+            stream.flush()
+            os.fchmod(stream.fileno(), 0o400)
+            os.fsync(stream.fileno())
+        except BaseException:
+            target.unlink(missing_ok=True)
+            raise
+    require(sha(target) == expected_sha, 'Retained permit digest does not match expected SHA')
+    return target
+
+
 def stage(attempt, commit):
     prior = active_baseline()
+    permit_sha = sha(Path(prior['permit']))
     source = attempt / 'source'
     manifest, _, new_files = validate(ROOT / source)
     old_manifest, _, old_files = validate(ROOT / prior['candidate'])
@@ -146,7 +167,10 @@ def stage(attempt, commit):
          '--installation-id', evidence['installationId'], '--projection-fingerprint', evidence['projectionFingerprint'])
 
     upgrade = attempt / 'image-upgrade.json'
-    previous = {key: prior[key] for key in ('upgrade', 'compatibility', 'permit')}
+    require(active_baseline() == prior, 'Production changed during rehearsal')
+    # The verifier follows the approval chain exclusively through retained evidence.
+    archived = retain_permit(attempt, prior['permit'], permit_sha)
+    previous = {'upgrade': prior['upgrade'], 'compatibility': prior['compatibility'], 'permit': str(archived)}
     proof_data = read(proof)
     write(upgrade, {'version': 'inventory-production-image-upgrade-v2',
                     'previous': previous, 'previousSha256': {key: sha(Path(path)) for key, path in previous.items()},
