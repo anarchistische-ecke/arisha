@@ -20,6 +20,7 @@ export function UuteIdentityCells({ row, onOpen, issueRollup, issuesLoading, onO
 export function UuteReferenceCell({ row, column, issueRollup, issuesLoading }: { row: Row; column: string; issueRollup?: IssueRollup; issuesLoading?: boolean }) {
   const reference = row.reference
   const values: Record<string, ReactNode> = {
+    operationalState: row.operationalStateLabel, readiness: row.readinessLabel, communicationState: row.communicationStateLabel,
     calculatorNumber: reference?.rawCalculatorNumber, calculatorType: reference?.calculatorTypeText, siCode: reference?.siCode,
     contractNumber: reference?.contractNumber, settlementCenter: reference?.settlementCenter,
     rawSheetAddress: reference?.rawSheetAddress, gupTekAddress: reference?.gupTekAddress, twoKAddress: reference?.twoKAddress,

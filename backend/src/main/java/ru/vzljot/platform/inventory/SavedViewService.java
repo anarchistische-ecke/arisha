@@ -115,18 +115,24 @@ public class SavedViewService {
 
     static Map<String, Object> settings(String resource, Map<String, Object> source) {
         if (source == null) throw invalid("Укажите настройки представления.");
-        var allowed = "UUTES".equals(resource) ? Set.of("q", "zhes", "rso", "reviewState", "direction", "density", "hiddenColumns", "columnOrder", "columnWidths", "collapsedGroups") : Set.of("q", "type", "verificationFrom", "verificationTo", "verificationState", "attached", "attachmentState", "direction", "density", "hiddenColumns", "columnOrder", "columnWidths");
+        var allowed = "UUTES".equals(resource) ? Set.of("q", "zhes", "rso", "operationalState", "readiness", "communicationState", "issueState", "uuteSort", "reviewState", "direction", "density", "hiddenColumns", "columnOrder", "columnWidths", "collapsedGroups") : Set.of("q", "type", "verificationFrom", "verificationTo", "verificationState", "attached", "attachmentState", "direction", "density", "hiddenColumns", "columnOrder", "columnWidths");
         if (!allowed.containsAll(source.keySet())) throw invalid("Настройки содержат неподдерживаемые поля.");
         var result = new LinkedHashMap<String, Object>();
         if (source.get("q") != null) {
             if (!(source.get("q") instanceof String q) || q.length() > 300) throw invalid("Поисковая строка должна содержать не более 300 символов.");
             if (!q.strip().isEmpty()) result.put("q", q.strip());
         }
-        for(var key:List.of("zhes","rso","type","verificationFrom","verificationTo","verificationState")) {
+        for(var key:List.of("zhes","rso","type","verificationFrom","verificationTo","verificationState",
+                "operationalState","readiness","communicationState","issueState","uuteSort")) {
             if(source.get(key)!=null) {
                 if(!(source.get(key) instanceof String value) || value.length()>300) throw invalid("Неверный справочный фильтр.");
                 if(!value.strip().isEmpty()) result.put(key,value.strip());
             }
+        }
+        if ("UUTES".equals(resource)) {
+            new UuteWorkFilter((String) result.get("operationalState"), (String) result.get("readiness"),
+                    (String) result.get("communicationState"), (String) result.get("issueState"));
+            UuteSort.parse((String) result.get("uuteSort"));
         }
         if("DEVICES".equals(resource)) VerificationFilter.parse((String)result.get("verificationFrom"),
                 (String)result.get("verificationTo"),(String)result.get("verificationState"));
@@ -154,13 +160,13 @@ public class SavedViewService {
             result.put("density", density);
         }
         var columns = "UUTES".equals(resource)
-                    ? Set.of("ordinal", "zhes", "rso", "deviceCount", "reviewState", "calculatorNumber", "calculatorType", "siCode",
+                    ? Set.of("ordinal", "zhes", "rso", "operationalState", "readiness", "communicationState", "deviceCount", "reviewState", "calculatorNumber", "calculatorType", "siCode",
                         "contractNumber", "settlementCenter", "rawSheetAddress", "gupTekAddress", "twoKAddress", "twoKHeatCenterType",
                         "eircErpAddress", "node", "scheme", "mappingSource", "reviewedAt", "sourceUpdatedAt", "sheetSource", "version", "issueFaultSummary", "issueRequiredAction", "issueVerificationResult", "issueMaterialNeed", "issueRequiredEquipment", "issueProcurementStatus", "issueWorkDateSummary")
                     : Set.of("serial", "type", "address", "verification", "attachmentCount");
         var legacyIdentity = "UUTES".equals(resource) ? Set.of("ordinal", "zhes", "rso") : Set.<String>of();
         if (source.get("collapsedGroups") != null) {
-            var groups = Set.of("calculator", "reference", "topology", "provenance", "issues");
+            var groups = Set.of("calculator", "reference", "topology", "provenance", "issues", "operations");
             if (!(source.get("collapsedGroups") instanceof List<?> collapsed) || collapsed.size() > groups.size()
                     || collapsed.stream().anyMatch(value -> !(value instanceof String) || !groups.contains(value))
                     || new HashSet<>(collapsed).size() != collapsed.size()) throw invalid("Неверный список свёрнутых групп.");

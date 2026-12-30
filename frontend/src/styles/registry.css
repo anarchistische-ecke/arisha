@@ -47,6 +47,10 @@
 .registry-search .secondary,
 .registry-toolbar .secondary { min-height: 44px; }
 .compact-label { min-width: 0; }
+.uute-sort { width: min(100%, 215px); }
+.uute-sort select { text-overflow: ellipsis; }
+.registry-disclosure > summary .number-chip { margin-left: 5px; }
+.mobile-registry-row-detail small { display: block; overflow-wrap: anywhere; }
 
 .registry-column-groups { gap: 6px; }
 
@@ -128,7 +132,9 @@
   }
   .registry-search { grid-column: 1 / -1; }
   .registry-search input { font-size: 16px; }
-  .registry-toolbar .compact-label select { padding-right: 18px; }
+  .registry-toolbar .compact-label select { padding-right: 18px; min-width: 0; }
+  .registry-toolbar .uute-sort { grid-column: 1 / -1; width: 100%; grid-row: 3; }
+  .registry-reference-filters label { min-width: 0; max-width: 100%; }
   .registry-count { grid-column: 1 / -1; }
   .registry-export > summary { display: list-item; min-height: 44px; align-content: center; cursor: pointer; font-size: 13px; font-weight: 650; color: var(--forest); }
   .registry-options { gap: 0 3px; }

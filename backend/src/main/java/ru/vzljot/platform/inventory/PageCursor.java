@@ -31,7 +31,7 @@ record PageCursor(String key, UUID id) {
         String prefix = "v1." + scope + ".";
         if (raw.startsWith(prefix) && raw.length() > prefix.length()) return decode(raw.substring(prefix.length()));
         // Previously issued ascending cursors remain usable for their short-lived navigation.
-        if (!raw.startsWith("v1.") && scope.endsWith(":asc")) return decode(raw);
+        if (!raw.startsWith("v1.") && ("devices:asc".equals(scope) || "uutes:asc".equals(scope))) return decode(raw);
         throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "INVALID_CURSOR",
                 "Курсор не соответствует реестру или направлению сортировки. Начните с первой страницы.");
     }

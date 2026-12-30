@@ -13,7 +13,7 @@ import { PageSelection, RecordSelection, SelectionReview } from './InventorySele
 import { RegistryTable, type RegistryReturnContext, type RegistryTableHandle } from './RegistryTable'
 import { InventoryInspector } from './InventoryInspector'
 import { UuteFilters, DeviceFilters } from './RegistryFilters'
-import { emptyUuteFilters, emptyDeviceFilters, activeReferenceFilters, type DeviceReferenceFilters } from './registryFilterModel'
+import { uuteFilters, emptyUuteFilters, emptyDeviceFilters, activeReferenceFilters, type DeviceReferenceFilters } from './registryFilterModel'
 import { UuteOperationalProfile } from './UuteOperationalProfile'
 import { IssueRollupBadge, IssueRollupStatus, RelatedIssues } from './IssueRollup'
 import { useIssueRollups } from './useIssueRollups'
@@ -33,13 +33,17 @@ export function UuteRegistry({ initialDetailId, session, onOpenIssues }: { initi
   const [query, setQuery] = useState('')
   const [submittedQuery, setSubmittedQuery] = useState('')
   const [reviewState, setReviewState] = useState('')
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const [sort, setSort] = useState<NonNullable<SavedViewSettings['uuteSort']>>('address')
   const [references, setReferences] = useState(emptyUuteFilters)
   const [draftReferences, setDraftReferences] = useState(emptyUuteFilters)
   const params = new URLSearchParams({ limit: '50' })
   if (submittedQuery) params.set('q', submittedQuery)
   if (reviewState) params.set('reviewState', reviewState)
-  Object.entries(activeReferenceFilters(references)).forEach(([key, value]) => params.set(key, value))
+  const appliedFilters = Object.entries(activeReferenceFilters(references))
+  appliedFilters.forEach(([key, value]) => params.set(key, value))
   const selectionScope = params.toString()
+  if (sort !== 'address') params.set('sort', sort)
   if (direction === 'desc') params.set('direction', direction)
   const page = useInventoryPage<UutePage>(`/uutes?${params}`)
   const { data, loading } = page
@@ -85,7 +89,14 @@ export function UuteRegistry({ initialDetailId, session, onOpenIssues }: { initi
               <option value="">Все</option><option value="REVIEWED">Проверено</option><option value="AMBIGUOUS">Неоднозначно</option>
             </select>
           </label>
-          <label className="compact-label">Порядок адресов<select value={direction} onChange={event => { detail.close(); setDirection(event.target.value as 'asc' | 'desc') }}><option value="asc">По возрастанию</option><option value="desc">По убыванию</option></select></label>
+          <label className="compact-label uute-sort">Сортировать УУТЭ по
+            <select value={sort} onChange={event => { detail.close(); setSort(event.target.value as typeof sort) }}>
+              <option value="address">Адресу</option><option value="zhes">ЖЭС</option><option value="rso">РСО</option>
+              <option value="operationalState">Состоянию УУТЭ</option><option value="readiness">Готовности</option>
+              <option value="communicationState">Состоянию связи</option><option value="openIssues">Числу открытых неисправностей</option>
+            </select>
+          </label>
+          <label className="compact-label">{sort === 'address' ? 'Порядок адресов' : 'Порядок'}<select value={direction} onChange={event => { detail.close(); setDirection(event.target.value as 'asc' | 'desc') }}><option value="asc">По возрастанию</option><option value="desc">По убыванию</option></select></label>
           <span className="registry-count">Записей: {data?.totalEstimate ?? '—'}</span>
         </div>
         <details className="registry-tools" open={!narrow || undefined}>
@@ -93,11 +104,31 @@ export function UuteRegistry({ initialDetailId, session, onOpenIssues }: { initi
           <div className="registry-options">
             <details className="registry-disclosure">
               <summary>Личные представления</summary>
-              <SavedViews canApplyDefault={() => !interacted.current} resourceType="UUTES" configuration={{ ...layout, ...(direction === 'desc' ? { direction } : {}), q: submittedQuery, ...activeReferenceFilters(references), ...(reviewState ? { reviewState: reviewState as 'REVIEWED' | 'AMBIGUOUS' } : {}) }} onApply={settings => {
-              setLayout(layoutFromSettings(settings, 'UUTES')); setDirection(settings.direction ?? 'asc'); detail.close(); selection.clear(); page.reset(); setQuery(settings.q ?? ''); setSubmittedQuery(settings.q ?? ''); setReviewState(settings.reviewState ?? ''); const next = { zhes: settings.zhes ?? '', rso: settings.rso ?? '' }; setReferences(next); setDraftReferences(next)
+              <SavedViews canApplyDefault={() => !interacted.current} resourceType="UUTES" configuration={{
+                ...layout, ...(sort !== 'address' ? { uuteSort: sort } : {}), ...(direction === 'desc' ? { direction } : {}),
+                q: submittedQuery, ...activeReferenceFilters(references),
+                ...(reviewState ? { reviewState: reviewState as 'REVIEWED' | 'AMBIGUOUS' } : {}),
+              }} onApply={settings => {
+                detail.close(); selection.clear(); page.reset()
+                setLayout(layoutFromSettings(settings, 'UUTES')); setDirection(settings.direction ?? 'asc')
+                setQuery(settings.q ?? ''); setSubmittedQuery(settings.q ?? ''); setReviewState(settings.reviewState ?? '')
+                setSort(settings.uuteSort ?? 'address')
+                const next = uuteFilters(settings)
+                setReferences(next); setDraftReferences(next)
               }} />
             </details>
-          <details className="registry-disclosure"><summary>Дополнительные фильтры</summary><UuteFilters value={draftReferences} onChange={setDraftReferences} onApply={() => { detail.close(); setReferences({ zhes: draftReferences.zhes.trim(), rso: draftReferences.rso.trim() }) }} onReset={() => { detail.close(); selection.clear(); page.reset(); setQuery(''); setSubmittedQuery(''); setReviewState(''); setReferences(emptyUuteFilters); setDraftReferences(emptyUuteFilters) }} /></details>
+          <details className="registry-disclosure" onToggle={event => setFiltersOpen(event.currentTarget.open)}>
+            <summary>Дополнительные фильтры{appliedFilters.length > 0 && <span className="number-chip" aria-label="Применено фильтров"> {appliedFilters.length}</span>}</summary>
+            <UuteFilters expanded={filtersOpen} value={draftReferences} onChange={setDraftReferences}
+              onApply={() => {
+                detail.close()
+                setReferences({ ...draftReferences, zhes: draftReferences.zhes.trim(), rso: draftReferences.rso.trim() })
+              }}
+              onReset={() => {
+                detail.close(); selection.clear(); page.reset(); setQuery(''); setSubmittedQuery(''); setReviewState('')
+                setReferences(emptyUuteFilters); setDraftReferences(emptyUuteFilters)
+              }} />
+          </details>
           <details className="registry-disclosure"><summary>Группы столбцов</summary><UuteColumnGroups value={layout} onChange={setLayout} /></details>
           <InventoryLayoutControls resource="UUTES" value={layout} onChange={setLayout} />
           </div>
@@ -113,7 +144,11 @@ export function UuteRegistry({ initialDetailId, session, onOpenIssues }: { initi
             record: uuteChoice(uute),
             title: uute.address ?? 'Адрес не указан',
             displayTitle: uute.address ? trimCity(uute.address) : 'Адрес не указан',
-            detail: <>{uute.schemeName ?? uute.nodeName}<ReviewBadge value={uute.reviewState} /></>,
+            detail: <>{uute.schemeName ?? uute.nodeName}<ReviewBadge value={uute.reviewState} />
+              {uute.operationalStateLabel && <small>Состояние · {uute.operationalStateLabel}</small>}
+              {uute.readinessLabel && <small>Готовность · {uute.readinessLabel}</small>}
+              {uute.communicationStateLabel && <small>Связь · {uute.communicationStateLabel}</small>}
+            </>,
             rollup: <IssueRollupBadge rollup={issueRollups.items?.get(uute.id)} loading={issueRollups.loading}
               onOpen={onOpenIssues ? () => onOpenIssues(uute.id) : undefined} />,
           })) ?? []} />

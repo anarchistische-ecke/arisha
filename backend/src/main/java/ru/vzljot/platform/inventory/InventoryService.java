@@ -55,20 +55,27 @@ class InventoryService {
 
     ApiPage<UuteSummary> uutes(String query, String zhes, String rso, String reviewState,
                                String cursor, int limit, String sort, String direction) {
+        return uutes(query, zhes, rso, reviewState, cursor, limit, sort, direction,
+                new UuteWorkFilter(null, null, null, null));
+    }
+
+    ApiPage<UuteSummary> uutes(String query, String zhes, String rso, String reviewState,
+                               String cursor, int limit, String sort, String direction, UuteWorkFilter work) {
         validatePaging(limit);
-        validateSort(sort, direction, "address", true);
+        var field = UuteSort.parse(sort);
+        validateSort(sort, direction, field.field, true);
         var order = RegistryOrder.from(direction);
         var normalizedState = normalizeReviewState(reviewState);
         var normalized = normalize(query);
         var slice = repository.uutes(normalized, blankToNull(zhes), blankToNull(rso), normalizedState,
-                PageCursor.decode(cursor, order.scope("uutes")), limit, order);
+                work, PageCursor.decode(cursor, field.scope(order)), limit, field, order);
         var updatedAt = latest(slice.items().stream().map(UuteSummary::sourceUpdatedAt).toList());
         var notices=new java.util.ArrayList<>(warnings.forSnapshot(updatedAt));
         if(slice.items().isEmpty() && repository.initialUuteImportPending())
             notices.add(new ApiPage.Warning("UUTE_INITIAL_IMPORT_PENDING",
                 "Первоначальный импорт УУТЭ ещё не выполнен. Подключение Vzljot само по себе не создаёт записи реестра."));
         return new ApiPage<>(slice.items(), slice.nextCursor(),
-                repository.uuteCount(normalized, blankToNull(zhes), blankToNull(rso), normalizedState),
+                repository.uuteCount(normalized, blankToNull(zhes), blankToNull(rso), normalizedState, work),
                 updatedAt, List.copyOf(notices));
     }
 

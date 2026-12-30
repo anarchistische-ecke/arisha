@@ -3163,8 +3163,25 @@ export interface components {
         };
         /** @enum {string} */
         Role: "VIEWER" | "OPERATOR" | "DEVICE_MANAGER" | "REPORT_MANAGER" | "ADMINISTRATOR";
-        /** @description Search uses q, zhes, rso and reviewState for UUTES; q, type, verificationFrom/To/State and either attached or attachmentState for DEVICES. Layout supports density (default COMPACT) and hiddenColumns (default empty). UUTES fixes selection/ordinal/zhes/rso/address/UUTE; remaining columns may be hidden and reordered within fixed groups. Legacy ordinal/zhes/rso layout settings are accepted and ignored; DEVICES may hide serial, type, address, verification, attachmentCount. Identity and selection columns cannot be hidden. Null fields are omitted. Cursors, ownership, and permissions are not stored. */
+        /** @description Exact current profile dictionary code, including retired values. __UNSET__ matches a missing field or an absent profile. */
+        UuteDictionaryFilter: string;
+        /**
+         * @description ACTIVE matches any unresolved, uncancelled issue. NO_ACTIVE includes units without issues. Exact states match at least one issue.
+         * @enum {string}
+         */
+        UuteIssueFilter: "ACTIVE" | "NO_ACTIVE" | "OPEN" | "PLANNED" | "IN_PROGRESS" | "BLOCKED" | "RESOLVED" | "CANCELLED";
+        /**
+         * @description Sort by address by default, organization, current dictionary label or count of open issues. Ties use the binding ID.
+         * @enum {string}
+         */
+        UuteSort: "address" | "zhes" | "rso" | "operationalState" | "readiness" | "communicationState" | "openIssues";
+        /** @description Search uses q, zhes, rso, reviewState and optional operational and issue filters for UUTES; q, type, verificationFrom/To/State and either attached or attachmentState for DEVICES. Layout supports density (default COMPACT) and hiddenColumns (default empty). UUTES fixes selection/ordinal/zhes/rso/address/UUTE; remaining columns may be hidden and reordered within fixed groups. Legacy ordinal/zhes/rso layout settings are accepted and ignored; DEVICES may hide serial, type, address, verification, attachmentCount. Identity and selection columns cannot be hidden. Null fields are omitted. Cursors, ownership, and permissions are not stored. */
         SavedViewSettings: {
+            operationalState?: components["schemas"]["UuteDictionaryFilter"];
+            readiness?: components["schemas"]["UuteDictionaryFilter"];
+            communicationState?: components["schemas"]["UuteDictionaryFilter"];
+            issueState?: components["schemas"]["UuteIssueFilter"];
+            uuteSort?: components["schemas"]["UuteSort"];
             /** @description UUTES only; exact case-insensitive reference value. */
             zhes?: string | null;
             /** @description UUTES only; exact case-insensitive reference value. */
@@ -3196,15 +3213,15 @@ export interface components {
             attachmentState?: "UNATTACHED" | "SINGLE" | "MULTIPLE" | null;
             /** @enum {string|null} */
             density?: "COMPACT" | "COMFORTABLE" | null;
-            hiddenColumns?: ("ordinal" | "zhes" | "rso" | "deviceCount" | "reviewState" | "serial" | "type" | "address" | "verification" | "attachmentCount" | "calculatorNumber" | "calculatorType" | "siCode" | "contractNumber" | "settlementCenter" | "rawSheetAddress" | "gupTekAddress" | "twoKAddress" | "twoKHeatCenterType" | "eircErpAddress" | "node" | "scheme" | "mappingSource" | "reviewedAt" | "sourceUpdatedAt" | "sheetSource" | "version" | "issueFaultSummary" | "issueRequiredAction" | "issueVerificationResult" | "issueMaterialNeed" | "issueRequiredEquipment" | "issueProcurementStatus" | "issueWorkDateSummary")[] | null;
+            hiddenColumns?: ("ordinal" | "zhes" | "rso" | "operationalState" | "readiness" | "communicationState" | "deviceCount" | "reviewState" | "serial" | "type" | "address" | "verification" | "attachmentCount" | "calculatorNumber" | "calculatorType" | "siCode" | "contractNumber" | "settlementCenter" | "rawSheetAddress" | "gupTekAddress" | "twoKAddress" | "twoKHeatCenterType" | "eircErpAddress" | "node" | "scheme" | "mappingSource" | "reviewedAt" | "sourceUpdatedAt" | "sheetSource" | "version" | "issueFaultSummary" | "issueRequiredAction" | "issueVerificationResult" | "issueMaterialNeed" | "issueRequiredEquipment" | "issueProcurementStatus" | "issueWorkDateSummary")[] | null;
             /** @description Empty or omitted uses default order. DEVICES requires all five optional IDs exactly once. UUTES accepts unique optional IDs in preference order, appends missing defaults within each fixed group and ignores legacy identity IDs. */
-            columnOrder?: ("ordinal" | "zhes" | "rso" | "deviceCount" | "reviewState" | "serial" | "type" | "address" | "verification" | "attachmentCount" | "calculatorNumber" | "calculatorType" | "siCode" | "contractNumber" | "settlementCenter" | "rawSheetAddress" | "gupTekAddress" | "twoKAddress" | "twoKHeatCenterType" | "eircErpAddress" | "node" | "scheme" | "mappingSource" | "reviewedAt" | "sourceUpdatedAt" | "sheetSource" | "version" | "issueFaultSummary" | "issueRequiredAction" | "issueVerificationResult" | "issueMaterialNeed" | "issueRequiredEquipment" | "issueProcurementStatus" | "issueWorkDateSummary")[] | null;
+            columnOrder?: ("ordinal" | "zhes" | "rso" | "operationalState" | "readiness" | "communicationState" | "deviceCount" | "reviewState" | "serial" | "type" | "address" | "verification" | "attachmentCount" | "calculatorNumber" | "calculatorType" | "siCode" | "contractNumber" | "settlementCenter" | "rawSheetAddress" | "gupTekAddress" | "twoKAddress" | "twoKHeatCenterType" | "eircErpAddress" | "node" | "scheme" | "mappingSource" | "reviewedAt" | "sourceUpdatedAt" | "sheetSource" | "version" | "issueFaultSummary" | "issueRequiredAction" | "issueVerificationResult" | "issueMaterialNeed" | "issueRequiredEquipment" | "issueProcurementStatus" | "issueWorkDateSummary")[] | null;
             /** @description Optional column widths in pixels. Keys must be optional column IDs for this resource. Omitted widths use the UI defaults. */
             columnWidths?: {
                 [key: string]: number;
             } | null;
             /** @description UUTES only. Omission collapses reference, topology, provenance and issues; an empty array expands all groups. Identity is always visible. Older views use these defaults. */
-            collapsedGroups?: ("calculator" | "reference" | "topology" | "provenance" | "issues")[] | null;
+            collapsedGroups?: ("calculator" | "reference" | "topology" | "provenance" | "issues" | "operations")[] | null;
         };
         SavedViewRequest: {
             name: string;
@@ -3534,6 +3551,9 @@ export interface components {
             address: string | null;
             zhes?: string | null;
             rso?: string | null;
+            operationalStateLabel?: string | null;
+            readinessLabel?: string | null;
+            communicationStateLabel?: string | null;
             nodeName: string;
             vzljotNodeId: number;
             schemeName?: string | null;
@@ -6555,10 +6575,13 @@ export interface operations {
                 zhes?: string;
                 rso?: string;
                 reviewState?: components["schemas"]["ReviewState"];
+                operationalState?: components["schemas"]["UuteDictionaryFilter"];
+                readiness?: components["schemas"]["UuteDictionaryFilter"];
+                communicationState?: components["schemas"]["UuteDictionaryFilter"];
+                issueState?: components["schemas"]["UuteIssueFilter"];
                 cursor?: components["parameters"]["Cursor"];
                 limit?: components["parameters"]["Limit"];
-                /** @description Endpoint-specific allowlisted sort field. */
-                sort?: components["parameters"]["Sort"];
+                sort?: components["schemas"]["UuteSort"];
                 /** @description UUTE and device registries support asc/desc. Address listing supports asc only. */
                 direction?: components["parameters"]["Direction"];
             };
@@ -6578,6 +6601,13 @@ export interface operations {
                 };
             };
             403: components["responses"]["PasswordChangeRequired"];
+            /** @description Invalid filter */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     getUute: {

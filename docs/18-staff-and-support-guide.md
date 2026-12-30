@@ -89,6 +89,22 @@ Use the approved staging or recovery environment for mutation and outage
 scenarios. For reassignment and bulk execution, record the separate source
 approval and the reviewed scope alongside the acceptance result.
 
+### Find units that need attention
+
+In **Адреса и УУТЭ**, open **Дополнительные фильтры**. Combine ЖЭС or РСО
+with **Состояние УУТЭ**, **Готовность к вводу**, **Состояние связи** and
+**Неисправности**, then choose **Применить фильтры**. **Не указано** finds a
+missing current value, including units without an operational profile. A
+retired dictionary value remains searchable. Historical spreadsheet text
+does not supply a current value.
+
+**Есть открытые** includes open, planned, in-progress and blocked issues.
+**Нет открытых** also includes units without issues. Choose an exact state to
+find units with at least one such issue. Each unit appears once. Sort by
+**Числу открытых неисправностей** and choose **По убыванию** to see the
+largest open workloads first. Save the filters and order in **Личные
+представления**. **Группы столбцов** controls the **Состояние и связь** group.
+
 ### Credential rotation
 
 Record the credential owner, affected services, time of change and
