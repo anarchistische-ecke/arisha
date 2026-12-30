@@ -24,6 +24,11 @@
    **Журнал работ и комментарии**. Use the permitted status transitions and
    record the resolution before closing the issue. Check **История состояний**
    or **История** for the recorded change.
+6. Report managers can choose **Фоновые задания → Тип задания → Сравнения TGK01**
+   to check their manual and scheduled runs. Use **Готовы частично** to find
+   incomplete reports. If you have download access, open **Скачать ZIP** and
+   check the manifest for missing files. **Отменить** stops an active run.
+   Browsing history works even when new comparisons are disabled.
 
 Continue using the established workbook, Vzljot desktop and reporting
 workflows for capabilities beyond the accepted Arisha scope. Consult the

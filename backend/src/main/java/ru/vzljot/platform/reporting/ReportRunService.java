@@ -13,6 +13,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import ru.vzljot.platform.common.ApiException;
 import ru.vzljot.platform.common.Sha256;
@@ -69,6 +71,41 @@ class ReportRunService {
 
     public List<ReportRunRepository.View> recent(AuthenticatedUser actor) {
         return jobs.recent(actor.userId());
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public JobPage list(AuthenticatedUser actor, String scope, String state, String cursor, int limit) {
+        if (!"mine".equals(scope) || limit < 1 || limit > 100 || (state != null &&
+                !List.of("ACTIVE", "QUEUED", "RUNNING", "SUCCEEDED", "PARTIAL", "FAILED", "CANCELLED").contains(state))) {
+            throw invalid("Проверьте фильтры и размер страницы заданий (1–100).");
+        }
+        UUID owner = actor.userId();
+        var before = cursor == null ? null : boundary(owner, state, cursor);
+        var rows = jobs.list(owner, state, before, limit + 1);
+        var next = rows.size() > limit ? cursorFor(owner, state, rows.get(limit - 1).id()) : null;
+        return new JobPage(rows.subList(0, Math.min(rows.size(), limit)), next, jobs.activeCount(owner));
+    }
+
+    private static String cursorFor(UUID owner, String state, UUID id) {
+        return id + "." + Sha256.hex("report-jobs-v1|" + owner + "|" + state + "|" + id);
+    }
+
+    private ReportRunRepository.View boundary(UUID owner, String state, String cursor) {
+        UUID id;
+        try {
+            if (cursor.length() != 101) throw new IllegalArgumentException();
+            id = UUID.fromString(cursor.substring(0, 36));
+            if (!cursorFor(owner, state, id).equals(cursor)) throw new IllegalArgumentException();
+        } catch (IllegalArgumentException malformed) {
+            throw invalidCursor();
+        }
+        // The original queue time is immutable. A later state change must not move the page boundary.
+        return jobs.find(id, owner).orElseThrow(ReportRunService::invalidCursor);
+    }
+
+    private static ApiException invalidCursor() {
+        return new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "INVALID_CURSOR",
+            "Курсор заданий недействителен. Начните с первой страницы.");
     }
 
     public ReportRunRepository.View get(AuthenticatedUser actor, UUID id) {
@@ -199,6 +236,7 @@ class ReportRunService {
         return new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "REPORT_INPUT_INVALID", message);
     }
 
+    record JobPage(List<ReportRunRepository.View> items, String nextCursor, long activeCount) {}
     record Availability(boolean comparisonEnabled) {}
     record Request(UUID profileId, LocalDate start, LocalDate endInclusive, List<Integer> deviceIds, Map<String, String> settings) {}
     record Selection(int id, Tgk01ReportRenderer.Equipment equipment) {}

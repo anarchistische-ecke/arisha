@@ -937,7 +937,7 @@ test.describe.serial('real backend authentication', () => {
     await expect(schedules.getByRole('row', { name: /Обновлённое расписание TGK01/ })).toBeVisible()
   })
 
-  test('submits a TGK01 comparison, follows its status and downloads individual results', async ({ page }) => {
+  test('submits a TGK01 comparison, follows its status and downloads individual results', async ({ page }, testInfo) => {
     await login(page, password + '-changed')
     await expect(page.getByRole('heading', { name: 'Обзор', exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Отчёты', exact: true }).click()
@@ -1022,6 +1022,26 @@ test.describe.serial('real backend authentication', () => {
     const zipDownload = page.waitForEvent('download')
     await workspace.getByRole('button', { name: 'Скачать ZIP' }).click()
     expect((await zipDownload).suggestedFilename()).toBe(`tgk01-${runId}.zip`)
+
+    await page.getByRole('button', { name: 'Обзор', exact: true }).click()
+    const ownJobs = await page.request.get('/api/v1/report-runs/jobs?scope=mine&limit=25')
+    expect(ownJobs.ok()).toBe(true)
+    expect(await ownJobs.json()).toMatchObject({ items: [], activeCount: 0 })
+    await page.route('**/api/v1/report-runs/jobs?**', route => route.fulfill({
+      json: { items: [partial], activeCount: 0, nextCursor: null },
+    }))
+    await page.getByRole('button', { name: 'Фоновые задания' }).click()
+    const jobs = page.getByRole('region', { name: 'Фоновые задания' })
+    await jobs.getByLabel('Тип задания').selectOption('reports')
+    await expect(jobs.getByText('Готово частично')).toBeVisible()
+    const jobZip = page.waitForEvent('download')
+    await jobs.getByRole('button', { name: 'Скачать ZIP' }).click()
+    expect((await jobZip).suggestedFilename()).toBe(`tgk01-${runId}.zip`)
+    await page.setViewportSize({ width: 390, height: 844 })
+    expect(await jobs.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+    await page.screenshot({ path: testInfo.outputPath('tgk-jobs-mobile.png') })
+    await page.keyboard.press('Escape')
+    await expect(jobs).toBeHidden()
   })
 
   test('preserves a verification review draft when source evidence is unavailable', async ({ page }) => {

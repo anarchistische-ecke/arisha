@@ -3,6 +3,7 @@ package ru.vzljot.platform.reporting;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -58,10 +59,29 @@ class ReportRunRepository {
     }
 
     List<View> recent(UUID owner) {
-        return jdbc.query("SELECT " + VIEW + """
+        return list(owner, null, null, 25);
+    }
+
+    List<View> list(UUID owner, String state, View before, int limit) {
+        String sql = "SELECT " + VIEW + """
             FROM report_run r LEFT JOIN report_run_artifact a ON a.run_id=r.id
-            WHERE r.requested_by=? ORDER BY r.queued_at DESC,r.id DESC LIMIT 25
-            """, ReportRunRepository::view, owner);
+            WHERE r.requested_by=?
+            """;
+        var parameters = new ArrayList<Object>();
+        parameters.add(owner);
+        if ("ACTIVE".equals(state)) {
+            sql += " AND r.state IN ('QUEUED','RUNNING')";
+        } else if (state != null) {
+            sql += " AND r.state=?";
+            parameters.add(state);
+        }
+        if (before != null) {
+            sql += " AND (r.queued_at, r.id) < (?, ?)";
+            parameters.add(java.sql.Timestamp.from(before.queuedAt()));
+            parameters.add(before.id());
+        }
+        parameters.add(limit);
+        return jdbc.query(sql + " ORDER BY r.queued_at DESC, r.id DESC LIMIT ?", ReportRunRepository::view, parameters.toArray());
     }
 
     Optional<View> find(UUID id, UUID owner) {

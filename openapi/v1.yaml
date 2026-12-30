@@ -1161,6 +1161,24 @@ paths:
         '409': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
+  /report-runs/jobs:
+    get:
+      operationId: listReportJobs
+      description: Requires reports.run. Lists only the caller's manual and scheduled TGK01 runs, newest first. Active count includes all their queued and running comparisons regardless of the current filter.
+      parameters:
+        - { name: scope, in: query, schema: { type: string, enum: [mine], default: mine } }
+        - { name: state, in: query, schema: { type: string, enum: [ACTIVE, QUEUED, RUNNING, SUCCEEDED, PARTIAL, FAILED, CANCELLED] } }
+        - { name: cursor, in: query, schema: { type: string, maxLength: 101 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 25 } }
+      responses:
+        '200':
+          description: Owner-scoped page of comparison jobs.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReportJobPage' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
   /report-runs/availability:
     get:
       operationId: getReportRunAvailability
@@ -3376,6 +3394,15 @@ components:
           maxProperties: 25
           description: Non-secret output settings from the selected reference profile.
           additionalProperties: { type: string, maxLength: 4096 }
+    ReportJobPage:
+      type: object
+      required: [items, activeCount]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ReportRun' }
+        nextCursor: { type: [string, 'null'] }
+        activeCount: { type: integer, format: int64, minimum: 0 }
     ReportRun:
       type: object
       required: [id, profileId, state, inputsSha256, totalItems, queuedAt]

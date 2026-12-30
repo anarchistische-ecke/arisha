@@ -753,7 +753,7 @@ compressed temporary sheets are removed on close, including failed jobs.
 The workbook is a normalized readings export. It does not establish TGK01 or
 device-list workbook compatibility or approve new channel/period semantics.
 
-### Implemented reading export jobs tray
+### Background jobs tray
 
 `GET /jobs` lists the currently implemented durable reading exports under
 `readings.read`. Default `scope=mine` can be changed to `all`, consistently with
@@ -761,8 +761,21 @@ shared per-device operational job metadata. State filters, user/filter-bound
 keyset pages and scope-wide active counts read persisted state. The workspace
 header opens a nonmodal tray with CSV/XLSX progress, queued author/admin
 cancellation and separately authorized artifact downloads. It refreshes authoritative reads after event hints while open;
-the session-scoped reading-export SSE slice is implemented, with polling retained for recovery. Other event types in the broader contract remain future work. No import/report/
-command job adapters are claimed by this increment.
+the session-scoped reading-export SSE slice is implemented, with polling retained for recovery.
+
+The same tray lists device registry exports through `GET /inventory-export-jobs`
+with `inventory.read`. Only integration administrators can list other staff's
+registry exports.
+
+`GET /report-runs/jobs` pages through the signed-in user's manual and scheduled
+TGK01 comparisons under `reports.run`. Only `scope=mine` is accepted. It
+returns up to 100 runs per request, newest first, with 25 by default. The
+cursor belongs to the owner and state filter. The active count covers all
+their queued and running comparisons, even when filtering for partial results.
+Reports and registry exports refresh by polling. A user can cancel an active
+comparison and, with `reports.download`, download a retained complete or
+partial ZIP. Opening the tray never starts a comparison. The reports page
+still uses the latest 25 runs from `GET /report-runs`.
 
 ### Implemented session-scoped reading-export events
 

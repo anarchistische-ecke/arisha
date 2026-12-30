@@ -766,6 +766,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/report-runs/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires reports.run. Lists only the caller's manual and scheduled TGK01 runs, newest first. Active count includes all their queued and running comparisons regardless of the current filter. */
+        get: operations["listReportJobs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/report-runs/availability": {
         parameters: {
             query?: never;
@@ -2479,6 +2496,12 @@ export interface components {
             settings?: {
                 [key: string]: string;
             };
+        };
+        ReportJobPage: {
+            items: components["schemas"]["ReportRun"][];
+            nextCursor?: string | null;
+            /** Format: int64 */
+            activeCount: number;
         };
         ReportRun: {
             /** Format: uuid */
@@ -5364,6 +5387,34 @@ export interface operations {
             409: components["responses"]["Problem"];
             422: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
+        };
+    };
+    listReportJobs: {
+        parameters: {
+            query?: {
+                scope?: "mine";
+                state?: "ACTIVE" | "QUEUED" | "RUNNING" | "SUCCEEDED" | "PARTIAL" | "FAILED" | "CANCELLED";
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Owner-scoped page of comparison jobs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportJobPage"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
         };
     };
     getReportRunAvailability: {
