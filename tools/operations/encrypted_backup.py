@@ -2,7 +2,6 @@
 """Daily Linux-local encrypted recovery with bounded retention and no Mac transfer."""
 import argparse
 from datetime import datetime, timedelta, timezone
-import fcntl
 import hashlib
 import json
 import os
@@ -12,7 +11,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from backup import ROOT, COMPOSE, capture, file_sha256, configuration_inputs, public_status_size
+from backup import (ROOT, COMPOSE, capture, configuration_inputs, exclusive_backup_lock,
+                    file_sha256, public_status_size)
 from owned_process import install_termination_handler
 
 STAMP = re.compile(r'^\d{8}T\d{6}\.\d{6}Z\.tar\.gz\.age$')
@@ -143,8 +143,7 @@ def main():
     os.umask(0o077)
     destination = ROOT / 'backups/encrypted'
     destination.mkdir(parents=True, exist_ok=True, mode=0o700)
-    with (ROOT / 'backups/.backup.lock').open('w') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    with exclusive_backup_lock(ROOT):
         if not args.identity_file.is_file():
             raise RuntimeError('Server recovery identity is missing')
         cleanup_staging(ROOT / 'backups')
