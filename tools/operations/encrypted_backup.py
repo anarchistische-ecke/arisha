@@ -8,14 +8,61 @@ import os
 from pathlib import Path
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
 from backup import (ROOT, COMPOSE, capture, configuration_inputs, exclusive_backup_lock,
                     file_sha256, public_status_size)
 from owned_process import install_termination_handler
+from recovery_preflight import manifest_bytes, unique_object
 
 STAMP = re.compile(r'^\d{8}T\d{6}\.\d{6}Z\.tar\.gz\.age$')
+HISTORY_LIMIT = 32
+MAX_POINTER_BYTES = 64 * 1024
+
+
+def previous_captures(path, new_archive):
+    """Carry forward only bounded, well-formed receipts. They never drive pruning."""
+    def opener(name, flags):
+        return os.open(name, flags | os.O_NOFOLLOW | os.O_NONBLOCK)
+
+    try:
+        with open(path, 'rb', opener=opener) as stream:
+            if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+                raise ValueError
+            raw = stream.read(MAX_POINTER_BYTES + 1)
+        if len(raw) > MAX_POINTER_BYTES:
+            raise ValueError
+        pointer = json.loads(raw, object_pairs_hook=unique_object)
+        if not isinstance(pointer, dict) or pointer.get('status') != 'VERIFIED_LOCAL':
+            raise ValueError
+        if 'verifiedCaptures' not in pointer:  # Legacy pointer. Never infer old receipts.
+            return []
+        rows = pointer['verifiedCaptures']
+        if not isinstance(rows, list) or not 1 <= len(rows) <= HISTORY_LIMIT:
+            raise ValueError
+        newer = new_archive
+        for row in rows:
+            if (not isinstance(row, dict) or set(row) != {'archive', 'finishedAtUtc', 'image', 'sha256'}
+                    or not all(isinstance(value, str) for value in row.values())
+                    or not STAMP.fullmatch(row['archive']) or row['archive'] >= newer
+                    or not re.fullmatch(r'sha256:[a-f0-9]{64}', row['image'])
+                    or not re.fullmatch(r'[a-f0-9]{64}', row['sha256'])):
+                raise ValueError
+            datetime.strptime(row['archive'], '%Y%m%dT%H%M%S.%fZ.tar.gz.age')
+            finished = datetime.fromisoformat(row['finishedAtUtc'])
+            if finished.tzinfo != timezone.utc or finished.isoformat() != row['finishedAtUtc']:
+                raise ValueError
+            newer = row['archive']
+        if any(pointer.get(key) != rows[0][key] for key in ('archive', 'finishedAtUtc')):
+            raise ValueError
+        return rows
+    except FileNotFoundError:
+        return []
+    except (OSError, ValueError, RecursionError, OverflowError):
+        print('Warning: invalid backup history, starting fresh.', file=sys.stderr)
+        return []
 
 
 def retention_plan(destination, keep, max_bytes, now=None):
@@ -155,14 +202,16 @@ def main():
         partial = target.with_suffix('.partial')
         try:
             capture(directory)
+            image = manifest_bytes((directory / 'manifest.json').read_bytes())['image']
             subprocess.run([args.age, '--encrypt', '--recipients-file', str(args.recipient_file),
                             '--output', str(partial), str(archive)], check=True)
             if partial.stat().st_size > args.max_bytes:
                 raise RuntimeError('New encrypted backup exceeds storage limit')
             verify_encryption(args.age, args.identity_file, partial, file_sha256(archive))
+            encrypted_digest = file_sha256(partial)
             checksum = target.with_suffix(target.suffix + '.sha256')
             with checksum.open('x') as checksum_stream:
-                checksum_stream.write(file_sha256(partial) + '  ' + target.name + '\n')
+                checksum_stream.write(encrypted_digest + '  ' + target.name + '\n')
             partial.rename(target)
             sync_path(target)
             sync_path(checksum)
@@ -174,8 +223,11 @@ def main():
                       'finishedAtUtc': datetime.now(timezone.utc).isoformat(), 'offServerConfirmed': False,
                       'retained': len(retained), 'deleted': len(removed), 'maxBytes': args.max_bytes,
                       'keepDays': args.keep, 'retainedBytes': sum(p.stat().st_size for p in retained)}
+            receipt = {'archive': target.name, 'finishedAtUtc': status['finishedAtUtc'],
+                       'image': image, 'sha256': encrypted_digest}
+            history = previous_captures(destination / 'latest.json', target.name)
             # Keep the previous pointer usable until the new archive and pointer are durable.
-            publish_latest(destination, status)
+            publish_latest(destination, dict(status, verifiedCaptures=[receipt] + history[:HISTORY_LIMIT - 1]))
             delete_archives(removed)
             print(json.dumps(status))
         finally:

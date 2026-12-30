@@ -102,8 +102,18 @@ The recovery identity is mode 0600 under the server's mode-0700 directory
 recovery points; they do not cover loss of the server/storage itself.
 
 `backups/encrypted/latest.json` records the latest verified local backup, retained
-count/bytes and policy. `backups/scheduled-backup.log` contains the last run and
-is overwritten rather than appended indefinitely. Existing cron jobs are kept.
+count/bytes and policy. Its private `verifiedCaptures` list keeps the last
+32 successful publications, newest first, including manual runs. Each entry
+records the archive name, finish time in UTC, immutable application image ID
+and SHA-256 of the encrypted file. The first new run starts the history.
+A missing or legacy pointer starts an empty list. Invalid history produces a
+fixed warning and the next successful publication starts a fresh list.
+Only the newest verified pointer and actual retained files count for recovery.
+A receipt can outlive its archive and cannot prove a restore or identify the
+scheduler that launched it. Retention and recovery ignore this list.
+
+`backups/scheduled-backup.log` contains the last scheduled run and is overwritten
+on the next run. Existing cron jobs are kept.
 No remote transfers, Mac notifications or Mac recovery key are required.
 
 ## Local operations monitor
