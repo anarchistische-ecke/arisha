@@ -9,27 +9,36 @@ Owner and technical approvals remain separate.
 
 | Question | Answer |
 | --- | --- |
-| **What can staff use today?** | Arisha V39 `0a79f86` is live. Staff can search inventory, view addresses and devices, export Excel files, update approved operational profiles, and manage issues. Automatic inventory refresh is active. Reading views cover the current pilot. |
+| **What can staff use today?** | Arisha V39 `1713a47` is live. Staff can filter and sort УУТЭ by operating state, readiness, communications and open issues. Report managers can review TGK01 jobs in the background jobs tray. Inventory refresh is active. Readings remain limited to the pilot. |
 | **What did V39 add?** | Sheet review and intake, reporting workflows, and guarded device-change workflows. External integrations and source-writing workflows have their own activation checks. Keep using the established workbook, reporting and Vzljot desktop workflows outside the accepted scope. |
-| **How was the release verified?** | Schema 39, database role boundaries, LAN and public HTTPS, and all 11 release assets passed. Inventory resumed at owner epoch 41. The recorded fallback is `b2aca89`. See the [scheduled refresh rollout](../deploy/homeserver.md#20-december-2026--v39-scheduled-refresh-rollout). |
+| **How was the release verified?** | Both backup drills, unchanged schema 39, database role boundaries, trusted HTTPS, 11 assets and 21 read-only API requests passed. Inventory resumed at owner epoch 45. The verified fallback is `0a79f86`. See the [30 December release](workspace/production-release-2026-12-30.md). |
 | **How did build `0e513d2` handle staff load?** | The 25-account test passed on repeat, with all 20 latency targets met and all 50 workbooks verified. The initial run had one inventory export timeout. See the [load results](../deploy/homeserver.md#representative-load-on-the-live-image). |
 | **What does automatic inventory refresh do?** | Arisha checks Vzljot about once a minute. An unchanged check updates freshness and skips inventory row rewrites. Two live checks on `0e513d2` each skipped 10,694 row updates. Staff can use the last successful snapshot during a pause or outage. |
-| **What remains for full departmental handover?** | Staff acceptance testing, designating a replacement host and verifying recovery and browser trust there, a real alert receipt and recovery, a trial in an approved Google workbook copy, and two reviewed reporting cycles before retiring the legacy generator. See the [handover exit criteria](07-delivery-and-verification.md#7-phase-5--production-handover). |
+| **What remains for full departmental handover?** | [Departmental acceptance](workspace/department-acceptance-ru.md), recovery and browser trust on a replacement host, real alert and recovery receipts, the trial workbook edit and conflict exercise, approved Vzljot mappings and write scope, and two reviewed TGK01 cycles. See the [handover criteria](07-delivery-and-verification.md#7-phase-5--production-handover). |
 
-In the [first week after rollout](../deploy/homeserver.md#scheduled-refresh-results),
+In the [first week after the 20 December rollout](../deploy/homeserver.md#scheduled-refresh-results),
 pilot read-slot warnings fell from 18 to zero and FULL warnings fell from
 eight to zero. FULL completed 9,939 additional refreshes with no increase
 in failures. The 20 December disk warning cleared after the volume
 expansion. Both weekly maintenance jobs completed on 27 December.
 
 The [30 December recovery exercise](../deploy/homeserver.md#isolated-restore-of-the-live-image)
-restored the current image from that morning’s scheduled backup in
+restored the previous image `0a79f86` from that morning’s scheduled backup in
 10 minutes 51 seconds. The first scheduled archive after rollout had
 already expired. The [backup job](../deploy/homeserver.md#backup-and-monitoring-update)
 now keeps up to 32 verification receipts across archive rotation. The
 seven-copy limit is unchanged. The bundle is on the current Linux host.
-The installed Compose file still needs review before enabling webhook delivery,
-reassignment or TGK01 comparisons.
+The [new image recovery exercise](workspace/production-release-2026-12-30.md#new-image-recovery)
+restored `1713a47` from a manual backup in 10 minutes 8 seconds. The first
+scheduled recovery check is pending for 31 December.
+
+The 30 December release installed the reviewed Compose defaults. Webhook
+delivery, reassignment writes and TGK01 comparison execution remain disabled.
+
+The trial workbook passed the protection and header checks. Its owner can
+review the bound script and authorize the installer. It has no production
+connection. The [trial procedure](workspace/sheets-edit-capture-2026-11-29.md#december-trial-layout)
+covers the new column positions. Row matching still requires review.
 
 The [V39 release evidence](#final-v39-owner-handoff) and
 [staff and support guide](18-staff-and-support-guide.md) have the details needed
@@ -63,6 +72,8 @@ icon correction. The evidence is in
 `artifacts/verification/arisha-v39-owner-gate-bb634ff/public-accessibility-smoke.json`.
 
 ## Engineering evidence
+
+The dated entries that follow describe their original test environments and release states. See the [current deployment](#arisha-at-a-glance) for the live scope.
 
 The 29 November engineering candidate `83552fa` passes the complete gate
 `20261129T193500Z-bigwork-verify-5dcf83637065`, with 471 backend tests and zero
@@ -1680,28 +1691,29 @@ read-only pilot and disabled native FULL ownership are preserved. Source/busines
 review, real recipient delivery, reference/report parity, hosted CI protection,
 and clean-host/reboot/browser/support acceptance remain open.
 
-The application supports a supervised, read-only SPT940 pilot with manual and
-opt-in automatic refresh.
-It is not yet ready to replace department-wide Vzljot, workbook or reporting
-workflows. Phase 0 is open and Phase 1 is partial.
+V39 refreshes the approved FULL inventory and the bounded SPT940 reading
+pilot. Department-wide replacement of Vzljot, workbook and reporting workflows
+still depends on source review and acceptance.
 
 The live pilot covers Equip 413, 10–17 June 2026 Moscow (end exclusive): 168 hourly
 rows and 336 t1/t2 values matched direct SQL, the paginated API and CSV. This is
 historical data. Vendor quality remains UNKNOWN, business UUTE bindings are not
 inferred, and wider channel/time/report semantics still need review.
 
-## Screenshot priorities and remaining work
+## Departmental acceptance and remaining work
+
+See the [blank Russian acceptance form](workspace/department-acceptance-ru.md) for scenarios A–J and the recovery, outage and escalation checks.
 
 | Priority | Current evidence | Remaining completion criteria |
 | --- | --- | --- |
 | 1 — Deployment and recovery | Separate PostgreSQL runtime/migration roles; runtime audit insert/select grant applied and checked on Linux; committed source; pinned image bases and saved Linux releases; daily encrypted Linux backups with seven-copy/seven-day/15 GB retention; isolated DB/artifact/application recovery including CA-validated HTTPS login, protected inventory and logout; export-storage readiness check; local service/backup/disk/pilot monitor with persisted transition events and journal notices | Full-host recovery and human/browser trust exercise, remote alert delivery and escalation, and reviewed wider-scope RTO/RPO acceptance. The user explicitly replaced off-server backups with Linux-only storage; off-server protection is not claimed. |
 | 2 — Current discovery and business mapping | Both source logins verified for exactly 9,445 read columns on 103 tables; retained metadata and 792 bounded rows across eleven hourly families pass intake; fresh 4 November identities retain 182 unchanged original approvals and identify one changed approval requiring review | Review the changed prior approval, resolve 225 pending UUTE content rows and review exclusions, supply product/build and consistency evidence, approve channel/unit/time/quality semantics using current samples and desktop examples, and obtain trusted generator/golden evidence. |
-| 3 — Read-only foundation | Registries with a frozen №/ЖЭС/РСО/address/UUTE identity block and saved collapsible reference groups, cell keyboard navigation and preserved focus/scroll/filter/selection when returning from details or readings, saved views, selection/sorting, exact ЖЭС/РСО/type and inclusive next-verification filters with known/unknown dates and matching XLSX, grouped global search with address/device/UUTE detail navigation, pilot charts/table, durable CSV/XLSX reading exports with shared filtered/paginated jobs tray and session-guarded SSE refetch hints, bounded current-snapshot device XLSX download including exact selected-device bulk export, and observed device/attachment history on each pilot refresh; opt-in two-minute automatic refresh for the same allowlisted pilot | Reviewed wider-inventory five-minute failure detection and automatic refresh; supported device families; reference-workbook compatibility and reviewed wider inventory exports; complete workspaces, notifications for additional modules and wider integration metrics. |
+| 3 — Read-only foundation | Registries with a frozen №/ЖЭС/РСО/address/UUTE identity block and saved collapsible reference groups, cell keyboard navigation and preserved focus/scroll/filter/selection when returning from details or readings, saved views, selection/sorting, exact ЖЭС/РСО/type and inclusive next-verification filters with known/unknown dates and matching XLSX, grouped global search with address/device/UUTE detail navigation, pilot charts/table, durable CSV/XLSX reading exports with shared filtered/paginated jobs tray and session-guarded SSE refetch hints, bounded current-snapshot device XLSX download including exact selected-device bulk export, and observed device/attachment history on each pilot refresh; automatic FULL and pilot refresh, plus operational filters, issue counts and saved sorting | Five-minute failure detection under a reviewed source outage; supported device families; reference-workbook compatibility and reviewed wider inventory exports; complete workspaces, notifications for additional modules and wider integration metrics. |
 | 4 — Accept Phase 1 | Narrow pilot numerical/browser/restart/failure checks passed; isolated two-times-source-size device, address and node inventory/detail load passed the two-second p95 target with 25 authenticated accounts | Reviewed scoped source reconciliation and representative business distributions; all Phase 1 exit criteria and owner acceptance. Current Linux synthetic UUTE/31-day/concurrent-export performance passes; source semantics and acceptance remain separate. |
 | 5 — Operational workflows | Live V39 includes versioned manual operational profiles, controlled dictionaries, structured issues, comments/work logs, assignment, exact transitions, draft/conflict recovery, unified History, global search and read-only register/card summaries. The full gate, representative warm load, populated upgrade/fallback, live deployment and archived prior V39 recovery passed. Transactional outbox remains disabled until a real consumer exists. | Reviewed historical OPS/issue normalization, staff acceptance, real outbox consumers and alert delivery. |
-| 6 — Google Sheets coexistence | Original field map, reviewed baseline import and source retention. The staged journal supports audited decisions. Read-only reconciliation includes protected fields and evidence from the published reading pilot. The metadata audit checks workbook protections. A Linux cron rehearsal verified scheduled reporting and failure recovery with synthetic data. | Run the audit and exercise ordinary-editor access, capture, intake, review, decisions and scheduled reconciliation in a copied Google workbook. Verify wider reading coverage, no-loop recovery and a scoped two-way pilot. |
+| 6 — Google Sheets coexistence | Original field map, reviewed baseline import and source retention. The staged journal supports audited decisions. Read-only reconciliation includes protected fields and evidence from the published reading pilot. The trial passed the metadata and header checks. Its staging script is ready for owner authorization. A Linux cron rehearsal verified scheduled reporting and failure recovery with synthetic data. | Confirm row identities and exercise ordinary-editor access, capture, intake, review, decisions and scheduled reconciliation in the trial workbook. Verify wider reading coverage, no-loop recovery and a scoped two-way pilot. |
 | 7 — Guarded device changes | Saved bulk preview, immutable execution plans, default-off confirmation receipts, durable per-device commands, administrator review, staff confirmation with saved receipts and downloadable per-device results, disposable verification-date rehearsal with paired observation comparison, isolated attachment replacement rehearsal, and reassignment preview with opt-in source dependency checks, staff confirmations and receipts, leased execution, administrator reconciliation, owner History, verified FULL snapshot publication, and isolated Java transaction rehearsal | Installed-client edit metadata evidence, approved installed source adapters, real-source execution and inspection, and operational acceptance. |
-| 8 — Reporting and handover | Export jobs, offline report comparison, durable CSV/XLSX previews with original-file download, TGK01 schedule preview, immutable report profiles, the staff workspace for opt-in manual and scheduled comparisons with verified downloads, and native ZIP cycle comparison | Effective TGK01 configuration, production schedule acceptance, confirmed bulk verification execution, two reporting cycles of parity, monitoring/manuals/support ownership and departmental UAT. |
+| 8 — Reporting and handover | Export jobs, offline report comparison, durable CSV/XLSX previews with original-file download, TGK01 schedule preview, immutable report profiles, the staff workspace for opt-in manual and scheduled comparisons with verified downloads, job history, partial results, cancellation and native ZIP cycle comparison | Effective TGK01 configuration, production schedule acceptance, confirmed bulk verification execution, two reporting cycles of parity, monitoring/manuals/support ownership and departmental UAT. |
 
 ## Current-source evidence
 

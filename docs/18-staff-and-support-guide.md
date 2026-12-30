@@ -35,6 +35,22 @@ workflows for capabilities beyond the accepted Arisha scope. Consult the
 readiness plan before treating a deployed pilot as a departmental replacement.
 [Current readiness plan](16-readiness-and-completion-plan.md)
 
+### Find units that need attention
+
+In **Адреса и УУТЭ**, open **Дополнительные фильтры**. Combine ЖЭС or РСО
+with **Состояние УУТЭ**, **Готовность к вводу**, **Состояние связи** and
+**Неисправности**, then choose **Применить фильтры**. **Не указано** finds a
+missing current value, including units without an operational profile. A
+retired dictionary value remains searchable. Historical spreadsheet text
+does not supply a current value.
+
+**Есть открытые** includes open, planned, in-progress and blocked issues.
+**Нет открытых** also includes units without issues. Choose an exact state to
+find units with at least one such issue. Each unit appears once. Sort by
+**Числу открытых неисправностей** and choose **По убыванию** to see the
+largest open workloads first. Save the filters and order in **Личные
+представления**. **Группы столбцов** controls the **Состояние и связь** group.
+
 ## Administrator workflows
 
 - In account administration, assign the role for the person's duties. Use the
@@ -79,7 +95,9 @@ availability before departmental handover. Department representatives use
 assigned test accounts and an agreed set of records. For each check, retain the
 date, app version, environment, role, expected and observed result, a restricted
 evidence reference and any open issue. Record the person who accepted the result.
-[Phase acceptance and scenarios](07-delivery-and-verification.md)
+Copy the [Russian acceptance form](workspace/department-acceptance-ru.md) to
+restricted storage for the ten [departmental scenarios](07-delivery-and-verification.md#9-acceptance-scenario-catalogue).
+Keep each reporting cycle and each retest separate. Only the blank form belongs in Git.
 
 | Who | What to demonstrate |
 | --- | --- |
@@ -94,23 +112,7 @@ Use the approved staging or recovery environment for mutation and outage
 scenarios. For reassignment and bulk execution, record the separate source
 approval and the reviewed scope alongside the acceptance result.
 
-### Find units that need attention
-
-In **Адреса и УУТЭ**, open **Дополнительные фильтры**. Combine ЖЭС or РСО
-with **Состояние УУТЭ**, **Готовность к вводу**, **Состояние связи** and
-**Неисправности**, then choose **Применить фильтры**. **Не указано** finds a
-missing current value, including units without an operational profile. A
-retired dictionary value remains searchable. Historical spreadsheet text
-does not supply a current value.
-
-**Есть открытые** includes open, planned, in-progress and blocked issues.
-**Нет открытых** also includes units without issues. Choose an exact state to
-find units with at least one such issue. Each unit appears once. Sort by
-**Числу открытых неисправностей** and choose **По убыванию** to see the
-largest open workloads first. Save the filters and order in **Личные
-представления**. **Группы столбцов** controls the **Состояние и связь** group.
-
-### Credential rotation
+## Credential rotation
 
 Record the credential owner, affected services, time of change and
 verification result in restricted support evidence. Share replacement
