@@ -22,11 +22,12 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import ru.vzljot.platform.IsolatedSchemaTest;
 
 @SpringBootTest(properties = {"app.exports.worker-enabled=false", "app.bootstrap-admin.enabled=false"})
 @EnabledIfEnvironmentVariable(named = "TEST_POSTGRES_URL", matches = ".+")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class ReportProfileIntegrationTest {
+class ReportProfileIntegrationTest extends IsolatedSchemaTest {
     private static final String SCHEMA = "report_profile_" + UUID.randomUUID().toString().replace("-", "");
     private static final String PATH = "/api/v1/report-profiles";
 
@@ -42,7 +43,7 @@ class ReportProfileIntegrationTest {
         registry.add("spring.flyway.default-schema", () -> SCHEMA);
     }
 
-    @AfterAll void cleanup() { jdbc.execute("DROP SCHEMA " + SCHEMA + " CASCADE"); }
+    @AfterAll void cleanup() { stopSchedulers(); jdbc.execute("DROP SCHEMA " + SCHEMA + " CASCADE"); }
 
     @Test
     void preservesHistoricalVersionsAndRestrictsCatalogAccess() throws Exception {

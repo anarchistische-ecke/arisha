@@ -26,6 +26,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.support.TransactionTemplate;
+import ru.vzljot.platform.IsolatedSchemaTest;
 import ru.vzljot.platform.common.ApiException;
 import ru.vzljot.platform.identity.AuthenticatedUser;
 import ru.vzljot.platform.identity.RoleCode;
@@ -38,7 +39,7 @@ import ru.vzljot.platform.reporting.ExportModels.*;
 @EnabledIfEnvironmentVariable(named = "TEST_POSTGRES_URL", matches = ".+")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @WithMockUser(authorities = {"readings.read", "readings.export", "reports.download"})
-class ReadingExportIntegrationTest {
+class ReadingExportIntegrationTest extends IsolatedSchemaTest {
     static final String SCHEMA = "export_test_" + UUID.randomUUID().toString().replace("-", "");
     static final UUID DEVICE = UUID.fromString("50000000-0000-0000-0000-000000000001");
     static final UUID USER = UUID.randomUUID();
@@ -79,6 +80,7 @@ class ReadingExportIntegrationTest {
 
     @AfterAll
     void cleanupSchema() throws Exception {
+        stopSchedulers();
         jdbc.execute("DROP SCHEMA " + SCHEMA + " CASCADE");
         if (Files.exists(directory)) try (var paths = Files.walk(directory)) {
             for (var path : paths.sorted(java.util.Comparator.reverseOrder()).toList()) Files.delete(path);

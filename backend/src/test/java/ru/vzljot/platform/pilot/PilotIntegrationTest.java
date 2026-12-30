@@ -21,6 +21,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import ru.vzljot.platform.IsolatedSchemaTest;
 import ru.vzljot.platform.common.ApiException;
 import ru.vzljot.platform.integration.IntegrationStatusService;
 import ru.vzljot.platform.readings.*;
@@ -31,7 +32,7 @@ import static ru.vzljot.platform.pilot.PilotSnapshot.*;
         "app.pilot.enabled=true", "app.pilot.device-ids=9401", "app.pilot.start=2026-09-20T00:00:00Z", "app.pilot.end=2026-09-20T03:00:00Z"})
 @EnabledIfEnvironmentVariable(named="TEST_POSTGRES_URL",matches=".+")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-public class PilotIntegrationTest {
+public class PilotIntegrationTest extends IsolatedSchemaTest {
     static final String SCHEMA="pilot_test_"+UUID.randomUUID().toString().replace("-", "");
     static final Instant START=Instant.parse("2026-09-20T00:00:00Z");
     @Autowired JdbcTemplate jdbc;
@@ -52,7 +53,7 @@ public class PilotIntegrationTest {
         r.add("spring.flyway.schemas",()->SCHEMA);
         r.add("spring.flyway.default-schema",()->SCHEMA);
     }
-    @AfterAll void cleanup() { jdbc.execute("DROP SCHEMA "+SCHEMA+" CASCADE"); }
+    @AfterAll void cleanup() { stopSchedulers(); jdbc.execute("DROP SCHEMA "+SCHEMA+" CASCADE"); }
     static PilotSnapshot snapshot(String value) {
         return new PilotSnapshot(List.of(new Device(9401,"Pilot", "SERIAL", 1,"СПТ940")),
                 List.of(new Node(11,"Node A", 21), new Node(12,"Node B",21)),

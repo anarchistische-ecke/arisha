@@ -26,6 +26,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import ru.vzljot.platform.IsolatedSchemaTest;
 import ru.vzljot.platform.common.ApiException;
 import ru.vzljot.platform.identity.AuthenticatedUser;
 import ru.vzljot.platform.identity.RoleCode;
@@ -41,7 +42,7 @@ import tools.jackson.databind.ObjectMapper;
 @EnabledIfEnvironmentVariable(named="TEST_POSTGRES_URL",matches=".+")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @WithMockUser(authorities={"inventory.read","issues.edit","issues.assign"})
-class IssueServiceIntegrationTest {
+class IssueServiceIntegrationTest extends IsolatedSchemaTest {
     static final String SCHEMA="issues_service_"+UUID.randomUUID().toString().replace("-","");
     @Autowired JdbcTemplate jdbc;
     @Autowired IssueService issues;
@@ -61,7 +62,7 @@ class IssueServiceIntegrationTest {
         r.add("spring.datasource.username",()->System.getenv("TEST_POSTGRES_USER"));r.add("spring.datasource.password",()->System.getenv("TEST_POSTGRES_PASSWORD"));
         r.add("spring.flyway.schemas",()->SCHEMA);r.add("spring.flyway.default-schema",()->SCHEMA);
     }
-    @AfterAll void cleanup() {jdbc.execute("DROP SCHEMA "+SCHEMA+" CASCADE");}
+    @AfterAll void cleanup() { stopSchedulers(); jdbc.execute("DROP SCHEMA "+SCHEMA+" CASCADE");}
     @BeforeEach void setup() {
         when(clock.instant()).thenReturn(now);user=UUID.randomUUID();session=UUID.randomUUID();
         jdbc.update("INSERT INTO app_user(id,username,display_name,password_hash,force_password_change,password_changed_at,created_at,updated_at) VALUES (?,?,?,'not-a-login-password',false,?,?,?)",

@@ -43,6 +43,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import ru.vzljot.platform.IsolatedSchemaTest;
 import ru.vzljot.platform.common.Sha256;
 import ru.vzljot.platform.identity.AuthenticatedUser;
 import ru.vzljot.platform.identity.RoleCode;
@@ -55,7 +56,7 @@ import tools.jackson.databind.ObjectMapper;
     "spring.flyway.locations=classpath:db/migration,classpath:db/devmigration"})
 @EnabledIfEnvironmentVariable(named = "TEST_POSTGRES_URL", matches = ".+")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class ReassignmentCommandIntegrationTest {
+class ReassignmentCommandIntegrationTest extends IsolatedSchemaTest {
     private static final String SCHEMA = "reassign_command_" + UUID.randomUUID().toString().replace("-", "");
     private static final UUID INSTALLATION = UUID.fromString("10000000-0000-0000-0000-000000000001");
     private static final UUID DEVICE = UUID.fromString("50000000-0000-0000-0000-000000000002");
@@ -82,7 +83,7 @@ class ReassignmentCommandIntegrationTest {
         registry.add("spring.flyway.default-schema", () -> SCHEMA);
     }
 
-    @AfterAll void cleanup() { jdbc.execute("DROP SCHEMA " + SCHEMA + " CASCADE"); }
+    @AfterAll void cleanup() { stopSchedulers(); jdbc.execute("DROP SCHEMA " + SCHEMA + " CASCADE"); }
 
     @Test void journalsExactLinkAndRejectsInvalidAppends() {
         var attempt = journalCommand("journal-live", UUID.fromString("50000000-0000-0000-0000-000000000003"));

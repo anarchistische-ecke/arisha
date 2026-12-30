@@ -19,12 +19,13 @@ import org.springframework.core.env.Environment;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import ru.vzljot.platform.IsolatedSchemaTest;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {"app.exports.worker-enabled=false", "app.bootstrap-admin.enabled=false"})
 @EnabledIfEnvironmentVariable(named = "TEST_POSTGRES_URL", matches = ".+")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class ArtifactReadinessIntegrationTest {
+class ArtifactReadinessIntegrationTest extends IsolatedSchemaTest {
     static final String SCHEMA = "storage_health_" + UUID.randomUUID().toString().replace("-", "");
     static final Path DIRECTORY = Path.of("target", SCHEMA).toAbsolutePath();
     @Autowired Environment environment;
@@ -73,6 +74,7 @@ class ArtifactReadinessIntegrationTest {
     }
 
     @AfterAll void cleanup() throws Exception {
+        stopSchedulers();
         jdbc.execute("DROP SCHEMA " + SCHEMA + " CASCADE");
         if (Files.exists(DIRECTORY)) try (var paths = Files.walk(DIRECTORY)) {
             for (var path : paths.sorted(Comparator.reverseOrder()).toList()) Files.delete(path);

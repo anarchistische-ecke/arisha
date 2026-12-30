@@ -12,13 +12,14 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.dao.DataAccessException;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import ru.vzljot.platform.IsolatedSchemaTest;
 import ru.vzljot.platform.history.HistoryWriter;
 
 @SpringBootTest(properties={"app.exports.worker-enabled=false","app.bootstrap-admin.enabled=false","app.operations.sampling-enabled=false",
     "spring.flyway.locations=classpath:db/migration,classpath:db/devmigration"})
 @EnabledIfEnvironmentVariable(named="TEST_POSTGRES_URL",matches=".+")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class IssueSchemaIntegrationTest {
+class IssueSchemaIntegrationTest extends IsolatedSchemaTest {
     static final String SCHEMA="issues_schema_"+UUID.randomUUID().toString().replace("-","");
     @Autowired JdbcTemplate jdbc;
     @Autowired HistoryWriter history;
@@ -30,7 +31,7 @@ class IssueSchemaIntegrationTest {
         r.add("spring.datasource.password",()->System.getenv("TEST_POSTGRES_PASSWORD"));
         r.add("spring.flyway.schemas",()->SCHEMA);r.add("spring.flyway.default-schema",()->SCHEMA);
     }
-    @AfterAll void cleanup() {jdbc.execute("DROP SCHEMA "+SCHEMA+" CASCADE");}
+    @AfterAll void cleanup() { stopSchedulers(); jdbc.execute("DROP SCHEMA "+SCHEMA+" CASCADE");}
     @BeforeEach void setup() {
         user=UUID.randomUUID();issue=UUID.randomUUID();
         jdbc.update("INSERT INTO app_user(id,username,display_name,password_hash,force_password_change,password_changed_at,created_at,updated_at) VALUES (?,?,?,'not-a-login-password',false,?,?,?)",

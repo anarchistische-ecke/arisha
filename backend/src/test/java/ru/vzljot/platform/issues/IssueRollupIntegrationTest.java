@@ -21,6 +21,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import ru.vzljot.platform.IsolatedSchemaTest;
 import ru.vzljot.platform.common.ApiException;
 import ru.vzljot.platform.identity.*;
 import tools.jackson.databind.*;
@@ -31,7 +32,7 @@ import tools.jackson.databind.*;
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @Transactional
 @WithMockUser(authorities={"inventory.read","issues.edit","issues.assign"})
-class IssueRollupIntegrationTest {
+class IssueRollupIntegrationTest extends IsolatedSchemaTest {
     static final String SCHEMA="issue_rollups_"+UUID.randomUUID().toString().replace("-","");
     static final Instant NOW=Instant.parse("2026-11-04T16:00:00Z");
     @Autowired JdbcTemplate jdbc;
@@ -47,7 +48,7 @@ class IssueRollupIntegrationTest {
         r.add("spring.datasource.username",()->System.getenv("TEST_POSTGRES_USER"));r.add("spring.datasource.password",()->System.getenv("TEST_POSTGRES_PASSWORD"));
         r.add("spring.flyway.schemas",()->SCHEMA);r.add("spring.flyway.default-schema",()->SCHEMA);
     }
-    @AfterAll void cleanup() {jdbc.execute("DROP SCHEMA "+SCHEMA+" CASCADE");}
+    @AfterAll void cleanup() { stopSchedulers(); jdbc.execute("DROP SCHEMA "+SCHEMA+" CASCADE");}
     @BeforeEach void setup() {
         when(clock.instant()).thenReturn(NOW);var user=UUID.randomUUID();var session=UUID.randomUUID();var stamp=Timestamp.from(NOW);
         jdbc.update("INSERT INTO app_user(id,username,display_name,password_hash,force_password_change,password_changed_at,created_at,updated_at) VALUES (?,?,?,'not-a-login-password',false,?,?,?)",

@@ -18,6 +18,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import ru.vzljot.platform.IsolatedSchemaTest;
 import ru.vzljot.platform.common.ApiException;
 import ru.vzljot.platform.pilot.PilotSnapshotStore;
 
@@ -26,7 +27,7 @@ import ru.vzljot.platform.pilot.PilotSnapshotStore;
 @EnabledIfEnvironmentVariable(named="TEST_POSTGRES_URL",matches=".+")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @WithMockUser(authorities="integrations.manage")
-class InventorySnapshotIntegrationTest {
+class InventorySnapshotIntegrationTest extends IsolatedSchemaTest {
     static final String SCHEMA="snapshot_test_"+UUID.randomUUID().toString().replace("-","");
     @Autowired JdbcTemplate jdbc;
     @Autowired InventoryRefreshService service;
@@ -45,7 +46,7 @@ class InventorySnapshotIntegrationTest {
         r.add("spring.datasource.password",()->System.getenv().getOrDefault("TEST_POSTGRES_PASSWORD","vzljot_dev_only"));
         r.add("spring.flyway.schemas",()->SCHEMA);r.add("spring.flyway.default-schema",()->SCHEMA);
     }
-    @AfterAll void cleanup() { jdbc.execute("DROP SCHEMA "+SCHEMA+" CASCADE"); }
+    @AfterAll void cleanup() { stopSchedulers(); jdbc.execute("DROP SCHEMA "+SCHEMA+" CASCADE"); }
     @BeforeEach void setup() {
         jdbc.execute("TRUNCATE outbox_event,change_event,vzljot_installation CASCADE");
         createInstallation();

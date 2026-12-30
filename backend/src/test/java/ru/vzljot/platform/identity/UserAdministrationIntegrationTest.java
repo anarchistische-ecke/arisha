@@ -21,11 +21,12 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import tools.jackson.databind.ObjectMapper;
+import ru.vzljot.platform.IsolatedSchemaTest;
 
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,properties={"app.exports.worker-enabled=false","app.bootstrap-admin.enabled=false","app.security.secure-cookie=false"})
 @EnabledIfEnvironmentVariable(named="TEST_POSTGRES_URL",matches=".+")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class UserAdministrationIntegrationTest {
+class UserAdministrationIntegrationTest extends IsolatedSchemaTest {
     static final String SCHEMA="users_test_"+UUID.randomUUID().toString().replace("-", "");
     static final String PASSWORD="Original-staff-password-2026";
     static final String TEMPORARY="Temporary-staff-password-2026";
@@ -48,7 +49,7 @@ class UserAdministrationIntegrationTest {
     }
     UUID seed(String role){var id=UUID.randomUUID();jdbc.update("INSERT INTO app_user(id,username,display_name,password_hash,force_password_change,password_changed_at,created_at,updated_at) VALUES (?,?,?, ?,false,now(),now(),now())",id,"staff_"+id,"Staff "+id,encoder.encode(PASSWORD));jdbc.update("INSERT INTO user_role(user_id,role_code,granted_at) VALUES (?,?,now())",id,role);return id;}
     String name(UUID id){return jdbc.queryForObject("SELECT username FROM app_user WHERE id=?",String.class,id);}
-    @AfterAll void cleanup(){jdbc.execute("DROP SCHEMA "+SCHEMA+" CASCADE");}
+    @AfterAll void cleanup(){ stopSchedulers(); jdbc.execute("DROP SCHEMA "+SCHEMA+" CASCADE");}
     class Browser implements AutoCloseable {
         final CookieManager cookies=new CookieManager(null,CookiePolicy.ACCEPT_ALL);
         final HttpClient client=HttpClient.newBuilder().cookieHandler(cookies).build();

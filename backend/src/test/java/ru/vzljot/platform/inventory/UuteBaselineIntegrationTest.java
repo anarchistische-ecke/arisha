@@ -26,6 +26,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import ru.vzljot.platform.IsolatedSchemaTest;
 import ru.vzljot.platform.common.ApiException;
 import ru.vzljot.platform.common.Sha256;
 import ru.vzljot.platform.identity.AuthenticatedUser;
@@ -37,7 +38,7 @@ import tools.jackson.databind.ObjectMapper;
 @EnabledIfEnvironmentVariable(named="TEST_POSTGRES_URL",matches=".+")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @WithMockUser(authorities="inventory.import")
-class UuteBaselineIntegrationTest {
+class UuteBaselineIntegrationTest extends IsolatedSchemaTest {
     static final String SCHEMA="baseline_"+UUID.randomUUID().toString().replace("-","");
     static final String SHA="b".repeat(64), PROOF="baseline-import-proof", KEY="baseline-fixture-request-01";
     @Autowired JdbcTemplate jdbc;
@@ -67,7 +68,7 @@ class UuteBaselineIntegrationTest {
         actor=new AuthenticatedUser(user,session,"fixture-admin","Fixture administrator",Set.of(RoleCode.ADMINISTRATOR),Set.of("inventory.import"),false);
         publish();proof(PROOF,"inventory.import",session);
     }
-    @AfterAll void cleanup() { jdbc.execute("DROP SCHEMA "+SCHEMA+" CASCADE"); }
+    @AfterAll void cleanup() { stopSchedulers(); jdbc.execute("DROP SCHEMA "+SCHEMA+" CASCADE"); }
     Timestamp ts() {return Timestamp.from(now);}
     void proof(String value,String action,UUID sessionId) {
         jdbc.update("INSERT INTO reauthentication_proof(id,proof_hash,session_id,action,created_at,expires_at) VALUES (?,?,?,?,?,?)",UUID.randomUUID(),Sha256.hex(value),sessionId,action,ts(),Timestamp.from(now.plusSeconds(300)));

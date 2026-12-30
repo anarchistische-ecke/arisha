@@ -33,6 +33,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.context.WebApplicationContext;
 import tools.jackson.databind.ObjectMapper;
+import ru.vzljot.platform.IsolatedSchemaTest;
 import ru.vzljot.platform.common.*;
 import ru.vzljot.platform.identity.*;
 import ru.vzljot.platform.pilot.*;
@@ -46,7 +47,7 @@ import static ru.vzljot.platform.readings.ReadingModels.*;
 @EnabledIfEnvironmentVariable(named="TEST_POSTGRES_URL",matches=".+")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @WithMockUser(authorities={"readings.read","readings.export","reports.download"})
-class ThirtyOneDayReadingsIntegrationTest {
+class ThirtyOneDayReadingsIntegrationTest extends IsolatedSchemaTest {
     static final String SCHEMA="readings31_"+UUID.randomUUID().toString().replace("-", "");
     static final Path DIRECTORY=Path.of("target",SCHEMA).toAbsolutePath();
     static final Instant START=Instant.parse("2026-09-01T00:00:00Z"), END=START.plusSeconds(31*86400);
@@ -71,6 +72,7 @@ class ThirtyOneDayReadingsIntegrationTest {
         r.add("app.exports.directory",()->DIRECTORY.toString());
     }
     @AfterAll void cleanup() throws Exception {
+        stopSchedulers();
         jdbc.execute("DROP SCHEMA "+SCHEMA+" CASCADE");
         if(Files.exists(DIRECTORY)) try(var paths=Files.walk(DIRECTORY)) {
             for(var path:paths.sorted(Comparator.reverseOrder()).toList()) Files.delete(path);

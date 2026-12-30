@@ -22,6 +22,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import ru.vzljot.platform.IsolatedSchemaTest;
 import ru.vzljot.platform.common.ApiException;
 import ru.vzljot.platform.history.HistoryService;
 import ru.vzljot.platform.identity.AuthenticatedUser;
@@ -33,7 +34,7 @@ import tools.jackson.databind.ObjectMapper;
 @EnabledIfEnvironmentVariable(named="TEST_POSTGRES_URL",matches=".+")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @WithMockUser(authorities={"inventory.read","operations.edit","dictionaries.manage"})
-class OperationalProfileIntegrationTest {
+class OperationalProfileIntegrationTest extends IsolatedSchemaTest {
     static final String SCHEMA="operations_"+UUID.randomUUID().toString().replace("-","");
     @Autowired JdbcTemplate jdbc;
     @Autowired ObjectMapper json;
@@ -70,7 +71,7 @@ class OperationalProfileIntegrationTest {
         return new AuthenticatedUser(user,session,"ops-"+user,"Synthetic "+role,Set.of(role),role.permissions(),false);
     }
     UsernamePasswordAuthenticationToken auth(AuthenticatedUser user) {return UsernamePasswordAuthenticationToken.authenticated(user,null,user.permissions().stream().map(SimpleGrantedAuthority::new).toList());}
-    @AfterAll void cleanup() {jdbc.execute("DROP SCHEMA "+SCHEMA+" CASCADE");}
+    @AfterAll void cleanup() { stopSchedulers(); jdbc.execute("DROP SCHEMA "+SCHEMA+" CASCADE");}
     int count(String table) {return jdbc.queryForObject("SELECT count(*) FROM "+table,Integer.class);}
     Edit edit(int version,Map<String,?> values) {var fields=new HashMap<String,JsonNode>();values.forEach((k,v)->fields.put(k,json.valueToTree(v)));return new Edit(version,fields,"Synthetic operational change");}
     Profile save(String key,Edit request) {return profiles.edit(admin,uute,key,request);}

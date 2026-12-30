@@ -16,13 +16,14 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import ru.vzljot.platform.IsolatedSchemaTest;
 
 @SpringBootTest(properties={"app.exports.worker-enabled=false","app.bootstrap-admin.enabled=false","spring.flyway.locations=classpath:db/migration,classpath:db/devmigration"})
 @EnabledIfEnvironmentVariable(named="TEST_POSTGRES_URL",matches=".+")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @WithMockUser(authorities="inventory.read")
 @Transactional
-class RegistryFilterIntegrationTest {
+class RegistryFilterIntegrationTest extends IsolatedSchemaTest {
     static final String SCHEMA="registry_filter_"+UUID.randomUUID().toString().replace("-","");
     @Autowired InventoryService inventory;
     @Autowired JdbcTemplate jdbc;
@@ -33,7 +34,7 @@ class RegistryFilterIntegrationTest {
         r.add("spring.datasource.password",()->System.getenv().getOrDefault("TEST_POSTGRES_PASSWORD","vzljot_dev_only"));
         r.add("spring.flyway.schemas",()->SCHEMA);r.add("spring.flyway.default-schema",()->SCHEMA);
     }
-    @AfterAll void cleanup() { jdbc.execute("DROP SCHEMA "+SCHEMA+" CASCADE"); }
+    @AfterAll void cleanup() { stopSchedulers(); jdbc.execute("DROP SCHEMA "+SCHEMA+" CASCADE"); }
     @BeforeEach void dates() {
         jdbc.update("UPDATE vz_device_ref SET next_verification_date=CASE external_device_id WHEN 1101 THEN DATE '2026-10-01' WHEN 1102 THEN DATE '2026-10-02' WHEN 1103 THEN DATE '2026-10-03' ELSE NULL END");
     }

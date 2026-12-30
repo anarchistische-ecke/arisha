@@ -52,6 +52,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import ru.vzljot.platform.IsolatedSchemaTest;
 import ru.vzljot.platform.common.ApiException;
 import ru.vzljot.platform.common.Sha256;
 import ru.vzljot.platform.identity.AuthenticatedUser;
@@ -63,7 +64,7 @@ import tools.jackson.databind.ObjectMapper;
     "app.tgk01.comparison-enabled=true", "app.tgk01.poll-delay-ms=3600000", "app.tgk01.dispatch-delay-ms=3600000"})
 @EnabledIfEnvironmentVariable(named = "TEST_POSTGRES_URL", matches = ".+")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class ReportRunIntegrationTest {
+class ReportRunIntegrationTest extends IsolatedSchemaTest {
     private static final String SCHEMA = "report_run_" + UUID.randomUUID().toString().replace("-", "");
     private static final String PATH = "/api/v1/report-runs";
     private static final Path DIRECTORY = Path.of("target", SCHEMA).toAbsolutePath();
@@ -88,6 +89,7 @@ class ReportRunIntegrationTest {
     }
 
     @AfterAll void cleanup() throws Exception {
+        stopSchedulers();
         jdbc.execute("DROP SCHEMA " + SCHEMA + " CASCADE");
         if (Files.exists(DIRECTORY)) try (var paths = Files.walk(DIRECTORY)) {
             for (var path : paths.sorted(Comparator.reverseOrder()).toList()) Files.delete(path);
