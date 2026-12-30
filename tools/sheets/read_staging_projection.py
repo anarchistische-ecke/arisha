@@ -42,13 +42,35 @@ BASELINE_CALCULATED_COLUMNS = {24: 'calcReadingFreshness', 44: 'calcApplicationD
 DEVICE_PROJECTION_COLUMNS = dict.fromkeys(range(57, 101), 'inventoryDevices')
 KIND_NAMES = {'UUTE': 'Текущее состояние УУТЭ', 'ISSUE': 'Issues'}
 NOVEMBER = 'uute-sheet-google-2026-11-v2'
+DECEMBER = 'uute-sheet-google-2026-12-v3'
 BASELINE = 'uute-sheet-baseline-v1'
 UUID_PATTERN = r'[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}'
 MAX_TAB = 2147483647
 
 
-def uute_column_for_layout(column, layout):
-    return column + 1 if layout == NOVEMBER and column >= 24 else column
+# Baseline positions to their December equivalents. There is no single offset.
+# Unconfirmed fields, split fault notes, and live formula columns are deliberately absent.
+DECEMBER_POSITIONS = {
+    1: 1, 2: 45, 3: 46, 5: 3, 6: 4, 7: 40, 8: 41, 9: 42, 11: 44, 12: 5,
+    13: 6, 14: 7, 16: 8, 18: 12, 19: 13, 20: 14, 21: 15, 22: 16,
+    **{column: column - 6 for column in range(25, 44)},
+}
+
+
+def uute_fields(fields, layout):
+    if layout == DECEMBER:
+        return {DECEMBER_POSITIONS[column]: code for column, code in fields.items()
+                if column in DECEMBER_POSITIONS}
+    if layout == NOVEMBER:
+        return {column + 1 if column >= 24 else column: code for column, code in fields.items()}
+    return fields
+
+
+def protected_uute_columns(layout):
+    if layout == DECEMBER:
+        # Keep unidentified, reserved and formula cells outside the editable set.
+        return set(range(1, 47)) - uute_fields(BASELINE_COLUMNS, layout).keys()
+    return set(uute_fields(REFERENCE_COLUMNS | BASELINE_ROLLUP_COLUMNS | BASELINE_CALCULATED_COLUMNS, layout))
 
 
 def tab_mapping(config, workbook, tab_id):
@@ -70,30 +92,26 @@ def tab_mapping(config, workbook, tab_id):
                 or any(type(number) is not int or not 1 <= number <= 100 for number in (identity, version))):
             raise ExportError('Projection configuration contains invalid binding columns')
         layout = tab.get('layout')
-        if kind == 'UUTE' and ((identity, version) != (53, 54) or layout not in (BASELINE, NOVEMBER)):
+        if kind == 'UUTE' and ((identity, version) != (53, 54) or layout not in (BASELINE, NOVEMBER, DECEMBER)):
             raise ExportError('Projection configuration contains an unknown UUTE layout')
         columns = {}
+        managed = uute_fields(BASELINE_COLUMNS, layout)
         for position, field in tab['fields'].items():
             column = int(position)
             code, header = field['code'], field['header']
             if (str(column) != position or not 1 <= column <= 100 or column in (identity, version)
                     or not isinstance(code, str) or not isinstance(header, str) or not header.strip()):
                 raise ExportError('Projection configuration contains an invalid field column')
-            original = column - 1 if layout == NOVEMBER and column > 24 else column
             if kind == 'UUTE':
-                if (BASELINE_COLUMNS.get(original) != code
+                if (managed.get(column) != code
                         or layout == NOVEMBER and column == 17 and header != 'NUMERIC_TALLY'):
                     raise ExportError('Projection configuration contains an unmanaged UUTE field')
             elif code not in ISSUE_CODES:
                 raise ExportError('Projection configuration contains an unmanaged Issue field')
             columns[column] = (code, header)
-        rollup_columns = {uute_column_for_layout(column, layout): code
-                          for column, code in BASELINE_ROLLUP_COLUMNS.items()}
-        calculated_columns = {uute_column_for_layout(column, layout): code
-                              for column, code in BASELINE_CALCULATED_COLUMNS.items()}
-        for key, allowed in (('projectionReferenceFields', REFERENCE_COLUMNS),
-                             ('projectionRollupFields', rollup_columns),
-                             ('projectionCalculatedFields', calculated_columns),
+        for key, allowed in (('projectionReferenceFields', uute_fields(REFERENCE_COLUMNS, layout)),
+                             ('projectionRollupFields', uute_fields(BASELINE_ROLLUP_COLUMNS, layout)),
+                             ('projectionCalculatedFields', uute_fields(BASELINE_CALCULATED_COLUMNS, layout)),
                              ('projectionDeviceFields', DEVICE_PROJECTION_COLUMNS)):
             for position, field in tab.get(key, {}).items():
                 column = int(position)

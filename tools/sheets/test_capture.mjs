@@ -241,3 +241,36 @@ test('only accepts the explicitly editable issue field catalogue', () => {
   } });
   assert.throws(() => unsafe.invoke(), /SHEET_CAPTURE_CONFIG_INVALID/);
 });
+
+function stagingV3Fixture(fields) {
+  const env = fixture({ configure: config => {
+    config.tabs[0].layout = 'uute-sheet-google-2026-12-v3';
+    config.tabs[0].fields = fields;
+  } });
+  env.expectedHeaders[13] = 'Access';
+  env.expectedHeaders[19] = 'Lighting';
+  return env;
+}
+
+test('captures v3 access and lighting edits at distinct physical columns', () => {
+  const env = stagingV3Fixture({
+    14: { code: 'accessNotes', header: 'Access' },
+    20: { code: 'lightingNotes', header: 'Lighting' },
+  });
+  for (const [index, column, field] of [[0, 14, 'accessNotes'], [1, 20, 'lightingNotes']]) {
+    env.invoke({ column, value: 'fixture' });
+    const [event] = env.events(index);
+    assert.equal(event.column, column);
+    assert.equal(event.fieldCode, field);
+    assert.equal(event.recordId, ID.toLowerCase());
+    assert.equal(event.baseVersion, 0);
+  }
+});
+
+test('rejects misplaced or unconfirmed v3 fields before appending', () => {
+  for (const [column, code] of [[20, 'accessNotes'], [11, 'portalLoaded'], [15, 'primaryAdmissionActDate']]) {
+    const env = stagingV3Fixture({ [column]: { code, header: 'Synthetic' } });
+    assert.throws(() => env.invoke({ column }), /SHEET_CAPTURE_CONFIG_INVALID/);
+    assert.equal(env.appends.length, 0);
+  }
+});

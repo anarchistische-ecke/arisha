@@ -8,8 +8,7 @@ import sys
 from urllib.parse import urlencode
 
 from read_staging_events import ExportError, HEADERS, read_token, request, write_private
-from read_staging_projection import (BASELINE_CALCULATED_COLUMNS, BASELINE_ROLLUP_COLUMNS, KIND_NAMES,
-                                     MAX_TAB, REFERENCE_COLUMNS, tab_mapping, uute_column_for_layout)
+from read_staging_projection import KIND_NAMES, MAX_TAB, protected_uute_columns, tab_mapping
 from reconcile_staging_projection import read_json
 from staging_protection_geometry import column_gaps, subtract
 
@@ -111,10 +110,8 @@ def tab_requirements(config, workbook, source, row_count, column_count):
     kind, identity, version, layout, columns = tab_mapping(config, workbook, source['id'])
     protected = {identity, version}
     if kind == 'UUTE':
-        protected.update(REFERENCE_COLUMNS)
+        protected.update(protected_uute_columns(layout))
         protected.update(range(53, 57))
-        protected.update(uute_column_for_layout(column, layout)
-                         for column in BASELINE_CALCULATED_COLUMNS.keys() | BASELINE_ROLLUP_COLUMNS.keys())
         protected.update(int(column) for column in source.get('projectionDeviceFields', {}))
     additional = source.get('additionalProtectedColumns', [])
     if not isinstance(additional, list) or len(additional) > 100 or any(

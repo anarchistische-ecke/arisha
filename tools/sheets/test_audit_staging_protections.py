@@ -6,6 +6,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from audit_staging_protections import audit, tab_requirements
 from read_staging_events import ExportError
+from read_staging_projection import DECEMBER
 from staging_protection_geometry import column_gaps
 from test_read_staging_projection import CONFIG, WORKBOOK
 
@@ -36,6 +37,16 @@ def workbook(source_protections=None, event_protections=None, hidden=True):
 
 
 class StagingProtectionAuditTest(unittest.TestCase):
+    def test_december_layout_protects_relocated_references_and_ambiguous_columns(self):
+        config = copy.deepcopy(CONFIG)
+        tab = config['tabs'][0]
+        tab['layout'] = DECEMBER
+        tab['fields'] = {'14': {'code': 'accessNotes', 'header': 'Access'}}
+        result = tab_requirements(config, WORKBOOK, tab, 120, 56)
+        for column in (4, 5, 9, 10, 11, 12, 13, 24, 38, 40, 44, 45, 46, 53, 54, 55, 56):
+            self.assertEqual(result[column - 1], (0, 120))
+        self.assertEqual(result[13], (0, 1))
+
     def test_reads_metadata_only_and_preserves_editable_data_holes(self):
         def fetch(path):
             query = urlsplit(path)
