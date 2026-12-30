@@ -2580,7 +2580,7 @@ an exclusive lock just to check for a writer. One could then mistake the
 other for a stalled backup. The historical event did not identify the
 lock holder. Commit `ac3327f` makes the probes use shared locks and updates
 the lock timestamp only after a backup wins exclusive access.
-The live scripts remained unchanged.
+The live scripts stayed unchanged until the [backup and monitoring update](#backup-and-monitoring-update).
 
 ### Isolated restore of the live image
 
@@ -2617,3 +2617,43 @@ trust still require a separate exercise.
 The Linux bundle is `backups/recovery-bundles/arisha-0a79f86-20261230/`.
 The report is `artifacts/releases/arisha-0a79f86-recovery-20261230/exercise.json`
 with SHA-256 `c0f15f3d1eea9242f3903df69806721dc330eafd7f90f228736e9d990acff208`.
+
+### Backup and monitoring update
+
+On 30 December 2026 at 09:27 UTC the Linux host received four scripts
+from `2115552` under release, monitoring and backup locks. They cover
+backup capture, encryption, the monitor and metrics collection. The
+installer verified the previous release, saved the original scripts and
+matched all 55 installed Python modules and the role SQL to the tested
+source. All 99 focused tests passed on Linux. The application stayed at
+`0a79f86` with the same image, schedule, configuration and FULL owner
+epoch 41.
+
+A manual run of the daily command published
+`20261230T092808.468764Z.tar.gz.age` at 09:29 UTC. The proxy was stopped
+for 65.5 seconds and started after the application became healthy.
+The 09:29 scheduled monitor and collector both deferred. Both returned
+OK at 09:30 with no new alert. Public readiness, the anonymous session,
+status and all 11 assets passed. FULL and pilot refreshes advanced.
+
+The job retained seven archives including the morning scheduled point
+and rotated out 24 December. The archive checksum matched the first
+private receipt. A separate decryption on Linux verified the live image
+ID, 162 files, database credential consistency and two certificate pairs. Temporary plaintext was removed. This was a content check. The
+[full restore](#isolated-restore-of-the-live-image) used the earlier
+scheduled point. The [32-entry history](HARDENING.md#current-backup-policy-linux-only)
+starts with this manual capture and cannot recover expired files.
+
+The host keeps `installed.json`, `verified.json`, the verified source and
+`prior/` under `artifacts/releases/arisha-2115552-operations/`. For a
+rollback, first confirm the image and installed hashes still match the
+receipt. Under the same locks, verify and restore the four prior scripts
+with their original modes, replacing `backup.py` last. Preserve the
+recovery points and telemetry. Release the locks and verify the collector,
+the monitor with `--check-backup-hash` and the next scheduled samples.
+An older backup writer will drop the history at the next publication.
+
+The frontend queue checks all installed tools against the candidate.
+A frontend build based only on the earlier application source will fail
+that check. Include the updated tools in the next reviewed application
+release before resuming frontend-only releases.

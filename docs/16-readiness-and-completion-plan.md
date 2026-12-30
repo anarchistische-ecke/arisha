@@ -25,8 +25,10 @@ expansion. Both weekly maintenance jobs completed on 27 December.
 The [30 December recovery exercise](../deploy/homeserver.md#isolated-restore-of-the-live-image)
 restored the current image from that morning’s scheduled backup in
 10 minutes 51 seconds. The first scheduled archive after rollout had
-already expired. The bundle is on the current Linux host. The installed
-Compose file still needs review before enabling webhook delivery,
+already expired. The [backup job](../deploy/homeserver.md#backup-and-monitoring-update)
+now keeps up to 32 verification receipts across archive rotation. The
+seven-copy limit is unchanged. The bundle is on the current Linux host.
+The installed Compose file still needs review before enabling webhook delivery,
 reassignment or TGK01 comparisons.
 
 The [V39 release evidence](#final-v39-owner-handoff) and

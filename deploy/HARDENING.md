@@ -141,9 +141,12 @@ webhook support, set the destination to `DISABLED`.
 verified metadata, at most 26 hours old), disk use (80/90 percent), Compose
 PostgreSQL/application/proxy state, and the pilot refresh error/age when automatic
 refresh is enabled. It uses the application's readiness-based Docker health check;
-the proxy check confirms its process is running. A backup holding the shared lock
-temporarily suppresses service and pilot checks; a lock held longer than 30 minutes
-raises an alert. Run the checksum mode daily to rehash the encrypted archive.
+the proxy check confirms its process is running. The monitor and metrics
+collector can probe the backup lock concurrently in shared mode. An exclusive
+backup writer temporarily defers service and pilot checks. Only the writer
+that acquired the lock resets the 30-minute stall timer. Run the checksum
+mode daily to rehash the encrypted archive. See the
+[Linux installation and rollback record](homeserver.md#backup-and-monitoring-update).
 
 The monitor writes private `artifacts/operations/monitor-status.json` and an
 append-only `monitor-events.jsonl` with raise/clear transitions. Transitions also
