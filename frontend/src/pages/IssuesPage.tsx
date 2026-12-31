@@ -1,20 +1,19 @@
 import { useRef, useState } from 'react'
-import type { Issue, IssuePage, IssueState, OperationalDictionaryEntry, Session } from '../api/client'
-import { InventoryInspector } from './InventoryInspector'
+import type { IssuePage, IssueState, OperationalDictionaryEntry, Session, Uute } from '../api/client'
 import { InventoryNavigation } from './InventoryNavigation'
 import { IssueAssigneePicker, IssueUutePicker } from './IssueFieldsForm'
 import { IssueDetail } from './IssueDetail'
-import { IssueEditor } from './IssueEditor'
+import { CreateIssue, type IssueScope } from './CreateIssue'
 import { issuePriorityLabels, issueStateLabels } from './issueModel'
-import { confirmIssueClose, useIssueDraftGuard } from './useIssueDraftGuard'
-import { useInventoryPage } from './useInventoryPage'
+import { useInventoryDetail, useInventoryPage } from './useInventoryPage'
 import './issues.css'
 
-export type IssueScope = { uuteId?: string; deviceId?: string }
+export type { IssueScope }
 const emptyFilters = { q: '', uuteId: '', deviceId: '', assigneeId: '', priority: '', state: '', category: '', zhes: '', rso: '', due: '', dueFrom: '', dueTo: '' }
 export function IssuesPage({ session, onUute, onDevice, initialDetailId, initialScope }: { initialScope?: IssueScope; initialDetailId?: string; session: Session; onUute: (id: string) => void; onDevice: (id: string) => void }) {
-  const [draft, setDraft] = useState(() => ({ ...emptyFilters, ...initialScope }))
-  const [filters, setFilters] = useState(() => ({ ...emptyFilters, ...initialScope }))
+  const [draft, setDraft] = useState(() => ({ ...emptyFilters, uuteId: initialScope?.uuteId ?? '', deviceId: initialScope?.deviceId ?? '' }))
+  const [filters, setFilters] = useState(draft)
+  const unit = useInventoryDetail<Uute>('/uutes', draft.uuteId || undefined)
   const [view, setView] = useState<'list' | 'board'>('list')
   const [selected, setSelected] = useState<{ id: string; target?: IssueState } | null>(initialDetailId ? { id: initialDetailId } : null)
   const [creating, setCreating] = useState(false)
@@ -57,10 +56,10 @@ export function IssuesPage({ session, onUute, onDevice, initialDetailId, initial
             <label>Срок до · включительно<input type="date" min="0001-01-01" max="9999-12-31" value={draft.dueTo} onChange={event => setDraft({ ...draft, dueTo: event.target.value })} /></label>
             <label>ЖЭС · точное значение<input value={draft.zhes} onChange={event => setDraft({ ...draft, zhes: event.target.value })} /></label>
             <label>РСО · точное значение<input value={draft.rso} onChange={event => setDraft({ ...draft, rso: event.target.value })} /></label>
-            <details className="issue-relation-filter"><summary>УУТЭ, прибор и ответственный</summary><IssueUutePicker required={false} value={draft.uuteId} deviceId={draft.deviceId} onChange={(uuteId, deviceId) => setDraft({ ...draft, uuteId, deviceId })} /><IssueAssigneePicker filter value={draft.assigneeId} onChange={assigneeId => setDraft({ ...draft, assigneeId })} /></details>
+            <details className="issue-relation-filter"><summary>УУТЭ, прибор и ответственный</summary><IssueUutePicker detail={unit} required={false} value={draft.uuteId} deviceId={draft.deviceId} onChange={(uuteId, deviceId) => setDraft({ ...draft, uuteId, deviceId })} /><IssueAssigneePicker filter value={draft.assigneeId} onChange={assigneeId => setDraft({ ...draft, assigneeId })} /></details>
           </div>
         </details>
-        <div className="operational-actions"><button className="primary" type="submit">Применить фильтры</button><button className="secondary" type="button" onClick={() => { setDraft(emptyFilters); setFilters(emptyFilters); setProblem(''); page.reset() }}>Сбросить фильтры</button></div>
+        <div className="operational-actions"><button className="primary" type="submit">Применить фильтры</button><button className="secondary" type="button" onClick={() => { unit.close(); setDraft(emptyFilters); setFilters(emptyFilters); setProblem(''); page.reset() }}>Сбросить фильтры</button></div>
       </form>
       {problem && <p role="alert">{problem}</p>}
       {dictionary.error && <p role="alert">Не удалось загрузить справочники. Создание и редактирование временно недоступны. <button onClick={dictionary.retry}>Повторить загрузку справочников</button></p>}
@@ -78,13 +77,7 @@ export function IssuesPage({ session, onUute, onDevice, initialDetailId, initial
       </section>)}</div></>}
       <InventoryNavigation {...page} hasNext={!!page.data?.nextCursor} />
     </section>
-    {creating && dictionaries && <CreateIssue session={session} dictionaries={dictionaries} onClose={close} onSaved={issue => { setCreating(false); setSelected({ id: issue.id }); page.retry() }} />}
+    {creating && dictionaries && <CreateIssue session={session} scope={{ uuteId: filters.uuteId, deviceId: filters.deviceId }} dictionaries={dictionaries} onClose={close} onSaved={issue => { setCreating(false); setSelected({ id: issue.id }); page.retry() }} />}
     {selected && <IssueDetail key={selected.id} id={selected.id} target={selected.target} session={session} dictionaries={dictionaries} onClose={close} onSaved={page.retry} onUute={onUute} onDevice={onDevice} />}
   </>
-}
-function CreateIssue({ session, dictionaries, onClose, onSaved }: { session: Session; dictionaries: OperationalDictionaryEntry[]; onClose: () => void; onSaved: (issue: Issue) => void }) {
-  const [dirty, setDirty] = useState(false)
-  useIssueDraftGuard(dirty)
-  const close = () => { if (confirmIssueClose(dirty)) onClose() }
-  return <InventoryInspector label="Новая неисправность" onClose={close}><header className="inspector-header"><h2>Создать неисправность</h2><button className="close-button" data-inspector-close aria-label="Закрыть карточку" onClick={close}>×</button></header><div className="inspector-body issue-inspector-body"><IssueEditor session={session} dictionaries={dictionaries} onSaved={onSaved} onCancel={close} onDirty={setDirty} /></div></InventoryInspector>
 }

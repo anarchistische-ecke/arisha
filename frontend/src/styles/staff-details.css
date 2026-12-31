@@ -5,6 +5,17 @@
   width: min(560px, 92vw);
 }
 
+.inspector.readings-inspector {
+  width: min(1240px, 100vw);
+  padding: clamp(12px, 3vw, 32px);
+  overscroll-behavior: contain;
+}
+
+.device-line > div { min-width: 0; overflow-wrap: anywhere; }
+.device-line .text-button { text-align: left; min-height: 40px; overflow-wrap: anywhere; }
+.inspector .device-line small, .inspector .device-line > span { font-size: 12px; color: var(--muted); }
+.inspector .device-line > span { flex: none; }
+
 .inspector-header {
   min-height: auto;
   padding: 18px 24px 14px;

@@ -75,3 +75,59 @@ it('opens a linked device scope and clears it only through explicit filter reset
   await waitFor(() => expect(mockApi.mock.calls.filter(([path]) => path.startsWith('/issues?')).at(-1)![0]).toBe('/issues?limit=50'))
   expect(screen.queryByText(/Показаны неисправности выбранного прибора/)).not.toBeInTheDocument()
 })
+
+const initialScope = { uuteId: 'unit-A', deviceId: 'meter-A', revision: 42 }
+function overrideSyntheticDetail(detail: Record<string, unknown>) {
+  const defaultApiImpl = mockApi.getMockImplementation()!
+  mockApi.mockImplementation(async path => {
+    if (path === '/uutes/unit-A') {
+      return detail
+    }
+    return defaultApiImpl(path)
+  })
+}
+
+it('keeps an initial uute/device scope, prefills the create form, and does not confirm a clean close', async () => {
+  overrideSyntheticDetail({ id: 'unit-A', reviewState: 'REVIEWED', node: { name: 'Fixture' }, devices: [{ id: 'meter-A', name: 'Meter A' }] })
+  const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
+  render(<IssuesPage session={issueSession} initialScope={initialScope} onUute={() => {}} onDevice={() => {}} />)
+  await screen.findByRole('button', { name: 'INC-204' })
+  const listCalls = mockApi.mock.calls.filter(([path]) => path.startsWith('/issues?'))
+  expect(listCalls.length).toBeGreaterThan(0)
+  const lastList = listCalls.at(-1)![0]
+  expect(lastList).toContain('uuteId=unit-A')
+  expect(lastList).toContain('deviceId=meter-A')
+  expect(lastList).not.toContain('revision')
+  const callsBeforeWrites = mockApi.mock.calls.length
+  fireEvent.click(screen.getByRole('button', { name: 'Создать неисправность' }))
+  const form = screen.getByRole('form', { name: 'Создание неисправности' })
+  const scope = within(form)
+  await waitFor(() => expect(scope.getByRole('combobox', { name: 'УУТЭ *' })).toHaveDisplayValue(/Fixture/))
+  expect(scope.getByRole('combobox', { name: 'УУТЭ *' })).toHaveValue('unit-A')
+  expect(scope.getByRole('combobox', { name: 'Прибор' })).toHaveValue('meter-A')
+  const save = scope.getByRole('button', { name: 'Сохранить неисправность' })
+  expect(save).toBeEnabled()
+  fireEvent.click(scope.getByRole('button', { name: 'Закрыть редактор' }))
+  expect(confirmSpy).not.toHaveBeenCalled()
+  expect(mockApi.mock.calls.slice(callsBeforeWrites).some(([, init]) => init?.method === 'POST')).toBe(false)
+})
+
+it.each([
+  ['stale device', { id: 'unit-A', reviewState: 'REVIEWED', node: { name: 'Fixture' }, devices: [] }],
+  ['ambiguous unit', { id: 'unit-A', reviewState: 'AMBIGUOUS', node: { name: 'Fixture' }, devices: [{ id: 'meter-A', name: 'Meter A' }] }],
+])('blocks saving when initial scope is %s', async (_label, detail) => {
+  overrideSyntheticDetail(detail)
+  render(<IssuesPage session={issueSession} initialScope={initialScope} onUute={() => {}} onDevice={() => {}} />)
+  await screen.findByRole('button', { name: 'INC-204' })
+  fireEvent.click(screen.getByRole('button', { name: 'Создать неисправность' }))
+  const form = screen.getByRole('form', { name: 'Создание неисправности' })
+  const scope = within(form)
+  await waitFor(() => expect(scope.getByRole('alert')).toBeInTheDocument())
+  expect(scope.getByRole('button', { name: 'Сохранить неисправность' })).toBeDisabled()
+  const description = scope.getByLabelText(/Описание неисправности/)
+  const cause = scope.getByLabelText(/Причина создания/)
+  fireEvent.change(description, { target: { value: 'Synthetic description' } })
+  fireEvent.change(cause, { target: { value: 'Synthetic cause' } })
+  fireEvent.submit(form)
+  expect(mockApi.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false)
+})

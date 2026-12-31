@@ -4,7 +4,7 @@ import { api, type Device, type Problem, type ReadingChannels, type ReadingPage 
 import { ReadingExports } from './ReadingExports'
 import { chartSegments, formatReadingTime, moscowInput, moscowInstant, numericLabel, qualityLabels } from './readingsModel'
 
-export function ReadingsPage({ device, session, onBack }: { device: Device; session: Session; onBack: () => void }) {
+export function ReadingsPage({ device, session, onBack, fromUnit = false }: { fromUnit?: boolean; device: Device; session: Session; onBack: () => void }) {
   const [metadata, setMetadata] = useState<ReadingChannels | null>(null)
   const [problem, setProblem] = useState<Problem | null>(null)
   const [attempt, setAttempt] = useState(0)
@@ -20,9 +20,9 @@ export function ReadingsPage({ device, session, onBack }: { device: Device; sess
   }, [device.id, attempt])
 
   return <>
-    <button ref={back} className="text-button readings-back" onClick={onBack}>← К реестру приборов</button>
+    <button ref={back} className="text-button readings-back" onClick={onBack}>{fromUnit ? '← К карточке прибора' : '← К реестру приборов'}</button>
     <div className="page-heading registry-heading">
-      <div><p className="breadcrumbs">Главная / Приборы / Показания</p><h1>Показания</h1>
+      <div><p className="breadcrumbs">{fromUnit ? 'УУТЭ / Прибор / Показания' : 'Главная / Приборы / Показания'}</p><h1>Показания</h1>
         <p>{device.name} · № {device.serial ?? 'не указан'} · Equip {device.vzljotDeviceId}</p></div>
       <div className="reading-page-actions">
         <span className="phase-pill">Только чтение</span>

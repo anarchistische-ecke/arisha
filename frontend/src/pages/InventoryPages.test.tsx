@@ -108,6 +108,108 @@ it('retries a failed page without losing its cursor or showing stale rows', asyn
   expect(screen.getByText('Страница 2')).toBeInTheDocument()
 })
 
+it('preselects and locks the single current location when creating an issue from the registry', async () => {
+  const location = { nodeEquipId: 'a', vzljotNodeEquipId: 3, nodeId: 'n', vzljotNodeId: 1,
+    nodeName: 'Node', uuteId: 'uute-1', observedAt: device.observedAt }
+  const locations = [location]
+  mockApi.mockImplementation(async path => {
+    if (path.startsWith('/devices?')) return devicePage
+    if (path === '/devices/device-1') {
+      return { ...device, attachmentCount: locations.length, currentAttachments: locations }
+    }
+    if (path === '/operational-dictionaries') return { items: [] }
+    if (path === '/uutes/uute-1') {
+      return { id: 'uute-1', reviewState: 'REVIEWED', node: { name: 'Node' }, devices: [device] }
+    }
+    return { items: [] }
+  })
+  render(<DeviceRegistry session={{ ...session, permissions: ['inventory.read', 'issues.edit'] }}
+    initialDetailId="device-1" />)
+  await screen.findByLabelText('Карточка прибора')
+  fireEvent.click(await screen.findByRole('button', { name: 'Создать неисправность' }))
+  const uute = await screen.findByRole('combobox', { name: 'УУТЭ *' })
+  expect(uute).toHaveValue('uute-1')
+  expect(uute).toBeDisabled()
+  const equipment = screen.getByRole('combobox', { name: 'Прибор' })
+  expect(equipment).toHaveValue(device.id)
+  expect(equipment).toBeDisabled()
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Сохранить неисправность' })).toBeEnabled())
+  fireEvent.click(screen.getByRole('button', { name: 'Закрыть редактор' }))
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Закрыть редактор' })).not.toBeInTheDocument())
+  expect(screen.getByLabelText('Карточка прибора')).toBeInTheDocument()
+  expect(mockApi.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false)
+})
+
+it.each([
+  ['multiple', [
+    { nodeEquipId: 'a', vzljotNodeEquipId: 3, nodeId: 'n', vzljotNodeId: 1, nodeName: 'Node',
+      uuteId: 'uute-1', observedAt: device.observedAt },
+    { nodeEquipId: 'b', vzljotNodeEquipId: 4, nodeId: 'n2', vzljotNodeId: 2, nodeName: 'Node 2',
+      uuteId: 'uute-2', observedAt: device.observedAt },
+  ]],
+  ['none', []],
+] as const)('hides issue creation and skips UUTE fetch when current locations are %s', async (_label, locations) => {
+  mockApi.mockImplementation(async path => {
+    if (path === '/devices/device-1') return { ...device, attachmentCount: locations.length, currentAttachments: locations }
+    return devicePage
+  })
+  render(<DeviceRegistry session={{ ...session, permissions: ['inventory.read', 'issues.edit'] }}
+    initialDetailId="device-1" />)
+  await screen.findByLabelText('Карточка прибора')
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Создать неисправность' })).not.toBeInTheDocument())
+  expect(mockApi.mock.calls.some(([path]) => path.startsWith('/uutes/'))).toBe(false)
+})
+
+function linkedDeviceFixture(loadDevice: () => Device | Promise<Device>, reviewState = 'REVIEWED') {
+  const row = { ...uutePage.items[0], reviewState, deviceCount: 1 }
+  mockApi.mockImplementation(async path => {
+    if (path === '/uutes?limit=50') return { ...uutePage, items: [row] }
+    if (path === '/uutes/uute-1') return { ...row, node: { name: 'Node', vzljotNodeId: 1 }, devices: [device] }
+    if (path === '/uutes/uute-1/operational-profile') return { uuteId: 'uute-1', version: 0, fields: {} }
+    if (path === '/operational-dictionaries') return { items: [] }
+    if (path.startsWith('/history?')) return { items: [], nextCursor: null }
+    if (path === '/devices/device-1') return loadDevice()
+    throw new Error('Unexpected fixture request')
+  })
+}
+
+it('hides create for a reader on a reviewed unit and recovers from a mismatched device detail', async () => {
+  let attempts = 0
+  linkedDeviceFixture(() => ++attempts === 1 ? { ...device, id: 'wrong' } : device)
+  render(<UuteRegistry session={session} initialDetailId="uute-1" />)
+  expect(await screen.findByLabelText('Карточка УУТЭ')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Создать неисправность' })).not.toBeInTheDocument()
+  fireEvent.click(await screen.findByRole('button', { name: 'Открыть карточку прибора: Прибор 1' }))
+  expect(await screen.findByRole('alert')).toBeInTheDocument()
+  expect(screen.queryByLabelText('Карточка прибора')).not.toBeInTheDocument()
+  fireEvent.click(await screen.findByRole('button', { name: 'Повторить загрузку карточки' }))
+  expect(await screen.findByLabelText('Карточка прибора')).toBeInTheDocument()
+  expect(screen.getByLabelText('Карточка УУТЭ')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Создать неисправность' })).not.toBeInTheDocument()
+})
+
+it('hides create on an ambiguous unit even inside the linked device', async () => {
+  linkedDeviceFixture(() => device, 'AMBIGUOUS')
+  render(<UuteRegistry session={{ ...session, permissions: ['inventory.read', 'issues.edit'] }} initialDetailId="uute-1" />)
+  expect(await screen.findByLabelText('Карточка УУТЭ')).toBeInTheDocument()
+  fireEvent.click(await screen.findByRole('button', { name: 'Открыть карточку прибора: Прибор 1' }))
+  expect(await screen.findByLabelText('Карточка прибора')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Создать неисправность' })).not.toBeInTheDocument()
+})
+
+it('cancels a slow device detail and ignores its late correct result', async () => {
+  let resolveDevice: (value: Device) => void = () => {}
+  linkedDeviceFixture(() => new Promise<Device>(resolve => { resolveDevice = resolve }))
+  render(<UuteRegistry session={session} initialDetailId="uute-1" />)
+  expect(await screen.findByLabelText('Карточка УУТЭ')).toBeInTheDocument()
+  fireEvent.click(await screen.findByRole('button', { name: 'Открыть карточку прибора: Прибор 1' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Отменить открытие карточки' }))
+  expect(mockApi.mock.calls.find(([path]) => path === '/devices/device-1')?.[1]?.signal?.aborted).toBe(true)
+  await act(async () => { resolveDevice(device) })
+  expect(screen.queryByLabelText('Карточка прибора')).not.toBeInTheDocument()
+  expect(screen.getByLabelText('Карточка УУТЭ')).toBeInTheDocument()
+})
+
 it('ignores cancelled detail responses and can reopen the same record', async () => {
   let resolveOld: (value: Device) => void = () => {}
   mockApi.mockResolvedValueOnce(devicePage)
