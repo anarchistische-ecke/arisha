@@ -1,6 +1,6 @@
 # Project readiness and completion plan
 
-The current assessment is dated 30 December 2026, Moscow time. Historical assessments
+The current assessment is dated 31 December 2026, Moscow time. Historical assessments
 and implementation records remain in Git and the [deployment record](../deploy/homeserver.md).
 The [delivery plan](07-delivery-and-verification.md) defines acceptance.
 Owner and technical approvals remain separate.
@@ -29,8 +29,10 @@ already expired. The [backup job](../deploy/homeserver.md#backup-and-monitoring-
 now keeps up to 32 verification receipts across archive rotation. The
 seven-copy limit is unchanged. The bundle is on the current Linux host.
 The [new image recovery exercise](workspace/production-release-2026-12-30.md#new-image-recovery)
-restored `1713a47` from a manual backup in 10 minutes 8 seconds. The first
-scheduled recovery check is pending for 31 December.
+restored `1713a47` from a manual backup in 10 minutes 8 seconds. The [first scheduled
+backup](workspace/production-release-2026-12-30.md#first-scheduled-backup-restored)
+restored the same image in 10 minutes 18 seconds on 31 December. Both
+exercises ran in isolation on the current Linux host.
 
 The 30 December release installed the reviewed Compose defaults. Webhook
 delivery, reassignment writes and TGK01 comparison execution remain disabled.

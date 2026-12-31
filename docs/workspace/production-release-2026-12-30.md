@@ -87,20 +87,22 @@ The Linux report is
 `artifacts/releases/arisha-1713a47-recovery-20261230/exercise.json`,
 SHA-256 `1149cf9d367613451016f732b222044bf6876bbe8680ed70cd0180a7d0244e57`.
 
-### First scheduled backup still pending
+### First scheduled backup restored
 
-The first daily capture of this release is due 31 December at 00:30 UTC
-(03:30 Moscow). A single host process is set to check it at 00:45 UTC.
-It leaves cron unchanged and will stop if the host reboots. The check
-requires the scheduled log to agree with the retained archive, time window,
-digest, active image and release record. It also requires the release and
-backup locks. It cannot start a new production backup or switch the app.
+The 31 December 03:30 Moscow job captured the first daily backup of
+`1713a47`. The isolated restore used `20261231T003014.514231Z.tar.gz.age`
+and the exact image from that backup. The backup was 17 minutes 37 seconds
+old when the exercise started. The check passed in 617.83 seconds.
 
-Check `scheduled-restore.exit`, `scheduled-restore.log` and
-`scheduled-capture.json` in the operator directory. Confirm exit 0 and
-a matching successful isolated restore in
-`artifacts/releases/arisha-1713a47-scheduled-recovery-20261231/exercise.json`.
-If the process stops, follow the [recovery instructions](../../deploy/HARDENING.md#existing-installation-upgrade)
-before the next scheduled log replaces the record. A manual success does
-not establish a scheduled restore. Neither same-host exercise establishes
-recovery after loss of the server or trust on staff browsers.
+The exercise verified 163 files, two certificate and key pairs, database
+credentials, database role boundaries, three artifacts and two inventory
+workbooks. Schema 39 stayed unchanged. The exercise removed its temporary
+resources without contacting the vendor or modifying production.
+
+The operator directory holds `scheduled-capture.json`, `scheduled-restore.log`
+and `scheduled-restore.exit` (0). The report is
+`artifacts/releases/arisha-1713a47-scheduled-recovery-20261231/exercise.json`,
+SHA-256 `8f19d5b34fd81c9d785676a15c2c6d382d61f79f925b8a961924cbdb3447f8b8`.
+
+Recovery after loss of the server and browser trust on a replacement host
+still require a separate exercise. Follow the [recovery instructions](../../deploy/HARDENING.md#existing-installation-upgrade).
