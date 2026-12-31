@@ -1,27 +1,37 @@
 import { useEffect, useState } from 'react'
-import type { Issue, IssueCreate, IssueEdit, OperationalDictionaryEntry, Session } from '../api/client'
+import type { Issue, IssueCreate, IssueEdit, OperationalDictionaryEntry, Session, Uute } from '../api/client'
 import { IssueAssigneePicker, IssueFieldsForm, IssueUutePicker } from './IssueFieldsForm'
 import { conflictingIssueFields, currentIssue, issueChanges, issueDraft, issueFieldLabels, issueValue, mergeIssueDraft, parseIssueDraft, type IssueDraft } from './issueModel'
+import type { IssueScope } from './CreateIssue'
+import { useInventoryDetail } from './useInventoryPage'
 import { useIssueCommand } from './useIssueCommand'
 
-export function IssueEditor({ issue, session, dictionaries, onSaved, onCancel, onDirty }: {
+export function IssueEditor({ issue, session, dictionaries, onSaved, onCancel, onDirty, scope, fixedUute }: {
+  scope?: IssueScope; fixedUute?: boolean
   issue?: Issue; session: Session; dictionaries: OperationalDictionaryEntry[]; onSaved: (issue: Issue) => void; onCancel: () => void; onDirty: (value: boolean) => void;
 }) {
   const [base, setBase] = useState(issue)
   const [draft, setDraft] = useState(() => issueDraft(issue))
-  const [uuteId, setUute] = useState('')
-  const [deviceId, setDevice] = useState('')
+  const [uuteId, setUute] = useState(scope?.uuteId ?? '')
+  const [deviceId, setDevice] = useState(scope?.deviceId ?? '')
+  const unit = useInventoryDetail<Uute>('/uutes', uuteId || undefined)
+  const unitValid = unit.data?.id === uuteId && unit.data.reviewState === 'REVIEWED'
+  const deviceValid = !deviceId || unit.data?.devices.some(device => device.id === deviceId)
+  const targetValid = !!uuteId && unitValid && deviceValid
+  const targetChanged = uuteId !== (scope?.uuteId ?? '') || deviceId !== (scope?.deviceId ?? '')
   const [reason, setReason] = useState('')
   const [validation, setValidation] = useState('')
   const [current, setCurrent] = useState<Issue | null>(null)
   const [choices, setChoices] = useState<Partial<Record<keyof IssueDraft, 'mine' | 'current'>>>({})
   const command = useIssueCommand<Issue>(issue ? `/issues/${issue.id}` : '/issues', issue ? 'PATCH' : 'POST', onSaved)
-  const dirty = JSON.stringify(draft) !== JSON.stringify(issueDraft(base)) || !!reason || !!uuteId || command.busy || command.uncertain
+  const cannotCreate = !base && !targetValid && !command.uncertain
+  const dirty = JSON.stringify(draft) !== JSON.stringify(issueDraft(base)) || !!reason || targetChanged || command.busy || command.uncertain
   useEffect(() => { onDirty(dirty) }, [dirty, onDirty])
   const overlaps = base && current ? conflictingIssueFields(base, draft, current) : []
   const terminal = base?.state === 'RESOLVED' || base?.state === 'CANCELLED'
   async function submit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault(); setValidation('')
+    if (cannotCreate) return
     try {
       const fields = parseIssueDraft(draft)
       if (base) {
@@ -42,7 +52,17 @@ export function IssueEditor({ issue, session, dictionaries, onSaved, onCancel, o
   return <form className="issue-editor" onSubmit={submit} aria-label={issue ? 'Изменение неисправности' : 'Создание неисправности'}>
     {issue && <h3>Изменить неисправность</h3>}
     <fieldset disabled={command.busy || command.uncertain || !!current}>
-      {!base && <IssueUutePicker value={uuteId} deviceId={deviceId} onChange={(id, device) => { setUute(id); setDevice(device) }} />}
+      {!base && <>
+        {!uuteId && deviceId && <p className="muted">Выберите проверенный УУТЭ, к которому привязан выбранный прибор.</p>}
+        <IssueUutePicker detail={unit} fixedUute={fixedUute} fixedDevice={fixedUute && !!scope?.deviceId} value={uuteId} deviceId={deviceId}
+          onChange={(id, device) => {
+            setUute(id)
+            setDevice(id !== uuteId && !scope?.uuteId ? scope?.deviceId ?? '' : device)
+          }} />
+        {unit.data && !targetValid && <p role="alert">{!unitValid
+          ? 'Сопоставление УУТЭ не подтверждено. Проверьте карточку УУТЭ.'
+          : 'Привязка прибора к этому УУТЭ не подтверждена. Проверьте текущее размещение.'}</p>}
+      </>}
       <p className="muted issue-date-note">Календарные даты сохраняются без сдвига часового пояса.{!issue && ' Время обнаружения устанавливает сервер.'}</p>
       <IssueFieldsForm draft={draft} onChange={setDraft} dictionaries={dictionaries} />
       {session.permissions.includes('issues.assign') && <IssueAssigneePicker value={draft.assigneeId} onChange={assigneeId => setDraft({ ...draft, assigneeId })} />}
@@ -61,6 +81,6 @@ export function IssueEditor({ issue, session, dictionaries, onSaved, onCancel, o
     </section>}
     {terminal && <p role="alert">Для редактирования устранённой неисправности сначала возобновите работу. Отменённые записи сохраняются без изменений.</p>}
     {(validation || command.problem) && <p role="alert">{validation || command.problem?.detail}</p>}
-    <div className="operational-actions"><button className="primary" type="submit" disabled={command.busy || !!current || terminal || (!base && !uuteId)}>{command.busy ? 'Сохранение…' : command.uncertain ? 'Повторить отправку' : 'Сохранить неисправность'}</button><button className="secondary" type="button" disabled={command.busy} onClick={onCancel}>Закрыть редактор</button></div>
+    <div className="operational-actions"><button className="primary" type="submit" disabled={command.busy || !!current || terminal || cannotCreate}>{command.busy ? 'Сохранение…' : command.uncertain ? 'Повторить отправку' : 'Сохранить неисправность'}</button><button className="secondary" type="button" disabled={command.busy} onClick={onCancel}>Закрыть редактор</button></div>
   </form>
 }

@@ -71,7 +71,7 @@ it('retains selection through detail and readings, supports Space, and can remov
   fireEvent.click(screen.getByRole('button', { name: 'Открыть выбранную запись: Прибор 1 · Equip 1' }))
   await screen.findByLabelText('Карточка прибора')
   fireEvent.click(screen.getByRole('button', { name: 'Показания · график и таблица →' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Назад из показаний' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Назад из показаний' }))
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(rowChoices()[0]).toBeChecked()
   fireEvent.click(screen.getByText('Просмотреть выбранные записи (1)'))
@@ -96,7 +96,7 @@ it('returns from readings to the focused cell and scroll position without refetc
   expect(screen.queryByRole('table')).not.toBeInTheDocument()
   viewport.scrollLeft = 0; viewport.scrollTop = 0
   const calls = mockApi.mock.calls.length
-  fireEvent.click(screen.getByRole('button', { name: 'Назад из показаний' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Назад из показаний' }))
   expect(cell).toHaveFocus()
   expect(viewport.scrollLeft).toBe(123)
   expect(viewport.scrollTop).toBe(44)

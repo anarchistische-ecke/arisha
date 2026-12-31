@@ -56,7 +56,7 @@ export function useInventoryDetail<T>(resource: string, initialId?: string) {
     return () => { active = false; clearTimeout(timeout); controller.abort() }
   }, [resource, id, key])
   const current = id && result?.key === key ? result : null
-  return { data: current?.data ?? null, error: current?.error, loading: !!id && !current,
+  return { id, data: current?.data ?? null, error: current?.error, loading: !!id && !current,
     select: (nextId: string) => { setId(nextId); setRevision(value => value + 1) },
     close: () => setId(null), retry: () => setRevision(value => value + 1) }
 }
