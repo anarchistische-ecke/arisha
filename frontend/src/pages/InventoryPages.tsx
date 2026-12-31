@@ -1,6 +1,7 @@
 import { Fragment, FormEvent, lazy, Suspense, useRef, useState } from 'react'
 import { api, type InventoryExportJob, type InventoryExportRequest, downloadDeviceList, downloadSelectedDeviceList, type Device, type DevicePage, type Uute, type UutePage, type Session, type SavedViewSettings } from '../api/client'
 import { InventoryCreateIssue, type IssueScope } from './CreateIssue'
+import { healthTime } from './integrationHealthModel'
 import { DeviceHistory } from './DeviceHistory'
 import { useInventoryDetail, useInventoryPage } from './useInventoryPage'
 import { InventoryDetailStatus, InventoryNavigation } from './InventoryNavigation'
@@ -172,7 +173,7 @@ export function UuteRegistry({ initialDetailId, session, onOpenIssues }: { initi
         <IssueRollupStatus view={issueRollups} />
         <InventoryNavigation {...page} error={narrow && !showFullTable ? undefined : page.error} hasNext={!!data?.nextCursor} next={() => { detail.close(); page.next() }} previous={() => { detail.close(); page.previous() }} />
       </section>
-      {selected && <UuteInspector key={selected.id} value={selected} session={session} onProfileSaved={page.retry}
+      {selected && <UuteInspector key={selected.id} value={selected} warnings={data?.warnings} session={session} onProfileSaved={page.retry}
         onIssueSaved={references.issueState ? page.retry : issueRollups.retry} onClose={closeDetail} onOpenIssues={onOpenIssues ? () => onOpenIssues(selected.id) : undefined} />}
     </div>
   )
@@ -359,7 +360,7 @@ export function DeviceRegistry({ session, initialDetailId, onOpenIssues }: { ses
         <IssueRollupStatus view={issueRollups} />
         <InventoryNavigation {...page} error={narrow && !showFullTable ? undefined : page.error} hasNext={!!data?.nextCursor} next={() => { detail.close(); page.next() }} previous={() => { detail.close(); page.previous() }} />
       </section>
-      {selected && !readingDevice && <DeviceInspector canReassign={session.permissions.includes('device.reassign')} value={selected}
+      {selected && !readingDevice && <DeviceInspector warnings={data?.warnings} canReassign={session.permissions.includes('device.reassign')} value={selected}
         onOpenIssues={onOpenIssues ? () => onOpenIssues(selected.id) : undefined} onClose={closeDetail}
         onCreate={issueUnit ? () => setCreating(true) : undefined} createdNumber={createdNumber}
         onReadings={() => { setCreatedNumber(undefined); detail.close(); setReadingDevice(selected) }} />}
@@ -386,7 +387,8 @@ function ReviewBadge({ value }: { value: string }) {
   return <span className={`review-badge ${value === 'REVIEWED' ? 'reviewed' : 'ambiguous'}`}><span>{value === 'REVIEWED' ? '✓' : '?'}</span>{value === 'REVIEWED' ? 'Проверено' : 'Неоднозначно'}</span>
 }
 
-function UuteInspector({ value, onClose, session, onProfileSaved, onOpenIssues, onIssueSaved }: {
+function UuteInspector({ value, onClose, session, onProfileSaved, onOpenIssues, onIssueSaved, warnings }: {
+  warnings?: UutePage['warnings']
   value: Uute; session?: Session; onClose: () => void; onProfileSaved: () => void; onOpenIssues?: () => void; onIssueSaved: () => void
 }) {
   const device = useInventoryDetail<Device>('/devices')
@@ -404,6 +406,8 @@ function UuteInspector({ value, onClose, session, onProfileSaved, onOpenIssues, 
       <div className="inspector-header"><div><p className="eyebrow dark">КАРТОЧКА УУТЭ</p><h2>{trimCity(value.node.addressPath)}</h2></div><button data-inspector-close className="close-button" onClick={close} aria-label="Закрыть">×</button></div>
       <div className="inspector-body">
         <ReviewBadge value={value.reviewState} />
+        <SourceWarnings warnings={warnings?.filter(warning => warning.code !== 'UUTE_INITIAL_IMPORT_PENDING')} />
+        <p className="muted">Данные УУТЭ во Взлёте · {healthTime(value.sourceUpdatedAt)}</p>
         <section><h3>Защищённая идентичность</h3><dl><div><dt>Узел Vzljot</dt><dd>{value.node.name} · Node {value.node.vzljotNodeId}</dd></div><div><dt>Схема измерения</dt><dd>{value.meteringScheme ? `${value.meteringScheme.name} · MeasureScheme ${value.meteringScheme.vzljotMeasureSchemeId}` : 'Не указана'}</dd></div><div><dt>Адрес Vzljot</dt><dd>Address {value.node.vzljotAddressId}</dd></div></dl></section>
         <section><h3>Данные реестра</h3><dl><div><dt>Договор</dt><dd>{value.reference.contractNumber ?? '—'}</dd></div><div><dt>ЖЭС / РСО</dt><dd>{value.reference.zhes ?? '—'} / {value.reference.rso ?? '—'}</dd></div><div><dt>Исходная строка</dt><dd>{value.reference.sourceSheetName} · {value.reference.sourceRowNumber ?? '—'}</dd></div></dl></section>
         <UuteOperationalProfile key={value.id} uuteId={value.id} canEdit={canEdit} onSaved={() => { setHistoryRevision(revision => revision + 1); onProfileSaved() }} onDirtyChange={setDirty} />
@@ -422,7 +426,7 @@ function UuteInspector({ value, onClose, session, onProfileSaved, onOpenIssues, 
         <UuteHistory key={`${value.id}:${historyRevision}`} uuteId={value.id} />
       </div>
     </InventoryInspector>
-    {linked && session && <DeviceInspector key={linked.id} value={linked} canReassign={false} onClose={device.close}
+    {linked && session && <DeviceInspector key={linked.id} value={linked} warnings={warnings?.filter(warning => warning.code === 'LIVE_SOURCE_DISABLED')} canReassign={false} onClose={device.close}
       onReadings={() => setReadings(true)}
       onCreate={canCreate && linked.active ? () => setCreating({ uuteId: value.id, deviceId: linked.id }) : undefined}
       createdNumber={created?.deviceId === linked.id ? created.number : undefined} />}
@@ -442,16 +446,19 @@ function UuteInspector({ value, onClose, session, onProfileSaved, onOpenIssues, 
   </>
 }
 
-function DeviceInspector({ value, onClose, onReadings, onOpenIssues, canReassign, onCreate, createdNumber }: {
+function DeviceInspector({ value, onClose, onReadings, onOpenIssues, canReassign, onCreate, createdNumber, warnings }: {
+  warnings?: DevicePage['warnings']
   onCreate?: () => void; createdNumber?: number
   value: Device; onClose: () => void; onReadings: () => void; onOpenIssues?: () => void; canReassign: boolean
 }) {
   const [reassignmentOpen, setReassignmentOpen] = useState(false)
   return <InventoryInspector label="Карточка прибора" onClose={onClose}><div className="inspector-header"><div><p className="eyebrow dark">КАРТОЧКА ПРИБОРА</p><h2>{value.name}</h2><small>Equip {value.vzljotDeviceId}</small></div><button data-inspector-close className="close-button" onClick={onClose} aria-label="Закрыть">×</button></div><div className="inspector-body">
+    <SourceWarnings warnings={warnings} />
+    <p className="muted">Последнее наблюдение прибора · {healthTime(value.observedAt)}</p>
     <button className="primary readings-open" onClick={onReadings}>Показания · график и таблица →</button>
     {value.currentAttachments.length > 1 && <div className="multi-warning"><strong>Несколько текущих привязок</strong><p>Обнаружены лишние привязки: у прибора должно быть одно текущее размещение. Требуется выбрать правильное размещение и проверить безопасное удаление прежних связей. Автоматическое исправление не выполняется.</p></div>}
-    <section><h3>Паспортные данные</h3><dl><div><dt>Серийный номер</dt><dd>{value.serial ?? '—'}</dd></div><div><dt>Тип</dt><dd>{value.type ?? '—'} {value.vzljotTypeId ? `· ${value.vzljotTypeId}` : ''}</dd></div><div><dt>Модификация</dt><dd>{value.modification ?? '—'}</dd></div><div><dt>Следующая поверка</dt><dd>{formatDate(value.nextVerificationDate)}</dd></div></dl></section>
-    <section><h3>Текущие привязки · {value.currentAttachments.length}</h3>{value.currentAttachments.length === 0 && <p className="muted">Прибор не привязан.</p>}{value.currentAttachments.map((location) => <div className="location-card" key={location.nodeEquipId}><strong>{location.addressPath ? trimCity(location.addressPath) : 'Адрес не указан'}</strong><span>{location.nodeName} · Node {location.vzljotNodeId}</span><small>NodeEquip {location.vzljotNodeEquipId}</small></div>)}</section>
+    <section><h3>Паспортные данные</h3><dl><div><dt>Серийный номер</dt><dd>{value.serial ?? '—'}</dd></div><div><dt>Тип</dt><dd>{value.type ?? '—'} {value.vzljotTypeId ? `· ${value.vzljotTypeId}` : ''}</dd></div><div><dt>Модификация</dt><dd>{value.modification ?? '—'}</dd></div><div><dt>Последняя поверка</dt><dd>{formatDate(value.lastVerificationDate)}</dd></div><div><dt>Следующая поверка</dt><dd>{formatDate(value.nextVerificationDate)}</dd></div></dl></section>
+    <section><h3>Текущие привязки · {value.currentAttachments.length}</h3>{value.currentAttachments.length === 0 && <p className="muted">Прибор не привязан.</p>}{value.currentAttachments.map((location) => <div className="location-card" key={location.nodeEquipId}><strong>{location.addressPath ? trimCity(location.addressPath) : 'Адрес не указан'}</strong><span>{location.nodeName} · Node {location.vzljotNodeId}</span><small>NodeEquip {location.vzljotNodeEquipId}</small><small>Последнее наблюдение привязки · {healthTime(location.observedAt)}</small></div>)}</section>
     {onCreate && <button className="primary" onClick={onCreate}>Создать неисправность</button>}
     {createdNumber && <p role="status">Создана неисправность INC-{createdNumber}</p>}
     <RelatedIssues key={createdNumber} entityType="DEVICE" id={value.id} onOpen={onOpenIssues} />
@@ -468,7 +475,7 @@ function DeviceInspector({ value, onClose, onReadings, onOpenIssues, canReassign
 function LoadingRows({ columns }: { columns: number }) { return <>{[0, 1, 2].map((row) => <tr className="loading-row" key={row}>{Array.from({ length: columns }, (_, column) => <td key={column}><span /></td>)}</tr>)}</> }
 function EmptyTable({ text, title = 'Нет данных' }: { text: string; title?: string }) { return <div className="table-empty"><strong>{title}</strong><p>{text}</p></div> }
 function trimCity(value?: string | null) { return value?.replace(/^Санкт-Петербург\s*\/\s*/, '') ?? 'Адрес не указан' }
-function formatDate(value?: string | null) { return value ? new Intl.DateTimeFormat('ru-RU').format(new Date(`${value}T00:00:00`)) : '—' }
+function formatDate(value?: string | null) { return value ? new Intl.DateTimeFormat('ru-RU', { timeZone: 'UTC' }).format(new Date(`${value}T00:00:00Z`)) : '—' }
 
 function deviceChoice(device: DevicePage['items'][number]) {
   return { id: device.id, label: `${device.name} · Equip ${device.vzljotDeviceId}` }

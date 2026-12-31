@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { api, downloadDeviceList, downloadSelectedDeviceList, type Device, type DevicePage, type UutePage } from '../api/client'
 import { DeviceRegistry, UuteRegistry } from './InventoryPages'
@@ -106,6 +106,29 @@ it('retries a failed page without losing its cursor or showing stale rows', asyn
   await screen.findByRole('button', { name: 'Открыть карточку прибора: Прибор 51' })
   expect(mockApi.mock.calls[2][0]).toBe(mockApi.mock.calls[1][0])
   expect(screen.getByText('Страница 2')).toBeInTheDocument()
+})
+
+it('shows registry warning, verification dates, and distinct observation times in the device dialog', async () => {
+  const location = { nodeEquipId: 'a', vzljotNodeEquipId: 3, nodeId: 'n', vzljotNodeId: 1,
+    nodeName: 'Node', uuteId: 'uute-1', observedAt: '2026-12-30T23:15:29Z' }
+  mockApi.mockImplementation(async path => {
+    if (path.startsWith('/devices?')) {
+      return { ...devicePage, warnings: [{ code: 'LIVE_SOURCE_DISABLED', message: 'Fixture warning' }] }
+    }
+    if (path === '/devices/device-1') {
+      return { ...device, lastVerificationDate: '2025-03-05', nextVerificationDate: '2031-10-25',
+        observedAt: '2026-12-30T23:13:41Z', attachmentCount: 1, currentAttachments: [location] }
+    }
+    return { items: [], total: 0 }
+  })
+  render(<DeviceRegistry session={session} initialDetailId="device-1" />)
+  const dialog = await screen.findByRole('dialog', { name: 'Карточка прибора' })
+  const card = within(dialog)
+  expect(await card.findByText('Fixture warning')).toBeInTheDocument()
+  expect(card.getByText('05.03.2025')).toBeInTheDocument()
+  expect(card.getByText('25.10.2031')).toBeInTheDocument()
+  expect(card.getByText(/прибора .*02:13:41 МСК/)).toBeInTheDocument()
+  expect(card.getByText(/привязки .*02:15:29 МСК/)).toBeInTheDocument()
 })
 
 it('preselects and locks the single current location when creating an issue from the registry', async () => {
